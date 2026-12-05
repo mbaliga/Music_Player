@@ -71,11 +71,11 @@ with sync_playwright() as p:
             check(len(btns) > 0 and all(x.bounding_box()['height'] >= 40 for x in btns), f'{tag}: audition buttons >= 40 px tall ({[round(x.bounding_box()["height"]) for x in btns]})')
         # stale saved entries: refreshed / gone
         page.evaluate('''() => { const e = (id, name) => ({k: 'canned|' + id, type: 'canned', id, at: 1, snap: {name, tags: ['canned'], country: '', codec: '', bitrate: 0}});
-            localStorage.setItem('runout.radio.v1', JSON.stringify({v: 1, favs: [e('meridian-91-5', 'Old Meridian'), e('gone-station', 'Gone FM')], recents: [], last: e('gone-station', 'Gone FM')})); }''')
+            localStorage.setItem('runout.radio.v1', JSON.stringify({v: 1, favs: [e('meridian-91-5', 'Old Station Name'), e('gone-station', 'Gone FM')], recents: [], last: e('gone-station', 'Gone FM')})); }''')
         open_radio(page)
         page.wait_for_function('document.querySelector(".radio-row.missing")', timeout=10000)
         txt = page.inner_text('.radio-saved')
-        check('Old Meridian' not in txt and 'Meridian 91.5' in txt, f'{tag}: favourite snapshot refreshed from the index')
+        check('Old Station Name' not in txt and 'Lamplight' in txt, f'{tag}: favourite snapshot refreshed from the index')
         check('This station is no longer in the app' in txt and page.locator('.radio-saved .radio-remove').count() >= 1, f'{tag}: removed station says so and offers Remove')
         page.locator('.radio-saved .radio-remove').first.click()
         check('Gone FM' not in page.inner_text('.radio-saved'), f'{tag}: Remove clears the stale entry everywhere')

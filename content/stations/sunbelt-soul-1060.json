@@ -2,7 +2,7 @@
   "v": 1,
   "station": {
     "id": "sunbelt-soul-1060",
-    "name": "Sunbelt Soul 1060 AM",
+    "name": "Gold Pin Radio",
     "tagline": "Slow it down. We'll wait for you.",
     "dial": "1060",
     "vibe": "A warm old AM station above a bowling alley, where the host talks like a slow dance and the sponsors are all somebody's cousin.",
@@ -23,8 +23,8 @@
           "ageHint": "older",
           "accent": "neutral-US",
           "style": "deep, velvet, unhurried",
-          "rate": 0.86,
-          "pitch": 0.84
+          "rate": 0.84,
+          "pitch": 0.83
         }
       },
       {
@@ -37,8 +37,8 @@
           "ageHint": "older",
           "accent": "neutral-US",
           "style": "warm, brassy, knowing",
-          "rate": 0.98,
-          "pitch": 0.96
+          "rate": 1.13,
+          "pitch": 0.84
         }
       },
       {
@@ -79,8 +79,8 @@
           "ageHint": "older",
           "accent": "neutral-US",
           "style": "bright, crackly, amused",
-          "rate": 1,
-          "pitch": 1.05
+          "rate": 1.01,
+          "pitch": 1.07
         }
       },
       {
@@ -93,8 +93,8 @@
           "ageHint": "older",
           "accent": "neutral-US",
           "style": "dry, warm, no-nonsense",
-          "rate": 1,
-          "pitch": 0.95
+          "rate": 1.04,
+          "pitch": 0.87
         }
       },
       {
@@ -107,8 +107,8 @@
           "ageHint": "young",
           "accent": "neutral-US",
           "style": "earnest, polite, a little nervous",
-          "rate": 1.05,
-          "pitch": 1
+          "rate": 1.09,
+          "pitch": 1.0
         }
       },
       {
@@ -121,8 +121,8 @@
           "ageHint": "older",
           "accent": "neutral-US",
           "style": "sweet, arch, pointed",
-          "rate": 0.95,
-          "pitch": 1.02
+          "rate": 0.9,
+          "pitch": 1.04
         }
       }
     ]
@@ -137,7 +137,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Good evening. This is Cornelius Gentry, and you have found Sunbelt Soul, ten-sixty on your AM dial.",
+          "text": "Good evening. This is Cornelius Gentry, and you have found Gold Pin Radio, ten-sixty on your AM dial.",
           "pauseAfterMs": 500
         },
         {
@@ -166,7 +166,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "You're listening to Sunbelt Soul ten-sixty AM, coming to you from the second floor above Gold Pin Lanes.",
+          "text": "You're listening to Gold Pin Radio ten-sixty AM, coming to you from the second floor above Gold Pin Lanes.",
           "pauseAfterMs": 300
         },
         {
@@ -194,7 +194,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Ten-sixty. Sunbelt Soul.",
+          "text": "Ten-sixty. Gold Pin Radio.",
           "pauseAfterMs": 500
         },
         {
@@ -221,7 +221,7 @@
       "lines": [
         {
           "host": "odessa",
-          "text": "This is Aunt Odessa, and you're on Sunbelt Soul ten-sixty AM, where the advice is free and worth every penny.",
+          "text": "This is Aunt Odessa, and you're on Gold Pin Radio ten-sixty AM, where the advice is free and worth every penny.",
           "pauseAfterMs": 0
         }
       ],
@@ -242,7 +242,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "Sunbelt Soul ten-sixty AM the station your mother left on in the kitchen and you never turned off.",
+          "text": "Gold Pin Radio ten-sixty AM the station your mother left on in the kitchen and you never turned off.",
           "pauseAfterMs": 0,
           "direction": "one breath, very fast"
         }
@@ -277,7 +277,7 @@
         },
         {
           "host": "junebug",
-          "text": "Sunbelt Soul.",
+          "text": "Gold Pin Radio.",
           "pauseAfterMs": 300
         },
         {
@@ -304,7 +304,7 @@
       "lines": [
         {
           "host": "odessa",
-          "text": "Oh, Sunbelt Soul, ten-sixty, baby, keep it low and keep it slow.",
+          "text": "Oh, Gold Pin Radio, ten-sixty, baby, keep it low and keep it slow.",
           "pauseAfterMs": 0,
           "direction": "half sung, gospel lilt"
         }
@@ -326,7 +326,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "Ten-sixty, Sunbelt Soul, upstairs from the bowling, downstairs from the stars.",
+          "text": "Ten-sixty, Gold Pin Radio, upstairs from the bowling, downstairs from the stars.",
           "pauseAfterMs": 0,
           "direction": "sung-spoken, bouncy"
         }
@@ -377,7 +377,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Every night on Sunbelt Soul, we keep you company. And every Thursday, so does the Gold Pin Lanes mixed doubles league, about eleven feet below this microphone.",
+          "text": "Every night on Gold Pin Radio, we keep you company. And every Thursday, so does the Gold Pin Lanes mixed doubles league, about eleven feet below this microphone.",
           "pauseAfterMs": 300
         },
         {
@@ -404,7 +404,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul. Songs that take their time, for people who are done hurrying for the day.",
+          "text": "Gold Pin Radio. Songs that take their time, for people who are done hurrying for the day.",
           "pauseAfterMs": 0
         }
       ],
@@ -425,7 +425,7 @@
       "lines": [
         {
           "host": "odessa",
-          "text": "Sunbelt Soul ten-sixty. Turn it up just enough that the neighbors wonder.",
+          "text": "Gold Pin Radio ten-sixty. Turn it up just enough that the neighbors wonder.",
           "pauseAfterMs": 0
         }
       ],
@@ -451,7 +451,7 @@
         },
         {
           "host": "cornelius",
-          "text": "Be gentle with somebody. Start with yourself. This has been Cornelius Gentry on Sunbelt Soul.",
+          "text": "Be gentle with somebody. Start with yourself. This has been Cornelius Gentry on Gold Pin Radio.",
           "pauseAfterMs": 500
         },
         {
@@ -848,7 +848,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul, you're on the air.",
+          "text": "Gold Pin Radio, you're on the air.",
           "pauseAfterMs": 350
         },
         {
@@ -905,7 +905,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul, you're on the air.",
+          "text": "Gold Pin Radio, you're on the air.",
           "pauseAfterMs": 350
         },
         {
@@ -1435,7 +1435,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "This hour of Sunbelt Soul is brought to you by Pettibone's Rug and Regret on Magnolia Avenue where for over forty years the Pettibone family has been selling fine rugs and also running a small counter in the back where you can go and say you're sorry about something it doesn't have to be about a rug it can be about anything.",
+          "text": "This hour of Gold Pin Radio is brought to you by Pettibone's Rug and Regret on Magnolia Avenue where for over forty years the Pettibone family has been selling fine rugs and also running a small counter in the back where you can go and say you're sorry about something it doesn't have to be about a rug it can be about anything.",
           "pauseAfterMs": 200
         },
         {
@@ -1534,7 +1534,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "Sunbelt Soul is supported by Ludlow Brothers Ladder Rental. When you need to get up there, the Ludlow Brothers will get you up there.",
+          "text": "Gold Pin Radio is supported by Ludlow Brothers Ladder Rental. When you need to get up there, the Ludlow Brothers will get you up there.",
           "pauseAfterMs": 300
         },
         {
@@ -1796,7 +1796,7 @@
         },
         {
           "host": "junebug",
-          "text": "Of Sunbelt Soul.",
+          "text": "Of Gold Pin Radio.",
           "pauseAfterMs": 500
         },
         {
@@ -2302,7 +2302,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul. You're on the air.",
+          "text": "Gold Pin Radio. You're on the air.",
           "pauseAfterMs": 350
         },
         {
@@ -2378,7 +2378,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul, go ahead.",
+          "text": "Gold Pin Radio, go ahead.",
           "pauseAfterMs": 350
         },
         {
@@ -2529,7 +2529,7 @@
         },
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul. You're on the air.",
+          "text": "Gold Pin Radio. You're on the air.",
           "pauseAfterMs": 350
         },
         {
@@ -2624,7 +2624,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "It's time for the Sunbelt Community Bulletin, your neighborhood news from the corkboard at Gold Pin Lanes.",
+          "text": "It's time for the Gold Pin Community Bulletin, your neighborhood news from the corkboard at Gold Pin Lanes.",
           "pauseAfterMs": 300
         },
         {
@@ -2671,7 +2671,7 @@
       "lines": [
         {
           "host": "odessa",
-          "text": "Sunbelt Community Bulletin, read by me, because Junebug has the hiccups and you cannot read news with the hiccups, it sounds like you're lying.",
+          "text": "Gold Pin Community Bulletin, read by me, because Junebug has the hiccups and you cannot read news with the hiccups, it sounds like you're lying.",
           "pauseAfterMs": 300
         },
         {
@@ -3203,7 +3203,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul, you're on the air.",
+          "text": "Gold Pin Radio, you're on the air.",
           "pauseAfterMs": 350
         },
         {
@@ -3447,7 +3447,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "Sunbelt Soul is supported by Brother Amos's Tuxedo and Tackle, out on the river road, the only place in the county where you can rent a tuxedo and a fishing rod at the same counter.",
+          "text": "Gold Pin Radio is supported by Brother Amos's Tuxedo and Tackle, out on the river road, the only place in the county where you can rent a tuxedo and a fishing rod at the same counter.",
           "pauseAfterMs": 200
         },
         {
@@ -3917,7 +3917,7 @@
       "lines": [
         {
           "host": "junebug",
-          "text": "The Sunbelt Community Bulletin. No hiccups tonight.",
+          "text": "The Gold Pin Community Bulletin. No hiccups tonight.",
           "pauseAfterMs": 300
         },
         {
@@ -4416,7 +4416,7 @@
       "lines": [
         {
           "host": "cornelius",
-          "text": "Sunbelt Soul Theater presents a short mystery. \"The Case of the Missing Gravy Boat.\"",
+          "text": "Gold Pin Radio Theater presents a short mystery. \"The Case of the Missing Gravy Boat.\"",
           "pauseAfterMs": 500
         },
         {

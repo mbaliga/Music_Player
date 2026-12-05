@@ -2,7 +2,7 @@
  "v": 1,
  "station": {
   "id": "meridian-91-5",
-  "name": "Meridian 91.5",
+  "name": "Lamplight",
   "tagline": "The art of listening, after dark.",
   "dial": "91.5",
   "vibe": "A calm late-evening jazz-and-ambient station: two warm hosts, unhurried liner notes, lessons in listening, and gently absurd public-service messages from an Office of Quiet.",
@@ -22,8 +22,8 @@
      "ageHint": "older",
      "accent": "neutral-UK",
      "style": "warm, low, unhurried, slightly amused",
-     "rate": 0.88,
-     "pitch": 0.95
+     "rate": 0.84,
+     "pitch": 0.91
     }
    },
    {
@@ -36,8 +36,8 @@
      "ageHint": "adult",
      "accent": "neutral-US",
      "style": "velvet, dry, close to the microphone, gentle humor",
-     "rate": 0.9,
-     "pitch": 0.9
+     "rate": 0.93,
+     "pitch": 0.84
     }
    },
    {
@@ -64,8 +64,8 @@
      "ageHint": "older",
      "accent": "scottish",
      "style": "gravelly, slow, spare, wind behind him",
-     "rate": 0.85,
-     "pitch": 0.85
+     "rate": 0.83,
+     "pitch": 0.81
     }
    },
    {
@@ -78,8 +78,8 @@
      "ageHint": "older",
      "accent": "neutral-US",
      "style": "soft, hesitant, sweet, a smile in it",
-     "rate": 0.95,
-     "pitch": 1.05
+     "rate": 0.93,
+     "pitch": 1.09
     }
    },
    {
@@ -92,8 +92,8 @@
      "ageHint": "adult",
      "accent": "irish",
      "style": "measured, warm, slightly formal, thinking as he goes",
-     "rate": 0.9,
-     "pitch": 0.95
+     "rate": 0.91,
+     "pitch": 0.97
     }
    }
   ]
@@ -109,7 +109,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Good evening. This is Meridian, ninety-one point five. The lamp is on. The kettle is on. I'm Odette Marsh, and Teodor is beside me, and we have nowhere else to be.",
+     "text": "Good evening. This is Lamplight, ninety-one point five. The lamp is on. The kettle is on. I'm Odette Marsh, and Teodor is beside me, and we have nowhere else to be.",
      "pauseAfterMs": 600
     },
     {
@@ -142,7 +142,7 @@
    "lines": [
     {
      "host": "teodor",
-     "text": "Here is a small thing to start the evening. The room you are in has a sound. Not a noise. A sound. Listen for it before the first record and you'll hear it under everything else tonight. This is Meridian, ninety-one point five. Teodor Linn. Odette Marsh.",
+     "text": "Here is a small thing to start the evening. The room you are in has a sound. Not a noise. A sound. Listen for it before the first record and you'll hear it under everything else tonight. This is Lamplight, ninety-one point five. Teodor Linn. Odette Marsh.",
      "pauseAfterMs": 500
     },
     {
@@ -169,7 +169,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Meridian. Ninety-one point five. The line that runs through the middle of the evening.",
+     "text": "Lamplight. Ninety-one point five. The light that stays on through the evening.",
      "pauseAfterMs": 300
     }
    ],
@@ -190,7 +190,7 @@
    "lines": [
     {
      "host": "teodor",
-     "text": "You're listening to Meridian, ninety-one point five. The lamp is a little dimmer than it was. We've decided that's all right.",
+     "text": "You're listening to Lamplight, ninety-one point five. The lamp is a little dimmer than it was. We've decided that's all right.",
      "pauseAfterMs": 300
     }
    ],
@@ -212,7 +212,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "This is Meridian, ninety-one point five.",
+     "text": "This is Lamplight, ninety-one point five.",
      "pauseAfterMs": 800
     },
     {
@@ -238,7 +238,7 @@
    "lines": [
     {
      "host": "teodor",
-     "text": "Meridian. Ninety-one point five. Lower the lights, not the volume.",
+     "text": "Lamplight. Ninety-one point five. Lower the lights, not the volume.",
      "direction": "spoken on a slow, even cadence, almost sung on the last phrase",
      "pauseAfterMs": 300
     }
@@ -260,7 +260,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Ninety-one, point five. Meridian. Where the evening keeps its hands warm.",
+     "text": "Ninety-one, point five. Lamplight. Where the evening keeps its hands warm.",
      "direction": "gentle lilt, a half-smile",
      "pauseAfterMs": 300
     }
@@ -283,7 +283,7 @@
    "lines": [
     {
      "host": "teodor",
-     "text": "Meridian.",
+     "text": "Lamplight.",
      "pauseAfterMs": 700
     },
     {
@@ -396,7 +396,7 @@
     },
     {
      "host": "odette",
-     "text": "Sleep when you can. We are, after all, only listening. Meridian. Good night.",
+     "text": "Sleep when you can. We are, after all, only listening. Lamplight. Good night.",
      "pauseAfterMs": 300
     }
    ],
@@ -424,7 +424,7 @@
     },
     {
      "host": "odette",
-     "text": "Meridian, ninety-one point five. Good night, Teodor.",
+     "text": "Lamplight, ninety-one point five. Good night, Teodor.",
      "pauseAfterMs": 300
     },
     {
@@ -1058,7 +1058,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Support for Meridian comes from the Lantern Street Reading Room. A room, with chairs, and books, and a rule that nobody may ask what you're reading. Open late. The chairs are the kind you sink into and then have to be helped out of, and there is a woman called Agnes whose job is to help you out of them, and who will not ask what you were reading either.",
+     "text": "Support for Lamplight comes from the Lantern Street Reading Room. A room, with chairs, and books, and a rule that nobody may ask what you're reading. Open late. The chairs are the kind you sink into and then have to be helped out of, and there is a woman called Agnes whose job is to help you out of them, and who will not ask what you were reading either.",
      "pauseAfterMs": 300
     },
     {
@@ -1090,7 +1090,7 @@
    "lines": [
     {
      "host": "teodor",
-     "text": "Support for Meridian comes from Hollowell and Daughters, Repairers of Clocks. Hollowell and Daughters will repair your clock. They will not tell you the time. They have found that people who bring clocks in are rarely asking about the time, and they don't like to presume.",
+     "text": "Support for Lamplight comes from Hollowell and Daughters, Repairers of Clocks. Hollowell and Daughters will repair your clock. They will not tell you the time. They have found that people who bring clocks in are rarely asking about the time, and they don't like to presume.",
      "pauseAfterMs": 300
     },
     {
@@ -1127,7 +1127,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Support for Meridian comes from Pale Harbor Tea Merchants, who have asked us to describe their tea and then declined to tell us anything about it.",
+     "text": "Support for Lamplight comes from Pale Harbor Tea Merchants, who have asked us to describe their tea and then declined to tell us anything about it.",
      "pauseAfterMs": 300
     },
     {
@@ -1752,7 +1752,7 @@
     },
     {
      "host": "odette",
-     "text": "Dear Meridian. I've been meaning to write about the lamp, and then I thought, no, they know about the lamp. So I'll write about something else. I have a long commute. I won't say how long, or by what, because you'd ask why, and the answer is that it's the only part of the day where nobody can reach me, and I've arranged my whole life around keeping it. I listen to you on it. You and the water. I have a flask. I sit where I always sit.",
+     "text": "Dear Lamplight. I've been meaning to write about the lamp, and then I thought, no, they know about the lamp. So I'll write about something else. I have a long commute. I won't say how long, or by what, because you'd ask why, and the answer is that it's the only part of the day where nobody can reach me, and I've arranged my whole life around keeping it. I listen to you on it. You and the water. I have a flask. I sit where I always sit.",
      "pauseAfterMs": 500
     },
     {
@@ -2292,7 +2292,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "We've a caller who says it's about the ferry. Hello. You're on Meridian.",
+     "text": "We've a caller who says it's about the ferry. Hello. You're on Lamplight.",
      "pauseAfterMs": 300
     },
     {
@@ -2518,7 +2518,7 @@
    "lines": [
     {
      "host": "teodor",
-     "text": "Support for Meridian comes from Ashgrove Pens, makers of fountain pens that have to be filled. Ashgrove would like you to know that this is a feature. Each pen takes about a minute to fill. Ashgrove has calculated that their customers spend, collectively, a very great deal of time filling pens, and that during this time a very great deal of good thinking has occurred, and that they are prepared to take partial credit.",
+     "text": "Support for Lamplight comes from Ashgrove Pens, makers of fountain pens that have to be filled. Ashgrove would like you to know that this is a feature. Each pen takes about a minute to fill. Ashgrove has calculated that their customers spend, collectively, a very great deal of time filling pens, and that during this time a very great deal of good thinking has occurred, and that they are prepared to take partial credit.",
      "pauseAfterMs": 300
     },
     {
@@ -2555,7 +2555,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Support for Meridian comes from the Society for the Preservation of Unfinished Staircases, which Teodor did not found, and would like it stated that he did not found.",
+     "text": "Support for Lamplight comes from the Society for the Preservation of Unfinished Staircases, which Teodor did not found, and would like it stated that he did not found.",
      "pauseAfterMs": 300
     },
     {
@@ -3697,7 +3697,7 @@
    "lines": [
     {
      "host": "odette",
-     "text": "Support for Meridian comes from the Esplanade Bench Committee, which would like you to sit down.",
+     "text": "Support for Lamplight comes from the Esplanade Bench Committee, which would like you to sit down.",
      "pauseAfterMs": 300
     },
     {

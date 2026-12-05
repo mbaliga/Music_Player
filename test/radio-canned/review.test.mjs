@@ -71,10 +71,10 @@ test('the review runs on all six real packs, reports without failing (exit 0), a
   // the committed document exists and is about these packs; renames are listed as owner decisions, not applied
   const doc = readFileSync(resolve(root, 'docs/CANNED_REVIEW_FINDINGS.md'), 'utf8');
   for (const id of STATION_IDS) assert.ok(doc.includes(`\`${id}\``));
-  assert.match(doc, /Owner decisions \(not applied\)/);
+  assert.match(doc, /Owner decisions \(renames now applied\)/);
   assert.match(doc, /Carrier Wave/); assert.match(doc, /Slow Current/); assert.match(doc, /Kilohertz/);
-  // and nothing was renamed
-  assert.deepEqual(STATION_IDS.map((id) => raw(id).station.name), ['Static City 98.1', 'Kilo-Hertz Rock 102.7', 'Meridian 91.5', 'Tape Hiss FM', 'Sunbelt Soul 1060 AM', 'Pirate 1400']);
+  // the six original, non-infringing names (docs/RADIO_STATIONS.md); ids are unchanged
+  assert.deepEqual(STATION_IDS.map((id) => raw(id).station.name), ['Small Hours', 'Rattletrap Radio', 'Lamplight', 'Nine Watts', 'Gold Pin Radio', 'Salt & Static']);
   // --strict exists for people, never for CI: it exits 1 because there ARE findings
   assert.equal(spawnSync(process.execPath, ['scripts/review-content.mjs', '--strict'], { cwd: root, encoding: 'utf8' }).status, 1);
 });

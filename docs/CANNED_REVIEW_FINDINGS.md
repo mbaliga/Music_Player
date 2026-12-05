@@ -9,7 +9,7 @@ Procedure and defect list: the owner's `canned-review.md` (sections 1 and 2). Ch
 | Check | kilo-hertz-rock-102-7 | meridian-91-5 | pirate-1400 | static-city-98-1 | sunbelt-soul-1060 | tape-hiss-fm |
 |---|---:|---:|---:|---:|---:|---:|
 | 1.2 Weight sanity | 3 | 4 | 2 | 4 | 2 | 2 |
-| 1.3 Repetition scan | 1 | 3 | 3 | 1 | 4 | 4 |
+| 1.3 Repetition scan | 1 | 3 | 3 | 1 | 5 | 4 |
 | 1.4 Fact claims | 40 | 23 | 26 | 34 | 23 | 15 |
 | 1.5 Real-world leakage | 10 | 0 | 0 | 1 | 1 | 2 |
 | 1.6 PG-13 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -21,17 +21,17 @@ Procedure and defect list: the owner's `canned-review.md` (sections 1 and 2). Ch
 | 2.4 Song-adjacent claims | 4 | 0 | 1 | 3 | 3 | 1 |
 | 2.11 Host absence / traffic excuses | 0 | 2 | 2 | 1 | 0 | 5 |
 
-## Owner decisions (not applied)
+## Owner decisions (renames now applied)
 
-Per the brief the reviewer's renames were **not** applied. The dial reads every name from the pack JSON, so each is a one-line content change plus `node scripts/stations-index.mjs` (the index test fails until it is regenerated).
+The reviewer's renames were first left as owner decisions; the owner then delegated the naming and ALL SIX stations were renamed (see docs/RADIO_STATIONS.md; ids and file names are unchanged so saved favourites keep working). The dial reads every name from the pack JSON, so each is a one-line content change plus `node scripts/stations-index.mjs` (the index test fails until it is regenerated).
 
-| Pack (current name) | Reviewer suggestion | Why (canned-review.md section 2) |
+| Pack (former name) | Reviewer suggestion | Why (canned-review.md section 2) |
 |---|---|---|
-| Pirate 1400 (`pirate-1400`) | Carrier Wave, or The Unlicensed. Keep the format and the 1400; change the surface. | Defect 5: "Pirate" plus a dial plus an unreliable host is the game-radio trope. |
-| Sunbelt Soul 1060 (`sunbelt-soul-1060`) | Sunbelt 1060 AM, or Slow Current 1060 | Defect 6: "Soul" implies a genre the user's library may not have; canned talk must be song-agnostic. |
-| Kilo-Hertz Rock 102.7 (`kilo-hertz-rock-102-7`) | Kilohertz; host persona "loud", not "rock" | Defect 7: same genre problem, and a rock host over a jazz library is comedy nobody ordered. |
+| Pirate 1400 (`pirate-1400`; now Salt & Static) | Carrier Wave, or The Unlicensed. Keep the format and the 1400; change the surface. | Defect 5: "Pirate" plus a dial plus an unreliable host is the game-radio trope. |
+| Sunbelt Soul 1060 (`sunbelt-soul-1060`; now Gold Pin Radio) | Sunbelt 1060 AM, or Slow Current 1060 | Defect 6: "Soul" implies a genre the user's library may not have; canned talk must be song-agnostic. |
+| Kilo-Hertz Rock 102.7 (`kilo-hertz-rock-102-7`; now Rattletrap Radio) | Kilohertz; host persona "loud", not "rock" | Defect 7: same genre problem, and a rock host over a jazz library is comedy nobody ordered. |
 
-Other open decisions: (a) the three suggested renames above; (b) the `bit` tag: no pack tags its call-ins (see 2.1 below), so captions label every `callin` "bit" in the app regardless; (c) a `flatDevice` field per host (no pack has one); (d) whether to add the zero-line silent `liner` units the reviewer suggests (the validator rejects empty `lines`, so that needs a schema decision; the runner already treats a unit without spoken text as silence); (e) name + dial collisions with real stations (defect 8) were NOT searched.
+Other open decisions: (a) renames: done, all six (a genre word and a dial number are no longer part of any name); (b) the `bit` tag: no pack tags its call-ins (see 2.1 below), so captions label every `callin` "bit" in the app regardless; (c) a `flatDevice` field per host (no pack has one); (d) whether to add the zero-line silent `liner` units the reviewer suggests (the validator rejects empty `lines`, so that needs a schema decision; the runner already treats a unit without spoken text as silence); (e) name + dial collisions with real stations (defect 8) were NOT searched.
 
 ## Not done (cannot be done mechanically or offline)
 
@@ -39,7 +39,7 @@ Other open decisions: (a) the three suggested renames above; (b) the `bit` tag: 
 - Real artist / song names (defect: compare against the owner's own library metadata) were not checked; the owner has to supply that list.
 - The flat-line attribution test (1.7), plausibility of ads (2.2), PG-13 innuendo, "is it boring" and the 3-hour transcript read-through need a human. The 3-hour simulated run is automated (`test/radio-canned/long-show.test.mjs`), but reading a transcript is still the real review.
 
-## Kilo-Hertz Rock 102.7 (`kilo-hertz-rock-102-7`, dial 102.7, daypart morning)
+## Rattletrap Radio (`kilo-hertz-rock-102-7`, dial 102.7, daypart morning)
 
 Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, banter 10, skit 10, ad 8, news 3, callin 10, liner 6, transition 6, dedication 5, monologue 6.
 
@@ -51,19 +51,19 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, banter
 
 ### kilo-hertz-rock-102-7: 1.3 Repetition scan (1)
 
-- `kh-jingle-2, kh-news-1, kh-news-2, kh-news-3, kh-liner-kat`: Kat Mulroney (kat): first word "kilo-hertz" in 5 of 31 segments (16%)
+- `kh-jingle-2, kh-news-1, kh-news-2, kh-news-3, kh-liner-kat`: Kat Mulroney (kat): first word "rattletrap" in 5 of 31 segments (16%)
 
 ### kilo-hertz-rock-102-7: 1.4 Fact claims (40)
 
-- `kh-signon-1` line 1 (sign_on): today. "Good morning, you beautiful disasters! Kilo-Hertz Rock, one oh two point seven! I'm Big Danny Sparks, I'm awake, I'm loud, I had four eggs,…"
+- `kh-signon-1` line 1 (sign_on): today. "Good morning, you beautiful disasters! Rattletrap Radio, one oh two point seven! I'm Big Danny Sparks, I'm awake, I'm loud, I had four eggs…"
 - `kh-signoff-1` line 3 (sign_off): yesterday/tomorrow. "Tomorrow I'm right! Write that down!"
 - `kh-banter-lock-1` line 4 (banter): weekday. "Zero for one hundred and six. Including the morning he predicted it would be a Tuesday."
 - `kh-banter-lock-1` line 5 (banter): today. "It felt like a Tuesday! The air had a Tuesday quality! Okay. Today's Lock. I've thought about this. I've slept on it. I've eaten on it. Tod…"
 - `kh-banter-lock-1` line 5 (banter): weekday. "It felt like a Tuesday! The air had a Tuesday quality! Okay. Today's Lock. I've thought about this. I've slept on it. I've eaten on it. Tod…"
 - `kh-banter-judge` line 1 (banter): today. "Danny drove The Judge in today."
-- `kh-traffic-1` line 3 (skit): traffic. "Okay. Here's your Kilo-Hertz traffic. We've got a slow-moving parade of accountants on the Memory Lane overpass, they're not in a parade, t…"
+- `kh-traffic-1` line 3 (skit): traffic. "Okay. Here's your Rattletrap traffic. We've got a slow-moving parade of accountants on the Memory Lane overpass, they're not in a parade, t…"
 - `kh-traffic-1` line 4 (skit): right now. "Pete, where exactly is the helicopter right now?"
-- `kh-traffic-1` line 9 (skit): traffic. "The Kilo-Copter is a modern aircraft with a lot of features! Okay, that's your traffic, avoid the goose unless you're into it, back to you …"
+- `kh-traffic-1` line 9 (skit): traffic. "The Rattle-Copter is a modern aircraft with a lot of features! Okay, that's your traffic, avoid the goose unless you're into it, back to yo…"
 - `kh-traffic-2` line 4 (skit): this morning. "It's the sound of altitude, Kat! Okay. Traffic. Big news, the roundabout at the bottom of Tanner Hill is turning on its own this morning, s…"
 - `kh-traffic-2` line 4 (skit): traffic. "It's the sound of altitude, Kat! Okay. Traffic. Big news, the roundabout at the bottom of Tanner Hill is turning on its own this morning, s…"
 - `kh-traffic-2` line 4 (skit): news. "It's the sound of altitude, Kat! Okay. Traffic. Big news, the roundabout at the bottom of Tanner Hill is turning on its own this morning, s…"
@@ -80,7 +80,7 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, banter
 - `kh-traffic-3` line 11 (skit): traffic. "Pete, listen to me. You've been doing traffic for a city that doesn't exist from a helicopter that doesn't exist for three years, and it's …"
 - `kh-traffic-4` line 1 (skit): traffic. "Traffic. And a station announcement. Pete, you want to tell them?"
 - `kh-traffic-4` line 14 (skit): traffic. "It's a different bird, Danny. So, traffic from inside a tree. Leaves. Branches. One bird. Expect delays if you are a drone. Back to you in …"
-- `kh-traffic-5` line 1 (skit): traffic. "Kilo-Copter traffic with Tiny Pete!"
+- `kh-traffic-5` line 1 (skit): traffic. "Rattle-Copter traffic with Tiny Pete!"
 - `kh-banter-wes-3` line 18 (banter): weekday. "Zero for one hundred and seven. Notarized. Framed by Friday."
 - `kh-ad-carpet` line 3 (ad): right now. "The shag's not ready, Kat! Carl knows! Carl walks on it every morning in socks and he says, Not yet. That's a carpet man! That's a man who …"
 - `kh-callin-rowan-pete` line 5 (callin): yesterday/tomorrow. "Okay. So. I heard you say there's no helicopter. And I was really mad. For a whole day. I didn't listen yesterday. My mom said I was being …"
@@ -89,11 +89,11 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, banter
 - `kh-skit-traffic-song` line 1 (skit): traffic. "Tiny Pete! Traffic!"
 - `kh-skit-traffic-song` line 4 (skit): traffic. "That's not traffic, Pete."
 - `kh-skit-traffic-song` line 5 (skit): traffic. "It's the traffic's mood, Kat. The traffic's mood is good. The goose is doing the hand thing too, in his way. Back to you in the studio."
-- `kh-skit-traffic-song` line 6 (skit): traffic. "The traffic's mood! Nobody else reports the mood! That's a Kilo-Hertz exclusive!"
+- `kh-skit-traffic-song` line 6 (skit): traffic. "The traffic's mood! Nobody else reports the mood! That's a Rattletrap exclusive!"
 - `kh-skit-traffic-song-nf` line 1 (skit): traffic. "Tiny Pete! Traffic!"
 - `kh-skit-traffic-song-nf` line 4 (skit): traffic. "That's not traffic, Pete."
 - `kh-skit-traffic-song-nf` line 5 (skit): traffic. "It's the traffic's mood, Kat. The traffic's mood is good. The goose is doing the hand thing too, in his way. Back to you in the studio."
-- `kh-skit-traffic-song-nf` line 6 (skit): traffic. "The traffic's mood! Nobody else reports the mood! That's a Kilo-Hertz exclusive!"
+- `kh-skit-traffic-song-nf` line 6 (skit): traffic. "The traffic's mood! Nobody else reports the mood! That's a Rattletrap exclusive!"
 - `kh-ad-carwash` line 5 (ad): traffic. "The Comet Street Car Wash is the only car wash in the city with a traffic reporter on the roof. Marv would like that noted."
 
 ### kilo-hertz-rock-102-7: 1.5 Real-world leakage (10)
@@ -105,7 +105,7 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, banter
 - `kh-ad-drago` line 1 (ad): real product category in an ad: "truck". "Drago's Protein Loaf. It's a loaf. It's protein. Drago made it. You eat it in the truck. You eat it on the site. You eat it standing up in …"
 - `kh-ad-mulch` line 4 (ad): real product category in an ad: "truck". "I've sat on the throne! I've ruled from the throne! For about a minute, until the king came out, and the king is a man named Gus in a crown…"
 - `kh-ad-carwash` line 1 (ad): real product category in an ad: "car". "New sponsor. The Comet Street Car Wash."
-- `kh-ad-carwash` line 2 (ad): real product category in an ad: "car". "The Comet Street Car Wash! Home of the Kilo-Copter! Well. Home of the roof the Kilo-Copter used to launch from! Home of the tree the Kilo-C…"
+- `kh-ad-carwash` line 2 (ad): real product category in an ad: "car". "The Comet Street Car Wash! Home of the Rattle-Copter! Well. Home of the roof the Rattle-Copter used to launch from! Home of the tree the Ra…"
 - `kh-ad-carwash` line 3 (ad): real product category in an ad: "car". "The Comet Street Car Wash offers a basic wash, a deluxe wash, and a wax package that Pete bought and has never used because he doesn't own …"
 - `kh-ad-carwash` line 5 (ad): real product category in an ad: "car". "The Comet Street Car Wash is the only car wash in the city with a traffic reporter on the roof. Marv would like that noted."
 
@@ -163,7 +163,7 @@ No findings.
 - `kh-ad-larry` line 2 (ad): time-of-day word "Breakfast" (the pack plays at any hour). "Lunchbox Larry's Breakfast Garage: the only restaurant where you order from a guy on a creeper."
 - `kh-ad-larry` line 5 (ad): time-of-day word "Breakfast" (the pack plays at any hour). "It's a great tire! Lunchbox Larry's Breakfast Garage. Off the frontage road, past Big Gulch, follow the smell of victory and also motor oil."
 - `kh-mono-kat-morning` line 2 (monologue): time-of-day word "morning" (the pack plays at any hour). "Here's what nobody tells you about hosting a morning show. You don't become a morning person. You become a person who is awake in the morni…"
-- `kh-traffic-5` line 2 (skit): time-of-day word "morning" (the pack plays at any hour). "Thanks Danny. The Kilo-Copter remains in the tree. It's day three. The battery's gone, but I come up here every morning and look at it, and…"
+- `kh-traffic-5` line 2 (skit): time-of-day word "morning" (the pack plays at any hour). "Thanks Danny. The Rattle-Copter remains in the tree. It's day three. The battery's gone, but I come up here every morning and look at it, a…"
 - `kh-traffic-5` line 4 (skit): time-of-day word "morning" (the pack plays at any hour). "From the tree, which is where my heart is: the branch it's on is doing fine, no delays. The bird has made a nest in the little cage around …"
 - `kh-banter-wes-3` line 21 (banter): time-of-day word "afternoon" (the pack plays at any hour). "Nobody sits before the afternoon! Kidding! Sit! Sit, you magnificent clerk!"
 - `kh-ad-mulch` line 2 (ad): time-of-day word "Midnight" (the pack plays at any hour). "Mulch Kingdom! Where the mulch is king and you are a loyal subject with a wheelbarrow! You got dirt showing? That's a crime against your ya…"
@@ -184,7 +184,7 @@ No findings.
 
 No findings.
 
-## Meridian 91.5 (`meridian-91-5`, dial 91.5, daypart evening/night)
+## Lamplight (`meridian-91-5`, dial 91.5, daypart evening/night)
 
 Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, monologue 13, banter 10, ad 9, news 3, callin 8, liner 8, transition 6, dedication 5, skit 5.
 
@@ -264,25 +264,25 @@ No findings.
 
 - `md-psa-silence`: product: can you name a real company that sells it?. "A message from the Municipal Office of Quiet."
 - `md-psa-moths`: product: can you name a real company that sells it?. "A message from the Municipal Office of Quiet, on behalf of the city's moths."
-- `md-ad-readingroom`: product: can you name a real company that sells it?. "Support for Meridian comes from the Lantern Street Reading Room. A room, with chairs, and books, and a rule that nobody may ask what you're reading. Open late. The chair…"
-- `md-ad-clocks`: product: can you name a real company that sells it?. "Support for Meridian comes from Hollowell and Daughters, Repairers of Clocks. Hollowell and Daughters will repair your clock. They will not tell you the time. They have …"
-- `md-ad-tea`: product: can you name a real company that sells it?. "Support for Meridian comes from Pale Harbor Tea Merchants, who have asked us to describe their tea and then declined to tell us anything about it."
+- `md-ad-readingroom`: product: can you name a real company that sells it?. "Support for Lamplight comes from the Lantern Street Reading Room. A room, with chairs, and books, and a rule that nobody may ask what you're reading. Open late. The chai…"
+- `md-ad-clocks`: product: can you name a real company that sells it?. "Support for Lamplight comes from Hollowell and Daughters, Repairers of Clocks. Hollowell and Daughters will repair your clock. They will not tell you the time. They have…"
+- `md-ad-tea`: product: can you name a real company that sells it?. "Support for Lamplight comes from Pale Harbor Tea Merchants, who have asked us to describe their tea and then declined to tell us anything about it."
 - `md-psa-closing`: product: can you name a real company that sells it?. "A final message from the Municipal Office of Quiet."
-- `md-ad-pens`: product: can you name a real company that sells it?. "Support for Meridian comes from Ashgrove Pens, makers of fountain pens that have to be filled. Ashgrove would like you to know that this is a feature. Each pen takes abo…"
-- `md-ad-staircase`: product: can you name a real company that sells it?. "Support for Meridian comes from the Society for the Preservation of Unfinished Staircases, which Teodor did not found, and would like it stated that he did not found."
-- `md-ad-benches`: product: can you name a real company that sells it?. "Support for Meridian comes from the Esplanade Bench Committee, which would like you to sit down."
+- `md-ad-pens`: product: can you name a real company that sells it?. "Support for Lamplight comes from Ashgrove Pens, makers of fountain pens that have to be filled. Ashgrove would like you to know that this is a feature. Each pen takes ab…"
+- `md-ad-staircase`: product: can you name a real company that sells it?. "Support for Lamplight comes from the Society for the Preservation of Unfinished Staircases, which Teodor did not found, and would like it stated that he did not found."
+- `md-ad-benches`: product: can you name a real company that sells it?. "Support for Lamplight comes from the Esplanade Bench Committee, which would like you to sit down."
 
 ### meridian-91-5: 2.3 Time-of-day claims (68)
 
-- `md-signon-1` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Good evening. This is Meridian, ninety-one point five. The lamp is on. The kettle is on. I'm Odette Marsh, and Teodor is beside me, and we …"
+- `md-signon-1` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Good evening. This is Lamplight, ninety-one point five. The lamp is on. The kettle is on. I'm Odette Marsh, and Teodor is beside me, and we…"
 - `md-signon-2` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Here is a small thing to start the evening. The room you are in has a sound. Not a noise. A sound. Listen for it before the first record an…"
 - `md-signon-2` line 2 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Good evening. Take your coat off. Or don't. Some evenings want the coat."
-- `md-id-1` line 1 (station_id): time-of-day word "evening" (the pack plays at any hour). "Meridian. Ninety-one point five. The line that runs through the middle of the evening."
-- `md-jingle-2` line 1 (jingle): time-of-day word "evening" (the pack plays at any hour). "Ninety-one, point five. Meridian. Where the evening keeps its hands warm."
+- `md-id-1` line 1 (station_id): time-of-day word "evening" (the pack plays at any hour). "Lamplight. Ninety-one point five. The light that stays on through the evening."
+- `md-jingle-2` line 1 (jingle): time-of-day word "evening" (the pack plays at any hour). "Ninety-one, point five. Lamplight. Where the evening keeps its hands warm."
 - `md-promo-art` line 1 (promo): time-of-day word "this evening" (the pack plays at any hour). "Later this evening, the Art of Listening. Tonight's subject is the sound a cup makes when it's set down on a saucer, and why it is differen…"
 - `md-signoff-1` line 1 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "That is the evening. We've reached the edge of it, where it becomes the night proper, and the night has its own station, and its own people…"
-- `md-signoff-1` line 3 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Sleep when you can. We are, after all, only listening. Meridian. Good night."
-- `md-signoff-2` line 2 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Meridian, ninety-one point five. Good night, Teodor."
+- `md-signoff-1` line 3 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Sleep when you can. We are, after all, only listening. Lamplight. Good night."
+- `md-signoff-2` line 2 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Lamplight, ninety-one point five. Good night, Teodor."
 - `md-signoff-2` line 3 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Good night, Odette. Good night, Vespers."
 - `md-signoff-2` line 5 (sign_off): time-of-day claim in a sign_off of a pack whose daypart is [evening, night] (allowed only when it is a single value). "Good night."
 - `md-mono-cup` line 5 (monologue): time-of-day word "Tonight" (the pack plays at any hour). "They do. Here's the end of the small thing. Tonight, once, set a cup down and listen to the second tick. Just once. You won't become a bett…"
@@ -352,7 +352,7 @@ No findings.
 - `md-liner-low` line 1 (liner): a host or character described as late / stuck / away (fine if station-internal fiction; "stuck in traffic" is a traffic claim). "It's late, for an evening. {nextArtist}, now. {nextTitle}. Low, if you can manage it. It's the kind of thing that sounds better when you ha…"
 - `md-liner-low-nf` line 1 (liner): a host or character described as late / stuck / away (fine if station-internal fiction; "stuck in traffic" is a traffic claim). "It's late, for an evening. This next one, low, if you can manage it. It's the kind of thing that sounds better when you have to lean toward…"
 
-## Pirate 1400 (`pirate-1400`, dial 1400, daypart evening/night/any)
+## Salt & Static (`pirate-1400`, dial 1400, daypart evening/night/any)
 
 Segments by kind: sign_on 2, station_id 4, jingle 3, promo 3, liner 2, sign_off 2, transition 16, banter 8, dedication 4, callin 9, skit 11, monologue 8, news 5, ad 6.
 
@@ -435,12 +435,12 @@ No findings.
 
 ### pirate-1400: 2.2 Ads (human plausibility check) (6)
 
-- `p14-ad-peg-polish`: product: can you name a real company that sells it?. "Pirate fourteen hundred is brought to you by Gullwing Peg-Leg Polish!"
-- `p14-ad-bottle-post`: product: can you name a real company that sells it?. "Pirate fourteen hundred is supported by Saltworth's Bottle Post, the slowest mail service on the coast."
+- `p14-ad-peg-polish`: product: can you name a real company that sells it?. "Salt and Static is brought to you by Gullwing Peg-Leg Polish!"
+- `p14-ad-bottle-post`: product: can you name a real company that sells it?. "Salt and Static is supported by Saltworth's Bottle Post, the slowest mail service on the coast."
 - `p14-ad-maps`: product: can you name a real company that sells it?. "Lost at sea? Lost on land? Lost in thought? Then visit Lantern Lane Maps, in the crooked shop at the end of Lantern Lane!"
 - `p14-ad-hardtack`: product: can you name a real company that sells it?. "Mother Grumm's Hardtack."
 - `p14-ad-sea-legs`: product: can you name a real company that sells it?. "Do you suffer from wobbly knees on deck? I do. Which is why I've invented Clamp's Patented Sea-Legs."
-- `p14-ad-knots`: product: can you name a real company that sells it?. "This hour of Pirate fourteen hundred is brought to you by Knotworthy's School of Knots, at the end of the long pier."
+- `p14-ad-knots`: product: can you name a real company that sells it?. "This hour of Salt and Static is brought to you by Knotworthy's School of Knots, at the end of the long pier."
 
 ### pirate-1400: 2.3 Time-of-day claims (26)
 
@@ -480,7 +480,7 @@ No findings.
 - `p14-duchess-3` line 15 (skit): a host or character described as late / stuck / away (fine if station-internal fiction; "stuck in traffic" is a traffic claim). "There is a soft, sandy crunch. The launch is stuck fast. And the Kestrel vanishes into the fog, playing a tune nobody is allowed to hear."
 - `p14-barrel-1` line 4 (banter): a host or character described as late / stuck / away (fine if station-internal fiction; "stuck in traffic" is a traffic claim). "And because the lid's stuck."
 
-## Static City 98.1 (`static-city-98-1`, dial 98.1, daypart night)
+## Small Hours (`static-city-98-1`, dial 98.1, daypart night)
 
 Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, monologue 10, banter 11, ad 9, news 3, callin 11, liner 8, transition 6, dedication 7, skit 5.
 
@@ -504,7 +504,7 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, monolo
 - `sc-mono-hum` line 5 (monologue): tonight. "To the awake: if you hear a hum tonight, don't hum back. That's how it starts. My uncle hummed back once in a parking garage and he was nev…"
 - `sc-banter-coffee` line 3 (banter): tonight. "Not for me. For nine years that machine has delivered my coffee at the temperature of a handshake. We had an understanding. And tonight, I …"
 - `sc-banter-council` line 3 (banter): tonight. "Birds sleep standing up, Mags, so you can't tell, that's the beauty of it from their perspective. I call them the Council. I've been callin…"
-- `sc-ad-velotti-1` line 1 (ad): tonight. "Static City is brought to you tonight by Grandma Velotti's Protective Foil."
+- `sc-ad-velotti-1` line 1 (ad): tonight. "Small Hours is brought to you tonight by Grandma Velotti's Protective Foil."
 - `sc-ad-pelican` line 2 (ad): weekday. "Gannet Brand. It's air. It's in a can. That's the whole product and they're not going to pretend otherwise. You open the can, you breathe i…"
 - `sc-callin-rudy-1` line 6 (callin): tonight. "I got the notebook here. Last night, post to the sidewalk crack, eleven and a quarter inches. Tonight, post to the sidewalk crack, eleven a…"
 - `sc-callin-lorna-1` line 9 (callin): tonight. "Oh, hello Marguerite. That's one way to see it. Dell, I called because you sound tense tonight. You sound like a man who's been counting st…"
@@ -514,7 +514,7 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, monolo
 - `sc-liner-evidence` line 1 (liner): tonight. "The next record is called {nextTitle}. It's by {nextArtist}. I'm not saying that's a message. I'm only noticing that it's in the pile tonig…"
 - `sc-liner-evidence-nf` line 1 (liner): tonight. "The next record has a title, and I've read it, and I'm not going to say it out loud, because I don't know who's listening besides you. I'm …"
 - `sc-mono-keys` line 1 (monologue): tonight. "Let me tell you about the all-night key-cutting place, because I walked past it again tonight and he was there again, the man, standing beh…"
-- `sc-skit-stair` line 1 (skit): tonight. "Tonight on Static City Theatre, a dramatic reenactment. The Extra Stair. I'll play myself. Mags will play the stair."
+- `sc-skit-stair` line 1 (skit): tonight. "Tonight on Small Hours Theatre, a dramatic reenactment. The Extra Stair. I'll play myself. Mags will play the stair."
 - `sc-skit-word` line 3 (skit): tonight. "Tonight's word is. Mellifluous."
 - `sc-skit-word` line 8 (skit): tonight. "Nothing is at random, Mags. Of all the words in there, the word tonight is the one for a voice that goes down smooth. On a radio show. At n…"
 - `sc-skit-word` line 12 (skit): yesterday/tomorrow. "It's adjacent to commentary. It's commentary-flavored. Fine. Mellifluous. To the awake: use it once tomorrow, in daylight, on a daytime per…"
@@ -529,8 +529,8 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, sign_off 2, monolo
 - `sc-mono-title-nf` line 2 (monologue): weekday. "Nobody titles the night. You'll notice that. Days get names, Monday, Tuesday, the whole roster. The night is just the back of the day with …"
 - `sc-mono-title-nf` line 3 (monologue): weekday. "Thursday."
 - `sc-mono-title-nf` line 4 (monologue): weekday. "It's not Thursday anymore, it's after. After-Thursday. Thursday's basement. See, there's a title. There's a word on the door. I'm not sayin…"
-- `sc-skit-lineup` line 1 (skit): tonight. "Static City Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
-- `sc-skit-lineup-nf` line 1 (skit): tonight. "Static City Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
+- `sc-skit-lineup` line 1 (skit): tonight. "Small Hours Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
+- `sc-skit-lineup-nf` line 1 (skit): tonight. "Small Hours Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
 
 ### static-city-98-1: 1.5 Real-world leakage (1)
 
@@ -570,7 +570,7 @@ No findings.
 
 ### static-city-98-1: 2.2 Ads (human plausibility check) (9)
 
-- `sc-ad-velotti-1`: product: can you name a real company that sells it?. "Static City is brought to you tonight by Grandma Velotti's Protective Foil."
+- `sc-ad-velotti-1`: product: can you name a real company that sells it?. "Small Hours is brought to you tonight by Grandma Velotti's Protective Foil."
 - `sc-ad-nocturne`: product: can you name a real company that sells it?. "Let's hear from a sponsor. Nocturne Bedding Hall. Mags, you want to do this one? It's got numbers in it."
 - `sc-ad-hoyt`: product: can you name a real company that sells it?. "Have you been wronged? Not legally, I don't mean legally, I mean have you been wronged in a way you can't explain to a daytime person. Has a vending machine learned your…"
 - `sc-ad-pelican`: product: can you name a real company that sells it?. "This portion of the night is sponsored by Gannet Brand Canned Air."
@@ -591,7 +591,7 @@ No findings.
 - `sc-mono-hum` line 5 (monologue): time-of-day word "tonight" (the pack plays at any hour). "To the awake: if you hear a hum tonight, don't hum back. That's how it starts. My uncle hummed back once in a parking garage and he was nev…"
 - `sc-banter-coffee` line 3 (banter): time-of-day word "tonight" (the pack plays at any hour). "Not for me. For nine years that machine has delivered my coffee at the temperature of a handshake. We had an understanding. And tonight, I …"
 - `sc-banter-council` line 3 (banter): time-of-day word "Tonight" (the pack plays at any hour). "Birds sleep standing up, Mags, so you can't tell, that's the beauty of it from their perspective. I call them the Council. I've been callin…"
-- `sc-ad-velotti-1` line 1 (ad): time-of-day word "tonight" (the pack plays at any hour). "Static City is brought to you tonight by Grandma Velotti's Protective Foil."
+- `sc-ad-velotti-1` line 1 (ad): time-of-day word "tonight" (the pack plays at any hour). "Small Hours is brought to you tonight by Grandma Velotti's Protective Foil."
 - `sc-callin-rudy-1` line 6 (callin): time-of-day word "Tonight" (the pack plays at any hour). "I got the notebook here. Last night, post to the sidewalk crack, eleven and a quarter inches. Tonight, post to the sidewalk crack, eleven a…"
 - `sc-callin-rudy-1` line 16 (callin): time-of-day word "morning" (the pack plays at any hour). "Okay. Here's what you do. Put the notebook down. Not away, down. Go out in the morning when it's light and the fence thinks it's safe, and …"
 - `sc-callin-lorna-1` line 9 (callin): time-of-day word "tonight" (the pack plays at any hour). "Oh, hello Marguerite. That's one way to see it. Dell, I called because you sound tense tonight. You sound like a man who's been counting st…"
@@ -602,7 +602,7 @@ No findings.
 - `sc-liner-evidence` line 1 (liner): time-of-day word "tonight" (the pack plays at any hour). "The next record is called {nextTitle}. It's by {nextArtist}. I'm not saying that's a message. I'm only noticing that it's in the pile tonig…"
 - `sc-liner-evidence-nf` line 1 (liner): time-of-day word "tonight" (the pack plays at any hour). "The next record has a title, and I've read it, and I'm not going to say it out loud, because I don't know who's listening besides you. I'm …"
 - `sc-mono-keys` line 1 (monologue): time-of-day word "tonight" (the pack plays at any hour). "Let me tell you about the all-night key-cutting place, because I walked past it again tonight and he was there again, the man, standing beh…"
-- `sc-skit-stair` line 1 (skit): time-of-day word "Tonight" (the pack plays at any hour). "Tonight on Static City Theatre, a dramatic reenactment. The Extra Stair. I'll play myself. Mags will play the stair."
+- `sc-skit-stair` line 1 (skit): time-of-day word "Tonight" (the pack plays at any hour). "Tonight on Small Hours Theatre, a dramatic reenactment. The Extra Stair. I'll play myself. Mags will play the stair."
 - `sc-skit-word` line 3 (skit): time-of-day word "Tonight" (the pack plays at any hour). "Tonight's word is. Mellifluous."
 - `sc-skit-word` line 8 (skit): time-of-day word "tonight" (the pack plays at any hour). "Nothing is at random, Mags. Of all the words in there, the word tonight is the one for a voice that goes down smooth. On a radio show. At n…"
 - `sc-skit-word` line 13 (skit): time-of-day word "Good night" (the pack plays at any hour). "That's the word. Good night, word."
@@ -614,8 +614,8 @@ No findings.
 - `sc-callin-lorna-2` line 12 (callin): time-of-day word "Good night" (the pack plays at any hour). "That's always it. Being heard is most of what anything wants. The toaster. The hum. You, Dell. That's why you've got a show. Good night. Sa…"
 - `sc-mono-title` line 2 (monologue): time-of-day word "tonight" (the pack plays at any hour). "Nobody titles the night. You'll notice that. Days get names, Monday, Tuesday, the whole roster. The night is just the back of the day with …"
 - `sc-mono-title-nf` line 2 (monologue): time-of-day word "tonight" (the pack plays at any hour). "Nobody titles the night. You'll notice that. Days get names, Monday, Tuesday, the whole roster. The night is just the back of the day with …"
-- `sc-skit-lineup` line 1 (skit): time-of-day word "tonight" (the pack plays at any hour). "Static City Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
-- `sc-skit-lineup-nf` line 1 (skit): time-of-day word "tonight" (the pack plays at any hour). "Static City Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
+- `sc-skit-lineup` line 1 (skit): time-of-day word "tonight" (the pack plays at any hour). "Small Hours Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
+- `sc-skit-lineup-nf` line 1 (skit): time-of-day word "tonight" (the pack plays at any hour). "Small Hours Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight…"
 
 ### static-city-98-1: 2.4 Song-adjacent claims (3)
 
@@ -627,7 +627,7 @@ No findings.
 
 - `sc-callin-linefour-3` line 1 (callin): a host or character described as late / stuck / away (fine if station-internal fiction; "stuck in traffic" is a traffic claim). "All right. It's late. The sensible ones are gone. Line four. I'm doing it. I'm taking line four, and whatever's on it, I want the awake to …"
 
-## Sunbelt Soul 1060 AM (`sunbelt-soul-1060`, dial 1060, daypart evening/night/any)
+## Gold Pin Radio (`sunbelt-soul-1060`, dial 1060, daypart evening/night/any)
 
 Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, liner 2, sign_off 2, transition 8, banter 12, dedication 7, callin 12, monologue 12, ad 11, news 3, skit 5.
 
@@ -636,9 +636,10 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, liner 2, sign_off 
 - `ss-liner-1`: weight 1 of 2 (50% of liner weight)
 - `ss-liner-2`: weight 1 of 2 (50% of liner weight)
 
-### sunbelt-soul-1060: 1.3 Repetition scan (4)
+### sunbelt-soul-1060: 1.3 Repetition scan (5)
 
-- `ss-liner-1, ss-earl-request, ss-earl-pearlie-2, ss-earl-pearlie-3, ss-tobias-dorsey, ss-gravy-boat`: Cornelius 'Velvet' Gentry (cornelius): first word "sunbelt" in 6 of 31 segments (19%)
+- `ss-liner-1, ss-earl-request, ss-earl-pearlie-2, ss-earl-pearlie-3, ss-tobias-dorsey, ss-gravy-boat`: Cornelius 'Velvet' Gentry (cornelius): first word "gold" in 6 of 31 segments (19%)
+- `ss-liner-2, ss-ad-goldpin, ss-bulletin-2`: Aunt Odessa Fairweather (odessa): first word "gold" in 3 of 19 segments (16%)
 - `ss-odessa-reminds, ss-odessa-prescribe, ss-too-slow`: Aunt Odessa Fairweather (odessa): first word "cornelius" in 3 of 19 segments (16%)
 - `ss-ask-odessa-2, ss-ask-odessa-3, ss-verbena-1, ss-verbena-2, ss-earl-sweater, ss-ask-odessa-4, ss-ask-odessa-5`: Aunt Odessa Fairweather (odessa): first word "ask" in 7 of 19 segments (37%)
 - `ss-junebug-novel, ss-junebug-slow-ad, ss-loretta-calls, ss-bowling-payoff, ss-percolator-dies`: Junebug Toussaint (junebug): first word "mr" in 5 of 22 segments (23%)
@@ -646,7 +647,7 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, liner 2, sign_off 
 ### sunbelt-soul-1060: 1.4 Fact claims (23)
 
 - `ss-id-1` line 2 (station_id): weekday. "Smooooth as a Sunday tablecloth."
-- `ss-promo-league` line 1 (promo): weekday. "Every night on Sunbelt Soul, we keep you company. And every Thursday, so does the Gold Pin Lanes mixed doubles league, about eleven feet be…"
+- `ss-promo-league` line 1 (promo): weekday. "Every night on Gold Pin Radio, we keep you company. And every Thursday, so does the Gold Pin Lanes mixed doubles league, about eleven feet …"
 - `ss-junebug-novel` line 5 (banter): weekday. "It's about how they're incompatible. It's a metaphor. And also those are the only two weights left on the rack on Thursdays."
 - `ss-junebug-novel-fb` line 5 (banter): weekday. "It's about how they're incompatible. It's a metaphor. And also those are the only two weights left on the rack on Thursdays."
 - `ss-ad-goldpin` line 1 (ad): right now. "Gold Pin Lanes. Downstairs. You can feel them right now if you put your hand on the floor."
@@ -664,7 +665,7 @@ Segments by kind: sign_on 2, station_id 3, jingle 3, promo 2, liner 2, sign_off 
 - `ss-pound-cake` line 1 (skit): tonight. "We're trying something new tonight. It's the Pound Cake Hotline. Callers have been trying to guess the secret ingredient in Aunt Odessa's p…"
 - `ss-too-slow` line 12 (banter): yesterday/tomorrow. ""Tomorrow.""
 - `ss-too-slow` line 13 (banter): yesterday/tomorrow. "Well, that's not fair. Of course "tomorrow" takes four bars. Tomorrow's a long way off."
-- `ss-bulletin-3` line 1 (news): tonight. "The Sunbelt Community Bulletin. No hiccups tonight."
+- `ss-bulletin-3` line 1 (news): tonight. "The Gold Pin Community Bulletin. No hiccups tonight."
 - `ss-pearlie-advice` line 1 (callin): tonight. "Aunt Odessa is out tonight, so we have a guest advice-giver. Pearlie is on the line."
 - `ss-gravy-boat` line 6 (skit): yesterday/tomorrow. ""Nobody knows. Uncle Fitz says he gave it to his daughter. His daughter says she gave it back. And now there's a reunion tomorrow, and nowh…"
 - `ss-gravy-boat` line 13 (skit): right now. "The case was closed. The gravy was served. Nobody spoke of it again, until right now, on the radio."
@@ -682,7 +683,7 @@ No findings.
 - `host:cornelius`: Cornelius 'Velvet' Gentry has no "flatDevice" field (canned-review.md 4: one sentence naming the structural habit visible in text alone)
 - `host:cornelius`: Cornelius 'Velvet' Gentry: 31 openers, 26 distinct two-word openings (information only; the attribution test needs a human reader)
 - `host:odessa`: Aunt Odessa Fairweather has no "flatDevice" field (canned-review.md 4: one sentence naming the structural habit visible in text alone)
-- `host:odessa`: Aunt Odessa Fairweather: 19 openers, 13 distinct two-word openings (information only; the attribution test needs a human reader)
+- `host:odessa`: Aunt Odessa Fairweather: 19 openers, 11 distinct two-word openings (information only; the attribution test needs a human reader)
 - `host:junebug`: Junebug Toussaint has no "flatDevice" field (canned-review.md 4: one sentence naming the structural habit visible in text alone)
 - `host:junebug`: Junebug Toussaint: 22 openers, 14 distinct two-word openings (information only; the attribution test needs a human reader)
 
@@ -710,21 +711,21 @@ No findings.
 
 ### sunbelt-soul-1060: 2.2 Ads (human plausibility check) (11)
 
-- `ss-ad-pettibone`: product: can you name a real company that sells it?. "This hour of Sunbelt Soul is brought to you by Pettibone's Rug and Regret on Magnolia Avenue where for over forty years the Pettibone family has been selling fine rugs a…"
+- `ss-ad-pettibone`: product: can you name a real company that sells it?. "This hour of Gold Pin Radio is brought to you by Pettibone's Rug and Regret on Magnolia Avenue where for over forty years the Pettibone family has been selling fine rugs…"
 - `ss-ad-lavonne`: product: can you name a real company that sells it?. "Ladies. Gentlemen. Is your hair tired? Is your lawn mower tired?"
-- `ss-ad-dorsey`: product: can you name a real company that sells it?. "Sunbelt Soul is supported by Ludlow Brothers Ladder Rental. When you need to get up there, the Ludlow Brothers will get you up there."
+- `ss-ad-dorsey`: product: can you name a real company that sells it?. "Gold Pin Radio is supported by Ludlow Brothers Ladder Rental. When you need to get up there, the Ludlow Brothers will get you up there."
 - `ss-ad-marvella`: product: can you name a real company that sells it?. "Now, listen. If you have a document that needs a stamp, and a heart that needs a waltz, there is one place in this town that does both."
 - `ss-ad-clementine`: product: can you name a real company that sells it?. "This part of the evening is brought to you by Sweet Clementine's Bakery where every pie has a past."
 - `ss-ad-fontaine`: product: can you name a real company that sells it?. "Is your hat unwell?"
 - `ss-ad-goldpin`: product: can you name a real company that sells it?. "Gold Pin Lanes. Downstairs. You can feel them right now if you put your hand on the floor."
 - `ss-junebug-slow-ad`: product: can you name a real company that sells it?. "Mr. Gentry, I'd like to try something."
 - `ss-ad-lamps`: product: can you name a real company that sells it?. "You know that lamp. The one in the corner that flickers when the refrigerator kicks on. The one you keep meaning to throw out, but your grandmother read under it."
-- `ss-ad-amos`: product: can you name a real company that sells it?. "Sunbelt Soul is supported by Brother Amos's Tuxedo and Tackle, out on the river road, the only place in the county where you can rent a tuxedo and a fishing rod at the s…"
+- `ss-ad-amos`: product: can you name a real company that sells it?. "Gold Pin Radio is supported by Brother Amos's Tuxedo and Tackle, out on the river road, the only place in the county where you can rent a tuxedo and a fishing rod at the…"
 - `ss-ad-okonkwo`: product: can you name a real company that sells it?. "You know Mrs. Okonkwo from lane six. The one with the strikes. What you might not know is that when she's not bowling, she's running Okonkwo and Daughters Upholstery, on…"
 
 ### sunbelt-soul-1060: 2.3 Time-of-day claims (15)
 
-- `ss-sign-on-1` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [evening, night, any] (allowed only when it is a single value). "Good evening. This is Cornelius Gentry, and you have found Sunbelt Soul, ten-sixty on your AM dial."
+- `ss-sign-on-1` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [evening, night, any] (allowed only when it is a single value). "Good evening. This is Cornelius Gentry, and you have found Gold Pin Radio, ten-sixty on your AM dial."
 - `ss-odessa-prescribe` line 3 (banter): time-of-day word "evening" (the pack plays at any hour). "I'm not prescribing it for a body. I'm prescribing it for a mood. Take one song, every evening, with a glass of something nice and a window…"
 - `ss-odessa-prescribe-fb` line 3 (banter): time-of-day word "evening" (the pack plays at any hour). "I'm not prescribing it for a body. I'm prescribing it for a mood. Take one song, every evening, with a glass of something nice and a window…"
 - `ss-ad-lavonne` line 4 (ad): time-of-day word "afternoon" (the pack plays at any hour). "She did my church wig, the auburn one, and she rebuilt the carburetor on my nephew's go-cart, in the same afternoon, with the same hands, a…"
@@ -736,7 +737,7 @@ No findings.
 - `ss-tobias-dorsey` line 16 (callin): time-of-day word "good night" (the pack plays at any hour). "Every year, sir. Have a good night."
 - `ss-ask-odessa-4` line 2 (monologue): time-of-day word "morning" (the pack plays at any hour). "Letter one. "Dear Aunt Odessa. My cat sits on my newspaper every morning, right on the part I'm reading. What does it mean?""
 - `ss-pound-cake` line 1 (skit): time-of-day word "tonight" (the pack plays at any hour). "We're trying something new tonight. It's the Pound Cake Hotline. Callers have been trying to guess the secret ingredient in Aunt Odessa's p…"
-- `ss-bulletin-3` line 1 (news): time-of-day word "tonight" (the pack plays at any hour). "The Sunbelt Community Bulletin. No hiccups tonight."
+- `ss-bulletin-3` line 1 (news): time-of-day word "tonight" (the pack plays at any hour). "The Gold Pin Community Bulletin. No hiccups tonight."
 - `ss-request-book-3` line 3 (dedication): time-of-day word "good night" (the pack plays at any hour). "This one goes out to Lucinda, who drives the number eleven bus, from the regulars on the late route. "Lucinda, you wait when you see us run…"
 - `ss-pearlie-advice` line 1 (callin): time-of-day word "tonight" (the pack plays at any hour). "Aunt Odessa is out tonight, so we have a guest advice-giver. Pearlie is on the line."
 
@@ -750,7 +751,7 @@ No findings.
 
 No findings.
 
-## Tape Hiss FM (`tape-hiss-fm`, dial 88.3, daypart night/any)
+## Nine Watts (`tape-hiss-fm`, dial 88.3, daypart night/any)
 
 Segments by kind: sign_on 2, station_id 4, jingle 3, promo 2, liner 2, sign_off 2, transition 14, callin 11, banter 12, dedication 4, monologue 6, ad 8, news 4, skit 7.
 
@@ -761,9 +762,9 @@ Segments by kind: sign_on 2, station_id 4, jingle 3, promo 2, liner 2, sign_off 
 
 ### tape-hiss-fm: 1.3 Repetition scan (4)
 
-- `th-id-1, th-id-3, th-jingle-2, th-liner-1, th-liner-2, th-lost-found-2, th-lost-found-4, th-ad-bike, th-venn-1, th-ad-poetry, th-ambrose-2`: Wren Castellano (wren): first word "tape" in 11 of 30 segments (37%)
+- `th-id-1, th-id-3, th-jingle-2, th-liner-1, th-liner-2, th-lost-found-2, th-lost-found-4, th-ad-bike, th-venn-1, th-ad-poetry, th-ambrose-2`: Wren Castellano (wren): first word "nine" in 11 of 30 segments (37%)
 - `th-sign-off-1, th-lost-found-1, th-news-2, th-wren-insomnia, th-dead-air-drill`: Wren Castellano (wren): last word "anyway" in 5 of 30 segments (17%)
-- `th-jingle-1, th-psa-2, th-news-3, th-teddy-1, th-venn-2, th-ad-laundromat, th-venn-3`: Desmond 'Dez' Pryor (dez): first word "tape" in 7 of 32 segments (22%)
+- `th-jingle-1, th-psa-2, th-news-3, th-teddy-1, th-venn-2, th-ad-laundromat, th-venn-3`: Desmond 'Dez' Pryor (dez): first word "nine" in 7 of 32 segments (22%)
 - `th-intro-cards, th-intro-cards-fb, th-chair-drive-1, th-lionel-1`: Desmond 'Dez' Pryor opens 4 segments with the shape "Okay / Alright..."
 
 ### tape-hiss-fm: 1.4 Fact claims (15)
@@ -824,22 +825,22 @@ No findings.
 
 ### tape-hiss-fm: 2.2 Ads (human plausibility check) (8)
 
-- `th-psa-1`: product: can you name a real company that sells it?. "This is a public-service announcement from Tape Hiss FM."
-- `th-psa-2`: product: can you name a real company that sells it?. "Tape Hiss FM public-service announcement."
-- `th-psa-3`: product: can you name a real company that sells it?. "A public-service announcement from the Tape Hiss FM Committee for Small Courtesies."
-- `th-ad-bagel`: product: can you name a real company that sells it?. "This hour of Tape Hiss FM is supported by the Midnight Bagel Cooperative, in the basement of the arts annex, next to the kiln."
-- `th-ad-bike`: product: can you name a real company that sells it?. "Tape Hiss FM is brought to you in part by the Hollow Oak Bike Co-op."
+- `th-psa-1`: product: can you name a real company that sells it?. "This is a public-service announcement from Nine Watts."
+- `th-psa-2`: product: can you name a real company that sells it?. "Nine Watts public-service announcement."
+- `th-psa-3`: product: can you name a real company that sells it?. "A public-service announcement from the Nine Watts Committee for Small Courtesies."
+- `th-ad-bagel`: product: can you name a real company that sells it?. "This hour of Nine Watts is supported by the Midnight Bagel Cooperative, in the basement of the arts annex, next to the kiln."
+- `th-ad-bike`: product: can you name a real company that sells it?. "Nine Watts is brought to you in part by the Hollow Oak Bike Co-op."
 - `th-ad-typewriter`: product: can you name a real company that sells it?. "Are your essays too fast? Too easy to delete? Do you miss the feeling of commitment?"
-- `th-ad-laundromat`: product: can you name a real company that sells it?. "Tape Hiss FM is supported by Tumbledown Laundromat, three blocks from the east gate, open whenever the door is open."
-- `th-ad-poetry`: product: can you name a real company that sells it?. "Tape Hiss FM is brought to you by the Open Mic Night at the Lantern Room, every week, in the back of the bookshop on Pell Street."
+- `th-ad-laundromat`: product: can you name a real company that sells it?. "Nine Watts is supported by Tumbledown Laundromat, three blocks from the east gate, open whenever the door is open."
+- `th-ad-poetry`: product: can you name a real company that sells it?. "Nine Watts is brought to you by the Open Mic Night at the Lantern Room, every week, in the back of the bookshop on Pell Street."
 
 ### tape-hiss-fm: 2.3 Time-of-day claims (17)
 
-- `th-sign-on-2` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [night, any] (allowed only when it is a single value). "Good evening and welcome to Tape Hiss FM, eighty-eight point three, broadcasting at a full nine watts."
+- `th-sign-on-2` line 1 (sign_on): time-of-day claim in a sign_on of a pack whose daypart is [night, any] (allowed only when it is a single value). "Good evening and welcome to Nine Watts, eighty-eight point three, broadcasting at a full nine watts."
 - `th-prev-lost-found` line 1 (transition): time-of-day word "tonight" (the pack plays at any hour). "Adding to tonight's lost and found: if you had {prevTitle} stuck in your head before the song started, it's been returned to you. Please co…"
 - `th-prev-lost-found-fb` line 1 (transition): time-of-day word "tonight" (the pack plays at any hour). "Adding to tonight's lost and found: if you had that last song stuck in your head before it even started, it's been returned to you. Please …"
 - `th-lost-found-4` line 2 (callin): time-of-day word "Evening" (the pack plays at any hour). "Evening. This is Ambrose, from Facilities. I hear you lost your lost and found."
-- `th-ad-bagel` line 1 (ad): time-of-day word "Midnight" (the pack plays at any hour). "This hour of Tape Hiss FM is supported by the Midnight Bagel Cooperative, in the basement of the arts annex, next to the kiln."
+- `th-ad-bagel` line 1 (ad): time-of-day word "Midnight" (the pack plays at any hour). "This hour of Nine Watts is supported by the Midnight Bagel Cooperative, in the basement of the arts annex, next to the kiln."
 - `th-ad-bagel` line 2 (ad): time-of-day word "Midnight" (the pack plays at any hour). "The Midnight Bagel Cooperative is student-run, which means the bagels are made by people who are also writing a paper about the bagels."
 - `th-ad-bagel` line 5 (ad): time-of-day word "Midnight" (the pack plays at any hour). "The Midnight Bagel Cooperative. Next to the kiln. Do not touch the kiln. The bagels are warm because of the kiln. Do not touch the kiln."
 - `th-quiet-hour-1` line 2 (skit): time-of-day word "Tonight" (the pack plays at any hour). "Tonight, we travel to the student lounge, on the second floor, where the lights are always slightly too bright, and where the creatures of …"
@@ -848,7 +849,7 @@ No findings.
 - `th-quiet-hour-4` line 1 (skit): time-of-day word "Tonight" (the pack plays at any hour). "This is The Quiet Hour. Tonight is our final episode of the term."
 - `th-quiet-hour-4` line 4 (skit): time-of-day word "tonight" (the pack plays at any hour). "It is the Elder. Still on the couch. Still beneath the porridge-coloured blanket. But tonight, for the first time in many seasons, his docu…"
 - `th-dedication-wall-2` line 1 (dedication): time-of-day word "tonight" (the pack plays at any hour). "I'm taking over the dedication board tonight, Wren said I could, as long as I read them, quote, "with no exclamation points in my voice.""
-- `th-dedication-wall-2` line 5 (dedication): time-of-day word "afternoon" (the pack plays at any hour). "And: "To the Tape Hiss FM Lost and Found. I lost my keys, my scarf, and a whole afternoon, and you found two of them. I'm not going to say …"
+- `th-dedication-wall-2` line 5 (dedication): time-of-day word "afternoon" (the pack plays at any hour). "And: "To the Nine Watts Lost and Found. I lost my keys, my scarf, and a whole afternoon, and you found two of them. I'm not going to say wh…"
 - `th-ambrose-2` line 2 (callin): time-of-day word "Evening" (the pack plays at any hour). "Evening, it's Ambrose. I'm mopping the hallway above you and I wanted to say the last couple songs came through the vent nicely."
 - `th-ambrose-2` line 10 (callin): time-of-day word "morning" (the pack plays at any hour). "And you mop it, and it's gone, and in the morning it's a brand new floor. Nobody knows what happened there. Only me."
 - `th-venn-3` line 4 (callin): time-of-day word "tonight" (the pack plays at any hour). "I'm calling to say I've been listening tonight, as always, and I've counted the frequency. You said it once an hour. Exactly once. Every ho…"

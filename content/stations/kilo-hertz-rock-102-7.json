@@ -2,7 +2,7 @@
  "v": 1,
  "station": {
   "id": "kilo-hertz-rock-102-7",
-  "name": "Kilo-Hertz Rock 102.7",
+  "name": "Rattletrap Radio",
   "tagline": "Loud enough to count as a hobby.",
   "dial": "102.7",
   "vibe": "A morning-zoo rock station: a booming host who is never right, a co-host who keeps score, a traffic reporter with no helicopter, and contests nobody should win.",
@@ -21,8 +21,8 @@
      "ageHint": "adult",
      "accent": "neutral-US",
      "style": "booming, fast, carnival-barker energy that cracks when he gets sincere",
-     "rate": 1.1,
-     "pitch": 0.92
+     "rate": 1.11,
+     "pitch": 0.91
     }
    },
    {
@@ -36,14 +36,14 @@
      "accent": "neutral-US",
      "style": "sardonic, quick, low-key, a smile you can hear when a bit lands",
      "rate": 1.05,
-     "pitch": 1
+     "pitch": 1.05
     }
    },
    {
     "id": "pete",
     "name": "Tiny Pete",
     "role": "cast",
-    "persona": "The station's traffic reporter, allegedly broadcasting from the Kilo-Copter, a helicopter that nobody has seen, heard, or insured. His reports are breathless, vivid, and describe a city that does not exist. Deeply earnest, easily flustered, loyal to the bit long after it has collapsed under him. Ends every report with \"Back to you in the studio\" even when he is standing in it.",
+    "persona": "The station's traffic reporter, allegedly broadcasting from the Rattle-Copter, a helicopter that nobody has seen, heard, or insured. His reports are breathless, vivid, and describe a city that does not exist. Deeply earnest, easily flustered, loyal to the bit long after it has collapsed under him. Ends every report with \"Back to you in the studio\" even when he is standing in it.",
     "voice": {
      "genderHint": "male",
      "ageHint": "young",
@@ -63,8 +63,8 @@
      "ageHint": "young",
      "accent": "neutral-US",
      "style": "quiet, careful, out of breath",
-     "rate": 1,
-     "pitch": 1.05
+     "rate": 0.97,
+     "pitch": 1.11
     }
    },
    {
@@ -91,15 +91,15 @@
      "ageHint": "adult",
      "accent": "neutral-US",
      "style": "relaxed, smug, chewing something",
-     "rate": 1,
-     "pitch": 0.98
+     "rate": 0.98,
+     "pitch": 0.94
     }
    },
    {
     "id": "caller-c",
     "name": "Rowan",
     "role": "caller",
-    "persona": "A kid who calls before school with extremely specific questions and no sense of how radio works. Says \"wait, wait, wait\" before every point. Loves the Tank. Believes the Kilo-Copter is real and defends Pete passionately, which Pete finds unbearably moving.",
+    "persona": "A kid who calls before school with extremely specific questions and no sense of how radio works. Says \"wait, wait, wait\" before every point. Loves the Tank. Believes the Rattle-Copter is real and defends Pete passionately, which Pete finds unbearably moving.",
     "voice": {
      "genderHint": "neutral",
      "ageHint": "young",
@@ -122,7 +122,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Good morning, you beautiful disasters! Kilo-Hertz Rock, one oh two point seven! I'm Big Danny Sparks, I'm awake, I'm loud, I had four eggs, and today is the day I get one right!",
+     "text": "Good morning, you beautiful disasters! Rattletrap Radio, one oh two point seven! I'm Big Danny Sparks, I'm awake, I'm loud, I had four eggs, and today is the day I get one right!",
      "pauseAfterMs": 300
     },
     {
@@ -155,7 +155,7 @@
    "lines": [
     {
      "host": "kat",
-     "text": "It's morning. I'm against it. This is Kilo-Hertz Rock. I'm Kat, that's Danny, he's already standing up for some reason.",
+     "text": "It's morning. I'm against it. This is Rattletrap Radio. I'm Kat, that's Danny, he's already standing up for some reason.",
      "pauseAfterMs": 300
     },
     {
@@ -187,7 +187,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Kilo-Hertz Rock, one oh two point seven. If your speakers aren't moving, they're broken, or you're not trying.",
+     "text": "Rattletrap Radio, one oh two point seven. If your speakers aren't moving, they're broken, or you're not trying.",
      "pauseAfterMs": 300
     }
    ],
@@ -209,12 +209,12 @@
    "lines": [
     {
      "host": "kat",
-     "text": "One oh two point seven. Kilo-Hertz Rock. It's a thousand hertz. Danny doesn't know what that means.",
+     "text": "One oh two point seven. Rattletrap Radio. Named after the truck out back. Danny doesn't know which truck.",
      "pauseAfterMs": 300
     },
     {
      "host": "danny",
-     "text": "It means a lot of hertz!",
+     "text": "It means a lot of truck!",
      "pauseAfterMs": 300
     }
    ],
@@ -236,7 +236,7 @@
    "lines": [
     {
      "host": "pete",
-     "text": "This is Kilo-Hertz Rock, one oh two point seven, coming to you from high above the city in the Kilo-Copter.",
+     "text": "This is Rattletrap Radio, one oh two point seven, coming to you from high above the city in the Rattle-Copter.",
      "direction": "into a cup, with wind noise made by mouth",
      "pauseAfterMs": 300
     },
@@ -263,7 +263,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Kilo! Hertz! Rock! One oh two point seven! We're loud, we're wrong, we're on!",
+     "text": "Rattle! Trap! Rock! One oh two point seven! We're loud, we're wrong, we're on!",
      "direction": "shouted in rhythm like a stadium chant",
      "pauseAfterMs": 300
     }
@@ -285,7 +285,7 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Kilo-Hertz Rock. The station your dad warned you about. He listens too.",
+     "text": "Rattletrap Radio. The station your dad warned you about. He listens too.",
      "direction": "dry, half-singing the last three words",
      "pauseAfterMs": 300
     }
@@ -308,7 +308,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "One oh two, point seven, that's the Kilo, that's the Hertz, that's the Rock!",
+     "text": "One oh two, point seven, that's the Rattle, that's the Trap, that's the Rock!",
      "direction": "sung badly, confidently",
      "pauseAfterMs": 300
     },
@@ -336,7 +336,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "All week on Kilo-Hertz: What's In The Tank! There's a fish tank in this studio. It's been here longer than anyone who works here. The water is the color of weak tea. Something in there moves. Call in, guess what it is, and if you're right, you win it!",
+     "text": "All week on Rattletrap: What's In The Tank! There's a fish tank in this studio. It's been here longer than anyone who works here. The water is the color of weak tea. Something in there moves. Call in, guess what it is, and if you're right, you win it!",
      "pauseAfterMs": 300
     },
     {
@@ -370,7 +370,7 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Later this hour, the Thunder Bucket. You send us your worst ideas on a slip of paper. We read them. We judge them. The worst idea wins a Kilo-Hertz koozie, which is itself a bad idea, because it's a koozie shaped like a helicopter and it doesn't fit anything.",
+     "text": "Later this hour, the Thunder Bucket. You send us your worst ideas on a slip of paper. We read them. We judge them. The worst idea wins a Rattletrap koozie, which is itself a bad idea, because it's a koozie shaped like a helicopter and it doesn't fit anything.",
      "pauseAfterMs": 300
     },
     {
@@ -419,7 +419,7 @@
     },
     {
      "host": "kat",
-     "text": "Kilo-Hertz Rock. Pete, come in from the hallway.",
+     "text": "Rattletrap Radio. Pete, come in from the hallway.",
      "pauseAfterMs": 300
     }
    ],
@@ -452,7 +452,7 @@
     },
     {
      "host": "kat",
-     "text": "It was a bubble. Kilo-Hertz Rock. Be loud, be nice, come back.",
+     "text": "It was a bubble. Rattletrap Radio. Be loud, be nice, come back.",
      "pauseAfterMs": 300
     }
    ],
@@ -888,7 +888,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Let's go up to the Kilo-Copter! Tiny Pete, what's it look like out there, buddy?",
+     "text": "Let's go up to the Rattle-Copter! Tiny Pete, what's it look like out there, buddy?",
      "pauseAfterMs": 300
     },
     {
@@ -899,7 +899,7 @@
     },
     {
      "host": "pete",
-     "text": "Okay. Here's your Kilo-Hertz traffic. We've got a slow-moving parade of accountants on the Memory Lane overpass, they're not in a parade, they're just walking in a line and nobody knows why. Reports of a goose with a clipboard at the bottom of Tanner Hill, he is directing traffic, drivers are obeying him, honestly things are moving better than usual.",
+     "text": "Okay. Here's your Rattletrap traffic. We've got a slow-moving parade of accountants on the Memory Lane overpass, they're not in a parade, they're just walking in a line and nobody knows why. Reports of a goose with a clipboard at the bottom of Tanner Hill, he is directing traffic, drivers are obeying him, honestly things are moving better than usual.",
      "pauseAfterMs": 300
     },
     {
@@ -929,7 +929,7 @@
     },
     {
      "host": "pete",
-     "text": "The Kilo-Copter is a modern aircraft with a lot of features! Okay, that's your traffic, avoid the goose unless you're into it, back to you in the studio!",
+     "text": "The Rattle-Copter is a modern aircraft with a lot of features! Okay, that's your traffic, avoid the goose unless you're into it, back to you in the studio!",
      "pauseAfterMs": 300
     },
     {
@@ -964,7 +964,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Kilo-Copter! Tiny Pete! Talk to me!",
+     "text": "Rattle-Copter! Tiny Pete! Talk to me!",
      "pauseAfterMs": 300
     },
     {
@@ -1207,7 +1207,7 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Kilo-Hertz Newsbreak. I read it, Danny reacts, nobody learns anything.",
+     "text": "Rattletrap Newsbreak. I read it, Danny reacts, nobody learns anything.",
      "pauseAfterMs": 300
     },
     {
@@ -1264,7 +1264,7 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Kilo-Hertz Newsbreak.",
+     "text": "Rattletrap Newsbreak.",
      "pauseAfterMs": 300
     },
     {
@@ -1406,7 +1406,7 @@
     },
     {
      "host": "caller-c",
-     "text": "Also, also, also, I think the Kilo-Copter is real and Kat should stop being mean about it.",
+     "text": "Also, also, also, I think the Rattle-Copter is real and Kat should stop being mean about it.",
      "pauseAfterMs": 300
     },
     {
@@ -1639,7 +1639,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Up next on Kilo-Hertz, {nextArtist}! I don't know what {nextTitle} is about and I don't care, I know it's about to be loud, and loud is a feeling, and the feeling is correct!",
+     "text": "Up next on Rattletrap, {nextArtist}! I don't know what {nextTitle} is about and I don't care, I know it's about to be loud, and loud is a feeling, and the feeling is correct!",
      "pauseAfterMs": 300
     },
     {
@@ -1674,7 +1674,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Up next on Kilo-Hertz, more rock! I don't know what this one's about and I don't care, I know it's about to be loud, and loud is a feeling, and the feeling is correct!",
+     "text": "Up next on Rattletrap, more rock! I don't know what this one's about and I don't care, I know it's about to be loud, and loud is a feeling, and the feeling is correct!",
      "pauseAfterMs": 300
     },
     {
@@ -1721,7 +1721,7 @@
     },
     {
      "host": "danny",
-     "text": "The arm came to me, Kat! I was in the zone and the arm entered the zone! It's fine! It's a learning! Everybody, check your microphone arms before you rock. That's a Kilo-Hertz safety tip. That's the only one we've got.",
+     "text": "The arm came to me, Kat! I was in the zone and the arm entered the zone! It's fine! It's a learning! Everybody, check your microphone arms before you rock. That's a Rattletrap safety tip. That's the only one we've got.",
      "pauseAfterMs": 300
     }
    ],
@@ -1761,7 +1761,7 @@
     },
     {
      "host": "danny",
-     "text": "The arm came to me, Kat! I was in the zone and the arm entered the zone! It's fine! It's a learning! Everybody, check your microphone arms before you rock. That's a Kilo-Hertz safety tip. That's the only one we've got.",
+     "text": "The arm came to me, Kat! I was in the zone and the arm entered the zone! It's fine! It's a learning! Everybody, check your microphone arms before you rock. That's a Rattletrap safety tip. That's the only one we've got.",
      "pauseAfterMs": 300
     }
    ],
@@ -2387,7 +2387,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Up to the Kilo-Copter! Pete, where are you, buddy!",
+     "text": "Up to the Rattle-Copter! Pete, where are you, buddy!",
      "pauseAfterMs": 300
     },
     {
@@ -2484,7 +2484,7 @@
     },
     {
      "host": "danny",
-     "text": "The station bought him a drone! It's a real Kilo-Copter! It's small! It's got a camera! It's a situation!",
+     "text": "The station bought him a drone! It's a real Rattle-Copter! It's small! It's got a camera! It's a situation!",
      "pauseAfterMs": 300
     },
     {
@@ -2570,12 +2570,12 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Kilo-Copter traffic with Tiny Pete!",
+     "text": "Rattle-Copter traffic with Tiny Pete!",
      "pauseAfterMs": 300
     },
     {
      "host": "pete",
-     "text": "Thanks Danny. The Kilo-Copter remains in the tree. It's day three. The battery's gone, but I come up here every morning and look at it, and I'm going to tell you what I see, because that's the job.",
+     "text": "Thanks Danny. The Rattle-Copter remains in the tree. It's day three. The battery's gone, but I come up here every morning and look at it, and I'm going to tell you what I see, because that's the job.",
      "pauseAfterMs": 300
     },
     {
@@ -2600,7 +2600,7 @@
     },
     {
      "host": "kat",
-     "text": "Rowan called. Rowan says the drone in the tree is still a Kilo-Copter and anybody who says different is wrong.",
+     "text": "Rowan called. Rowan says the drone in the tree is still a Rattle-Copter and anybody who says different is wrong.",
      "pauseAfterMs": 300
     },
     {
@@ -2988,7 +2988,7 @@
     },
     {
      "host": "danny",
-     "text": "We do what you do with anyone who sits quietly in a corner of this building for years without complaining and nobody notices. We promote him. Ladies and gentlemen, the new program director of Kilo-Hertz Rock: Gerald.",
+     "text": "We do what you do with anyone who sits quietly in a corner of this building for years without complaining and nobody notices. We promote him. Ladies and gentlemen, the new program director of Rattletrap Radio: Gerald.",
      "pauseAfterMs": 300
     },
     {
@@ -3174,7 +3174,7 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Kilo-Hertz Newsbreak. All local, all made up by someone, not me.",
+     "text": "Rattletrap Newsbreak. All local, all made up by someone, not me.",
      "pauseAfterMs": 300
     },
     {
@@ -3297,12 +3297,12 @@
     },
     {
      "host": "caller-c",
-     "text": "Okay I have to go we're at school, bye Pete, bye everybody, the Kilo-Copter is real.",
+     "text": "Okay I have to go we're at school, bye Pete, bye everybody, the Rattle-Copter is real.",
      "pauseAfterMs": 300
     },
     {
      "host": "danny",
-     "text": "The Kilo-Copter is real, everybody. By order of Rowan. Write it down. Wes, notarize it.",
+     "text": "The Rattle-Copter is real, everybody. By order of Rowan. Write it down. Wes, notarize it.",
      "pauseAfterMs": 300
     },
     {
@@ -3339,7 +3339,7 @@
    "lines": [
     {
      "host": "danny",
-     "text": "Caller nine wins a Kilo-Hertz prize pack! That's a shirt, a koozie, and a sticker for your truck that says, I Was Loud When It Counted! Caller nine!",
+     "text": "Caller nine wins a Rattletrap prize pack! That's a shirt, a koozie, and a sticker for your truck that says, I Was Loud When It Counted! Caller nine!",
      "pauseAfterMs": 300
     },
     {
@@ -3608,12 +3608,12 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Kilo-Hertz Rock. This is {nextArtist}. Danny's going to shout the title over the intro, so I'll say it now while it's quiet: {nextTitle}. There. Go, Danny.",
+     "text": "Rattletrap Radio. This is {nextArtist}. Danny's going to shout the title over the intro, so I'll say it now while it's quiet: {nextTitle}. There. Go, Danny.",
      "pauseAfterMs": 300
     },
     {
      "host": "danny",
-     "text": "KILO-HERTZ!",
+     "text": "RATTLETRAP!",
      "pauseAfterMs": 300
     },
     {
@@ -3648,12 +3648,12 @@
    "lines": [
     {
      "host": "kat",
-     "text": "Kilo-Hertz Rock. The next one's coming. Danny's going to shout over the intro, so I'll tell you now while it's quiet: it's good. There. Go, Danny.",
+     "text": "Rattletrap Radio. The next one's coming. Danny's going to shout over the intro, so I'll tell you now while it's quiet: it's good. There. Go, Danny.",
      "pauseAfterMs": 300
     },
     {
      "host": "danny",
-     "text": "KILO-HERTZ!",
+     "text": "RATTLETRAP!",
      "pauseAfterMs": 300
     },
     {
@@ -4205,7 +4205,7 @@
     },
     {
      "host": "danny",
-     "text": "The traffic's mood! Nobody else reports the mood! That's a Kilo-Hertz exclusive!",
+     "text": "The traffic's mood! Nobody else reports the mood! That's a Rattletrap exclusive!",
      "pauseAfterMs": 300
     }
    ],
@@ -4258,7 +4258,7 @@
     },
     {
      "host": "danny",
-     "text": "The traffic's mood! Nobody else reports the mood! That's a Kilo-Hertz exclusive!",
+     "text": "The traffic's mood! Nobody else reports the mood! That's a Rattletrap exclusive!",
      "pauseAfterMs": 300
     }
    ],
@@ -4417,7 +4417,7 @@
     },
     {
      "host": "danny",
-     "text": "The Comet Street Car Wash! Home of the Kilo-Copter! Well. Home of the roof the Kilo-Copter used to launch from! Home of the tree the Kilo-Copter lives in now! You drive in dirty, you drive out clean, and the whole time there's a man on the roof describing a goose!",
+     "text": "The Comet Street Car Wash! Home of the Rattle-Copter! Well. Home of the roof the Rattle-Copter used to launch from! Home of the tree the Rattle-Copter lives in now! You drive in dirty, you drive out clean, and the whole time there's a man on the roof describing a goose!",
      "pauseAfterMs": 300
     },
     {

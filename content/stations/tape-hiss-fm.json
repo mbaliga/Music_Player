@@ -2,7 +2,7 @@
   "v": 1,
   "station": {
     "id": "tape-hiss-fm",
-    "name": "Tape Hiss FM",
+    "name": "Nine Watts",
     "tagline": "Nine watts of whatever this is.",
     "dial": "88.3",
     "vibe": "A college station in a basement, run by people trying their absolute best long after everyone sensible has gone to bed.",
@@ -22,8 +22,8 @@
           "ageHint": "young",
           "accent": "neutral-US",
           "style": "deadpan, low, dry",
-          "rate": 0.92,
-          "pitch": 0.95
+          "rate": 0.91,
+          "pitch": 1.05
         }
       },
       {
@@ -50,8 +50,8 @@
           "ageHint": "young",
           "accent": "neutral-UK",
           "style": "hushed, breathy, documentary",
-          "rate": 0.84,
-          "pitch": 0.95
+          "rate": 0.82,
+          "pitch": 0.99
         }
       },
       {
@@ -78,8 +78,8 @@
           "ageHint": "young",
           "accent": "neutral-US",
           "style": "mumbly, cheerful",
-          "rate": 0.98,
-          "pitch": 1
+          "rate": 1.0,
+          "pitch": 1.04
         }
       },
       {
@@ -92,8 +92,8 @@
           "ageHint": "older",
           "accent": "neutral-US",
           "style": "warm, unhurried",
-          "rate": 0.92,
-          "pitch": 0.92
+          "rate": 1.0,
+          "pitch": 0.88
         }
       },
       {
@@ -106,8 +106,8 @@
           "ageHint": "young",
           "accent": "neutral-US",
           "style": "brisk, bright",
-          "rate": 1.08,
-          "pitch": 1.08
+          "rate": 1.05,
+          "pitch": 1.14
         }
       }
     ]
@@ -122,7 +122,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "This is Tape Hiss FM, eighty-eight point three. We are on the air. Technically.",
+          "text": "This is Nine Watts, eighty-eight point three. We are on the air. Technically.",
           "pauseAfterMs": 500
         },
         {
@@ -150,7 +150,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Good evening and welcome to Tape Hiss FM, eighty-eight point three, broadcasting at a full nine watts.",
+          "text": "Good evening and welcome to Nine Watts, eighty-eight point three, broadcasting at a full nine watts.",
           "pauseAfterMs": 400
         },
         {
@@ -179,7 +179,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM. Eighty-eight point three. We were here before you tuned in, and we will be here after, slightly worse.",
+          "text": "Nine Watts. Eighty-eight point three. We were here before you tuned in, and we will be here after, slightly worse.",
           "pauseAfterMs": 0,
           "direction": "deadpan"
         }
@@ -201,7 +201,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "You are listening to eighty-eight. Point. Three. Tape Hiss FM. I said all the numbers. Per the handbook.",
+          "text": "You are listening to eighty-eight. Point. Three. Nine Watts. I said all the numbers. Per the handbook.",
           "pauseAfterMs": 0,
           "direction": "proud, savoring each number"
         }
@@ -224,7 +224,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM, eighty-eight point three.",
+          "text": "Nine Watts, eighty-eight point three.",
           "pauseAfterMs": 300
         },
         {
@@ -256,7 +256,7 @@
       "lines": [
         {
           "host": "thistle",
-          "text": "You are listening to Tape Hiss FM.",
+          "text": "You are listening to Nine Watts.",
           "pauseAfterMs": 600
         },
         {
@@ -283,7 +283,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss F M!",
+          "text": "Nine Watts!",
           "pauseAfterMs": 200
         },
         {
@@ -315,7 +315,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss.",
+          "text": "Nine Watts.",
           "pauseAfterMs": 400
         },
         {
@@ -376,7 +376,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Coming up later on Tape Hiss FM, The Quiet Hour with Thistle Abernathy.",
+          "text": "Coming up later on Nine Watts, The Quiet Hour with Thistle Abernathy.",
           "pauseAfterMs": 300
         },
         {
@@ -404,7 +404,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "The Tape Hiss FM chair drive continues. Our goal is one chair. A chair with four legs.",
+          "text": "The Nine Watts chair drive continues. Our goal is one chair. A chair with four legs.",
           "pauseAfterMs": 300
         },
         {
@@ -431,7 +431,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM. Music for people who were going to go to bed an hour ago and still might.",
+          "text": "Nine Watts. Music for people who were going to go to bed an hour ago and still might.",
           "pauseAfterMs": 0
         }
       ],
@@ -452,7 +452,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM, where every lost object eventually becomes a segment.",
+          "text": "Nine Watts, where every lost object eventually becomes a segment.",
           "pauseAfterMs": 0
         }
       ],
@@ -474,7 +474,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "That's the end of our shift here at Tape Hiss FM.",
+          "text": "That's the end of our shift here at Nine Watts.",
           "pauseAfterMs": 400
         },
         {
@@ -1451,7 +1451,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "It's time for the Tape Hiss FM Lost and Found, where we read out items people have dropped in the bin by the studio door, and items people have emailed us about, and once, an item that emailed us about itself.",
+          "text": "It's time for the Nine Watts Lost and Found, where we read out items people have dropped in the bin by the studio door, and items people have emailed us about, and once, an item that emailed us about itself.",
           "pauseAfterMs": 500
         },
         {
@@ -1517,7 +1517,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM, you're on the air.",
+          "text": "Nine Watts, you're on the air.",
           "pauseAfterMs": 300
         },
         {
@@ -1693,7 +1693,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM.",
+          "text": "Nine Watts.",
           "pauseAfterMs": 300
         },
         {
@@ -1794,7 +1794,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "This is a public-service announcement from Tape Hiss FM.",
+          "text": "This is a public-service announcement from Nine Watts.",
           "pauseAfterMs": 600
         },
         {
@@ -1833,7 +1833,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss FM public-service announcement.",
+          "text": "Nine Watts public-service announcement.",
           "pauseAfterMs": 300
         },
         {
@@ -1880,7 +1880,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "A public-service announcement from the Tape Hiss FM Committee for Small Courtesies.",
+          "text": "A public-service announcement from the Nine Watts Committee for Small Courtesies.",
           "pauseAfterMs": 500
         },
         {
@@ -1918,7 +1918,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "This hour of Tape Hiss FM is supported by the Midnight Bagel Cooperative, in the basement of the arts annex, next to the kiln.",
+          "text": "This hour of Nine Watts is supported by the Midnight Bagel Cooperative, in the basement of the arts annex, next to the kiln.",
           "pauseAfterMs": 300
         },
         {
@@ -1971,7 +1971,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM is brought to you in part by the Hollow Oak Bike Co-op.",
+          "text": "Nine Watts is brought to you in part by the Hollow Oak Bike Co-op.",
           "pauseAfterMs": 400
         },
         {
@@ -2073,7 +2073,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Here's the Tape Hiss campus news roundup, which is news, from campus, rounded up by me, from a corkboard.",
+          "text": "Here's the Nine Watts campus news roundup, which is news, from campus, rounded up by me, from a corkboard.",
           "pauseAfterMs": 400
         },
         {
@@ -2174,7 +2174,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss FM news, brought to you live from the Tape Hiss FM newsroom, which is a corner of this room with a lamp on.",
+          "text": "Nine Watts news, brought to you live from the Nine Watts newsroom, which is a corner of this room with a lamp on.",
           "pauseAfterMs": 400
         },
         {
@@ -2224,7 +2224,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss FM, eighty-eight point three, you're live, go ahead.",
+          "text": "Nine Watts, eighty-eight point three, you're live, go ahead.",
           "pauseAfterMs": 350
         },
         {
@@ -2408,7 +2408,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Teddy, you're on Tape Hiss FM.",
+          "text": "Teddy, you're on Nine Watts.",
           "pauseAfterMs": 350
         },
         {
@@ -2496,7 +2496,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM.",
+          "text": "Nine Watts.",
           "pauseAfterMs": 350
         },
         {
@@ -2607,7 +2607,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss FM, eighty-eight point three, you're on the",
+          "text": "Nine Watts, eighty-eight point three, you're on the",
           "pauseAfterMs": 350
         },
         {
@@ -3017,7 +3017,7 @@
         },
         {
           "host": "wren",
-          "text": "That's the most Tape Hiss thing anyone has ever done. Happy almost birthday.",
+          "text": "That's the most Nine Watts thing anyone has ever done. Happy almost birthday.",
           "pauseAfterMs": 0,
           "direction": "dez overwhelmed, wren genuinely moved"
         }
@@ -3287,7 +3287,7 @@
         },
         {
           "host": "thistle",
-          "text": "The blanket, we are told, has been turned in to the Tape Hiss FM Lost and Found. It is unclaimed. Perhaps it always will be. Perhaps it was never his. Perhaps he was the blanket's.",
+          "text": "The blanket, we are told, has been turned in to the Nine Watts Lost and Found. It is unclaimed. Perhaps it always will be. Perhaps it was never his. Perhaps he was the blanket's.",
           "pauseAfterMs": 900
         },
         {
@@ -3497,7 +3497,7 @@
         },
         {
           "host": "dez",
-          "text": "And: \"To the Tape Hiss FM Lost and Found. I lost my keys, my scarf, and a whole afternoon, and you found two of them. I'm not going to say which two.\"",
+          "text": "And: \"To the Nine Watts Lost and Found. I lost my keys, my scarf, and a whole afternoon, and you found two of them. I'm not going to say which two.\"",
           "pauseAfterMs": 400
         },
         {
@@ -3532,7 +3532,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Before The Quiet Hour, there was another show-within-a-show on Tape Hiss FM. It ran for one episode, a few years ago. We still have the tape. Dez found it.",
+          "text": "Before The Quiet Hour, there was another show-within-a-show on Nine Watts. It ran for one episode, a few years ago. We still have the tape. Dez found it.",
           "pauseAfterMs": 300
         },
         {
@@ -3697,7 +3697,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "We're doing something new. Tape Hiss FM Theater. Noor has agreed to help.",
+          "text": "We're doing something new. Nine Watts Theater. Noor has agreed to help.",
           "pauseAfterMs": 350
         },
         {
@@ -3712,7 +3712,7 @@
         },
         {
           "host": "wren",
-          "text": "Tape Hiss FM Theater presents: \"The Return.\"",
+          "text": "Nine Watts Theater presents: \"The Return.\"",
           "pauseAfterMs": 500
         },
         {
@@ -3757,7 +3757,7 @@
         },
         {
           "host": "wren",
-          "text": "Tape Hiss FM Theater. \"The Return.\" That was the whole play.",
+          "text": "Nine Watts Theater. \"The Return.\" That was the whole play.",
           "pauseAfterMs": 350
         },
         {
@@ -3796,7 +3796,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "It's time for Tape Hiss Horoscopes, in which I read the horoscopes of the objects in this studio, because the objects have been asking, and because I don't believe in horoscopes for people. People are too unpredictable. Objects commit.",
+          "text": "It's time for Nine Watts Horoscopes, in which I read the horoscopes of the objects in this studio, because the objects have been asking, and because I don't believe in horoscopes for people. People are too unpredictable. Objects commit.",
           "pauseAfterMs": 500
         },
         {
@@ -3855,7 +3855,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss FM is supported by Tumbledown Laundromat, three blocks from the east gate, open whenever the door is open.",
+          "text": "Nine Watts is supported by Tumbledown Laundromat, three blocks from the east gate, open whenever the door is open.",
           "pauseAfterMs": 300
         },
         {
@@ -3904,7 +3904,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM is brought to you by the Open Mic Night at the Lantern Room, every week, in the back of the bookshop on Pell Street.",
+          "text": "Nine Watts is brought to you by the Open Mic Night at the Lantern Room, every week, in the back of the bookshop on Pell Street.",
           "pauseAfterMs": 400
         },
         {
@@ -3953,7 +3953,7 @@
       "lines": [
         {
           "host": "wren",
-          "text": "Tape Hiss FM.",
+          "text": "Nine Watts.",
           "pauseAfterMs": 350
         },
         {
@@ -4121,7 +4121,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Here's the Tape Hiss FM sports desk, the only sports desk with no sports, because the athletics department has never returned our emails. So instead, I'll be covering the goose.",
+          "text": "Here's the Nine Watts sports desk, the only sports desk with no sports, because the athletics department has never returned our emails. So instead, I'll be covering the goose.",
           "pauseAfterMs": 400
         },
         {
@@ -4235,7 +4235,7 @@
         },
         {
           "host": "dez",
-          "text": "Tape Hiss FM. The stapler has never stapled. Tape Hiss FM.",
+          "text": "Nine Watts. The stapler has never stapled. Nine Watts.",
           "pauseAfterMs": 400
         },
         {
@@ -4323,7 +4323,7 @@
       "lines": [
         {
           "host": "dez",
-          "text": "Tape Hiss FM, eighty-eight point",
+          "text": "Nine Watts, eighty-eight point",
           "pauseAfterMs": 350
         },
         {

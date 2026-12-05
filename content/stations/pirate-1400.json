@@ -2,7 +2,7 @@
   "v": 1,
   "station": {
     "id": "pirate-1400",
-    "name": "Pirate 1400",
+    "name": "Salt & Static",
     "tagline": "Unlicensed, unanchored, unbothered.",
     "dial": "1400",
     "vibe": "A leaky ship somewhere off the mainland, broadcasting forbidden music to the shore with tremendous confidence and almost no navigation.",
@@ -37,8 +37,8 @@
           "ageHint": "adult",
           "accent": "neutral-UK",
           "style": "fretful, precise, nasal",
-          "rate": 1.02,
-          "pitch": 1.06
+          "rate": 0.96,
+          "pitch": 1.13
         }
       },
       {
@@ -51,7 +51,7 @@
           "ageHint": "older",
           "accent": "scottish",
           "style": "gravelly, dry, sardonic",
-          "rate": 0.94,
+          "rate": 1.0,
           "pitch": 0.86
         }
       },
@@ -93,7 +93,7 @@
           "ageHint": "older",
           "accent": "neutral-UK",
           "style": "stiff, nasal, pompous",
-          "rate": 0.92,
+          "rate": 0.87,
           "pitch": 0.9
         }
       },
@@ -121,8 +121,8 @@
           "ageHint": "older",
           "accent": "neutral-UK",
           "style": "mild, polite, wobbly",
-          "rate": 0.9,
-          "pitch": 0.95
+          "rate": 0.88,
+          "pitch": 1.03
         }
       },
       {
@@ -135,8 +135,8 @@
           "ageHint": "adult",
           "accent": "australian",
           "style": "brisk, cheerful, loud",
-          "rate": 1.06,
-          "pitch": 1.04
+          "rate": 1.04,
+          "pitch": 1.08
         }
       },
       {
@@ -149,8 +149,8 @@
           "ageHint": "adult",
           "accent": "neutral-US",
           "style": "stiff, formal, megaphone flat",
-          "rate": 0.9,
-          "pitch": 0.92
+          "rate": 0.8,
+          "pitch": 0.96
         }
       }
     ]
@@ -165,7 +165,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Ahoy, mainland! This is Captain Rosalind Marrow of the broadcasting vessel Persistent Dolores, and you are listening to Pirate fourteen hundred!",
+          "text": "Ahoy, mainland! This is Captain Rosalind Marrow of the broadcasting vessel Persistent Dolores, and you are listening to Salt and Static!",
           "pauseAfterMs": 400
         },
         {
@@ -193,7 +193,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "Pirate fourteen hundred is now on the air. For the log, the sea is moderate.",
+          "text": "Salt and Static is now on the air. For the log, the sea is moderate.",
           "pauseAfterMs": 300
         },
         {
@@ -222,7 +222,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Pirate fourteen hundred! Broadcasting from international waters, or possibly a large puddle! By my boots, we'll find out!",
+          "text": "Salt and Static! Broadcasting from international waters, or possibly a large puddle! By my boots, we'll find out!",
           "pauseAfterMs": 0
         }
       ],
@@ -244,7 +244,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "You're listening to Pirate fourteen hundred.",
+          "text": "You're listening to Salt and Static.",
           "pauseAfterMs": 300
         },
         {
@@ -277,7 +277,7 @@
       "lines": [
         {
           "host": "grumm",
-          "text": "Pirate fourteen hundred. If ye can hear this, ye're near the water. Step back a wee bit.",
+          "text": "Salt and Static. If ye can hear this, ye're near the water. Step back a wee bit.",
           "pauseAfterMs": 0
         }
       ],
@@ -299,7 +299,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "This is Pirate fourteen hundred. Unlicensed! Unanchored! Unbothered!",
+          "text": "This is Salt and Static. Unlicensed! Unanchored! Unbothered!",
           "pauseAfterMs": 300
         },
         {
@@ -337,7 +337,7 @@
         },
         {
           "host": "grumm",
-          "text": "Pirate.",
+          "text": "Salt and Static.",
           "pauseAfterMs": 200
         },
         {
@@ -386,7 +386,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "Pirate fourteen hundred, over the waves, and the waves, and oh dear, the waves.",
+          "text": "Salt and Static, over the waves, and the waves, and oh dear, the waves.",
           "pauseAfterMs": 0,
           "direction": "sung-spoken, getting greener with each wave"
         }
@@ -410,7 +410,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "Later on Pirate fourteen hundred, a new episode of The Salt Duchess, a radio serial of smuggling, betrayal and paperwork.",
+          "text": "Later on Salt and Static, a new episode of The Salt Duchess, a radio serial of smuggling, betrayal and paperwork.",
           "pauseAfterMs": 300
         },
         {
@@ -438,7 +438,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "The What's In The Barrel contest continues on Pirate fourteen hundred! One barrel. One question. No clues. Untold glory!",
+          "text": "The What's In The Barrel contest continues on Salt and Static! One barrel. One question. No clues. Untold glory!",
           "pauseAfterMs": 300
         },
         {
@@ -470,7 +470,7 @@
       "lines": [
         {
           "host": "grumm",
-          "text": "Pirate fourteen hundred. Music the mainland isnae allowed after supper. So have it with yer pudding.",
+          "text": "Salt and Static. Music the mainland isnae allowed after supper. So have it with yer pudding.",
           "pauseAfterMs": 0
         }
       ],
@@ -491,7 +491,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Pirate fourteen hundred, keeping one eye on the horizon and the other on the Hush.",
+          "text": "Salt and Static, keeping one eye on the horizon and the other on the Hush.",
           "pauseAfterMs": 0
         }
       ],
@@ -514,7 +514,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "That's the tide turning, landlubbers. Pirate fourteen hundred is weighing anchor.",
+          "text": "That's the tide turning, landlubbers. Salt and Static is weighing anchor.",
           "pauseAfterMs": 300
         },
         {
@@ -1189,7 +1189,7 @@
         },
         {
           "host": "ros",
-          "text": "No, Admiral! Say \"Pirate fourteen hundred!\"",
+          "text": "No, Admiral! Say \"Salt and Static!\"",
           "pauseAfterMs": 350
         },
         {
@@ -1227,7 +1227,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Ship-to-shore, ye're on Pirate fourteen hundred!",
+          "text": "Ship-to-shore, ye're on Salt and Static!",
           "pauseAfterMs": 350
         },
         {
@@ -1283,7 +1283,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Ship-to-shore, ye're on Pirate fourteen hundred!",
+          "text": "Ship-to-shore, ye're on Salt and Static!",
           "pauseAfterMs": 350
         },
         {
@@ -1516,7 +1516,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "Pirate fourteen hundred presents: The Salt Duchess. Episode one. \"The Crate That Hummed.\"",
+          "text": "Salt and Static presents: The Salt Duchess. Episode one. \"The Crate That Hummed.\"",
           "pauseAfterMs": 700
         },
         {
@@ -2281,7 +2281,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "What's In The Barrel! Ye're on Pirate fourteen hundred!",
+          "text": "What's In The Barrel! Ye're on Salt and Static!",
           "pauseAfterMs": 350
         },
         {
@@ -2635,7 +2635,7 @@
         },
         {
           "host": "ros",
-          "text": "Ye're on Pirate fourteen hundred!",
+          "text": "Ye're on Salt and Static!",
           "pauseAfterMs": 350
         },
         {
@@ -3035,7 +3035,7 @@
         },
         {
           "host": "admiral",
-          "text": "Pirate fourteen hundred! Pirate fourteen hundred!",
+          "text": "Salt and Static! Salt and Static!",
           "pauseAfterMs": 700
         },
         {
@@ -3331,7 +3331,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Pirate fourteen hundred is brought to you by Gullwing Peg-Leg Polish!",
+          "text": "Salt and Static is brought to you by Gullwing Peg-Leg Polish!",
           "pauseAfterMs": 300
         },
         {
@@ -3398,7 +3398,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "Pirate fourteen hundred is supported by Saltworth's Bottle Post, the slowest mail service on the coast.",
+          "text": "Salt and Static is supported by Saltworth's Bottle Post, the slowest mail service on the coast.",
           "pauseAfterMs": 300
         },
         {
@@ -3771,7 +3771,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Ship-to-shore, ye're on Pirate fourteen hundred!",
+          "text": "Ship-to-shore, ye're on Salt and Static!",
           "pauseAfterMs": 350
         },
         {
@@ -3831,7 +3831,7 @@
         },
         {
           "host": "pip",
-          "text": "Pirate fourteen hundred! Unlicensed! Unanchored!",
+          "text": "Salt and Static! Unlicensed! Unanchored!",
           "pauseAfterMs": 300
         },
         {
@@ -4445,7 +4445,7 @@
       "lines": [
         {
           "host": "ros",
-          "text": "Ship-to-shore, ye're on Pirate fourteen hundred!",
+          "text": "Ship-to-shore, ye're on Salt and Static!",
           "pauseAfterMs": 350
         },
         {
@@ -4676,7 +4676,7 @@
       "lines": [
         {
           "host": "barnaby",
-          "text": "This hour of Pirate fourteen hundred is brought to you by Knotworthy's School of Knots, at the end of the long pier.",
+          "text": "This hour of Salt and Static is brought to you by Knotworthy's School of Knots, at the end of the long pier.",
           "pauseAfterMs": 300
         },
         {

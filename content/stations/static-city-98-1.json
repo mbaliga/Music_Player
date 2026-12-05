@@ -2,7 +2,7 @@
  "v": 1,
  "station": {
   "id": "static-city-98-1",
-  "name": "Static City 98.1",
+  "name": "Small Hours",
   "tagline": "The frequency between the frequencies.",
   "dial": "98.1",
   "vibe": "Late-night talk radio for the people who are up anyway: a paranoid, tender host, a producer made of granite, and callers who should not be awake.",
@@ -21,8 +21,8 @@
      "ageHint": "adult",
      "accent": "neutral-US",
      "style": "gravelly, confiding, builds to urgency then drops to a hush",
-     "rate": 0.95,
-     "pitch": 0.9
+     "rate": 0.96,
+     "pitch": 0.92
     }
    },
    {
@@ -35,8 +35,8 @@
      "ageHint": "adult",
      "accent": "neutral-US",
      "style": "deadpan, dry, unhurried, slightly bored",
-     "rate": 0.95,
-     "pitch": 0.95
+     "rate": 0.98,
+     "pitch": 1.01
     }
    },
    {
@@ -49,8 +49,8 @@
      "ageHint": "older",
      "accent": "neutral-US",
      "style": "gravelly, grumbling, phone-distant",
-     "rate": 0.9,
-     "pitch": 0.85
+     "rate": 0.88,
+     "pitch": 0.81
     }
    },
    {
@@ -63,8 +63,8 @@
      "ageHint": "adult",
      "accent": "neutral-US",
      "style": "hushed, breathy, warm, conspiratorial",
-     "rate": 0.9,
-     "pitch": 1.05
+     "rate": 0.89,
+     "pitch": 1.07
     }
    },
    {
@@ -91,8 +91,8 @@
      "ageHint": "adult",
      "accent": "neutral-UK",
      "style": "soft, precise, over-polite, measured",
-     "rate": 0.92,
-     "pitch": 0.95
+     "rate": 0.87,
+     "pitch": 0.97
     }
    }
   ]
@@ -108,7 +108,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "If you can hear this, you're awake. If you're awake, you've got questions. Static City, ninety-eight point one. I'm Dell Varga, and I'm not going anywhere, because the doors to this studio lock from the outside.",
+     "text": "If you can hear this, you're awake. If you're awake, you've got questions. Small Hours, ninety-eight point one. I'm Dell Varga, and I'm not going anywhere, because the doors to this studio lock from the outside.",
      "pauseAfterMs": 500
     },
     {
@@ -142,7 +142,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Lights down. Coffee lukewarm, the way the body prefers it. Somewhere out there a refrigerator is humming a note it was never taught. This is Static City. I'm Dell. Mags is here.",
+     "text": "Lights down. Coffee lukewarm, the way the body prefers it. Somewhere out there a refrigerator is humming a note it was never taught. This is Small Hours. I'm Dell. Mags is here.",
      "pauseAfterMs": 400
     },
     {
@@ -174,7 +174,7 @@
    "lines": [
     {
      "host": "mags",
-     "text": "Static City. Ninety-eight point one. You're listening. That's your business.",
+     "text": "Small Hours. Ninety-eight point one. You're listening. That's your business.",
      "pauseAfterMs": 300
     }
    ],
@@ -195,7 +195,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "This is Static City, ninety-eight point one. The frequency between the frequencies. Don't adjust your dial. Don't adjust anything. Sit very still and let the dial adjust you.",
+     "text": "This is Small Hours, ninety-eight point one. The frequency between the frequencies. Don't adjust your dial. Don't adjust anything. Sit very still and let the dial adjust you.",
      "pauseAfterMs": 300
     }
    ],
@@ -217,7 +217,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Ninety-eight point one. Static City. Broadcasting from a room with one window, and the window has been painted over, and I did not paint it.",
+     "text": "Ninety-eight point one. Small Hours. Broadcasting from a room with one window, and the window has been painted over, and I did not paint it.",
      "pauseAfterMs": 300
     },
     {
@@ -248,7 +248,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Static City, ninety-eight point one. The night is long, the coffee's gone, the lights are on, and so are you.",
+     "text": "Small Hours, ninety-eight point one. The night is long, the coffee's gone, the lights are on, and so are you.",
      "direction": "half-sung, lilting like an old commercial",
      "pauseAfterMs": 300
     }
@@ -271,7 +271,7 @@
    "lines": [
     {
      "host": "mags",
-     "text": "Static City. Where the signal goes when it gets tired.",
+     "text": "Small Hours. Where the signal goes when it gets tired.",
      "direction": "flat, deliberately un-sung",
      "pauseAfterMs": 300
     },
@@ -321,7 +321,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Coming up later on Static City: Open Line. You call, I listen, Mags decides whether either of us gets to keep talking. Have your fence measurements ready. Have your theories ready. Have a glass of water ready, because talking to me is dehydrating, I've been told.",
+     "text": "Coming up later on Small Hours: Open Line. You call, I listen, Mags decides whether either of us gets to keep talking. Have your fence measurements ready. Have your theories ready. Have a glass of water ready, because talking to me is dehydrating, I've been told.",
      "pauseAfterMs": 300
     },
     {
@@ -395,7 +395,7 @@
     },
     {
      "host": "dell",
-     "text": "She means it. I mean it too. Static City.",
+     "text": "She means it. I mean it too. Small Hours.",
      "direction": "soft, almost tender",
      "pauseAfterMs": 300
     }
@@ -435,7 +435,7 @@
     },
     {
      "host": "mags",
-     "text": "Static City. Ninety-eight point one.",
+     "text": "Small Hours. Ninety-eight point one.",
      "pauseAfterMs": 300
     }
    ],
@@ -1066,7 +1066,7 @@
    "lines": [
     {
      "host": "mags",
-     "text": "Static City is brought to you tonight by Grandma Velotti's Protective Foil.",
+     "text": "Small Hours is brought to you tonight by Grandma Velotti's Protective Foil.",
      "pauseAfterMs": 300
     },
     {
@@ -1295,7 +1295,7 @@
    "lines": [
     {
      "host": "mags",
-     "text": "The Static City Night Desk. Three items.",
+     "text": "The Small Hours Night Desk. Three items.",
      "pauseAfterMs": 300
     },
     {
@@ -1347,7 +1347,7 @@
    "lines": [
     {
      "host": "mags",
-     "text": "The Static City Night Desk.",
+     "text": "The Small Hours Night Desk.",
      "pauseAfterMs": 300
     },
     {
@@ -1417,7 +1417,7 @@
     },
     {
      "host": "dell",
-     "text": "Rudy. Of course it's Rudy. Rudy, you're on Static City. How's the fence.",
+     "text": "Rudy. Of course it's Rudy. Rudy, you're on Small Hours. How's the fence.",
      "pauseAfterMs": 300
     },
     {
@@ -1520,7 +1520,7 @@
     },
     {
      "host": "dell",
-     "text": "Lorna. You're on Static City. You're going to have to speak up.",
+     "text": "Lorna. You're on Small Hours. You're going to have to speak up.",
      "pauseAfterMs": 300
     },
     {
@@ -2765,7 +2765,7 @@
    "lines": [
     {
      "host": "mags",
-     "text": "The Static City Night Desk. Two items and a correction.",
+     "text": "The Small Hours Night Desk. Two items and a correction.",
      "pauseAfterMs": 300
     },
     {
@@ -2830,7 +2830,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Tonight on Static City Theatre, a dramatic reenactment. The Extra Stair. I'll play myself. Mags will play the stair.",
+     "text": "Tonight on Small Hours Theatre, a dramatic reenactment. The Extra Stair. I'll play myself. Mags will play the stair.",
      "pauseAfterMs": 300
     },
     {
@@ -3113,7 +3113,7 @@
     },
     {
      "host": "dell",
-     "text": "They said they'd wait? Not who they are, not what they want, just that they'll wait? That's not a caller, that's a condition. Okay. Okay. Leave them on. Don't take them off hold. If they're going to wait, they can wait, and I'm going to take the water heater, because a water heater I understand. Line two. You're on Static City.",
+     "text": "They said they'd wait? Not who they are, not what they want, just that they'll wait? That's not a caller, that's a condition. Okay. Okay. Leave them on. Don't take them off hold. If they're going to wait, they can wait, and I'm going to take the water heater, because a water heater I understand. Line two. You're on Small Hours.",
      "pauseAfterMs": 300
     },
     {
@@ -3241,7 +3241,7 @@
     },
     {
      "host": "dell",
-     "text": "Line four. You're on Static City. You've been very patient.",
+     "text": "Line four. You're on Small Hours. You've been very patient.",
      "pauseAfterMs": 1200
     },
     {
@@ -3751,7 +3751,7 @@
     },
     {
      "host": "mags",
-     "text": "Static City.",
+     "text": "Small Hours.",
      "pauseAfterMs": 300
     }
    ],
@@ -3782,7 +3782,7 @@
     },
     {
      "host": "mags",
-     "text": "Static City.",
+     "text": "Small Hours.",
      "pauseAfterMs": 300
     }
    ],
@@ -4242,7 +4242,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Static City Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight. Mags plays the detective.",
+     "text": "Small Hours Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight. Mags plays the detective.",
      "pauseAfterMs": 300
     },
     {
@@ -4308,7 +4308,7 @@
    "lines": [
     {
      "host": "dell",
-     "text": "Static City Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight. Mags plays the detective.",
+     "text": "Small Hours Theatre presents: The Lineup. A detective. A room. A one-way mirror, which, by the way, I have questions about, but not tonight. Mags plays the detective.",
      "pauseAfterMs": 300
     },
     {
