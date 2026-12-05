@@ -26,8 +26,16 @@ export function patchBuildGradle(g) {
   out = out.replace(vc, `$1versionCode Integer.parseInt(System.getenv('RUNOUT_VERSION_CODE') ?: '1') ${MARK}`);
   out = out.replace(vn, `$1versionName System.getenv('RUNOUT_VERSION_NAME') ?: '1.0'`);
   const bt = /^(\s*)buildTypes\s*\{/m;
-  if (!bt.test(out)) throw new AnchorError('app/build.gradle: buildTypes anchor not found');
-  out = out.replace(bt, (m, ind) => `${ind}signingConfigs {
+  const btm = bt.exec(out);
+  if (!btm) throw new AnchorError('app/build.gradle: buildTypes anchor not found');
+  const rel = /^(\s*)release\s*\{/m;
+  const tail = out.slice(btm.index);
+  const rm = rel.exec(tail);
+  if (!rm) throw new AnchorError('app/build.gradle: buildTypes.release anchor not found');
+  const relEnd = btm.index + rm.index + rm[0].length;
+  out = out.slice(0, relEnd) + `\n${rm[1]}    signingConfig System.getenv('RUNOUT_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug` + out.slice(relEnd);
+  const ind = btm[1];
+  out = out.slice(0, btm.index) + `${ind}signingConfigs {
 ${ind}    release {
 ${ind}        def ksFile = System.getenv('RUNOUT_KEYSTORE_FILE')
 ${ind}        if (ksFile) {
@@ -38,10 +46,7 @@ ${ind}            keyPassword System.getenv('RUNOUT_KEY_PASSWORD')
 ${ind}        }
 ${ind}    }
 ${ind}}
-${m}`);
-  const rel = /^(\s*)release\s*\{/m;
-  if (!rel.test(out)) throw new AnchorError('app/build.gradle: buildTypes.release anchor not found');
-  out = out.replace(rel, (m, ind) => `${m}\n${ind}    signingConfig System.getenv('RUNOUT_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug`);
+` + out.slice(btm.index);
   if (!out.includes('signingConfigs.release')) throw new AnchorError('app/build.gradle: signing patch did not apply');
   return out;
 }
