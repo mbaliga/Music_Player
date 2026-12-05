@@ -193,8 +193,8 @@ jobs:
 
           jarsigner -verify "$AAB" | tee "$RUNNER_TEMP/jarsigner.txt"
           grep -q 'jar verified' "$RUNNER_TEMP/jarsigner.txt"
-          FP=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^ *SHA256: *//p' | head -1)
-          OWNER=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^Owner: *//p' | head -1)
+          FP=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1)
+          OWNER=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*Owner:[[:space:]]*//p' | head -1)
           echo "AAB signing cert SHA-256: $FP"
           echo "AAB signing cert owner:   $OWNER"
           if [ "${{ steps.release.outputs.signed }}" = true ]; then
@@ -205,7 +205,11 @@ jobs:
 
           $BT validate --bundle="$AAB"
           $BT dump manifest --bundle="$AAB" | grep -E 'package=|versionCode|versionName' | head -5
-          $BT build-apks --bundle="$AAB" --output="$RUNNER_TEMP/universal.apks" --mode=universal
+          # sign the smoke-test APKs with the runner's debug key so the universal APK is a real, installable artifact
+          DKS=$(ls "$HOME/.config/.android/debug.keystore" "$HOME/.android/debug.keystore" 2>/dev/null | head -1)
+          $BT build-apks --bundle="$AAB" --output="$RUNNER_TEMP/universal.apks" --mode=universal \
+            ${DKS:+--ks="$DKS" --ks-pass=pass:android --ks-key-alias=AndroidDebugKey --key-pass=pass:android}
+          [ -n "$FP" ] || { echo "::error::could not read the AAB signing certificate fingerprint"; exit 1; }
           unzip -o -q "$RUNNER_TEMP/universal.apks" universal.apk -d "$RUNNER_TEMP/uni"
           UNI=$(stat -c %s "$RUNNER_TEMP/uni/universal.apk"); AABSZ=$(stat -c %s "$AAB")
           echo "universal.apk bytes: $UNI   aab bytes: $AABSZ"
