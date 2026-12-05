@@ -6,7 +6,7 @@ import { createMixtape, TAPES, MAX_SONGS_PER_SIDE, sideInfo, sideCapacity, songC
 const song = (i, over = {}) => ({ id: `d2-${i.toString(36)}`, title: `Song ${i}`, artist: 'Band', album: 'LP', durationSec: 200, file: {}, mediaId: i, ...over });
 const album = (n, over) => Array.from({ length: n }, (_, i) => song(i, over));
 let k = 0; const ids = () => `mt-test-${k++}`;
-const biggest = Math.max(...Object.values(TAPES).map((t) => t.sideSec));
+const biggest = Math.max(...Object.values(TAPES).map((t) => t.sideSec).filter(Number.isFinite));   // Long play has no time cap (Infinity): only timed tapes can be "too long"
 
 test('an album becomes ONE tape: side A first, B takes the rest, every cap respected, nothing lost', () => {
   const r = tapesFromTracks(album(12), { name: albumTapeName('LP', 'Band'), ids });
