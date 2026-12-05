@@ -124,6 +124,8 @@ def scenario_A(b, URL):
     tap_song(pg, 'A1 Short'); d, ok = tone(pg, 700); check(ok, f'A: tap A1 in All Songs plays 700 Hz ({d:.0f})')
     next_(pg); d, ok = tone(pg, 300, 15000); check(ok, f'A: Next from a short song into the 40-minute windowed track plays its first tone 300 Hz ({d:.0f})')
     check(pg.evaluate('!!window.__rt.app().state.engine.windowStats'), 'A: the long track is played windowed (engine.windowStats present)')
+    t0 = time.time()      # a VBR MP3 without a Xing header starts with an ESTIMATED length that the background frame scan corrects: wait for it (see verify-long-tracks.py)
+    while abs(eng(pg, 'e.frames / e.sampleRate') - LONG_SEC) >= 8 and time.time() - t0 < 12: pg.wait_for_timeout(250)
     check(abs(eng(pg, 'e.frames / e.sampleRate') - LONG_SEC) < 8, f'A: its length is {eng(pg, "e.frames / e.sampleRate"):.0f} s (file is ~{LONG_SEC} s)')
     next_(pg); d, ok = tone(pg, 900, 12000); check(ok, f'A: Next out of the long track goes to A3 at 900 Hz ({d:.0f})')
     check(not pg.evaluate('!!window.__rt.app().state.engine.windowStats'), 'A: the windowed source is released after leaving the long track')

@@ -144,9 +144,12 @@ def run_fixture(b, URL, name, album, sab=True, full=True):
         check(0 < dt < 3000, f'{tag}: first sound {dt:.0f} ms after the tap (< 3000)')
         st = stats(pg)
         check(st is not None, f'{tag}: the track is windowed (engine.windowStats present)')
-        T = eng(pg, 'e.frames / e.sampleRate'); sr = eng(pg, 'e.sampleRate')
-        want_T = DUR[name]
-        check(abs(T - want_T) < 6, f'{tag}: length {T:.1f} s (file is ~{want_T} s)')
+        sr = eng(pg, 'e.sampleRate'); want_T = DUR[name]
+        # a VBR MP3 with no Xing header starts with a length ESTIMATED from the first frame's bitrate (here 5406 s for the 2414 s file) and is corrected when the
+        # one-time background frame scan finishes (src/windowed/source.js scanMp3): reading it at first sound is a race (1 failure in 4 full runs), so wait for it to settle
+        t0 = time.time(); T = eng(pg, 'e.frames / e.sampleRate')
+        while abs(T - want_T) >= 6 and time.time() - t0 < 12: pg.wait_for_timeout(250); T = eng(pg, 'e.frames / e.sampleRate')
+        check(abs(T - want_T) < 6, f'{tag}: length {T:.1f} s (file is ~{want_T} s; settled after {time.time() - t0:.1f} s)')
         pg.wait_for_timeout(1200)
         d = dom(pg); p = pos_s(pg)
         check(abs(d - expected(p)) <= 6, f'{tag}: playing from the start: {d:.0f} Hz at {p:.1f} s (want {expected(p)})')
