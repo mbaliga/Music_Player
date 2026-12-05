@@ -1,6 +1,7 @@
-name: Android APK
+name: Android APK + AAB
 
-# Builds a sideloadable debug APK of the Runout web app wrapped in Capacitor.
+# Builds a sideloadable debug APK AND a Play-ready Android App Bundle (.aab) of the Runout web app wrapped in Capacitor.
+# The AAB is release-signed when signing secrets exist (names: scripts/ci-android-signing.sh), otherwise debug-signed and labelled -debugsigned.
 # This container has no Android SDK, so the build runs here, where the
 # GitHub-hosted runner already ships the SDK + build-tools. The APK lands as a
 # downloadable artifact on every push (and on-demand via "Run workflow"). Only main publishes the rolling v0-latest release;
@@ -31,6 +32,8 @@ jobs:
     outputs:
       short: ${{ steps.apkname.outputs.short }}
       file: ${{ steps.apkname.outputs.file }}
+      aab: ${{ steps.apkname.outputs.aab }}
+      signed: ${{ steps.release.outputs.signed }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -81,33 +84,154 @@ jobs:
       - name: Install Runout playback service, Back / gesture glue and black theme
         run: node scripts/apply-android-playback.mjs android
 
+      # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
+      - name: Compute version
+        run: |
+          SHORT=$(git rev-parse --short=7 HEAD)
+          echo "RUNOUT_VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "RUNOUT_VERSION_NAME=0.${GITHUB_RUN_NUMBER}-${SHORT}" >> "$GITHUB_ENV"
+
+      # Release signing + versionCode/versionName in the generated app/build.gradle. Env-driven, so missing secrets never break the build.
+      - name: Patch Gradle for release signing and versioning
+        run: node scripts/apply-android-signing.mjs android
+
+      # Boolean presence report only; values are masked and never printed. Alternate secret names are listed in the script header and
+      # MUST be mirrored here (an unmapped secret name is invisible to the step).
+      - name: Resolve signing secrets
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_KEY_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: bash scripts/ci-android-signing.sh
+
       - name: Sync web assets into the Android project
         run: npx --no-install cap sync android
 
+      # The sideload build never depends on secrets (the debug build type ignores the release signing config).
       - name: Build debug APK
         run: |
           cd android
           chmod +x ./gradlew
           ./gradlew assembleDebug --stacktrace
 
-      # Give the APK a UNIQUE, per-commit filename. Reusing app-debug.apk meant
-      # browsers and Android's download manager served a stale cached copy, so
-      # new builds looked like they "didn't ship". A unique name is cache-proof.
-      - name: Name the APK by commit
+      # Release AAB (+ release APK when really signed). If the real signing key fails inside Gradle (e.g. wrong key password), fall back to a
+      # debug-signed bundle rather than shipping nothing, and say so loudly.
+      - name: Build release AAB
+        id: release
+        run: |
+          cd android
+          SIGNED="${{ steps.signing.outputs.signed }}"
+          if [ "$SIGNED" = true ]; then
+            if ./gradlew bundleRelease assembleRelease --stacktrace; then :; else
+              echo "::warning::Release signing with the provided key FAILED in Gradle (key password/alias?). Falling back to a debug-signed AAB."
+              SIGNED=false
+              env -u RUNOUT_KEYSTORE_FILE ./gradlew bundleRelease --stacktrace
+            fi
+          else
+            ./gradlew bundleRelease --stacktrace
+          fi
+          echo "signed=$SIGNED" >> "$GITHUB_OUTPUT"
+
+      # Cache-proof unique names (a reused app-debug.apk was served stale by browsers / the download manager).
+      # Debug-signed bundles are labelled so they are never mistaken for an uploadable one.
+      - name: Stage artifacts with per-commit names
         id: apkname
         run: |
-          SHORT=$(git rev-parse --short HEAD)
-          cp android/app/build/outputs/apk/debug/app-debug.apk "runout-${SHORT}.apk"
-          echo "file=runout-${SHORT}.apk" >> "$GITHUB_OUTPUT"
+          SHORT=$(git rev-parse --short=7 HEAD)
+          SUF=""; [ "${{ steps.release.outputs.signed }}" = true ] || SUF="-debugsigned"
+          mkdir -p out/apk out/release
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/apk/runout-${SHORT}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/apk/app-debug.apk
+          AAB=$(ls android/app/build/outputs/bundle/release/*.aab)
+          cp "$AAB" "out/release/runout-${SHORT}${SUF}.aab"
+          cp "$AAB" "out/release/app-release${SUF}.aab"
+          if [ "${{ steps.release.outputs.signed }}" = true ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "out/release/runout-${SHORT}-release.apk"
+          fi
           echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
+          echo "file=runout-${SHORT}.apk" >> "$GITHUB_OUTPUT"
+          echo "aab=runout-${SHORT}${SUF}.aab" >> "$GITHUB_OUTPUT"
+          ls -l out/apk out/release
+
+      # Smoke test: signature, bundle structure, and that it expands to an installable universal APK. Fails the job if the AAB is invalid.
+      # bundletool is pinned by SHA-256 (hash recorded when 1.18.1 was first fetched from the official GitHub release).
+      - name: Verify the AAB (signature, bundletool validate, universal APK)
+        env:
+          BUNDLETOOL_SHA256: 675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c
+        run: |
+          set -eo pipefail
+          AAB="out/release/${{ steps.apkname.outputs.aab }}"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          echo "$BUNDLETOOL_SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          BT="java -jar $RUNNER_TEMP/bundletool.jar"
+
+          jarsigner -verify "$AAB" | tee "$RUNNER_TEMP/jarsigner.txt"
+          grep -q 'jar verified' "$RUNNER_TEMP/jarsigner.txt"
+          FP=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^ *SHA256: *//p' | head -1)
+          OWNER=$(keytool -printcert -jarfile "$AAB" | sed -n 's/^Owner: *//p' | head -1)
+          echo "AAB signing cert SHA-256: $FP"
+          echo "AAB signing cert owner:   $OWNER"
+          if [ "${{ steps.release.outputs.signed }}" = true ]; then
+            EXP=$(keytool -list -keystore "$RUNOUT_KEYSTORE_FILE" -storepass:env RUNOUT_KEYSTORE_PASSWORD -alias "$RUNOUT_KEY_ALIAS" | sed -n 's/.*SHA-\?256[^:]*: *//p' | head -1)
+            [ "$EXP" = "$FP" ] || { echo "::error::AAB certificate does not match the keystore alias (expected $EXP)"; exit 1; }
+            echo "matches the configured keystore alias: yes"
+          fi
+
+          $BT validate --bundle="$AAB"
+          $BT dump manifest --bundle="$AAB" | grep -E 'package=|versionCode|versionName' | head -5
+          $BT build-apks --bundle="$AAB" --output="$RUNNER_TEMP/universal.apks" --mode=universal
+          unzip -o -q "$RUNNER_TEMP/universal.apks" universal.apk -d "$RUNNER_TEMP/uni"
+          UNI=$(stat -c %s "$RUNNER_TEMP/uni/universal.apk"); AABSZ=$(stat -c %s "$AAB")
+          echo "universal.apk bytes: $UNI   aab bytes: $AABSZ"
+          [ "$UNI" -gt 1000000 ] && [ "$UNI" -lt 157286400 ] || { echo "::error::universal APK size $UNI outside 1MB..150MB"; exit 1; }
+          {
+            echo "## AAB"
+            echo "- file: \`${{ steps.apkname.outputs.aab }}\` ($AABSZ bytes), universal APK $UNI bytes"
+            echo "- signing: $( [ '${{ steps.release.outputs.signed }}' = true ] && echo '**release key**' || echo '**DEBUG key - not uploadable to Play**' )"
+            echo "- cert SHA-256: \`$FP\`"
+            echo "- versionName 0.${GITHUB_RUN_NUMBER}-${{ steps.apkname.outputs.short }}, versionCode ${GITHUB_RUN_NUMBER}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNOUT_KEYSTORE_FILE"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: runout-debug-apk
-          path: |
-            ${{ steps.apkname.outputs.file }}
-            android/app/build/outputs/apk/debug/app-debug.apk
+          path: out/apk/*
+          if-no-files-found: error
+
+      # Contains only the .aab / release .apk, never the keystore (that lives in RUNNER_TEMP, outside out/).
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: runout-aab
+          path: out/release/*
           if-no-files-found: error
 
   # Publishing is its own job: contents:write is held only here, never while dependencies are installed or Gradle runs.
@@ -122,31 +246,29 @@ jobs:
       group: android-publish
       cancel-in-progress: false
     steps:
-      - name: Download the built APK
+      - name: Download the built APK and AAB
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: runout-debug-apk
+          pattern: runout-*
+          merge-multiple: true
           path: dist
 
-      # Publish to the rolling v0 release. We upload BOTH:
-      #   • runout-<sha>.apk — unique per build, cache-proof, the link to share
-      #   • app-debug.apk    — stable name, for anyone who wants the latest
-      # Download (cache-proof):
-      #   https://github.com/mbaliga/Music_Player/releases/download/v0-latest/runout-<sha>.apk
-      - name: Publish APK to the rolling v0 release
+      # Assets on the rolling v0 release:
+      #   runout-<sha>.apk, app-debug.apk       sideload (debug-signed)
+      #   runout-<sha>.aab, app-release.aab     Play bundle (release-signed); "-debugsigned" in the name when no signing secrets were usable
+      #   runout-<sha>-release.apk              release-signed APK, only when signed
+      - name: Publish APK + AAB to the rolling v0 release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v0-latest
           target_commitish: ${{ github.sha }}
-          name: Runout v0 — latest debug APK
+          name: Runout v0 — latest APK + AAB
           prerelease: true
           body: >
-            Auto-built debug APK from the latest push on main
-            (build ${{ needs.build-apk.outputs.short }}). v0 web build wrapped in a
-            Capacitor WebView (postMessage fallback, not native Oboe — see README
-            §3). For a guaranteed-fresh download use the per-build file
-            runout-${{ needs.build-apk.outputs.short }}.apk rather than the cached
-            app-debug.apk.
-          files: |
-            dist/${{ needs.build-apk.outputs.file }}
-            dist/android/app/build/outputs/apk/debug/app-debug.apk
+            Auto-built from the latest push on main (build ${{ needs.build-apk.outputs.short }}).
+            Sideload: runout-${{ needs.build-apk.outputs.short }}.apk (debug-signed). Play bundle: ${{ needs.build-apk.outputs.aab }}
+            (${{ needs.build-apk.outputs.signed == 'true' && 'release-signed' || 'DEBUG-signed, not uploadable to Play; add the signing secrets' }}).
+            v0 web build wrapped in a Capacitor WebView (postMessage fallback, not native Oboe — see README §3).
+            For a guaranteed-fresh download use the per-build file names rather than the cached stable ones.
+          files: dist/*
+          fail_on_unmatched_files: true
