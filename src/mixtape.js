@@ -60,18 +60,28 @@ export const DEFAULT_PEN = 'marker';
 export const DEFAULT_WEAR = 0.15;
 export const DEFAULT_GLOSS = 0.6;
 
-// ── Tape CAPS (the owner asked for fixed maxima) ─────────────────────────────
-// Each tape length is a real cassette: C30 = 15 min per side, C60 = 30, C90 = 45.
-// Tolerance is 0 seconds: a song that does not fit is refused, never squeezed.
-// On top of the time cap there is a hard 20-songs-per-side limit (40 per tape).
+// ── Tape lengths and caps ─────────────────────────────────────────────────────
+// Real cassettes: C30 = 15 min per side, C60 = 30, C90 = 45, C120 = 60. Tolerance is 0 seconds: on a C-tape a song that does not fit is refused.
+// The C-tapes also hold at most 40 songs a side (was 20: the time cap already bounds a real tape, 40 only stops a runaway list of tiny clips).
+// LONG PLAY ('LP') is the DEFAULT for new tapes (editor, "add to mixtape", one-tap creation): NO minutes limit, up to 99 songs a side, so a digital
+// song is never refused because "the tape is full". Its cassette art still looks like a tape: the counter / gauge shows the side against a
+// plausible length (sideGaugeSec), which grows in 15-minute steps with the songs on it.
+export const LONG_PLAY = 'LP';
+export const MAX_SONGS_PER_SIDE_C = 40;
+export const MAX_SONGS_PER_SIDE_LP = 99;
 export const TAPES = Object.freeze({
-  C30: Object.freeze({ id: 'C30', name: 'C30', minutes: 30, sideSec: 15 * 60 }),
-  C60: Object.freeze({ id: 'C60', name: 'C60', minutes: 60, sideSec: 30 * 60 }),
-  C90: Object.freeze({ id: 'C90', name: 'C90', minutes: 90, sideSec: 45 * 60 }),
+  C30: Object.freeze({ id: 'C30', name: 'C30', minutes: 30, sideSec: 15 * 60, maxSongs: MAX_SONGS_PER_SIDE_C }),
+  C60: Object.freeze({ id: 'C60', name: 'C60', minutes: 60, sideSec: 30 * 60, maxSongs: MAX_SONGS_PER_SIDE_C }),
+  C90: Object.freeze({ id: 'C90', name: 'C90', minutes: 90, sideSec: 45 * 60, maxSongs: MAX_SONGS_PER_SIDE_C }),
+  C120: Object.freeze({ id: 'C120', name: 'C120', minutes: 120, sideSec: 60 * 60, maxSongs: MAX_SONGS_PER_SIDE_C }),
+  LP: Object.freeze({ id: 'LP', name: 'Long play', minutes: 0, sideSec: Infinity, maxSongs: MAX_SONGS_PER_SIDE_LP }),
 });
 export const TAPE_IDS = Object.freeze(Object.keys(TAPES));
-export const DEFAULT_TAPE = 'C60';
-export const MAX_SONGS_PER_SIDE = 20;
+export const DEFAULT_TAPE = LONG_PLAY;
+export const MAX_SONGS_PER_SIDE = MAX_SONGS_PER_SIDE_C;   // the C-tape cap (kept name); use sideSongCap(m) for a given tape
+const LEGACY_SONGS_PER_SIDE = 20;   // v1-v3 lists migrate exactly as they always did (the old 20-a-side rule), so saved tapes do not change
+export const LP_GAUGE_STEP_SEC = 15 * 60;
+export const LP_GAUGE_MIN_SEC = 45 * 60;
 export const TOLERANCE_SEC = 0;
 export const UNKNOWN_DURATION_SEC = 240;     // conservative estimate, shown with '~'
 export const MAX_DUR_SEC = 24 * 3600;        // hint sanity bound
@@ -226,7 +236,16 @@ function withSides(m, A, B) {
 }
 
 /** Per-side capacity in seconds for this tape. */
-export const sideCapacity = (m) => TAPES[m.tape.length].sideSec;
+export const sideCapacity = (m) => TAPES[m.tape.length].sideSec;   // Infinity on Long play: use sideGaugeSec for anything you draw or print
+export const isLongPlay = (m) => m.tape.length === LONG_PLAY;
+export const sideSongCap = (m) => TAPES[m.tape.length].maxSongs;
+/** A finite length to DRAW a side against (gauge, tape counter): the real cap on a C-tape; on Long play 45 min, growing in 15-min steps with the side. */
+export function sideGaugeSec(m, side) {
+  const cap = sideCapacity(m);
+  if (isFinite(cap)) return cap;
+  const used = sideInfo(m, side).sec;
+  return Math.max(LP_GAUGE_MIN_SEC, (Math.floor(used / LP_GAUGE_STEP_SEC) + 1) * LP_GAUGE_STEP_SEC);
+}
 export const sideRefs = (m, side) => m.sides[side === 'B' ? 'B' : 'A'];
 
 /** { sec, est, count } — est is true when any song on the side has no real duration yet. */
@@ -240,13 +259,13 @@ export const sideDuration = (m, side) => sideInfo(m, side).sec;
 /** Free space on a side: { sec, slots } (never negative). */
 export function remaining(m, side) {
   const i = sideInfo(m, side);
-  return { sec: Math.max(0, sideCapacity(m) - i.sec), slots: Math.max(0, MAX_SONGS_PER_SIDE - i.count) };
+  return { sec: Math.max(0, sideGaugeSec(m, side) - i.sec), slots: Math.max(0, sideSongCap(m) - i.count) };   // sec on Long play is the room left on the drawn gauge, not a limit
 }
 /** True when a side holds more than its caps allow (only reachable by migration or by a decoded real duration). */
 export const isOverCap = (m, side) => {
   if (!side) return isOverCap(m, 'A') || isOverCap(m, 'B');
   const i = sideInfo(m, side);
-  return i.sec > sideCapacity(m) || i.count > MAX_SONGS_PER_SIDE;
+  return i.sec > sideCapacity(m) || i.count > sideSongCap(m);
 };
 export const tapeSeconds = (m) => sideDuration(m, 'A') + sideDuration(m, 'B');
 export const songCount = (m) => m.sides.A.length + m.sides.B.length;
@@ -267,8 +286,9 @@ export function fmtDur(sec, est = false) {
 export function canAdd(m, side, track, { extraSec = 0, extraCount = 0 } = {}) {
   if (!isSide(side)) return { ok: false, code: 'side', reason: 'Pick side A or B.' };
   const info = sideInfo(m, side), d = refSeconds(makeTrackRef(track || {}));
-  if (info.count + extraCount >= MAX_SONGS_PER_SIDE) {
-    return { ok: false, code: 'count', reason: `Side ${side} is full: ${MAX_SONGS_PER_SIDE} songs is the most a side holds.` };
+  const maxSongs = sideSongCap(m);
+  if (info.count + extraCount >= maxSongs) {
+    return { ok: false, code: 'count', reason: `Side ${side} is full: ${maxSongs} songs is the most a side holds.` };
   }
   const left = sideCapacity(m) - info.sec - extraSec;
   if (d.sec > left) {
@@ -375,9 +395,10 @@ export const withAutoReverse = (m, on) => ({ ...m, autoReverse: !!on });
 /** Does the tape fit a different length? (the editor refuses a shrink that would drop songs) */
 export function canResize(m, length) {
   if (!hasTape(length)) return { ok: false, reason: 'Unknown tape length.' };
-  const cap = TAPES[length].sideSec;
+  const cap = TAPES[length].sideSec, maxSongs = TAPES[length].maxSongs;
   for (const side of SIDES) {
     const i = sideInfo(m, side);
+    if (i.count > maxSongs) return { ok: false, reason: `Side ${side} has ${i.count} songs; a ${length} side takes at most ${maxSongs}.` };
     if (i.sec > cap) return { ok: false, reason: `Side ${side} holds ${fmtDur(i.sec, i.est)}; a ${length} side takes ${fmtDur(cap)}.` };
   }
   return { ok: true, reason: '' };
@@ -420,7 +441,7 @@ export function withRefDuration(m, flat, sec) {
 export function sidesFromLegacy(refs, wantTape) {
   const probe = (len) => {
     const cap = TAPES[len].sideSec;
-    return refs.length <= MAX_SONGS_PER_SIDE && listSeconds(refs) <= cap;
+    return refs.length <= LEGACY_SONGS_PER_SIDE && listSeconds(refs) <= cap;
   };
   // At least the default C60 (a C30 filled with 4:00 estimates would leave no room to add), else C90.
   const length = hasTape(wantTape) ? wantTape : (['C60', 'C90'].find(probe) || 'C90');
@@ -429,7 +450,7 @@ export function sidesFromLegacy(refs, wantTape) {
   let used = 0, i = 0;
   for (; i < refs.length; i++) {
     const d = refSeconds(refs[i]).sec;
-    if (A.length >= MAX_SONGS_PER_SIDE || used + d > cap) break;
+    if (A.length >= LEGACY_SONGS_PER_SIDE || used + d > cap) break;
     A.push(refs[i]); used += d;
   }
   return { length, A, B: refs.slice(i) };
@@ -446,8 +467,8 @@ export function createMixtape({ id, name, author, tracks, sides, tape, autoRever
     A = cleanRefs(sides.A); B = cleanRefs(sides.B);
     length = hasTape(tape && tape.length) ? tape.length : (hasTape(tape) ? tape : null);
     if (!length) {
-      const probe = TAPE_IDS.find((l) => listSeconds(A) <= TAPES[l].sideSec && listSeconds(B) <= TAPES[l].sideSec && A.length <= MAX_SONGS_PER_SIDE && B.length <= MAX_SONGS_PER_SIDE);
-      length = probe || 'C90';
+      const probe = TAPE_IDS.find((l) => listSeconds(A) <= TAPES[l].sideSec && listSeconds(B) <= TAPES[l].sideSec && A.length <= TAPES[l].maxSongs && B.length <= TAPES[l].maxSongs);
+      length = probe || LONG_PLAY;
     }
   } else {
     const r = sidesFromLegacy(cleanRefs(tracks), hasTape(tape && tape.length) ? tape.length : (hasTape(tape) ? tape : undefined));

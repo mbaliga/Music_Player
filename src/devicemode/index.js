@@ -6,6 +6,7 @@
 //   dm.mountKeys();                                          // after createShell(): puts the lock key in every section header
 //   dm.setNowPlaying({ title, playing });                    // from refreshNowPlaying(): feeds the "never time out while playing" rule + AOD title
 // Docs: docs/DEVICE_MODE.md. Every error path drops to UNLOCKED.
+import { buzz } from '../haptics.js';
 import { createMachine } from './state.js';
 import { createSettings, DEFAULTS } from './settings.js';
 import { createKeepAwake } from './keepawake.js';
@@ -74,7 +75,7 @@ export function initDeviceMode(opts = {}) {
     body.style.setProperty('--dm-glow-pct', s.glowPct + '%');
     body.dataset.dmDim = s.dimFrozen ? '1' : '0';
   }
-  function haptic(ms) { try { if (readBlob(storage, 'haptics') !== false && win.navigator.vibrate) win.navigator.vibrate(ms); } catch { /* */ } }
+  function haptic(ms) { buzz(ms, { enabled: readBlob(storage, 'haptics') !== false, nav: win.navigator, win }); }
 
   function onState(st, prev) {
     try {

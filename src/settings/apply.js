@@ -18,7 +18,7 @@ const MODE_OF = { oled: 'dark', dark: 'dark', light: 'light' };
  */
 export function planAppearance(settings, { customTheme = null } = {}) {
   const a = (settings && settings.appearance) || {};
-  const theme = MODE_OF[a.theme] ? a.theme : 'oled';
+  const theme = MODE_OF[a.theme] ? a.theme : 'dark';
   const mode = MODE_OF[theme];
   const custom = !!customTheme;
   const vars = !custom && a.accent && a.accent !== 'violet' ? accentVars(a.accent, mode) : null;
@@ -27,7 +27,7 @@ export function planAppearance(settings, { customTheme = null } = {}) {
     attrs: {
       'data-theme': mode,
       'data-tone': theme === 'dark' && !custom ? 'soft' : null,
-      'data-text': a.textSize === 'small' || a.textSize === 'large' ? a.textSize : null,
+      'data-text': null,   // text size is not a setting (decided: the app ignores system and in-app text scaling; the 12 px floor holds everywhere)
       'data-motion': a.reduceMotion === 'reduce' ? 'reduce' : null,
     },
     customMode: custom ? mode : null,

@@ -8,7 +8,7 @@ test('defaults: every field has one, and the defaults validate to themselves', (
   const d = defaults();
   assert.equal(d.v, 1); assert.deepEqual(validate(d), d);
   for (const p of PATHS) assert.notEqual(checkField(p, p.split('.').reduce((a, k) => a[k], d)), undefined, p);
-  assert.equal(d.appearance.theme, 'oled'); assert.equal(d.appearance.accent, 'violet');
+  assert.equal(d.appearance.theme, 'dark'); assert.equal(d.playback.coverTap, 'play'); assert.equal(d.appearance.textSize, undefined); assert.equal(d.appearance.accent, 'violet');
   assert.equal(d.privacy.rememberSearches, true); assert.equal(d.radio.aiStations, false);
 });
 test('validate: junk, wrong types, unknown keys, prototype pollution', () => {
@@ -35,7 +35,7 @@ test('migrate: old keys become settings (an old dark theme was the OLED black pa
   const { settings, changed } = migrate(null, (k) => st.getItem(k));
   assert.equal(settings.appearance.theme, 'oled');
   assert.equal(settings.haptics, false); assert.equal(settings.radio.aiStations, true);
-  assert.deepEqual(changed.sort(), ['haptics', 'radio.aiStations'].sort());   // theme: oled is also the default, so nothing "changed"
+  assert.deepEqual(changed.sort(), ['appearance.theme', 'haptics', 'radio.aiStations'].sort());
   const light = migrate(null, (k) => ({ 'runout.theme': 'light' }[k] ?? null));
   assert.equal(light.settings.appearance.theme, 'light');
 });
@@ -72,8 +72,8 @@ test('store: first run imports old keys, writes the blob and mirrors them back (
 test('store.set: validates, persists, mirrors, notifies once, ignores no-ops and bad values', () => {
   const st = mem(); const s = createSettingsStore({ storage: st });
   const seen = []; const off = s.subscribe((all, path) => seen.push([path, all.appearance.theme]));
-  assert.equal(s.set('appearance.theme', 'oled'), true); assert.deepEqual(seen, []);        // already oled
-  assert.equal(s.set('appearance.theme', 'dark'), true); assert.deepEqual(seen, [['appearance.theme', 'dark']]);
+  assert.equal(s.set('appearance.theme', 'dark'), true); assert.deepEqual(seen, []);        // already dark (the default)
+  assert.equal(s.set('appearance.theme', 'oled'), true); assert.equal(s.set('appearance.theme', 'dark'), true); assert.deepEqual(seen, [['appearance.theme', 'oled'], ['appearance.theme', 'dark']]);
   assert.equal(st.m.get('runout.theme'), 'dark'); assert.equal(JSON.parse(st.m.get(SETTINGS_KEY)).appearance.theme, 'dark');
   assert.equal(s.set('appearance.theme', 'light'), true); assert.equal(st.m.get('runout.theme'), 'light');
   assert.equal(s.set('appearance.theme', 'pink'), false); assert.equal(s.get('appearance.theme'), 'light');
@@ -81,7 +81,7 @@ test('store.set: validates, persists, mirrors, notifies once, ignores no-ops and
   assert.equal(s.set('radio.aiStations', false), true); assert.equal(st.m.has('runout.flag.radio.ai'), false);
   assert.equal(s.set('haptics', 'maybe'), false); assert.equal(s.set('haptics', false), true); assert.equal(st.m.get('runout.cassette.haptics'), '0');
   assert.equal(s.set('no.such', 1), false);
-  off(); s.set('appearance.theme', 'dark'); assert.equal(seen.length, 5);
+  off(); s.set('appearance.theme', 'dark'); assert.equal(seen.length, 6);
 });
 test('store.refresh picks up a change made by old code (radio panel flips the flag)', () => {
   const st = mem(); const s = createSettingsStore({ storage: st });
@@ -100,7 +100,7 @@ test('store never throws: missing, throwing and full storage; throwing subscribe
   const boom = { getItem() { throw new Error('a'); }, setItem() { throw new Error('b'); }, removeItem() { throw new Error('c'); } };
   for (const st of [null, undefined, boom]) {
     const s = createSettingsStore({ storage: st });
-    assert.equal(s.get('appearance.theme'), 'oled'); assert.equal(s.set('appearance.theme', 'light'), true); assert.equal(s.get('appearance.theme'), 'light');
+    assert.equal(s.get('appearance.theme'), 'dark'); assert.equal(s.set('appearance.theme', 'light'), true); assert.equal(s.get('appearance.theme'), 'light');
     s.subscribe(() => { throw new Error('sub'); }); assert.equal(s.set('haptics', false), true); s.reset(); s.refresh();
   }
   const s = createSettingsStore({ storage: mem() }); const a = s.get(); a.haptics = 'x'; assert.equal(s.get('haptics'), true);
@@ -109,10 +109,26 @@ test('store never throws: missing, throwing and full storage; throwing subscribe
 test('a corrupt or foreign-version blob falls back to defaults + old keys, then heals', () => {
   const st = mem({ [SETTINGS_KEY]: '{"v":9,"appearance":{"theme":"light"}}', 'runout.cassette.haptics': '0' });
   const s = createSettingsStore({ storage: st });
-  assert.equal(s.get('appearance.theme'), 'oled'); assert.equal(s.get('haptics'), false);
+  assert.equal(s.get('appearance.theme'), 'dark'); assert.equal(s.get('haptics'), false);
   assert.equal(JSON.parse(st.m.get(SETTINGS_KEY)).v, 1);
 });
 test('every field has a legacy-free or declared legacy mapping, and the table is consistent', () => {
   for (const l of LEGACY) { assert.ok(FIELDS[l.path], l.path); assert.match(l.key, /^runout\./); }
   assert.equal(new Set(LEGACY.map((l) => l.key)).size, LEGACY.length);
+});
+test('cover tap setting: enum play / open, default play, persists, bad values refused', () => {
+  const st = mem(); const s = createSettingsStore({ storage: st });
+  assert.equal(s.get('playback.coverTap'), 'play');
+  assert.equal(s.set('playback.coverTap', 'open'), true); assert.equal(JSON.parse(st.m.get(SETTINGS_KEY)).playback.coverTap, 'open');
+  assert.equal(s.set('playback.coverTap', 'sing'), false); assert.equal(s.get('playback.coverTap'), 'open');
+  assert.equal(createSettingsStore({ storage: st }).get('playback.coverTap'), 'open');
+  assert.equal(validate({ v: 1, playback: { coverTap: 'x' } }).playback.coverTap, 'play');
+});
+test('fresh install is dark (soft); a saved oled / light choice survives', () => {
+  assert.equal(createSettingsStore({ storage: mem() }).get('appearance.theme'), 'dark');
+  for (const t of ['oled', 'light', 'dark']) {
+    const st = mem({ [SETTINGS_KEY]: JSON.stringify({ v: 1, appearance: { theme: t } }), 'runout.theme': t === 'light' ? 'light' : 'dark' });
+    assert.equal(createSettingsStore({ storage: st }).get('appearance.theme'), t);
+  }
+  assert.equal(createSettingsStore({ storage: mem({ 'runout.theme': 'dark' }) }).get('appearance.theme'), 'oled');   // pre-settings install that chose the old dark
 });

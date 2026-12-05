@@ -12,6 +12,7 @@
 // The Albums page is the "Vinyl player" (src/turntable/, docs/TURNTABLE.md): stage.js draws and owns the gestures, this file owns the audio.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { buzz } from './haptics.js';
 import { AudioEngine } from './audio-engine.js';
 import { synthesizeTrack, loadFile, DECODE_LIMITS, decodedBytes } from './track.js';
 import { createQueue, reduce as queueReduce } from './queue.js';
@@ -902,7 +903,7 @@ function updateGhost(s) {
   const loc = locateS(L, s), tgt = seekTargetS(L, s);
   const multi = L.bands.length > 1, gap = loc.zone === 'gap';
   const label = gap ? `▸ track ${tgt.index + 1}` : (multi ? `${tgt.index + 1} · ` : '') + formatTime(tgt.time);
-  if (gap && !state._inGap && settings.store.get('haptics')) { try { navigator.vibrate?.(8); } catch { /* no haptics */ } }
+  if (gap && !state._inGap && settings.store.get('haptics')) { buzz(8); }
   state._inGap = gap;
   state.ghost = { s: gap ? gapCentreS(loc.gap) : s, label, gap };
   stage.setGhost(state.ghost);
@@ -1316,7 +1317,7 @@ function installDetails() {
 }
 
 // ── the Library button, the first-run nudge and what a finished scan tells the user ───────────────────────────────────────────────────────
-const COVER_TAP_PLAYS = true;   // a tap on the centre cover loads AND plays the album (false = load only; see wireLibrary)
+const coverTapPlays = () => { try { return settings.store.get('playback.coverTap') !== 'open'; } catch { return true; } };   // Settings > Playback > 'When I tap an album cover': 'play' (default) loads AND plays the album, 'open' only loads it paused
 let libBtnSync = () => {};
 let libShown = false;       // the library was opened for the user by a scan this session
 let userScan = false;       // a scan the user asked for (Scan chip, empty-state button, Allow)
@@ -1520,11 +1521,11 @@ function wireLibrary() {
   };
   tlib.on('selectTrack', (albumId, trackIndex) => playAlbumTrack(albumId, trackIndex));
   // tap the centre cover: back to the player, and PLAY the album (UX review: a cover tap that only loaded read as broken, while row taps and search results play).
-  // COVER_TAP_PLAYS is the one switch: false restores "a cover tap only loads the album".
+  // Settings > Playback > coverTap is the switch: 'open' restores "a cover tap only loads the album".
   tlib.on('tapCover', async (albumId) => {
     const ai = indexOfAlbum(albumId);
     const a = albums[ai];
-    if (COVER_TAP_PLAYS && a && !a.builtin && !foreignPlaying()) {
+    if (coverTapPlays() && a && !a.builtin && !foreignPlaying()) {
       const same = state.albumId === a.id && state.queue;
       if (same && (state.view === 'cd' ? state.cdPlaying : (stage.player.playing || stage.player.starting))) { markPicked(); stage.dispatch({ type: 'zoomTo', z: 0 }); if (a.kind === 'cd') delete el('pageAlbums').dataset.lib; return; }   // already playing it: just back to the player
       if (same && state.view === 'vinyl' && a.kind !== 'cd' && !state.jumping) { markPicked(); stage.dispatch({ type: 'zoomTo', z: 0 }); await onToggle(); return; }   // paused mid-album: resume where it stopped
@@ -1888,7 +1889,7 @@ function boothDeps() {
     },
     blocked: () => engineOwner(),
     goto: (id) => { if (shell) { shell.go(id, { close: true }); shell.ensure(id); } },
-    haptic: (ms) => { try { if (settings.store.get('haptics')) navigator.vibrate?.(ms); } catch { /* no haptics */ } },
+    haptic: (ms) => buzz(ms, { enabled: !!settings.store.get('haptics') }),
   };
 }
 

@@ -12,6 +12,7 @@
 // seek the real playback on release, within the track or across tracks.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { buzz } from './haptics.js';
 import {
   STORAGE_KEY, cassetteCfg, resolveTracks, tapeProgress, locateTape, estimateTapeSeconds,
   serializeMixtape, parseImport, serializeCollection, parseCollection, newMixtapeId,
@@ -111,7 +112,7 @@ export function tapeMeta(m) {
 /** The plain-words line under a tape on the shelf: "C60 tape · Side A 7 songs · Side B 0 songs". */
 export function tapeCaption(m) {
   const n = (k) => `${k} song${k === 1 ? '' : 's'}`;
-  return `${m.tape.length} tape · Side A ${n(m.sides.A.length)} · Side B ${n(m.sides.B.length)}`;
+  return `${m.tape.length === 'LP' ? 'Long play' : m.tape.length + ' tape'} · Side A ${n(m.sides.A.length)} · Side B ${n(m.sides.B.length)}`;
 }
 
 export class MixtapeUI {
@@ -144,7 +145,7 @@ export class MixtapeUI {
     this.sel = null;       // selected mixtape id on the shelf
     this.view = ls.get('runout.mixtapes.view') === 'spines' ? 'spines' : 'stack';
     this.skin = SKIN_IDS.includes(ls.get('runout.mixtapes.skin')) ? ls.get('runout.mixtapes.skin') : 'deck';
-    this.haptics = ls.get(KEY_HAPTICS) === '1';     // off by default
+    this.haptics = ls.get(KEY_HAPTICS) !== '0';     // ON by default (light; src/haptics.js), until the switch says otherwise
     this.clicks = ls.get(KEY_CLICKS) === '1';       // off by default
     this._st = { playing: false, winding: false, progress: 0, time: 0, speed: 0, level: 0, side: 'A', auto: true, msg: '' };
     this._buildPlayer();
@@ -486,7 +487,7 @@ export class MixtapeUI {
     this._syncSongsBtn();
   }
 
-  _buzz(ms) { if (this.haptics) { try { navigator.vibrate?.(ms); } catch { /* unsupported */ } } }
+  _buzz(ms) { buzz(ms, { enabled: this.haptics }); }
 
   /** A short soft key click (off unless the Click chip is on). A tiny noise burst; never throws. */
   _click() {

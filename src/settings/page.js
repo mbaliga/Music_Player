@@ -58,9 +58,8 @@ export function mountSettings(host, deps) {
   });
   painters.push(accentPaint); accentPaint();
   const preview = h('div', { class: 'st-preview', 'aria-label': 'Preview', role: 'group' },
-    h('div', { class: 'st-pv-title' }, 'Preview'), h('div', { class: 'st-pv-sub' }, 'Colours and text size update as you change them.'),
+    h('div', { class: 'st-pv-title' }, 'Preview'), h('div', { class: 'st-pv-sub' }, 'Colours update as you change them.'),
     h('div', { class: 'st-pv-row' }, h('span', { class: 'st-pv-chip' }, 'Selected'), h('span', { class: 'st-pv-chip off' }, 'Chip'), h('div', { class: 'st-pv-bar' })));
-  const textSize = reg(seg('Text size', [{ value: 'small', label: 'Small' }, { value: 'default', label: 'Default' }, { value: 'large', label: 'Large' }], S('appearance.textSize'), T('appearance.textSize')));
   const motion = reg(seg('Motion', [{ value: 'system', label: 'Follow system' }, { value: 'reduce', label: 'Reduce always' }], S('appearance.reduceMotion'), T('appearance.reduceMotion')));
 
   const ct = deps.customTheme || {};
@@ -88,7 +87,7 @@ export function mountSettings(host, deps) {
 
   const appearance = group('Appearance', null,
     row('Theme', 'Applies to menus and settings. Player surfaces stay dark: the turntable, library, CD view and cassette player look the same in every theme.', theme), row('Accent colour', 'The colour of buttons and highlights.', swatches),
-    h('div', { class: 'st-row' }, h('div', { class: 'st-hint' }, 'Or enter your own colour code'), h('div', { class: 'st-hexrow' }, hex, hexMsg)), preview, row('Text size', 'Bigger or smaller text in the menu, Settings, search and Radio.', textSize),
+    h('div', { class: 'st-row' }, h('div', { class: 'st-hint' }, 'Or enter your own colour code'), h('div', { class: 'st-hexrow' }, hex, hexMsg)), preview,
     row('Reduce motion', 'Follow system uses your phone’s own setting.', motion), customRow, layoutRow, haptics);
 
   // ── Library ── (driven by src/library-prefs.js; the scan itself belongs to the library / device source)
@@ -136,12 +135,13 @@ export function mountSettings(host, deps) {
   // ── Playback ──
   const rpm = reg(seg('Default speed', [{ value: 33.333, label: '33⅓' }, { value: 45, label: '45' }, { value: 78, label: '78' }], S('playback.defaultRpm'), T('playback.defaultRpm')));
   const audiophile = reg(sw('Audiophile mode', 'Adds fine-tuning dials for the record to Tracks and options.', S('playback.audiophile'), T('playback.audiophile')));
+  const coverTap = reg(seg('When I tap an album cover', [{ value: 'play', label: 'Play it' }, { value: 'open', label: 'Open it' }], S('playback.coverTap'), T('playback.coverTap')));
   const shuffleSw = reg(sw('Shuffle', 'Play an album, or Play all, in a random order.', S('playback.shuffle'), T('playback.shuffle')));
   const repeatSeg = reg(seg('Repeat', [{ value: 'off', label: 'Off' }, { value: 'all', label: 'All' }, { value: 'one', label: 'One' }], S('playback.repeat'), T('playback.repeat')));
   const sleepHost = h('div', { class: 'st-grow' });
   if (deps.sleep) mountSleep(sleepHost, deps.sleep);
   const sleepRow = deps.sleep ? row('Sleep timer', 'Fades the music out over the last 10 seconds, then stops it. Works with the screen off.', sleepHost) : null;
-  const playback = group('Playback', null, row('Default speed', 'The speed the turntable starts at.', rpm), audiophile, shuffleSw, row('Repeat', 'All plays the album again when it ends; One repeats the track.', repeatSeg), sleepRow,
+  const playback = group('Playback', null, row('Default speed', 'The speed the turntable starts at.', rpm), audiophile, row('When I tap an album cover', 'Play it starts the album at once. Open it loads the album on the platter and leaves it paused.', coverTap), shuffleSw, row('Repeat', 'All plays the album again when it ends; One repeats the track.', repeatSeg), sleepRow,
     h('div', { class: 'st-row' }, h('div', { class: 'st-label' }, 'More controls'), h('div', { class: 'st-hint' }, 'Fine speed, position and extra record details.'),
       h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.playback && deps.playback.openDeckDetails && deps.playback.openDeckDetails() }, 'Open Tracks and options'))));
 

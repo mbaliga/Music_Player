@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MIXTAPE_VERSION, TAPES, MAX_SONGS_PER_SIDE, UNKNOWN_DURATION_SEC, createMixtape, makeTrackRef, refSeconds, cleanDur,
+  MIXTAPE_VERSION, TAPES, MAX_SONGS_PER_SIDE, MAX_SONGS_PER_SIDE_C, MAX_SONGS_PER_SIDE_LP, DEFAULT_TAPE, LONG_PLAY, sideGaugeSec, sideSongCap, UNKNOWN_DURATION_SEC, createMixtape, makeTrackRef, refSeconds, cleanDur,
   sideInfo, sideDuration, remaining, canAdd, tryAdd, addTrack, addMany, removeFromSide, removeTrack, moveInSide, moveTrack,
   moveAcross, autoFill, fillTape, withTape, canResize, withDurations, withAutoReverse, tapeSeconds, songCount, isOverCap,
   fmtDur, locate, sideProgress, sideDurations, flatIndex, sideOfFlat, autoNote, cassetteCfg, serializeMixtape, parseMixtape,
@@ -13,14 +13,15 @@ import {
 const tk = (title, dur, extra = {}) => ({ title, artist: 'A', album: 'X', ...(dur ? { durationSec: dur } : {}), ...extra });
 const empty = (length = 'C30') => createMixtape({ id: 'm', name: 'T', tape: { length } });
 
-test('tape lengths are real cassettes: 15 / 30 / 45 minutes per side, 20 songs per side', () => {
+test('tape lengths: real cassettes 15 / 30 / 45 / 60 minutes per side (40 songs), plus Long play (no time limit, 99 songs) as the default', () => {
   assert.equal(MIXTAPE_VERSION, 4);
-  assert.equal(TAPES.C30.sideSec, 900); assert.equal(TAPES.C60.sideSec, 1800); assert.equal(TAPES.C90.sideSec, 2700);
-  assert.equal(MAX_SONGS_PER_SIDE, 20);
+  assert.equal(TAPES.C30.sideSec, 900); assert.equal(TAPES.C60.sideSec, 1800); assert.equal(TAPES.C90.sideSec, 2700); assert.equal(TAPES.C120.sideSec, 3600);
+  assert.equal(MAX_SONGS_PER_SIDE, 40); assert.equal(MAX_SONGS_PER_SIDE_C, 40); assert.equal(MAX_SONGS_PER_SIDE_LP, 99);
+  assert.equal(TAPES.LP.sideSec, Infinity); assert.equal(DEFAULT_TAPE, LONG_PLAY);
   const m = createMixtape({ id: 'x' });
-  assert.equal(m.tape.length, 'C60'); assert.equal(m.autoReverse, true);
+  assert.equal(m.tape.length, 'LP'); assert.equal(m.autoReverse, true);
   assert.deepEqual(m.sides, { A: [], B: [] }); assert.deepEqual(m.tracks, []);
-  assert.equal(createMixtape({ id: 'y', tape: { length: 'C99' } }).tape.length, 'C60');
+  assert.equal(createMixtape({ id: 'y', tape: { length: 'C99' } }).tape.length, 'LP');
 });
 
 test('caps per tape length: exactly full is allowed, one second over is refused', () => {
@@ -48,17 +49,42 @@ test('refusal reasons are sentences the UI can show', () => {
   assert.match(canAdd(m, 'C', tk('b', 5)).reason, /side A or B/);
 });
 
-test('20 songs per side: the 20th fits, the 21st is refused even with time to spare', () => {
-  let m = empty('C90');
-  for (let i = 1; i <= 20; i++) { const r = tryAdd(m, 'A', tk('s' + i, 30)); assert.ok(r.ok, 'song ' + i); m = r.mixtape; }
-  assert.equal(m.sides.A.length, 20);
-  const r = tryAdd(m, 'A', tk('s21', 30));
-  assert.equal(r.ok, false); assert.equal(r.code, 'count'); assert.match(r.reason, /20 songs/);
-  assert.ok(tryAdd(m, 'B', tk('s21', 30)).ok);
-  // 40 per tape
-  for (let i = 1; i <= 20; i++) m = tryAdd(m, 'B', tk('b' + i, 30)).mixtape;
-  assert.equal(songCount(m), 40); assert.equal(m.tracks.length, 40);
+test('40 songs per side on a C-tape: the 40th fits, the 41st is refused even with time to spare', () => {
+  let m = empty('C120');
+  for (let i = 1; i <= 40; i++) { const r = tryAdd(m, 'A', tk('s' + i, 30)); assert.ok(r.ok, 'song ' + i); m = r.mixtape; }
+  assert.equal(m.sides.A.length, 40);
+  const r = tryAdd(m, 'A', tk('s41', 30));
+  assert.equal(r.ok, false); assert.equal(r.code, 'count'); assert.match(r.reason, /40 songs/);
+  assert.ok(tryAdd(m, 'B', tk('s41', 30)).ok);
+  for (let i = 1; i <= 40; i++) m = tryAdd(m, 'B', tk('b' + i, 30)).mixtape;
+  assert.equal(songCount(m), 80); assert.equal(m.tracks.length, 80);
   assert.equal(addTrack(m, tk('no', 30), 'B'), m);
+});
+
+test('Long play: nothing is refused for length (a 5-hour mix fits), 99 songs a side, gauge grows in 15-minute steps', () => {
+  let m = createMixtape({ id: 'lp', name: 'LP' });
+  assert.equal(m.tape.length, LONG_PLAY); assert.equal(sideSongCap(m), 99);
+  const big = tryAdd(m, 'A', tk('five hours', 5 * 3600));
+  assert.equal(big.ok, true); m = big.mixtape;
+  assert.equal(isOverCap(m), false); assert.equal(canAdd(m, 'A', tk('more', 7200)).ok, true);
+  assert.equal(sideGaugeSec(m, 'A'), 5 * 3600 + 15 * 60); assert.equal(sideGaugeSec(m, 'B'), 45 * 60);
+  assert.ok(remaining(m, 'A').sec > 0 && remaining(m, 'A').slots === 98);
+  let n = createMixtape({ id: 'n', name: 'N' });
+  for (let i = 1; i <= 99; i++) { const r = tryAdd(n, 'A', tk('s' + i, 200)); assert.ok(r.ok, 'song ' + i); n = r.mixtape; }
+  const r = tryAdd(n, 'A', tk('s100', 200));
+  assert.equal(r.ok, false); assert.equal(r.code, 'count'); assert.match(r.reason, /99 songs/);
+  // a C tape's gauge is its real length
+  assert.equal(sideGaugeSec(empty('C90'), 'A'), 2700);
+  // Long play always accepts a resize in; a shrink out is refused when it would drop songs or time
+  assert.equal(canResize(m, 'C90').ok, false); assert.equal(canResize(n, 'C120').ok, false); assert.match(canResize(n, 'C120').reason, /99 songs.*40/);
+  assert.equal(canResize(empty('C30'), 'LP').ok, true);
+});
+test('saved tapes keep their length; the new lengths import and export', () => {
+  for (const len of ['C30', 'C60', 'C90', 'C120', 'LP']) {
+    const m = createMixtape({ id: 'k' + len, name: 'K', tape: { length: len }, tracks: undefined });
+    assert.equal(parseImport(serializeMixtape(m)).mixtapes[0].tape.length, len);
+  }
+  assert.equal(parseImport(JSON.stringify({ version: 4, name: 'x', tape: { length: 'C99' }, sides: { A: [], B: [] } })).ok, false);
 });
 
 test('unknown durations count as a conservative 4:00 and are flagged', () => {
@@ -208,7 +234,7 @@ test('v3 migrates to side A on a tape that fits (B empty); songs are never dropp
   assert.equal(mm.tracks.length, 70); assert.equal(isOverCap(mm, 'B'), true); assert.equal(canAdd(mm, 'B', tk('x', 1)).ok, false);
   // a v3 list of 25 short songs: > 20, so side A is full at 20 and the rest sits on B
   const shorts = createMixtape({ id: 's', tracks: Array.from({ length: 25 }, (_, i) => tk('s' + i, 60)) });
-  assert.equal(shorts.sides.A.length, 20); assert.equal(shorts.sides.B.length, 5); assert.equal(isOverCap(shorts), false);
+  assert.equal(shorts.sides.A.length, 20); assert.equal(shorts.sides.B.length, 5); assert.equal(shorts.tape.length, 'C90');   // legacy lists keep the old 20-a-side migration assert.equal(isOverCap(shorts), false);
 });
 
 test('hostile data: bad tape, bad durations, bad sides never throw and never get through', () => {

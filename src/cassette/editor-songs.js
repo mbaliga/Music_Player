@@ -10,8 +10,8 @@
 
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
-  addMany, tryAdd, removeFromSide, moveInSide, moveAcross, autoFill, fmtDur, refSeconds, cleanDur, sideInfo, remaining, sideCapacity,
-  resolveTracks, makeTrackRef, trackKey, MAX_SONGS_PER_SIDE, TAPES,
+  addMany, tryAdd, removeFromSide, moveInSide, moveAcross, autoFill, fmtDur, refSeconds, cleanDur, sideInfo, remaining, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay,
+  resolveTracks, makeTrackRef, trackKey, TAPES,
 } from '../mixtape.js';
 import { flattenGroups, virtualWindow, identOf } from '../mixtape-pick.js';
 
@@ -29,14 +29,14 @@ export function tapeSides(m) {
 const sideOnTape = (map, t) => (t.id && map.get(t.id)) || map.get(trackKey(t)) || '';
 
 /** "Added 9 of 12 to side A. 3 did not fit: Side A has 0:40 left; this song is 3:45." */
-export function summarizeAdd(side, tracks, res) {
+export function summarizeAdd(side, tracks, res, m) {
   if (tracks.length === 1) {
     return res.added ? `Added “${tracks[0].title}” to side ${side}.` : (res.skipped[0] ? res.skipped[0].reason : 'Could not add that song.');
   }
   if (!res.skipped.length) return `Added ${res.added} song${res.added === 1 ? '' : 's'} to side ${side}.`;
   const by = {};
   for (const s of res.skipped) by[s.code] = (by[s.code] || 0) + 1;
-  const why = by.count && by.time ? 'side is full' : by.count ? `a side holds at most ${MAX_SONGS_PER_SIDE} songs` : res.skipped[0].reason;
+  const why = by.count && by.time ? 'side is full' : by.count ? `a side holds at most ${m ? sideSongCap(m) : 40} songs` : res.skipped[0].reason;
   return `Added ${res.added} of ${tracks.length} to side ${side}. ${res.skipped.length} did not fit (${why}).`;
 }
 
@@ -83,7 +83,7 @@ export function createAddTab(E) {
 
   function sideTitle(side) {
     const r = remaining(E.m, side), info = sideInfo(E.m, side);
-    return [h('b', {}, `Side ${side}`), h('small', {}, `${fmtDur(r.sec)} left · ${info.count} of ${MAX_SONGS_PER_SIDE} songs`)];
+    return [h('b', {}, `Side ${side}`), h('small', {}, isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} · ${info.count} of ${sideSongCap(E.m)} songs` : `${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs`)];
   }
   function paintHead() {
     onTape = tapeSides(E.m);
@@ -149,7 +149,7 @@ export function createAddTab(E) {
   function addTracks(tracks) {
     const res = addMany(E.m, E.side, tracks);
     if (res.added) E.setM(res.mixtape);
-    E.toast(summarizeAdd(E.side, tracks, res), { bad: !res.added });
+    E.toast(summarizeAdd(E.side, tracks, res, E.m), { bad: !res.added });
     paintAll();
     return res;
   }
@@ -207,15 +207,16 @@ export function createTracksTab(E) {
       btn.setAttribute('aria-pressed', String(E.side === side)); btn.classList.toggle('on', E.side === side);
     }
     // the tape meter: one segment per song, to scale against the side's capacity
-    const side = E.side, cap = sideCapacity(E.m), refs = E.m.sides[side], info = sideInfo(E.m, side);
-    const over = info.sec > cap;
+    const side = E.side, cap = sideGaugeSec(E.m, E.side), refs = E.m.sides[side], info = sideInfo(E.m, side);
+    const over = info.sec > sideCapacity(E.m);
     meter.className = 'tk-meter' + (over ? ' over' : '');
     meter.setAttribute('aria-label', `Side ${side}: ${fmtDur(info.sec, info.est)} of ${fmtDur(cap)}`);
     const total = Math.max(cap, info.sec);
     meter.replaceChildren(...refs.map((r, i) => { const d = refSeconds(r); return h('i', { class: 'seg' + (d.est ? ' est' : '') + (i % 2 ? ' alt' : ''), style: { width: (d.sec / total * 100).toFixed(2) + '%' }, title: r.title }); }));
     const r = remaining(E.m, side);
     note.textContent = over ? `Side ${side} is over by ${fmtDur(info.sec - cap)}: remove a song to make room.`
-      : `${fmtDur(info.sec, info.est)} of ${fmtDur(cap)} · ${fmtDur(r.sec)} left · ${info.count} of ${MAX_SONGS_PER_SIDE} songs${info.est ? ' (~ = estimated length)' : ''}`;
+      : isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} on Long play (no time limit) · ${info.count} of ${sideSongCap(E.m)} songs${info.est ? ' (~ = estimated length)' : ''}`
+      : `${fmtDur(info.sec, info.est)} of ${fmtDur(cap)} · ${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs${info.est ? ' (~ = estimated length)' : ''}`;
     note.classList.toggle('bad', over);
   }
 
@@ -238,7 +239,7 @@ export function createTracksTab(E) {
     if (!pool.length) { E.toast('There is nothing left from the albums on this tape.'); return; }
     const r = autoFill(E.m, E.side, pool);
     if (r.added) E.setM(r.mixtape);
-    E.toast(r.added ? summarizeAdd(E.side, pool, r) : r.skipped[0].reason, { bad: !r.added });
+    E.toast(r.added ? summarizeAdd(E.side, pool, r, E.m) : r.skipped[0].reason, { bad: !r.added });
     paint();
   }
 
@@ -275,7 +276,7 @@ export function createTracksTab(E) {
       return li;
     }));
     const tot = sideInfo(m, side);
-    list.append(h('li', { class: 'tk-foot' }, h('span', {}, `Side ${side} total`), h('b', {}, fmtDur(tot.sec, tot.est)), h('small', {}, `of ${fmtDur(sideCapacity(m))} · ${refs.length} of ${MAX_SONGS_PER_SIDE} songs`)));
+    list.append(h('li', { class: 'tk-foot' }, h('span', {}, `Side ${side} total`), h('b', {}, fmtDur(tot.sec, tot.est)), h('small', {}, isLongPlay(m) ? `${refs.length} of ${sideSongCap(m)} songs · no time limit` : `of ${fmtDur(sideCapacity(m))} · ${refs.length} of ${sideSongCap(m)} songs`)));
   }
 
   function menuEl(i, r, side) {

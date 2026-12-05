@@ -24,7 +24,7 @@ test('plan: accent sets vars only for a non-default accent and only without a cu
   assert.equal(planAppearance(S({ accent: 'orange' })).customMode, null);
 });
 test('plan: text size and motion attributes; junk settings fall back safely', () => {
-  assert.equal(planAppearance(S({ textSize: 'large' })).attrs['data-text'], 'large'); assert.equal(planAppearance(S({ textSize: 'default' })).attrs['data-text'], null);
+  assert.equal(planAppearance(S({ textSize: 'large' })).attrs['data-text'], null);   // text size is not a setting (decided)
   assert.equal(planAppearance(S({ reduceMotion: 'reduce' })).attrs['data-motion'], 'reduce'); assert.equal(planAppearance(S()).attrs['data-motion'], null);
   for (const bad of [null, undefined, {}, { appearance: { theme: 'x', accent: 'nope' } }, 5]) { const p = planAppearance(bad); assert.equal(p.attrs['data-theme'], 'dark'); }
 });
@@ -38,8 +38,8 @@ test('applyPlan writes attributes, theme vars XOR accent vars, and the meta colo
   const root = fakeRoot(); const meta = { v: '', setAttribute(k, v) { this.v = v; } };
   let cleared = 0; const set = [];
   const io = { root, meta, setThemeVars: (t, m) => set.push([t.name, m]), clearThemeVars: () => { cleared++; root.props.delete('--bg'); } };
-  applyPlan(planAppearance(S({ theme: 'dark', accent: 'teal', textSize: 'small' })), io);
-  assert.equal(root.attrs.get('data-theme'), 'dark'); assert.equal(root.attrs.get('data-tone'), 'soft'); assert.equal(root.attrs.get('data-text'), 'small');
+  applyPlan(planAppearance(S({ theme: 'dark', accent: 'teal' })), io);
+  assert.equal(root.attrs.get('data-theme'), 'dark'); assert.equal(root.attrs.get('data-tone'), 'soft'); assert.equal(root.attrs.has('data-text'), false);
   assert.equal(root.props.get('--violet'), '#2EC4B6'); assert.equal(cleared, 1); assert.equal(meta.v, THEME_COLOR.dark);
   applyPlan(planAppearance(S({ theme: 'oled' }), { customTheme: custom }), { ...io, customTheme: custom });
   assert.deepEqual(set, [['mine', 'dark']]); assert.equal(root.attrs.has('data-tone'), false);

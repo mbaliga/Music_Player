@@ -16,19 +16,18 @@ export const SETTINGS_VERSION = 1;
 export { ACCENT_PRESETS };
 
 const THEMES = ['dark', 'oled', 'light'];
-const TEXT = ['small', 'default', 'large'];
 const MOTION = ['system', 'reduce'];
 const RPMS = [33.333, 45, 78];
 
 /** Field table: path -> { type, values?, default, validate(v) -> value|undefined }. Order is the order the Settings page uses. */
 export const FIELDS = Object.freeze({
-  'appearance.theme':      { type: 'enum', values: THEMES, default: 'oled' },
+  'appearance.theme':      { type: 'enum', values: THEMES, default: 'dark' },   // fresh installs: the soft dark palette (OLED black and Light stay one tap away; saved choices are kept)
   'appearance.accent':     { type: 'accent', default: 'violet' },
-  'appearance.textSize':   { type: 'enum', values: TEXT, default: 'default' },
   'appearance.reduceMotion': { type: 'enum', values: MOTION, default: 'system' },
   'haptics':               { type: 'bool', default: true },
   'playback.defaultRpm':   { type: 'rpm', values: RPMS, default: 33.333 },
   'playback.audiophile':   { type: 'bool', default: false },
+  'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it
   'playback.shuffle':      { type: 'bool', default: false },
   'playback.repeat':       { type: 'enum', values: ['off', 'all', 'one'], default: 'off' },
   'radio.aiStations':      { type: 'bool', default: false },
@@ -68,7 +67,7 @@ export function validate(raw) {
 const modeOf = (t) => (t === 'light' ? 'light' : 'dark');
 export const LEGACY = Object.freeze([
   { path: 'appearance.theme', key: 'runout.theme',
-    read: (raw, cur) => (raw === 'light' ? 'light' : raw === 'dark' ? (modeOf(cur) === 'dark' ? cur : 'oled') : undefined),   // an old 'dark' was the OLED black palette
+    read: (raw, cur, ctx) => (raw === 'light' ? 'light' : raw === 'dark' ? (ctx && ctx.hadBlob && modeOf(cur) === 'dark' ? cur : 'oled') : undefined),   // an old 'dark' was the OLED black palette (kept for people who chose it before the soft Dark default)
     write: (v) => modeOf(v) },
   { path: 'haptics', key: 'runout.cassette.haptics', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
   { path: 'radio.aiStations', key: 'runout.flag.radio.ai', authoritative: true, read: (raw) => raw === '1', write: (v) => (v ? '1' : null) },
@@ -93,7 +92,7 @@ export function migrate(blob, readLegacy) {
   for (const l of LEGACY) {
     let raw = null; try { raw = readLegacy(l.key); } catch { raw = null; }
     const cur = getPath(settings, l.path);
-    let v = l.read(raw, cur);
+    let v = l.read(raw, cur, { hadBlob: !!blob });
     if (v === undefined) continue;
     v = checkField(l.path, v);
     if (v === undefined || v === cur) continue;

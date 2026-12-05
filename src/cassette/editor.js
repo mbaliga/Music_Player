@@ -22,8 +22,8 @@ import { showSnackbar } from '../ui/snackbar.js';
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
   createMixtape, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
-  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, remaining, fmtDur,
-  TAPES, TAPE_IDS, MAX_SONGS_PER_SIDE, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
+  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur,
+  TAPES, TAPE_IDS, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
 } from '../mixtape.js';
 import { createPicker } from '../mixtape-pick.js';
 import { globalSearch } from '../mixtape-search.js';   // the global search core behind the picker's adapter shape (swap to defaultSearch to go back)
@@ -197,11 +197,11 @@ export function openEditor(ctx) {
 
   // ── capacity gauges: 'A 21:40 / 30:00' and '7 songs, 13 left'
   function paintGauge(btn, s) {
-    const info = sideInfo(m, s), cap = sideCapacity(m), r = remaining(m, s), over = info.sec > cap || info.count > MAX_SONGS_PER_SIDE;
+    const info = sideInfo(m, s), cap = sideGaugeSec(m, s), r = remaining(m, s), over = info.sec > sideCapacity(m) || info.count > sideSongCap(m);
     btn.replaceChildren(
       h('span', { class: 'g-top' }, h('b', {}, s), h('span', {}, `${fmtDur(info.sec, info.est)} / ${fmtDur(cap)}`)),
       h('span', { class: 'g-bar' }, h('i', { style: { width: Math.min(100, info.sec / cap * 100).toFixed(1) + '%' } })),
-      h('span', { class: 'g-sub' }, over ? 'Over capacity' : `${info.count} song${info.count === 1 ? '' : 's'}, ${Math.max(0, MAX_SONGS_PER_SIDE - info.count)} left`));
+      h('span', { class: 'g-sub' }, over ? 'Over capacity' : `${info.count} song${info.count === 1 ? '' : 's'}${isLongPlay(m) ? '' : `, ${Math.max(0, sideSongCap(m) - info.count)} left`}`));
     btn.setAttribute('aria-pressed', String(side === s));
     btn.setAttribute('aria-label', `Side ${s}: ${fmtDur(info.sec, info.est)} of ${fmtDur(cap)}, ${info.count} songs. ${side === s ? 'Selected' : 'Select'}`);
     btn.classList.toggle('on', side === s); btn.classList.toggle('over', over);
@@ -255,9 +255,10 @@ export function openEditor(ctx) {
         const ok = canResize(m, id);
         if (!ok.ok) { toast(`Cannot switch to ${id}. ${ok.reason}`, { bad: true }); return; }
         m = withTape(m, id); changed(); announce(`${id} tape`);
-      } }, h('b', {}, id), h('small', {}, `${t.minutes / 2}+${t.minutes / 2} min`));
+      } }, h('b', {}, t.name), h('small', {}, t.minutes ? `${t.minutes / 2}+${t.minutes / 2} min` : 'no limit'));
     }));
-    caps.textContent = `A ${m.tape.length} side holds ${fmtDur(sideCapacity(m))} and at most ${MAX_SONGS_PER_SIDE} songs. A song that does not fit is refused, never squeezed. Songs with an unknown length count as ~4:00 until they have played once.`;
+    caps.textContent = isLongPlay(m) ? `Long play has no time limit: a side takes up to ${sideSongCap(m)} songs, however long they run. The tape counter just keeps a plausible length.`
+      : `A ${m.tape.length} side holds ${fmtDur(sideCapacity(m))} and at most ${sideSongCap(m)} songs, like the real tape. A song that does not fit is refused, never squeezed. Songs with an unknown length count as ~4:00 until they have played once. Long play has no limits.`;
     autoSw.setAttribute('aria-checked', String(!!m.autoReverse)); autoSw.classList.toggle('on', !!m.autoReverse);
     manage.replaceChildren(...[
       !isNew && ctx.onDuplicate ? h('button', { type: 'button', class: 'ed-act', onclick: () => { finalizeName(); const copy = ctx.onDuplicate(m); if (copy) toast(`Duplicated as “${copy.name}”.`); } }, 'Duplicate') : null,

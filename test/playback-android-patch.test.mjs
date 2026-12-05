@@ -110,5 +110,5 @@ test('the CI workflow runs the patch scripts before cap sync, the app plugin is 
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(pkg.dependencies['@capacitor/app'], /^\^6/);
   const cfg = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
-  assert.equal(cfg.backgroundColor, '#000000');
+  assert.equal(cfg.backgroundColor, '#14141a');
 });

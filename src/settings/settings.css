@@ -15,11 +15,6 @@
 .tb-btn.active, .cd-ctl button.cd-play, .wt-next { color: var(--on-accent, #111) !important; }
 .sort-chip.active, .lib-scan { color: var(--on-secondary, var(--on-accent, #111)); }
 
-/* text size: layout-safe zoom on the text-heavy surfaces only (the turntable, cassettes and Booth are fixed-geometry instruments) */
-:root[data-text="small"] { --st-zoom: .92; }
-:root[data-text="large"] { --st-zoom: 1.14; }
-:root[data-text] .st-page, :root[data-text] .search-ov .so-card, :root[data-text] .drawer-menu, :root[data-text] .page[data-section="radio"] { zoom: var(--st-zoom); }
-
 /* reduce motion override (matchMedia is answered in apply.js for scripts; this covers the CSS) */
 :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
   animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important;
