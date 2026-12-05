@@ -183,11 +183,11 @@ with sync_playwright() as p:
         # arrow keys + Enter move through the menu
         page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown')
         foc = page.evaluate('document.activeElement.dataset.section')
-        check(foc == 'radio', f'{tag}: arrows move through the menu (focus on {foc})')
+        check(foc == 'mixtapes', f'{tag}: arrows move (menu is Albums, Songs, Mixtapes, Radio ...) through the menu (focus on {foc})')
         # focus trap: tab many times, focus stays in the drawer
         for _ in range(12): page.keyboard.press('Tab')
         check(page.evaluate('document.getElementById("drawer").contains(document.activeElement)'), f'{tag}: Tab is trapped inside the open drawer')
-        page.keyboard.press('Home'); page.keyboard.press('ArrowDown'); page.keyboard.press('Enter'); settle(page, 900)
+        page.keyboard.press('Home'); page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown'); page.keyboard.press('Enter'); settle(page, 900)
         check(cur(page) == 'mixtapes' and not is_open(page), f'{tag}: Enter on a menu item switches section and closes ({cur(page)})')
         check(page.evaluate('localStorage.getItem("runout.section")') == 'mixtapes', f'{tag}: the last section is remembered')
 

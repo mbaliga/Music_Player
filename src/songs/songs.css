@@ -62,6 +62,7 @@
 @media (max-height: 520px) {
   .sg-bar { grid-template-columns: minmax(160px, 1fr) auto minmax(0, 1.5fr); align-items: center; gap: 8px; padding-bottom: 2px; }
   .sg-row1 { order: 1; } .sg-count { order: 2; } .sg-sorts { order: 3; }
-  .sg-selbar { padding-top: 4px; } .sg-selacts { flex-wrap: nowrap; } }
+  /* landscape: the selection bar is ONE row (count + Select all + Done | Make tape + Add to tape) so the list keeps its height */
+  .sg-selbar { padding-top: 4px; padding-bottom: calc(4px + var(--safe-bottom, 0px)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 12px; } .sg-selacts { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sg-chip:active, .sg-act:active { transform: none; } }
 @media (max-width: 400px) { .sg-sorts { gap: 4px; } .sg-sorts .sg-chip { padding: 0 9px; min-width: 0; } }

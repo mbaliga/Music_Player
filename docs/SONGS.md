@@ -6,7 +6,8 @@ A drawer section (after Albums) listing every song on the device as one flat lis
 - Search folds case and accents; the count line says "N songs" (or "n of N" while searching).
 - Tap a row: plays that song and queues the rest in list order. The vinyl draws one band per queued track, so the queue is capped at 300 around the tapped song.
 - Select (or long press): checkboxes and a bottom bar "Make tape from N songs" / "Add to tape ▸". The row "+" adds to the last-used tape, or makes a new one.
-- Lock / AOD: the section is a frozen surface while locked (no taps pass). Back closes select mode first, then leaves the section.
+- Lock / AOD: the section is a frozen surface while locked (no taps pass): `src/devicemode/default-faces.js` registers an empty `songs` face (before that the generic "every button is live" fallback applied, a real defect found by `verify-integration.py`). Only the lock key and the mini bar stay live.
+- Resume: an All Songs session has no album record (`state.albumId` is null), so it is not saved for Resume. Known limit; the on-device list says so. Back closes select mode first, then leaves the section.
 - Tests: `test/songs-model.test.mjs`, `scripts/verify-songs.py` (20,035 rows, 3 viewports). Scroll performance at 20,000 rows on a real phone is unconfirmed.
 
 # One-tap mixtapes

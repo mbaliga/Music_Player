@@ -105,5 +105,46 @@ with sync_playwright() as p:
     check(len(viol2) == 0, f'phase 2: no CSP violation in the playback UI ({[v[:120] for v in viol2][:4]})')
     print('phase 2 console errors (informational):', errs2[:5])
     b.close()
+
+# ── phase 3: All Songs, the one-tap tape snackbar, the cover-tap setting, windowed (long track) playback, still WITHOUT bypass_csp, on a mocked phone library of real tones.
+# The 40-minute MP3 is decoded from windows of the file: this proves that path (worklet, workers, blob / data URLs, fetch) is allowed by the policy.
+import importlib.util
+_spec = importlib.util.spec_from_file_location('vi', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verify-integration.py')); vi = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(vi)
+from basics_common import serve as _serve
+_proc, URL3 = _serve()
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=CHROME, args=['--autoplay-policy=no-user-gesture-required'])
+        viol3 = []
+        ctx3, pg, errs3 = vi.boot(b, URL3, vi.MIX[:3] + vi.MIX[3:], bypass=False, init=["document.addEventListener('securitypolicyviolation',e=>console.log('CSPVIOL '+e.violatedDirective+' '+e.blockedURI))"], scan=False)
+        pg.on('console', lambda m: viol3.append(m.text) if ('Content Security Policy' in m.text or 'CSPVIOL' in m.text) else None)
+        pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
+        check(poll(pg, 'window.__rt.app().library && window.__rt.app().library.tracks.length >= 6'), 'phase 3: the phone scan lists six songs under the CSP')
+        pg.evaluate("window.__rt.app().shell().go('songs')"); time.sleep(1.2)
+        check(poll(pg, "document.querySelectorAll('.sg-item').length >= 6"), 'phase 3: All Songs draws its rows')
+        check(pg.evaluate("(() => { const r = document.querySelector('.sg-item .sg-main').getBoundingClientRect(); const s = document.querySelector('.sg-scroll'); return r.width > 150 && r.height >= 44 && getComputedStyle(s).overflowY !== 'visible'; })()"), 'phase 3: All Songs is styled (rows >= 44 px, scrolling list)')
+        pg.evaluate("document.querySelectorAll('.sg-item .sg-main')[0].click()"); time.sleep(2.0)
+        d = vi.settle_dom(pg, 700, 9000)
+        check(abs(d - 700) < 25, f'phase 3: tapping a song plays it under the CSP ({d:.0f} Hz)')
+        pg.evaluate("document.getElementById('tt-next').dispatchEvent(new MouseEvent('click', { bubbles: true }))")
+        d = vi.settle_dom(pg, 300, 20000)
+        check(abs(d - 300) < 12 and pg.evaluate('!!window.__rt.app().state.engine.windowStats'), f'phase 3: the 40-minute track plays windowed under the CSP ({d:.0f} Hz)')
+        pg.evaluate("document.querySelector('.sg-selbtn').click()"); time.sleep(0.4)
+        pg.evaluate("document.querySelectorAll('.sg-item .sg-main')[0].click(); document.querySelectorAll('.sg-item .sg-main')[1].click()"); time.sleep(0.4)
+        check(pg.evaluate("(() => { const b = document.querySelector('.sg-selbar'); const r = b.getBoundingClientRect(); const m = document.querySelector('.sg-act-main').getBoundingClientRect(); return !b.hidden && r.height > 60 && m.height >= 44 && getComputedStyle(b).position !== 'static'; })()"), 'phase 3: the select-mode bar lays out under the CSP')
+        pg.evaluate("document.querySelector('.sg-act-main').click()"); time.sleep(0.6)
+        check(pg.evaluate("(() => { const e = document.querySelector('.rt-snack'); if (!e) return false; const r = e.getBoundingClientRect(); const bs = [...e.querySelectorAll('.rt-snack-btn')].map(b => b.textContent + ':' + Math.round(b.getBoundingClientRect().height)); return /Tape made/.test(e.textContent) && r.width > 150 && bs.length === 3 && bs.every(x => +x.split(':')[1] >= 44); })()"), 'phase 3: the one-tap "Tape made" snackbar (Play / Edit / Undo, >= 44 px) lays out under the CSP')
+        pg.evaluate("[...document.querySelectorAll('.rt-snack-btn')].find(b => b.textContent === 'Play').click()"); time.sleep(3.0)
+        check(pg.evaluate("!!document.querySelector('.tp')") and pg.evaluate('window.__rt.app().shell().current') == 'mixtapes', 'phase 3: Play on the snackbar opens the cassette player')
+        pg.evaluate("window.__rt.app().shell().go('settings')"); time.sleep(1.5)
+        pg.evaluate("document.querySelector('.st-group[data-group=\"playback\"]').open = true"); time.sleep(0.4)
+        check(pg.evaluate("(() => { const t = document.getElementById('settingsHost').innerText; return /When I tap an album cover/.test(t) && /Play it/.test(t) && /Open it/.test(t); })()"), 'phase 3: Settings shows "When I tap an album cover" (Play it / Open it) under the CSP')
+        pg.evaluate("[...document.querySelectorAll('#settingsHost button')].find(b => b.textContent.trim() === 'Open it').click()"); time.sleep(0.5)
+        check(pg.evaluate("window.__rt.app().settingsStore.get('playback.coverTap')") == 'open', 'phase 3: the cover-tap setting changes and is stored')
+        check(len(viol3) == 0, f'phase 3: no CSP violation in All Songs / the tape snackbar / the cover-tap setting / windowed playback ({[v[:120] for v in viol3][:4]})')
+        print('phase 3 page errors (informational):', [e for e in errs3 if 'TooLong' not in e][:5])
+        b.close()
+finally:
+    _proc.terminate()
 print('ALL OK' if not fails else 'FAILED: ' + '; '.join(fails))
 sys.exit(1 if fails else 0)

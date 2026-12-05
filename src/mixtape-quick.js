@@ -10,7 +10,7 @@
 // caps there is a change here. A selection that does not fit one tape becomes several ("Name 1/2", "Name 2/2") rather than silently losing songs;
 // what could not be placed at all (a song longer than a whole side) is counted in `leftOff` so the UI can say so.
 // ─────────────────────────────────────────────────────────────────────────────
-import { addMany, makeTrackRef, trackKey, MAX_NAME, MAX_SONGS_PER_SIDE, TAPES, sideCapacity, createMixtape, refSeconds, DEFAULT_TAPE } from './mixtape.js';
+import { addMany, withTape, makeTrackRef, trackKey, MAX_NAME, MAX_SONGS_PER_SIDE, MAX_SONGS_PER_SIDE_LP, TAPES, sideCapacity, createMixtape, refSeconds, DEFAULT_TAPE } from './mixtape.js';
 import { draftToMixtape } from './mixtape-suggest.js';
 import { unsupportedReason } from './formats.js';
 
@@ -33,7 +33,7 @@ const fitsAll = (tracks) => draftToMixtape({ id: 'probe', name: 'probe', tagline
 
 /** How many tracks from the START of `list` fit one tape (an A|B split, any tape length) — a contiguous prefix, so order is kept. */
 function prefixThatFits(list) {
-  const top = Math.min(list.length, 2 * MAX_SONGS_PER_SIDE);
+  const top = Math.min(list.length, 2 * MAX_SONGS_PER_SIDE_LP);   // a Long play tape holds 99 a side, so only a list of 198+ songs needs a second tape
   if (fitsAll(list.slice(0, top))) return top;
   let lo = 0, hi = top;            // fits(lo) holds (0 trivially), fits(hi) does not
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fitsAll(list.slice(0, mid))) lo = mid; else hi = mid; }
@@ -41,8 +41,9 @@ function prefixThatFits(list) {
 }
 
 /**
- * Pour `tracks` (in order) onto as many tapes as it takes. Each tape is the smallest cassette that holds its part in an even A|B split, so side A
- * fills first and B takes the rest (draftToMixtape). A song that is longer than a whole side on its own cannot be on any tape: leftOff counts those.
+ * Pour `tracks` (in order) onto as many tapes as it takes. Every tape is LONG PLAY (the decided default: no minutes limit, 99 songs a side), poured in an
+ * even A|B split (draftToMixtape), so side A fills first and B takes the rest and no song is refused for its length; only a list of more than 198 songs
+ * needs a second tape. leftOff counts what cannot be placed at all (nothing, today: kept for a future finite default).
  * opts = { name, ids: () => id, max: number of tapes at most (default 6), autoReverse }
  */
 export function tapesFromTracks(tracks, { name = '', ids, max = 6, autoReverse = true, tagline = '' } = {}) {
@@ -64,7 +65,7 @@ export function tapesFromTracks(tracks, { name = '', ids, max = 6, autoReverse =
   parts.forEach((part, i) => {
     const id = typeof ids === 'function' ? ids() : `mt-q${i}`;
     const title = parts.length > 1 ? `${clip(base, MAX_NAME - 4)} ${i + 1}/${parts.length}` : base;
-    const m = draftToMixtape({ id, name: title, tagline, tracks: part }, { id });
+    const m = withTape(draftToMixtape({ id, name: title, tagline, tracks: part }, { id }), DEFAULT_TAPE);   // decided: Long play (no minutes limit, 99 a side) for one-tap tapes; the A|B split stays the even one the smallest cassette gave
     tapes.push({ ...m, name: title, autoReverse });
   });
   return { tapes, used: parts.reduce((n, p) => n + p.length, 0), leftOff };

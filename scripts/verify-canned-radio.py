@@ -21,6 +21,7 @@ NOT a substitute for the on-device checks (voices on the RedMagic, Opus decode i
 """
 import json, os, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 SP = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='canned-radio-')
 SHOTS = os.path.join(SP, 'shots'); os.makedirs(SHOTS, exist_ok=True)

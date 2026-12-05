@@ -13,6 +13,7 @@ import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from basics_common import *
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 check = Checker()
 SECS = 40
@@ -262,7 +263,7 @@ def sec_tour_cta(b, URL):
     vis = pg.evaluate("(() => { const b = document.querySelector('.wt-scan'); const r = b && b.getBoundingClientRect(); return b && !b.closest('.wt-cta').hidden ? [b.textContent, r.width, r.height] : null; })()")
     check(bool(vis) and vis[2] >= 44, f'the last card offers a real button ({vis})')
     pg.screenshot(path='/tmp/seams-cta.png')
-    with pg.expect_file_chooser(timeout=5000) as fc: pg.tap('.wt-scan')
+    with pg.expect_file_chooser(timeout=5000) as fc: pg.tap('.wt-scan'); pwfix.restore(pg)
     check(fc.value is not None, 'the button opens the music-folder chooser from inside the tap')
     pg.wait_for_timeout(600)
     check(pg.evaluate('document.querySelector(".wt-overlay").classList.contains("hidden")') and pg.evaluate('localStorage.getItem("runout.wtDone")') == '1', 'the button closes the tour and remembers it')

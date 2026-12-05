@@ -94,11 +94,13 @@ test('hostile titles stay plain text in the draft and the mixtape', () => {
   assert.ok(createMixtape({ id: 'k', name: m.name }).name.length > 0);
 });
 
-test('draftToMixtape with more songs than a C90 holds fills A then B and drops only what cannot fit (never over caps)', () => {
+test('draftToMixtape with more songs than a C120 holds becomes a Long play tape and keeps every song (never over caps)', () => {
   const tracks = Array.from({ length: 70 }, (_, i) => ({ id: 'x' + i, title: 'S' + i, artist: 'A', album: 'B', durationSec: 200 }));
   const m = draftToMixtape({ id: 'sg-big', name: 'Big', tagline: '', tracks }, { id: 'mt-big' });
-  assert.equal(m.tape.length, 'C90');
+  assert.equal(m.tape.length, 'LP');
   assert.equal(isOverCap(m), false);
-  assert.equal(m.sides.A.length, 13); assert.equal(m.sides.B.length, 13);     // 13 x 3:20 = 43:20; a 14th would be 46:40
+  assert.equal(m.sides.A.length, 35); assert.equal(m.sides.B.length, 35);     // 14000 s split evenly: Long play has no minutes limit
   assert.deepEqual(m.sides.A[0].title, 'S0');
+  const c120 = draftToMixtape({ id: 'sg-120', name: 'C120', tagline: '', tracks: tracks.slice(0, 33) }, { id: 'mt-120' });     // 33 x 200 s = 110 min: needs a C120 (60 min a side)
+  assert.equal(c120.tape.length, 'C120'); assert.equal(c120.sides.A.length + c120.sides.B.length, 33);
 });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tapesFromTracks, appendToTape, albumTapeName, quickMixPick, quickMixName } from '../src/mixtape-quick.js';
-import { createMixtape, TAPES, MAX_SONGS_PER_SIDE, sideInfo, sideCapacity, songCount, isOverCap, MAX_NAME } from '../src/mixtape.js';
+import { createMixtape, TAPES, MAX_SONGS_PER_SIDE, MAX_SONGS_PER_SIDE_LP, sideInfo, sideCapacity, songCount, isOverCap, MAX_NAME } from '../src/mixtape.js';
 
 const song = (i, over = {}) => ({ id: `d2-${i.toString(36)}`, title: `Song ${i}`, artist: 'Band', album: 'LP', durationSec: 200, file: {}, mediaId: i, ...over });
 const album = (n, over) => Array.from({ length: n }, (_, i) => song(i, over));
@@ -19,20 +19,25 @@ test('an album becomes ONE tape: side A first, B takes the rest, every cap respe
 });
 
 test('too many songs for one tape: several tapes, "Name 1/2", still nothing dropped; caps come from the constants', () => {
-  const perTape = 2 * MAX_SONGS_PER_SIDE;
+  const perTape = 2 * MAX_SONGS_PER_SIDE_LP;   // a list that no C-tape holds becomes a Long play tape (99 a side); only 198+ songs need a second tape
   const r = tapesFromTracks(album(perTape * 2 + 3, { durationSec: 30 }), { name: 'Big', ids });
   assert.ok(r.tapes.length >= 2);
   assert.equal(r.used + r.leftOff, perTape * 2 + 3);
   assert.equal(r.leftOff, 0);
-  for (const m of r.tapes) { assert.equal(isOverCap(m), false); assert.ok(songCount(m) <= perTape); assert.ok(m.sides.A.length <= MAX_SONGS_PER_SIDE && m.sides.B.length <= MAX_SONGS_PER_SIDE); }
+  for (const m of r.tapes) { assert.equal(isOverCap(m), false); assert.ok(songCount(m) <= perTape); assert.ok(m.sides.A.length <= MAX_SONGS_PER_SIDE_LP && m.sides.B.length <= MAX_SONGS_PER_SIDE_LP); }
   assert.match(r.tapes[0].name, /^Big 1\/\d$/);
   assert.equal(new Set(r.tapes.map((m) => m.id)).size, r.tapes.length, 'unique ids');
 });
 
-test('long songs: time caps are honoured, a song longer than a whole side is counted as left off', () => {
+test('long songs: a song longer than any C-tape side makes a Long play tape (no minutes limit): nothing is left off', () => {
   const tooLong = biggest + 60;
   const r = tapesFromTracks([song(1), song(2, { durationSec: tooLong }), song(3)], { name: 'x', ids });
-  assert.equal(r.leftOff, 1); assert.equal(r.used, 2);
+  assert.equal(r.leftOff, 0); assert.equal(r.used, 3); assert.equal(r.tapes.length, 1); assert.equal(r.tapes[0].tape.length, 'LP');
+  const day = tapesFromTracks([song(1, { durationSec: 5406 })], { name: 'ninety', ids });       // a 90-minute FLAC
+  assert.equal(day.leftOff, 0); assert.equal(day.tapes[0].tape.length, 'LP');
+  const small = tapesFromTracks([song(1, { durationSec: 31 * 60 })], { name: 'thirty-one', ids });   // 31 minutes: more than a C60 side holds; one-tap tapes are Long play anyway
+  assert.equal(small.tapes[0].tape.length, 'LP'); assert.equal(small.leftOff, 0);
+  const tiny = tapesFromTracks(album(4), { name: 'tiny', ids }); assert.equal(tiny.tapes[0].tape.length, 'LP', 'even a 4-song album is Long play, so adding songs later is never refused for time');
   for (const m of r.tapes) for (const side of ['A', 'B']) assert.ok(sideInfo(m, side).sec <= sideCapacity(m));
   const fill = tapesFromTracks(album(30, { durationSec: Math.floor(TAPES.C90.sideSec / 6) }), { name: 'long', ids });
   for (const m of fill.tapes) assert.equal(isOverCap(m), false);

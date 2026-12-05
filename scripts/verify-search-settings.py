@@ -11,6 +11,7 @@ custom theme import with the plain-text preview step, export, persistence across
 """
 import json, os, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='search-settings-')
 SHOTS = os.path.join(OUT, 'shots'); os.makedirs(SHOTS, exist_ok=True)
@@ -91,7 +92,7 @@ def run_viewport(b, w, h):
     goto(page, 'albums'); open_drawer(page)
     check(page.locator('#btnSearch').is_visible(), f'{tag}: drawer shows the search button')
     check(page.locator('.drawer-item[data-section="settings"] .drawer-glyph svg').count() == 1, f'{tag}: Settings item has a gear glyph')
-    check(page.evaluate('[...document.querySelectorAll(".drawer-item")].map(b => b.dataset.section).join()') == 'albums,mixtapes,radio,booth,settings', f'{tag}: menu = Albums, Mixtapes, Radio, Booth, Settings')
+    check(page.evaluate('[...document.querySelectorAll(".drawer-item")].map(b => b.dataset.section).join()') == 'albums,songs,mixtapes,radio,booth,settings', f'{tag}: menu = Albums, Songs, Mixtapes, Radio, Booth, Settings')
     check(page.evaluate('document.getElementById("btnSettings") === null'), f'{tag}: the old gear popover button is gone')
     shot('drawer')
     bb = page.evaluate('(() => { const r = document.getElementById("btnSearch").getBoundingClientRect(); return [r.width, r.height, r.right, innerWidth]; })()')

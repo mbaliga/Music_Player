@@ -119,6 +119,7 @@ def ux_idle(page, tag, w, h):
     nw = page.evaluate('(() => { const n = document.querySelector(".tt-now"); return n && !n.hidden ? n.innerText : null; })()')
     check(nw is not None and 'Demo record' in nw, f'{tag}: the readable now-playing line names the demo record ({nw!r})')
     with page.expect_file_chooser(): tap(page, '.tt-empty-btn')        # the button opens the folder picker (left unanswered)
+    pwfix.restore(page)
     page.wait_for_timeout(300)
 
 def ux_library_button(page, tag):

@@ -58,6 +58,7 @@ that cost real use (a heuristics review found songs being refused on a C60). So 
 tapes, "add to mixtape" and one-tap creation, and the C-lengths stay as an opt-in for people who want the real
 constraint. The cassette art still looks like a tape on Long play: `sideGaugeSec(m, side)` gives the gauge / tape counter
 a finite plausible length (45 min, growing in 15-minute steps with the songs on the side).
+One-tap tapes (`tapesFromTracks`) are Long play always, in the even A|B split; a draft no C-tape holds ("add to mixtape" of a long list) becomes C120, else Long play, instead of dropping songs (`pickTape` in `src/mixtape-suggest.js`). A list of more than 198 songs makes several tapes.
 Exported constants (src/mixtape.js): `LONG_PLAY`, `DEFAULT_TAPE` (= `'LP'`), `MAX_SONGS_PER_SIDE_LP` (99),
 `MAX_SONGS_PER_SIDE_C` (40; `MAX_SONGS_PER_SIDE` is the same value, kept for old imports), `TAPES[id].{sideSec, maxSongs}`;
 helpers `sideSongCap(m)`, `isLongPlay(m)`, `sideGaugeSec(m, side)`, `sideCapacity(m)` (`Infinity` on Long play: never print it).

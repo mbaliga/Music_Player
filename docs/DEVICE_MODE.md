@@ -52,7 +52,7 @@ JS side: `keepawake.js` prefers the plugin, else `navigator.wakeLock` (re-acquir
 
 ## Add a section face
 
-1. `registerLockFace('id', { buttons: [...], aod: [...], aodText: [...], notes: '...' })` in your mount code (or add to `DEFAULT_FACES`).
+1. `registerLockFace('id', { buttons: [...], aod: [...], aodText: [...], notes: '...' })` in your mount code (or add to `DEFAULT_FACES`). A section with NO face gets the generic "every button is live" fallback, which is almost never what a list wants: All Songs registers an empty face (nothing live but the lock key and the mini bar).
 2. Mark controls `data-lock-ok`; mark gesture surfaces `data-lock-surface`.
 3. Call `allowsGesture(kind)` in new gesture entry points; use `frameGate`/plain rAF (gated automatically) and `onAodOutlineMode`.
 

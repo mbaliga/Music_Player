@@ -37,23 +37,23 @@ const stable = (t) => `${t.id || ''}\0${t.artist || ''}\0${t.album || ''}\0${t.t
 const CAP = TAPES.C90.sideSec;
 
 /** Best split index k (A = first k songs) so both sides fit `cap`/20 songs and the sides are as even as possible; -1 if none. */
-function splitIndex(secs, cap) {
+function splitIndex(secs, cap, maxSongs = MAX_SONGS_PER_SIDE) {
   const total = secs.reduce((a, b) => a + b, 0);
   let best = -1, bestGap = Infinity, a = 0;
   for (let k = 0; k <= secs.length; k++) {
     if (k > 0) a += secs[k - 1];
     const b = total - a;
-    if (a <= cap && b <= cap && k <= MAX_SONGS_PER_SIDE && secs.length - k <= MAX_SONGS_PER_SIDE) {
+    if (a <= cap && b <= cap && k <= maxSongs && secs.length - k <= maxSongs) {
       const gap = Math.abs(a - b);
       if (gap < bestGap) { bestGap = gap; best = k; }
     }
   }
   return best;
 }
-/** Smallest tape that holds the list in some A|B split, else C90. */
+/** Smallest tape that holds the list in some A|B split: C30, C60, C90, C120, else Long play (no minutes limit, 99 songs a side), so a long song or a long list is never refused. */
 function pickTape(secs) {
-  for (const l of ['C30', 'C60', 'C90']) if (splitIndex(secs, TAPES[l].sideSec) >= 0) return l;
-  return 'C90';
+  for (const l of ['C30', 'C60', 'C90', 'C120']) if (splitIndex(secs, TAPES[l].sideSec, TAPES[l].maxSongs) >= 0) return l;
+  return 'LP';
 }
 
 /**
@@ -66,7 +66,7 @@ export function draftToMixtape(draft, { id } = {}) {
   let m = createMixtape({ id: id || draft.id, name: draft.name, tape: { length },
     cfg: { style: styleFor(draft.id), pen: PEN_IDS[hash(draft.id + 'pen') % PEN_IDS.length] } });
   m = withText(m, { subtitle: draft.tagline || '' });
-  const k = splitIndex(secs, TAPES[length].sideSec);
+  const k = splitIndex(secs, TAPES[length].sideSec, TAPES[length].maxSongs);
   if (k < 0) {
     // more than a C90 holds in any even split (e.g. a long list handed over by "add to mixtape"): fill A, then B, and drop what does not fit
     const a = addMany(m, 'A', draft.tracks);

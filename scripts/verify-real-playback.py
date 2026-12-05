@@ -13,6 +13,7 @@ Usage: python3 scripts/verify-real-playback.py [outdir]     CHROME=/path/to/chro
 """
 import json, os, re, socket, subprocess, sys, time
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CH = os.environ.get('CHROME', '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome')
@@ -462,7 +463,9 @@ def run_review(b):
     # item 15: the decoded-size guard
     pg.evaluate("window.__rt.app().limits.maxBytes = 2e6")
     tap_row(pg, 'Gap Album', 1); pg.wait_for_timeout(2500); t = toast_text(pg); a2 = snap(pg)
-    check('too long to load' in t and a2['id'] == before['id'], f'[limit] a file over the decoded-size limit is refused before decoding: {t!r}')
+    # owner decision (windowed playback): an MP3 / WAV / FLAC over the decoded-size limit is no longer refused, the engine plays it from windows of the file
+    d = settle_dom(pg, 800, 9000)
+    check('too long' not in t and a2['id'] != before['id'] and near(d, 800), f'[limit] an MP3 over the decoded-size limit now plays windowed instead of being refused: toast {t!r}, album changed {a2["id"] != before["id"]}, {d:.0f} Hz')
     pg.evaluate("window.__rt.app().limits.maxBytes = 250e6")
     check(not errs or all('engine says no' in e or 'too long' in e for e in errs), f'[rollback] no unexpected page errors {errs[:2]}')
     ctx.close()

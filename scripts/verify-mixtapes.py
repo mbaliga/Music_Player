@@ -13,6 +13,7 @@ NOT a substitute for the on-device checks (drag-reorder feel, flip animation fra
 """
 import json, os, subprocess, sys, time
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/mixtapes-verify'
 SHOTS = os.path.join(OUT, 'shots'); os.makedirs(SHOTS, exist_ok=True)
@@ -508,7 +509,7 @@ def run_ux(b, w, h):
     check('Side A total' in foot, f'{tag}: the running figure is a labelled "Side A total" footer ({foot!r})')
     page.tap('#edtab-add'); page.wait_for_timeout(350)
     sides = page.eval_on_selector_all('.pk-sidebtn small', 'els => els.filter((e) => e.offsetParent !== null).map(e => e.textContent)')
-    check(len(sides) == 2 and all(' of 20 songs' in x and '/20' not in x for x in sides), f'{tag}: side headers read "N of 20 songs" ({sides})')
+    check(len(sides) == 2 and all(' of 40 songs' in x and '/40' not in x for x in sides), f'{tag}: side headers read "N of 40 songs" (C-tape cap; Long play default is 99) ({sides})')
     sel = page.inner_text('.pk-sel-toggle')
     page.tap('.pk-sel-toggle'); page.wait_for_timeout(200)
     check(sel == 'Pick several' and 'pick several' in page.inner_text('.pk-status').lower(), f'{tag}: "Select" is "Pick several" and says how it works ({sel!r})')
@@ -602,7 +603,7 @@ def run_5k(b):
     n = 5000
     page.evaluate("""async (n) => {
       const tracks = [];
-      for (let i = 0; i < n; i++) tracks.push({ id: 'k5-' + i, title: 'Song ' + i + (i % 7 ? ' Night' : ' Dáy'), artist: 'Artist ' + (i % 25), albumArtist: '', album: 'Album ' + (i % 400), path: 'x/Album ' + (i % 400) + '/' + i + '.mp3', genre: 'Rock', size: 1000 + i, hue: 10, color: '#222233', durationSec: 90 + (i % 20), trackNo: (i % 12) + 1 });
+      for (let i = 0; i < n; i++) tracks.push({ id: 'k5-' + i, title: 'Song ' + i + (i % 7 ? ' Night' : ' Dáy'), artist: 'Artist ' + (i % 25), albumArtist: '', album: 'Album ' + (i % 400), path: 'x/Album ' + (i % 400) + '/' + i + '.mp3', genre: 'Rock', size: 1000 + i, hue: 10, color: '#222233', durationSec: 40 + (i % 20), trackNo: (i % 12) + 1 });
       await new Promise((res) => { const r = indexedDB.open('runout-library', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('handles', { autoIncrement: true }); };
         r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ version: 1, savedAt: 0, tracks }, 'index'); t.oncomplete = () => { r.result.close(); res(); }; }; });
     }""", n)
@@ -618,15 +619,15 @@ def run_5k(b):
     page.evaluate('document.querySelector(".pk-scroll").scrollTop = 20000'); page.wait_for_timeout(300)
     check(page.locator('.pk-alb, .pk-row').count() < 60 and page.locator('.pk-alb').first.inner_text() != '', '5k: scrolling deep re-windows the rows')
     page.screenshot(path=f'{SHOTS}/5k-picker.png')
-    # the hard cap: 20 songs a side (a C90 side has the minutes for far more), then the refusal says so
+    # the hard cap: 40 songs a side on a C-tape (short clips: the count binds before the minutes), then the refusal says so
     page.tap('#edtab-tape'); page.locator('.ed-len', has_text='C90').tap()
     page.tap('#edtab-add'); page.wait_for_timeout(400)
-    page.locator('.pk-addall').nth(0).tap(); page.wait_for_timeout(250)
-    page.locator('.pk-addall').nth(1).tap(); page.wait_for_timeout(300)
-    t = toast_text(page); check('20 songs' in t or 'did not fit' in t, f'5k: the second album only partly fits ({t})')
-    g = gauges(page); check('20 songs' in g[0] or '0 left' in g[0], f'5k: side A holds at most 20 songs ({g[0]})')
-    page.locator('.pk-addall').nth(2).tap(); page.wait_for_timeout(250)
-    t = toast_text(page); check('20 songs' in t, f'5k: the 21st song is refused for count, not time ({t})')
+    for i in range(3): page.locator('.pk-addall').nth(i).tap(); page.wait_for_timeout(250)
+    page.locator('.pk-addall').nth(3).tap(); page.wait_for_timeout(300)
+    t = toast_text(page); check('40 songs' in t or 'did not fit' in t, f'5k: the fourth album only partly fits ({t})')
+    g = gauges(page); check('40 songs' in g[0] or '0 left' in g[0], f'5k: side A holds at most 40 songs ({g[0]})')
+    page.locator('.pk-addall').nth(4).tap(); page.wait_for_timeout(250)
+    t = toast_text(page); check('40 songs' in t, f'5k: the 41st song is refused for count, not time ({t})')
     page.screenshot(path=f'{SHOTS}/5k-cap.png')
     errs2 = [e for e in errs]
     ctx.close()

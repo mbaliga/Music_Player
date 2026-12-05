@@ -322,9 +322,9 @@ export class MixtapeUI {
     this._touchRecent(this.sel);
     save(this.list); this.render();
     const first = made.tapes[0], many = made.tapes.length > 1;
-    const nm = first.name.length > 26 ? first.name.slice(0, 25) + '…' : first.name;
+    const nm = first.name.length > 26 ? first.name.slice(0, 25).trimEnd() + '…' : first.name;
     const left = made.leftOff ? ` ${made.leftOff} song${made.leftOff === 1 ? '' : 's'} did not fit.` : '';
-    showSnackbar(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}.${left}`, {
+    showSnackbar(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
       ms: 12000,
       actions: [
         { label: 'Play', onAction: () => { this._go(); this.startPlayback(first); } },

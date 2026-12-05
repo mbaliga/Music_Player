@@ -13,6 +13,14 @@ export const DEFAULT_FACES = Object.freeze({
     aodText: ['#cdTitle'],
     notes: 'Play, Stop and speed keys work.',
   },
+  songs: {
+    // All Songs is a list to browse and pick from, not a playing surface: while locked nothing on it is live (rows, the + buttons, search, sort, select mode and its
+    // Make tape bar are all frozen, so a pocket tap cannot start a song or make a tape). Without this entry the generic fallback would leave every button live.
+    // The mini bar (Stop / Pause / Next) and the lock key stay live through the global allowlist.
+    buttons: [],
+    aodText: [],
+    notes: 'The song list is locked.',
+  },
   mixtapes: {
     // Cassette player: transport keys (SVG role=button), wind keys (hold), the labelled Flip and Auto-flip buttons (.tp-flip, .tp-auto), eject stay live. Frozen: the shelf / stack, the editor and
     // importer, the Look / Click sounds / Vibration chips, Back and Songs, and the tap-the-tape song-list reveal (a reveal, not a key: decided frozen).

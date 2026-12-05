@@ -11,8 +11,9 @@ test('sections registered in the shell are covered by a lock face; a future sect
   for (const s of SECTIONS) {
     const f = getLockFace(s.id);
     if (!f) { missing.push(s.id); assert.ok(liveSelectors(s.id).includes('button'), 'generic fallback for ' + s.id); continue; }
-    assert.ok(f.buttons.length > 0, s.id + ' has no live selectors'); assert.ok(f.notes.length > 0, s.id + ' has no hint');
+    assert.ok(f.buttons.length > 0 || s.id === 'songs', s.id + ' has no live selectors'); assert.ok(f.notes.length > 0, s.id + ' has no hint');
   }
+  assert.ok(!missing.includes('songs'), 'All Songs has its own (empty) lock face');
   if (missing.length) console.warn('device mode: sections without a lock face (generic fallback in use): ' + missing.join(', '));
   for (const id of Object.keys(DEFAULT_FACES)) assert.ok(getLockFace(id), id);
 });
@@ -81,4 +82,13 @@ test('AOD stage: redraws on change only, and no label-art work while the outline
   assert.ok(!/if \(outline\) \{ if \(dirty \|\| was !== P\)/.test(st));
   assert.match(st, /setLabelArt\(album\) \{\s*if \(outline\) \{ pendingLabel = album \|\| null; return; \}/);
   assert.match(st, /pendingLabel !== undefined/);
+});
+
+test('All Songs: nothing in the list is live while locked (only the lock key, the mini bar and the global opt-ins), not the generic button fallback', () => {
+  _clearFacesForTests(); registerDefaultFaces();
+  assert.deepEqual(DEFAULT_FACES.songs.buttons, []);
+  const live = liveSelectors('songs');
+  assert.ok(!live.includes('button') && !live.includes('[role=button]'), 'no generic button allowlist');
+  for (const sel of ['.sg-main', '.sg-add', '.sg-selbtn', '.sg-act-main', '.sg-search']) assert.ok(!live.some((x) => x.includes(sel)), sel);
+  assert.ok(live.includes('.dm-key') && live.includes('.minibar-toggle'));
 });

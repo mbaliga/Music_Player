@@ -14,6 +14,7 @@ Usage:  python3 scripts/verify-hardening-review.py [A B C D E F]       Exits non
 """
 import base64, os, shutil, subprocess, sys, tempfile, time
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 URL = os.environ.get('URL', 'http://localhost:8765/index.html')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

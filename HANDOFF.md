@@ -17,13 +17,14 @@ APK: rolling `https://github.com/mbaliga/Music_Player/releases/download/v0-lates
 | What | Command |
 |---|---|
 | Dev server (COOP/COEP set, SharedArrayBuffer on) | `python3 serve.py [port]` |
-| Unit tests (node:test, no deps; currently 1,170 (1,169 pass), 1 skipped) | `npm test` |
+| Unit tests (node:test, no deps; currently 1,225 (1,224 pass), 1 skipped) | `npm test` |
 | Stage the web build (what the APK ships) | `npm run build:web` → `www/` (gitignored) |
 | Every browser verifier in one go | `CHROME=/path/to/chrome python3 scripts/verify-all.py [outdir] [name-filter...]` |
 | One verifier | start `serve.py`, then `URL=http://localhost:PORT/index.html CHROME=... python3 scripts/verify-X.py outdir` |
 | Android | CI only (`.github/workflows/android.yml`): `npm test` → `build:web` → `cap add android` → icon → `apply-android-plugins.mjs` (device library Java) → `apply-android-display.mjs` (device display Java) → `cap sync` → `assembleDebug` → release `v0-latest` (`runout-<sha7>.apk` + `app-debug.apk`) |
 
 Browser verifiers need Playwright for Python, ffmpeg (libmp3lame, libopus), numpy. In this sandbox use `CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`.
+Every verifier that picks a folder imports `scripts/pwfix.py`: Chromium suppresses a file chooser while the window is narrower than 400 px, which made `FileChooser.set_files` hang at 360 px (see STATE.md, final integration round).
 Scripts (each exits non-zero when an assertion fails; `verify-all.py` prints the table):
 
 | script | covers |
@@ -42,6 +43,8 @@ Scripts (each exits non-zero when an assertion fails; `verify-all.py` prints the
 | `verify-basics.py [phase]` | resume, shuffle / repeat, sleep timer, notification rationale, MediaSession seek + artwork, with the audio MEASURED (mocked phone library, mocked `DevicePlayback`) |
 | `verify-station-handoff.py`, `verify-hardening-review.py`, `verify-playback-review.py` | the tape / station / album hand-offs (real ffmpeg audio) and the two review regressions |
 | `verify-seams.py [section]` | cross-feature seams: resume vs cover tap (vinyl and CD), shuffle / repeat vs the stage Prev / Next keys and the gapless join, sleep timer vs a station, seek bar vs lock / AOD / tonearm, mini-bar Prev with shuffle, delete-undo snackbar vs Back and lock, the tour's last-card button |
+| `verify-songs.py`, `verify-long-tracks.py`, `verify-owner-decisions.py` | All Songs and the scan defaults, windowed long tracks, the owner-decisions round (each with measured audio) |
+| `verify-integration.py [A-E]` | the cross-seam round: All Songs vs resume vs shuffle / repeat vs the gapless join vs a 40-minute windowed track inside an album queue, one-tap tapes (album with a 40-minute song, a 90-minute FLAC, All Songs select mode) PLAYED and measured, scan defaults and the four counts, haptics, lock / AOD gating of All Songs, Back stack, screenshots + text / target audit |
 | `fidelity-turntable.py` | dev only: pixel diff of the stage against the owner's prototype (`ORIG=...`) |
 
 `scripts/verify-devicemode.py`, `verify-shell.py` and `verify-canned-radio.py` share helpers by `exec`-ing a prefix of `verify-canned-radio.py`; keep that file's
@@ -95,7 +98,7 @@ helper block above `def run():`.
 
 ## 5. Verified vs not verified
 
-**Verified (desktop Chromium + node):** everything in §3 as listed by the scripts in §1; 1,170 unit tests (1 skipped); the tour (`verify-tour.py`) end to end at 360x780, 412x915 and landscape with zero console errors / failed requests beyond the known `stations/` 404 on the dev server (that server has no `stations/` folder; the packs live in `content/stations/` and the app falls back); CI compiles and packages both Java plugins.
+**Verified (desktop Chromium + node):** everything in §3 as listed by the scripts in §1; 1,225 unit tests (1 skipped), `verify-all.py` (23 scripts) green on the merged tree with two named flakes (final integration round, STATE.md); the tour (`verify-tour.py`) end to end at 360x780, 412x915 and landscape with zero console errors / failed requests beyond the known `stations/` 404 on the dev server (that server has no `stations/` folder; the packs live in `content/stations/` and the app falls back); CI compiles and packages both Java plugins.
 
 **Not verified anywhere (needs the phone):** real-finger gestures (scratch feel, dimple drag, pinch, swipe), latency and the §3 gate, frame rate and memory on a mid phone, the Android WebView behaviour of audio / Web Speech / SVG filters / fonts, the native plugins at runtime (CI compiles them; nobody has called them on a device), keep-awake / refresh rate / brightness, TalkBack, system back gesture interplay, battery. Real speech is never heard in any test (a fake `speechSynthesis` is injected). `postMessage` (non-SAB) engine path is unit-compared, not run in the browser.
 
@@ -144,14 +147,14 @@ Measured in the tour (desktop Chromium on a CPU renderer, **not** phone numbers;
 ## 7. Open owner decisions (consolidated)
 
 1. **Booth name** ("Booth" is a working name; `BOOTH_LABEL` in `src/shell/sections.js`).
-2. **Mixtape caps** (15 / 30 / 45 min per side, 0 s tolerance, 20 songs per side) and whether tape lengths should be configurable.
-3. **Default theme** for a fresh install: OLED black (what the app looked like) or the new soft Dark.
-4. **Haptics default** is on (the cassette buzz used to be off).
-5. **Canned stations:** the three suggested renames (`docs/CANNED_REVIEW_FINDINGS.md`); accents without licence-clean voices (`docs/VOICES.md`); slot segments in audio-pack mode (`slotsInAudioMode`); whether call-ins carry the `bit` tag; silent zero-line liners; whether a graceful sign-off is the default Stop.
+2. **Mixtape caps.** DECIDED (2026-12): Long play is the default (no minutes limit, 99 songs a side, one-tap tapes included); C30 / C60 / C90 / C120 stay as an opt-in with 40 songs a side. Whether tape lengths need more than that is a phone judgement.
+3. **Default theme.** DECIDED: soft Dark for a fresh install (saved OLED / Light choices are kept).
+4. **Haptics default.** DECIDED: on, light, silent under reduced motion. Confirm the strength on the phone.
+5. **Canned stations:** the renames are DECIDED and done (six original names, `docs/RADIO_STATIONS.md`); still open: accents without licence-clean voices (`docs/VOICES.md`); slot segments in audio-pack mode (`slotsInAudioMode`); whether call-ins carry the `bit` tag; silent zero-line liners; whether a graceful sign-off is the default Stop.
 6. **AI radio:** P1 device spikes (owner runs `docs/RADIO_SPIKE_P1.md` §7) and the open questions in `docs/RADIO_ARCHITECTURE.md` §15; P2 is gated on the feel gate.
 7. **Device mode defaults** (never-timeout-while-playing, AOD 60 s, wake by double-tap, glow 30 %) and whether the always-on display should ever dim below what an AMOLED can show.
 9. **Text size.** DECIDED: no text-size setting, no system font scale, 12 px floor everywhere. (Whether the default size should be a little larger is still a phone judgement.)
-10. **Cover tap** is now a setting (Settings > Playback; default Play it) and **shuffle / repeat defaults** are both off: confirm on the phone.
+10. **Cover tap.** DECIDED: a setting (Settings > Playback > "When I tap an album cover", default Play it). **Shuffle / repeat defaults** are both off: confirm on the phone.
 8. **Booth over mixtapes:** FX is off while a mixtape or radio session owns the engine (`docs/FX.md`); say if that should change.
 
 ---
@@ -172,3 +175,5 @@ Measured in the tour (desktop Chromium on a CPU renderer, **not** phone numbers;
 The original v0 decisions and the three correctness fixes from the first hardening pass (steady-state speed locked with a friction feed-forward, `dt` clamped, SAB capability requires `=== true`) are in `test/model.test.mjs` and `src/model.js`. The custom-theme feature (JSON paste → verbatim preview → Apply, schema keys mapped onto `--violet`, `--secondary`, `--tertiary`, `--bg`, `--surface`, `--surface2`, `--ink`, `--ink-bg`; `--border` left alone) is in `src/theme.js` and `docs/SETTINGS.md`. Workstream write-ups: `docs/TURNTABLE.md`, `docs/TURNTABLE_LIBRARY.md`, `docs/MIXTAPES.md`, `docs/SEARCH.md`, `docs/SETTINGS.md`, `docs/DEVICE_LIBRARY.md`, `docs/DEVICE_MODE.md`, `docs/FX.md`, `docs/SHELL.md`, `docs/RADIO_ARCHITECTURE.md`.
 
 16. **Owner-decisions round (2026-12; none of it has run on a phone).** (a) **Dark by default**: fresh install, cold start: no white or black flash before the soft dark palette (the native window background is still black for a frame). (b) **Haptics on, light**: keys, tape keys, record gaps feel like a tick, not a buzz; off under Android's reduced animations / when the system turns touch feedback off (the OS decides; a WebView cannot read it). (c) **Cover tap Play / Open**. (d) **Long play tapes**: add 60+ songs to one side, nothing refused. (e) **Station names / voices**: open each station's card; with one voice installed the hosts are told apart by pitch and pace. (f) **Long tracks (docs/WINDOWED.md)**: copy a 60-90 minute FLAC / MP3 / WAV DJ mix to the phone; time to first sound, play through at least three window boundaries (every ~80 s: no gap, no click), seek to the middle and the end, scratch the platter near a boundary, background the app mid-mix, check memory in Android Studio (target well under 250 MB PCM plus the decoder's transient), and try an M4A / Ogg over 11 minutes (still refused: 'too long to load').
+
+17. **Final integration round (none of it has run on a phone).** (a) **Scan**: on the RedMagic grant the permission, tap Scan phone and compare the toast, the Albums footer, Settings > Library and the All Songs header with what you know is on the phone (short clips, a voice memo, a file with no tags, a song on the SD card must be listed; the ringtone / alarm / notification sounds must not, until the Settings switch is on). (b) **All Songs**: tap a song, Next, Previous, shuffle, repeat; scroll a long list with the A-Z rail; long-press a row for select mode; Back leaves select mode first. (c) **One-tap tapes**: "Make a tape" on an album that has a song over 30 minutes (and over an hour if you have one), then Play from the snackbar and let it run through the long song; the same from All Songs select mode. (d) **Long tracks**: seek around a 40+ minute FLAC / MP3 / WAV, let one end into the next track of its album, watch for drop-outs and the time it takes to start. (e) **Lock**: lock the phone with All Songs open and in select mode: taps on rows and the Make tape bar must do nothing (new lock face). (f) **Back**: with the library zoomed out on Albums, open All Songs from the drawer and press Back once: it must leave select mode or the section, not do nothing. (g) **Known**: an All Songs session is not remembered by Resume.

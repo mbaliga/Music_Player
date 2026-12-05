@@ -19,6 +19,7 @@ NOT a substitute for the on-device checks (touch feel, CPU / battery, WebView la
 import json, math, os, random, struct, sys, tempfile, time, wave
 import numpy as np
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(prefix='fx-verify-')
 SHOTS = os.path.join(OUT, 'shots'); os.makedirs(SHOTS, exist_ok=True)

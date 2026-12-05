@@ -277,8 +277,8 @@ def tour(b, w, h, tag, landscape=False):
             page.fill('.pk-q', q); page.wait_for_timeout(450)
             page.locator('.pk-addall').first.tap(); page.wait_for_timeout(350)
         t = toast()
-        check('20 songs' in t or 'did not fit' in t, f'{tag}: three albums via search hit the cap: "{t}"')
-        g = gauges(); check('20' in g[0] or '0 left' in g[0], f'{tag}: side A holds at most 20 songs ({g[0]})')
+        check(t.startswith('Added'), f'{tag}: three albums via search are added to side A (C-tape cap is 40 songs a side, 15 min on a C30): "{t}"')
+        g = gauges(); check('21 songs' in g[0] and '19 left' in g[0], f'{tag}: side A holds the 21 short songs, 19 of the 40 left ({g[0]})')
         shot(page, 'mixtape-cap')
         page.locator('.pk-sidebtn').nth(1).tap()
         page.fill('.pk-q', 'short cuts'); page.wait_for_timeout(450); page.locator('.pk-addall').first.tap(); page.wait_for_timeout(350)
@@ -288,7 +288,7 @@ def tour(b, w, h, tag, landscape=False):
         shot(page, 'mixtape-style')
         page.tap('.ed-bar .sv'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(800)
         m = [x for x in stored()['mixtapes'] if x['name'] == 'Three Albums'][0]
-        check(len(m['sides']['A']) == 20 and len(m['sides']['B']) == 4, f'{tag}: saved: side A {len(m["sides"]["A"])} songs, side B {len(m["sides"]["B"])} songs')
+        check(len(m['sides']['A']) == 21 and len(m['sides']['B']) == 4, f'{tag}: saved: side A {len(m["sides"]["A"])} songs, side B {len(m["sides"]["B"])} songs')
         shot(page, 'mixtape-shelf')
     step('mixtape build', s_mix_build)
     def s_mix_search():
@@ -557,7 +557,7 @@ def phase_5k(b):
     page.fill('.pk-q', ''); page.wait_for_timeout(400)
     for i in range(3): page.locator('.pk-addall:not([disabled])').first.tap(); page.wait_for_timeout(250)
     t = page.inner_text('.ed-toast') if page.locator('.ed-toast:not(.hidden)').count() else ''
-    check('20 songs' in t or '20' in ' '.join(page.eval_on_selector_all('.ed-gauge', 'els => els.map(e => e.innerText)')), f'5k: the 20-song side cap holds on a big library ("{t}")')
+    check('40 songs' in t or 'did not fit' in t, f'5k: a C90 side cap (time, or 40 songs) holds on a big library ("{t}")')
     ctx.close()
 
 NATIVE_ROWS = r"""

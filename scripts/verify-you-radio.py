@@ -15,6 +15,7 @@ Set CHROME=/path/to/chrome if Playwright's own browser revision is not installed
 import os, subprocess, tempfile
 import json, sys, time, glob
 from playwright.sync_api import sync_playwright
+import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'fake'
 SP = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix='you-radio-')
