@@ -23,8 +23,8 @@ export function patchBuildGradle(g) {
   const vc = /^(\s*)versionCode\s+\d+\s*$/m, vn = /^(\s*)versionName\s+"[^"]*"\s*$/m;
   if (!vc.test(out)) throw new AnchorError('app/build.gradle: versionCode anchor not found');
   if (!vn.test(out)) throw new AnchorError('app/build.gradle: versionName anchor not found');
-  out = out.replace(vc, `$1versionCode (System.getenv('RUNOUT_VERSION_CODE') ?: '1').toInteger() ${MARK}`);
-  out = out.replace(vn, `$1versionName (System.getenv('RUNOUT_VERSION_NAME') ?: '1.0')`);
+  out = out.replace(vc, `$1versionCode Integer.parseInt(System.getenv('RUNOUT_VERSION_CODE') ?: '1') ${MARK}`);
+  out = out.replace(vn, `$1versionName System.getenv('RUNOUT_VERSION_NAME') ?: '1.0'`);
   const bt = /^(\s*)buildTypes\s*\{/m;
   if (!bt.test(out)) throw new AnchorError('app/build.gradle: buildTypes anchor not found');
   out = out.replace(bt, (m, ind) => `${ind}signingConfigs {
