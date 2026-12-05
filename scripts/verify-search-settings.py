@@ -226,10 +226,9 @@ def run_viewport(b, w, h):
     page.fill('.st-hex', '#12ab'); page.wait_for_timeout(100)
     check(page.get_attribute('.st-hex', 'aria-invalid') == 'true', f'{tag}: invalid hex flagged, accent unchanged')
     page.click('.st-sw[data-id="violet"]')
-    # text size
-    page.click('.st-seg[aria-label="Text size"] [data-v="large"]'); page.wait_for_timeout(300)
-    check(page.evaluate('document.documentElement.dataset.text') == 'large' and page.evaluate('getComputedStyle(document.querySelector(".st-page")).zoom') in ('1.14', '1.14000'), f'{tag}: large text size')
-    shot('settings-text-large'); page.click('.st-seg[aria-label="Text size"] [data-v="default"]')
+    # text size: removed by owner decision
+    check(page.query_selector('.st-seg[aria-label="Text size"]') is None and page.evaluate('document.documentElement.dataset.text') is None, f'{tag}: no Text size setting any more')
+    check(page.query_selector('.st-seg[aria-label="When I tap an album cover"]') is not None, f'{tag}: cover-tap setting is present')
     page.click('.st-seg[aria-label="Motion"] [data-v="reduce"]'); check(page.evaluate('document.documentElement.dataset.motion') == 'reduce' and page.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches'), f'{tag}: reduce motion override')
     page.click('.st-seg[aria-label="Motion"] [data-v="system"]')
     # custom theme import with preview

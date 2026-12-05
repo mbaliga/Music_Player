@@ -26,7 +26,7 @@ Files
 { "version": 4, "name": "Road Trip", "author": "me",
   "cfg": { "style": "brass", "pen": "marker", "wear": 0.2, "gloss": 0.5, "slots": { "ink": "#1f4fd8" },
            "text": { "subtitle": "", "note": "", "side": "A" } },
-  "tape": { "length": "C60" },            // C30 | C60 | C90
+  "tape": { "length": "LP" },             // LP (Long play, the default) | C30 | C60 | C90 | C120
   "autoReverse": true,
   "sides": { "A": [ref, ...], "B": [ref, ...] } }
 // ref = { title, artist, album, id?, dur? }   dur = a duration hint in whole seconds
@@ -36,24 +36,39 @@ Files
   It is **not** serialized. `m.sides` is the source of truth and the only place edits write (`withSides`).
 * Storage key is unchanged (`runout.mixtapes`, collection `{version: 4, mixtapes: [...]}`).
 * Readers accept v1..v4. v1/v2 map the old placeholder styles/fonts to the nearest new ones; a v1-v3 single list
-  becomes **side A on a C60** (a C90 when it does not fit). If even a C90 side A cannot hold it, side A is filled to
+  becomes **side A on a C60** (a C90 when it does not fit; the C-tape rules of that migration are unchanged). If even a C90 side A cannot hold it, side A is filled to
   its caps and the rest is kept on side B past its caps (flagged over capacity): **a song is never dropped by a
   migration**. The pre-migration blob is still backed up once (`runout.mixtapes.v3.backup` etc.); a blob from a
   newer version than the app is backed up and never overwritten.
 * Parsers never throw; hostile data (bad tape ids, NaN / negative / huge durations, non-objects) is clamped or
   skipped, and titles are only ever rendered through text nodes.
 
-### Caps (the owner asked for fixed maxima)
+### Tape lengths and caps
 
-| Tape | Per side | Both sides |
-|---|---|---|
-| C30 | 15:00 | 30 min |
-| C60 | 30:00 | 60 min |
-| C90 | 45:00 | 90 min |
+| Tape | Per side | Both sides | Songs per side |
+|---|---|---|---|
+| **Long play (`LP`, the default)** | no limit | no limit | **99** |
+| C30 | 15:00 | 30 min | 40 |
+| C60 | 30:00 | 60 min | 40 |
+| C90 | 45:00 | 90 min | 40 |
+| C120 | 60:00 | 120 min | 40 |
 
-* Tolerance is **0 seconds**: a song is added only if `used + duration <= capacity`. Exactly full is allowed, one
-  second over is refused (never squeezed).
-* A hard maximum of **20 songs per side** (40 per tape), checked before time.
+**Decision (2026-12): a digital song is never refused because "the tape is full".** The cassette caps were a metaphor
+that cost real use (a heuristics review found songs being refused on a C60). So **Long play** is the default for new
+tapes, "add to mixtape" and one-tap creation, and the C-lengths stay as an opt-in for people who want the real
+constraint. The cassette art still looks like a tape on Long play: `sideGaugeSec(m, side)` gives the gauge / tape counter
+a finite plausible length (45 min, growing in 15-minute steps with the songs on the side).
+Exported constants (src/mixtape.js): `LONG_PLAY`, `DEFAULT_TAPE` (= `'LP'`), `MAX_SONGS_PER_SIDE_LP` (99),
+`MAX_SONGS_PER_SIDE_C` (40; `MAX_SONGS_PER_SIDE` is the same value, kept for old imports), `TAPES[id].{sideSec, maxSongs}`;
+helpers `sideSongCap(m)`, `isLongPlay(m)`, `sideGaugeSec(m, side)`, `sideCapacity(m)` (`Infinity` on Long play: never print it).
+Existing saved tapes keep the length they have; a v1-v3 list migrates exactly as before (side A on a C60, a C90 when it
+does not fit, the old 20-songs-a-side rule for that migration only). Going from Long play to a C-length is refused (with
+the reason) when a side holds more time or more songs than that length takes.
+
+* On the C-lengths the tolerance is **0 seconds**: a song is added only if `used + duration <= capacity`. Exactly full is
+  allowed, one second over is refused (never squeezed). Long play has no time check at all.
+* The C-lengths allow **40 songs per side** (was 20: the time cap already bounds a real tape, so 20 only refused a list
+  of short songs; 40 still stops a runaway import). Long play allows 99.
 * Durations are rounded **up** to whole seconds when stored (a tape is never over-filled by a rounding error).
 * **Unknown durations** (folder-scanned MP3s without a container duration) count as a conservative **4:00** and are
   shown with `~`. The real duration is learned (a) from the library when it becomes known
@@ -150,7 +165,7 @@ Save / discard guard / delete / export / duplicate are kept. 44 px targets, labe
 
 An optional, small, dismissible row on the Mixtapes page (above the stack) of auto-generated drafts, built by pure
 deterministic functions (`suggestTapes(library, { history, dismissed })`, tests with fixtures) that respect the tape
-caps (the draft is cut to what a C90 holds, sides split as evenly as the order allows, smallest tape that holds it,
+caps (suggested tapes are still built on the smallest cassette that holds them, cut to what a C90 holds, sides split as evenly as the order allows, smallest tape that holds it,
 style and pen chosen from a hash of the suggestion id). At most 5, one of each kind first:
 
 | Kind | Source | Needs |

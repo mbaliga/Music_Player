@@ -25,6 +25,7 @@ import {
   C_TARGET_RATE, C_READ_POS, C_SEEK_POS, C_SEEK_GEN, C_PLAYING, CONTROL_SLOTS,
   C_FX_MODE, C_FX_ENGAGE, C_FX_LEN, C_FX_RATE, C_FX_GATE, C_FX_AMOUNT, C_FX_RESUME,
 } from './control-layout.js';
+import { plan as planWindow, seekPlan, FIRST_SEC } from './windowed/plan.js';
 
 export class AudioEngine {
   constructor() {
@@ -75,7 +76,7 @@ export class AudioEngine {
    * channel) feeding a gain node. `active` decks start live; a queued next deck
    * starts silent and parked at frame 0.
    */
-  _makeDeck(channels, frames, active) {
+  _makeDeck(channels, frames, active, win = null) {
     const usingSAB = this.isSharedMemory;
     const nch = channels.length;
     // Pack planar PCM: channel c at [c*frames, (c+1)*frames).
@@ -104,6 +105,8 @@ export class AudioEngine {
       processorOptions: {
         channels: nch,
         frames,
+        offset: win ? win.offset : 0,         // windowed material: where this window starts in the track, and the track's whole length
+        total: win ? win.total : 0,
         pcm: usingSAB ? pcmBuf : null,        // SAB shared by reference
         control: usingSAB ? controlBuf : null,
       },
@@ -112,19 +115,20 @@ export class AudioEngine {
     node.connect(gain);
     gain.connect(this.musicBus);
 
-    const deck = { node, gain, control, usingSAB, frames, channels: nch, fallbackPos: 0 };
+    const deck = { node, gain, control, usingSAB, frames: win ? win.total : frames, channels: nch, fallbackPos: 0, win: null };
     // The worklet tells the main thread when it is about to run out / has run out ('near' / 'ended'), so a hidden page whose timers are
     // throttled still advances the queue promptly (src/background.js pokes the transport loop from onPlaybackEdge).
     node.port.onmessage = (e) => {
       const d = e.data || {};
       if (d.type === 'pos') deck.fallbackPos = d.value;
+      else if (d.type === 'winswap') this._winSwapped(deck, d);
       else if ((d.type === 'near' || d.type === 'ended') && deck === this._deck && typeof this.onPlaybackEdge === 'function') {
         try { this.onPlaybackEdge(d.type); } catch { /* a listener must never break the audio path */ }
       }
     };
     if (!usingSAB) {
       // Fallback: hand the PCM over by transfer, drive control by message.
-      node.port.postMessage({ type: 'pcm', pcm: pcmBuf, frames, channels: nch }, [pcmBuf]);
+      node.port.postMessage({ type: 'pcm', pcm: pcmBuf, frames, channels: nch, offset: win ? win.offset : 0, total: win ? win.total : 0 }, [pcmBuf]);
       if (!active) node.port.postMessage({ type: 'playing', value: false });
     }
     return deck;
@@ -143,6 +147,7 @@ export class AudioEngine {
   /** Silence + release a deck's node and PCM (the worklet drops its buffer). */
   _freeDeck(deck) {
     if (!deck) return;
+    if (deck.win) { deck.win.closed = true; clearInterval(deck.win.timer); try { deck.win.src.close(); } catch {} deck.win = null; }
     try { deck.node.port.postMessage({ type: 'free' }); } catch {}
     try { deck.node.disconnect(); deck.gain.disconnect(); } catch {}
     deck.control = null;
@@ -164,6 +169,77 @@ export class AudioEngine {
     this._adopt(deck);
     this._rate = 0;
     this._freeDeck(old); // a replaced deck must not keep playing under the new one
+  }
+
+  // ── Windowed long tracks (src/windowed, docs/WINDOWED.md) ───────────────────────────────────────────────────────────────
+  // A track too long to hold decoded is played from windows of itself: the worklet owns the logical timeline (see worklet.js), this class decodes
+  // the next / previous window ahead (src/windowed/plan.js decides which) and answers far seeks by decoding the window around the target.
+  // Public surface is unchanged: frames = the whole track, position / seek are LOGICAL frames. At most two windows are resident.
+  //   await engine.loadWindowed(source)   -> { channels } the first window's PCM (for the tempo feed; the caller must not keep it)
+  //   engine.isWindowed / engine.windowStats
+  get isWindowed() { return !!(this._deck && this._deck.win); }
+  get windowStats() { const w = this._deck && this._deck.win; return w ? { active: { ...w.active }, queued: w.queued ? { ...w.queued } : null, busy: w.busy, decodes: w.decodes, seeks: w.seekDecodes } : null; }
+
+  async loadWindowed(src) {
+    const sr = this.ctx.sampleRate;
+    const first = await src.decode(0, Math.round(FIRST_SEC * sr));
+    const old = this._deck;
+    const deck = this._makeDeck(first.channels, first.end - first.start, true, { offset: first.start, total: src.frames });
+    deck.win = { src, total: src.frames, active: { s: first.start, e: first.end }, queued: null, busy: false, want: null, seekTok: 0, seekTarget: null, closed: false, decodes: 1, seekDecodes: 0, timer: 0 };
+    deck.win.timer = setInterval(() => this._winTick(deck), 200);
+    this.dropNext();
+    this._adopt(deck);
+    this._rate = 0;
+    this._freeDeck(old);
+    return { channels: first.channels };
+  }
+
+  _winTick(deck) {
+    const w = deck.win; if (!w || w.closed || deck !== this._deck || w.busy || w.seekTarget !== null) return;
+    const pos = this.position, dir = this._rate > 0.02 ? 1 : this._rate < -0.02 ? -1 : 0;
+    const req = planWindow({ total: w.total, sr: this.ctx.sampleRate, active: w.active, queued: w.queued, pos, dir });
+    if (req) this._winRun(deck, { ...req, kind: 'ahead' });
+  }
+  _winSwapped(deck, d) {
+    const w = deck.win; if (!w || w.closed) return;
+    w.active = { s: d.offset, e: d.offset + d.frames }; w.queued = null;
+    if (deck === this._deck) this._winTick(deck);
+  }
+  _winRun(deck, req) {
+    const w = deck.win; if (!w || w.closed) return;
+    if (w.busy) { w.want = req; return; }
+    w.busy = true;
+    const tok = w.seekTok;
+    w.src.decode(req.s, req.e).then((win) => {
+      if (w.closed || deck.win !== w) return;
+      if (req.kind === 'seek') { if (tok !== w.seekTok) return; w.seekDecodes++; this._winDeliver(deck, win, { immediate: true, seekTo: req.target }); w.active = { s: win.start, e: win.end }; w.queued = null; w.seekTarget = null; }
+      else { if (tok !== w.seekTok || w.queued || w.seekTarget !== null) return; this._winDeliver(deck, win, { swapFwd: req.swapFwd, swapBack: req.swapBack }); w.queued = { s: win.start, e: win.end }; }
+      w.decodes++;
+    }).catch((e) => { if (!w.closed) { try { console.error('window decode failed', e); } catch {} if (req.kind === 'seek') { w.seekTarget = null; try { deck.node.port.postMessage({ type: 'hold', value: 0 }); } catch {} } } })
+      .finally(() => { w.busy = false; const next = w.want; w.want = null; if (next && !w.closed) this._winRun(deck, next); });
+  }
+  _winDeliver(deck, win, extra) {
+    const nch = win.channels.length, n = win.end - win.start;
+    const buf = deck.usingSAB ? new SharedArrayBuffer(nch * n * 4) : new ArrayBuffer(nch * n * 4);
+    const pcm = new Float32Array(buf);
+    for (let c = 0; c < nch; c++) pcm.set(win.channels[c], c * n);
+    const msg = { type: 'window', pcm: buf, frames: n, channels: nch, offset: win.start, total: deck.win.total, ...extra };
+    deck.node.port.postMessage(msg, deck.usingSAB ? [] : [buf]);
+  }
+  _winSeek(target) {
+    const deck = this._deck, w = deck.win, sr = this.ctx.sampleRate;
+    target = Math.max(0, Math.min(w.total - 1, Math.round(target)));
+    const sp = seekPlan({ total: w.total, sr, active: w.active, queued: w.queued, target });
+    w.seekTok++;                                      // any seek supersedes a pending far seek
+    if (sp.kind !== 'decode') {
+      w.seekTarget = null;
+      try { deck.node.port.postMessage({ type: 'hold', value: 0 }); } catch {}
+      this._seekRaw(target);
+      return;
+    }
+    w.seekTarget = target;
+    try { deck.node.port.postMessage({ type: 'hold', value: 1 }); } catch {}   // silence until the window around the target is in
+    this._winRun(deck, { s: sp.s, e: sp.e, kind: 'seek', target });
   }
 
   // ── Gapless queue hook (additive; the interface above is unchanged) ─────────
@@ -258,6 +334,10 @@ export class AudioEngine {
 
   /** Hard jump (tonearm set-down). `frames` is the new readPosition. */
   seek(frames) {
+    if (this._deck && this._deck.win) return this._winSeek(frames);
+    this._seekRaw(frames);
+  }
+  _seekRaw(frames) {
     if (this.usingSAB) {
       this.control[C_SEEK_POS] = frames;
       this.control[C_SEEK_GEN] += 1;
@@ -268,6 +348,8 @@ export class AudioEngine {
   }
 
   get position() {
+    const w = this._deck && this._deck.win;
+    if (w && w.seekTarget !== null) return w.seekTarget;     // a far seek is decoding: the needle is already there
     return this.usingSAB ? this.control[C_READ_POS] : this._fallbackPos;
   }
 

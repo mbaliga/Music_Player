@@ -35,6 +35,15 @@ class RunoutProcessor extends AudioWorkletProcessor {
     this.pcm = o.pcm ? new Float32Array(o.pcm) : new Float32Array(0);
     this.control = o.control ? new Float64Array(o.control) : null;
 
+    // WINDOWED material (src/windowed, docs/WINDOWED.md): a long track is held as a window of it. `winOffset` = the logical frame of local frame 0 and
+    // `total` = the whole track's length; readPosition stays LOCAL to the window and everything the page sees (position, seeks, edges) is LOGICAL.
+    // A queued window (the next or previous one, decoded ahead) is swapped in HERE, at the exact frame, so crossing a window boundary is sample-exact
+    // and does not depend on the main thread (a hidden page keeps playing). Plain tracks: winOffset 0, total 0, none of this runs.
+    this.winOffset = o.offset || 0;
+    this.total = o.total || 0;
+    this.queued = null;
+    this.hold = 0;
+
     this.readPosition = 0;   // the single source of truth for audio time
     this.currentRate = 0;    // slew-limited actual rate (kills zipper noise)
     this.targetRate = 0;
@@ -68,7 +77,7 @@ class RunoutProcessor extends AudioWorkletProcessor {
   onMessage(msg) {
     // postMessage fallback path (no SAB). The SAB path ignores all of this.
     if (msg.type === 'rate') this.targetRate = msg.value;
-    else if (msg.type === 'seek') this.readPosition = msg.value;
+    else if (msg.type === 'seek') this.seekLogical(msg.value);
     else if (msg.type === 'playing') this.playing = msg.value ? 1 : 0;
     else if (msg.type === 'fx') {
       this.fxMode = msg.mode | 0; this.fxEngage = msg.engage ? 1 : 0; this.fxLen = msg.len || 0; this.fxRate = msg.rate ?? 1;
@@ -76,12 +85,46 @@ class RunoutProcessor extends AudioWorkletProcessor {
     }
     else if (msg.type === 'free') { // gapless hook: drop the PCM so it can be collected
       this.pcm = new Float32Array(0); this.frames = 0; this.playing = 0; this.control = null; this.dead = true;   // process() returns false from now on: a processor that keeps returning true keeps its node (and the PCM it was built from) alive
-    } else if (msg.type === 'pcm') {
+    } else if (msg.type === 'window') this.onWindow(msg);
+    else if (msg.type === 'hold') this.hold = msg.value ? 1 : 0;
+    else if (msg.type === 'pcm') {
       this.pcm = new Float32Array(msg.pcm);
       this.frames = msg.frames;
       this.channels = msg.channels;
       this.readPosition = 0;
     }
+  }
+
+  // ── windowed material ──
+  onWindow(m) {
+    const w = { pcm: new Float32Array(m.pcm), frames: m.frames, channels: m.channels, offset: m.offset, swapFwd: m.swapFwd ?? Infinity, swapBack: m.swapBack ?? -Infinity };
+    if (m.total) this.total = m.total;
+    if (m.immediate) {                       // a seek outside the resident window: take it now, at the requested position
+      this.queued = null;
+      this.takeWindow(w, m.seekTo !== undefined ? m.seekTo : this.readPosition + this.winOffset);
+      this.hold = 0;
+    } else this.queued = w;
+  }
+  takeWindow(w, logical) {
+    const delta = this.winOffset - w.offset;                      // local frames shift by this when the window changes
+    this.pcm = w.pcm; this.frames = w.frames; this.channels = w.channels; this.winOffset = w.offset;
+    this.readPosition = Math.max(0, Math.min(w.frames - 1, logical - w.offset));
+    this.capPos += delta; this.slStart += delta; this.underPos += delta;   // FX read heads live in window-local frames too
+    this.nearSent = false; this.endSent = false;
+    this.port.postMessage({ type: 'winswap', offset: w.offset, frames: w.frames });
+  }
+  // called once per block: cross into the queued window at exactly the logical frame it was queued for
+  maybeSwap() {
+    const q = this.queued; if (!q) return;
+    const logical = this.readPosition + this.winOffset;
+    const inQ = logical >= q.offset + 1 && logical <= q.offset + q.frames - 2;
+    const inA = this.readPosition >= 1 && this.readPosition <= this.frames - 2;
+    if (inQ && ((this.currentRate >= -0.001 && logical >= q.swapFwd) || (this.currentRate <= 0.001 && logical <= q.swapBack) || !inA)) { this.queued = null; this.takeWindow(q, logical); }
+  }
+  seekLogical(L) {
+    const q = this.queued;
+    if (q && L >= q.offset + 1 && L <= q.offset + q.frames - 2 && !(L >= this.winOffset + 1 && L <= this.winOffset + this.frames - 2)) { this.queued = null; this.takeWindow(q, L); return; }
+    this.readPosition = L - this.winOffset;
   }
 
   // 4-point cubic (Catmull-Rom / Hermite) interpolation. Linear is the floor;
@@ -121,7 +164,7 @@ class RunoutProcessor extends AudioWorkletProcessor {
     // Handle a pending seek (tonearm set-down): hard jump to the new position.
     const gen = c[C_SEEK_GEN];
     if (gen !== this.lastSeekGen) {
-      this.readPosition = c[C_SEEK_POS];
+      this.seekLogical(c[C_SEEK_POS]);
       this.lastSeekGen = gen;
       c[C_SEEK_ACK] = gen;
     }
@@ -132,6 +175,7 @@ class RunoutProcessor extends AudioWorkletProcessor {
   checkEdges() {
     const n = this.frames;
     if (n <= 0 || !this.playing) return;
+    if (this.total && this.winOffset + n < this.total) { this.nearSent = false; this.endSent = false; return; }   // not the last window: the track is not ending
     const remain = n - 1 - this.readPosition;
     const nearAt = 2 * sampleRate;
     if (remain > nearAt * 1.25) { this.nearSent = false; this.endSent = false; return; }
@@ -142,12 +186,12 @@ class RunoutProcessor extends AudioWorkletProcessor {
   publishPosition() {
     this.checkEdges();
     if (this.control) {
-      this.control[C_READ_POS] = this.readPosition;
+      this.control[C_READ_POS] = this.readPosition + this.winOffset;
     } else {
       // Throttle the fallback position report to every 4th block (~10 ms at a
       // 128-frame quantum) — smooth enough for the needle, light on messaging.
       if ((this._posReportCounter++ & 0x3) === 0) {
-        this.port.postMessage({ type: 'pos', value: this.readPosition });
+        this.port.postMessage({ type: 'pos', value: this.readPosition + this.winOffset });
       }
     }
   }
@@ -242,8 +286,9 @@ class RunoutProcessor extends AudioWorkletProcessor {
     const blockLen = out[0].length;
     this.readControl();
 
+    if (this.queued) this.maybeSwap();
     const n = this.frames;
-    if (n === 0 || !this.playing) {
+    if (n === 0 || !this.playing || this.hold) {
       for (let ch = 0; ch < out.length; ch++) out[ch].fill(0);
       // Still slew the rate toward target so we don't snap on resume.
       this.currentRate += (this.targetRate - this.currentRate) * this.slewCoeff * blockLen;

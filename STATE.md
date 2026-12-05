@@ -27,7 +27,7 @@ are in the table below (run B of `verify-all.py`; the screenshots of the tour ar
 
 ## UX round 2 (heuristics evaluation)
 
-Cover tap plays (`COVER_TAP_PLAYS`) and the library has a Play album button; the stage has Previous / Next keys and a visible seek bar (CD view too); the mini bar has Previous; touch targets are >= 48 px
+Cover tap plays by default (Settings > Playback > "When I tap an album cover": Play it / Open it) and the library has a Play album button; the stage has Previous / Next keys and a visible seek bar (CD view too); the mini bar has Previous; touch targets are >= 48 px
 where the layout allows (stage keys scale-aware, mini bar, header, search chips, Booth fader); text under 12 px raised across Albums, Booth, Mixtapes and the library; the AOD clock fits at 360 px and keeps a title line;
 deleting a mixtape (shelf menu or editor) has a snackbar Undo (`src/ui/snackbar.js`); empty Mixtapes and the editor's Add tab offer Scan music; the tour is 5 short cards with a fixed Next and a scan button; the first Light
 pick toasts that players stay dark; 'Pick an album' shows only while nothing is selected; the tape deck's eject key stops the tape (Back keeps it loaded); Booth has a first-visit coachmark, an 'Effects' drawer subtitle and clears the
@@ -45,7 +45,7 @@ Seven parallel UX fixes were merged and proven together: `verify-tour.py` has a 
 
 Text on an accent fill now uses `--on-accent` (`#111` on the default violet, 5.8:1; `onAccent()` picks `#fff`/`#111` per accent, custom themes set `--on-accent` / `--on-secondary` from their own primary / secondary), and `--ink2` is .64 (OLED / dark), .66 (soft dark) and .68 (light) so secondary text is >= 4.5:1 on every surface in all three themes (audited numerically across 6 accents x 3 themes x 5 sections). Booth labels are >= 9-10 px and its rack / switches wrap instead of clipping; the turntable key labels shrink to fit their key; sheets, the mixtape editor and the custom-theme overlay are modal (focus trap, Escape, `#shell` inert behind the editor). Locked, frozen controls carry `aria-disabled`. AOD: live-key labels use `--dm-label` (>= 3:1 on black), the empty-state card, the arm engraving and "TONEARM REST" are hidden, key hit-area boxes are not stroked.
 
-Known and deliberate: Android `textZoom` is NOT honoured by the WebView right now (owner decision pending, so the layouts are made robust to larger text but the system font scale does not reach them); the viewport meta keeps `user-scalable=no` because pinch is an app gesture (library zoom). Turntable speed keys are ~36-43 px wide on screen (their hit areas are >= 44 px); widening the drawn shapes means moving the key columns and was left alone. Not verified on a device.
+Known and deliberate: Android `textZoom` is NOT honoured by the WebView (**DECIDED by the owner, 2026-12: the app does not follow system text scaling, it would break layouts; `user-scalable=no` stays; there is no in-app Text size setting either; nothing may render below 12 px at any setting**); the viewport meta keeps `user-scalable=no` because pinch is an app gesture (library zoom). Turntable speed keys are ~36-43 px wide on screen (their hit areas are >= 44 px); widening the drawn shapes means moving the key columns and was left alone. Not verified on a device.
 
 ## Final integration pass (hardening, playback review, accessibility)
 
@@ -81,3 +81,13 @@ battery. Real speech has never been heard (fake `speechSynthesis` in tests). The
 * Device library x UI: "Scan phone" on native; `year` / `added` / `genre` / exact durations flow from both sources (and the persisted index) into suggestions and search; MP3 length from the first frame when there is no TLEN; one read-model confirmed with a parity test.
 * Removed: `GridView` + its CSS and other dead card / grid CSS, the temporary lock-sheet gear (Device mode is reached from Settings).
 * New: `scripts/verify-all.py`, `scripts/verify-tour.py`, `docs/screenshots/tour/`; the walkthrough text was rewritten to the real UI.
+
+## Owner decisions round (2026-12)
+
+1. **Text size**: decided, see above. The half-working Settings > Text size control was removed (it only zoomed Settings, search, the menu and Radio, and its Small was below 12 px).
+2. **Cover tap**: Settings > Playback > "When I tap an album cover": **Play it** (default) / **Open it** (loads the album on the platter, paused). Replaces the old `COVER_TAP_PLAYS` constant. Not added to the library overflow.
+3. **Default theme**: soft **Dark** for fresh installs (saved Light / OLED choices are kept; a pre-settings install that chose the old dark stays OLED). `src/boot-theme.js` sets the theme before first paint; `index.html`, `theme-color` and the Capacitor `backgroundColor` are `#14141a`.
+4. **Haptics**: ON by default, light (`src/haptics.js`: every pulse <= 12 ms, patterns cut to 3 pulses), silent under reduced motion (system or the app setting), free where `navigator.vibrate` does not exist. The Settings switch and the tape deck's Vibration chip turn it off.
+5. **Mixtape lengths**: new default **Long play** (no time limit, 99 songs a side) plus C30 / C60 / C90 / **C120** (40 songs a side, was 20). See docs/MIXTAPES.md.
+6. **Stations**: six original, genre-neutral names (docs/RADIO_STATIONS.md); ids and file names are unchanged so saved favourites keep working.
+7. **250 MB limit lifted** for WAV / FLAC / MP3: long tracks play from windows of the file with bounded memory (docs/WINDOWED.md). Ogg / M4A above ~10 minutes are still refused. Not yet run on a phone.

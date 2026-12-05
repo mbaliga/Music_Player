@@ -307,7 +307,7 @@ function searchActionsImpl() {
       let at = first, track = null;
       for (; at < list.length; at++) {   // the first track that decodes starts it (the others are skipped, marked, and said so)
         if (!list[at].file) continue;
-        try { track = await loadFile(list[at].file, state.engine.ctx, { copy: false, durationSec: list[at].durationSec }); break; }
+        try { track = await loadFile(list[at].file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: list[at].durationSec }); break; }
         catch (err) { if (my !== intent) return false; console.error('play all failed', err); q.items[at].bad = true; failToast(list[at].title, err, list[at]); }
       }
       if (!track) return false;
@@ -362,12 +362,22 @@ let foreignPlaybackHook = null; // set once the Radio tab exists: ends an engine
 // Nothing of the app state is touched until the engine really holds the new audio: a failure leaves the old record, its album and its queue exactly as they were.
 async function loadTrack(track, q = null, fromRadio = false, foreign = false, album = undefined) {
   if (!fromRadio) engineGate.bump();
-  const [L, R] = track.channels;
-  const mono = (i) => (R ? (L[i] + R[i]) * 0.5 : L[i]);
-  const envelope = computeEnvelope(mono, track.frames, 1024);   // windowed RMS (mixtape level meter, You Radio); the spiral's min/max peaks are a separate pass in refreshRecord()
-  const nch = track.channels.length;
-  const feed = makeTempoFeed(track.channels, track.frames, state.engine.sampleRate);   // the Booth's tempo needs a 60 s excerpt, not the whole PCM
-  await state.engine.load(track.channels, track.frames);   // may throw: nothing is committed yet
+  // A track too long to hold decoded (src/windowed): the engine plays it from windows of the file. Its envelope fills in as windows are decoded.
+  const wsrc = track.windowed || null;
+  let envelope, nch, feed;
+  if (wsrc) {
+    const first = await state.engine.loadWindowed(wsrc);     // may throw: nothing is committed yet
+    envelope = wsrc.envelope; nch = first.channels.length;
+    feed = makeTempoFeed(first.channels, first.channels[0].length, state.engine.sampleRate);   // the first 30 s: enough for the Booth's tempo, and the window is not kept
+    track.frames = wsrc.frames;
+  } else {
+    const [L, R] = track.channels;
+    const mono = (i) => (R ? (L[i] + R[i]) * 0.5 : L[i]);
+    envelope = computeEnvelope(mono, track.frames, 1024);   // windowed RMS (mixtape level meter, You Radio); the spiral's min/max peaks are a separate pass in refreshRecord()
+    nch = track.channels.length;
+    feed = makeTempoFeed(track.channels, track.frames, state.engine.sampleRate);   // the Booth's tempo needs a 60 s excerpt, not the whole PCM
+    await state.engine.load(track.channels, track.frames);   // may throw: nothing is committed yet
+  }
   // committed: the engine holds this audio now
   if (!fromRadio) { try { foreignPlaybackHook && foreignPlaybackHook(); } catch { /* */ } }
   if (!foreign) { try { state.mixtapes && state.mixtapes.releaseEngine(); } catch { /* */ } }   // an album track / a station replaces a tape that was still playing
@@ -390,6 +400,10 @@ async function loadTrack(track, q = null, fromRadio = false, foreign = false, al
   if (state.aq) state.aq = queueReduce(state.aq, { type: 'start', index: q.index }).state;
   syncQueueMode();   // shuffle order / repeat onto the new queue
   refreshRecord();
+  if (wsrc) {              // the spiral is drawn from the envelope, which grows as windows are decoded: redraw it now and then (not on every window)
+    let t = 0;
+    wsrc.onEnvelope = () => { if (t) return; t = setTimeout(() => { t = 0; if (state.track === track && stage) { try { stage.setRecordFromEnvelope(state.layout, state.queue?.index ?? 0, state.envelope); } catch { /* */ } } }, 1500); };
+  }
   track.channels = null;     // the engine packed its own copy and the peaks / envelope / tempo feed are made: do not keep the decoded PCM alive (a 100 MB FLAC is ~500 MB)
   syncAlbumUI();
 }
@@ -983,7 +997,7 @@ async function jumpTo(target, needle, { natural = false } = {}) {
       if (!it || !it.file) continue;
       if (it.bad) { if (idx === target.index && it.unsupported) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${UNSUPPORTED_TEXT}`); continue; }   // known undecodable: skipped without a decode attempt
       try {
-        const track = await loadFile(it.file, state.engine.ctx, { copy: false, durationSec: it.dur });
+        const track = await loadFile(it.file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: it.dur });
         if (my !== intent) return;
         q.index = idx;
         await loadTrack(track, q);
@@ -1218,7 +1232,7 @@ function installControls() {
     const my = newIntent();
     await state.engine.resume();
     let track;
-    try { track = await loadFile(f, state.engine.ctx, { copy: false }); }
+    try { track = await loadFile(f, state.engine.ctx, { allowWindowed: true, copy: false }); }
     catch (err) { if (my === intent) failToast(stripExt(f.name), err, { name: f.name }); return; }
     if (my !== intent) return;
     try { await loadTrack(track, null, false, false, { id: null, meta: null }); } catch (err) { failToast(stripExt(f.name), err, { name: f.name }); return; }
@@ -1464,7 +1478,7 @@ async function loadAlbum(index, trackIndex = 0, my = newIntent()) {
   try {
     await state.engine.resume();
     if (my !== intent) return false;
-    const track = await loadFile(trackObj.file, state.engine.ctx, { copy: false, durationSec: trackObj.durationSec });   // no second copy of a 100 MB decode: the engine packs its own
+    const track = await loadFile(trackObj.file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: trackObj.durationSec });   // no second copy of a 100 MB decode: the engine packs its own
     if (my !== intent) return false;      // a newer action superseded this decode
     await loadTrack(track, queueFor(item, trackIndex), false, false, { id: item.id, meta: a });   // a failure leaves the old record, album and queue untouched
   } catch (err) {
@@ -1596,7 +1610,7 @@ function installLibrary() {
     playFile: async (file) => {
       const my = newIntent();                // the tape's own song is a user action too: it supersedes an album decode still in flight, and the other way round
       await state.engine.resume();
-      const track = await loadFile(file, state.engine.ctx, { copy: false });
+      const track = await loadFile(file, state.engine.ctx, { allowWindowed: true, copy: false });
       if (my !== intent) throw new Error('superseded');
       await loadTrack(track, null, false, true, { id: null, meta: null });
       return track;

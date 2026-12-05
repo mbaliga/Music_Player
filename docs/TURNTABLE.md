@@ -90,7 +90,7 @@ note. Rate / position / wear, the feel knobs and the latency gate are behind the
 and, under the now-playing text, a thin visible **seek bar** (`src/ui/seekbar.js`, a 4 px line in a 48 px target, tap or drag, committed on release; frozen while locked like the tonearm): it drops the needle
 at that point of the loaded track and plays on. The CD view uses the same bar under its title / time. The tonearm dimple gesture is unchanged. Layout: the camera keeps a small strip free at the bottom
 (`camFor(..., reserve)`, 8 css px portrait / 4 landscape) so the band is tall enough; key hit areas are sized from the camera scale to >= 48 css px (capped at the key pitch: 80 stage units across rows; in portrait
-the key columns are spread to 86, `stage.js: COL_PITCH_PORT`). A tap on the centre cover in the library loads **and plays** the album (`COVER_TAP_PLAYS` in `main.js`, one switch to revert), and the library has a
+the key columns are spread to 86, `stage.js: COL_PITCH_PORT`). A tap on the centre cover in the library loads **and plays** the album by default; Settings > Playback > "When I tap an album cover" can make it only open the album, and the library has a
 **Play album** button under the title. In landscape the page header is 48 px and its title is screen-reader only.
 
 **What the stage says (UX pass).** The header carries an always-visible **Library** button (>= 44 px, labelled; it becomes **Player** while the library is up; the pinch stays; on phones narrower than 400 px the "Albums" title steps aside, screen-reader only, so the lock key stays on screen). The
