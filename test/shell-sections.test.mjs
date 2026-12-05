@@ -4,12 +4,12 @@ import {
   SECTIONS, BOOTH_LABEL, DEFAULT_SECTION, STORAGE_KEY, ids, labelOf, indexOf, resolveSection, loadSection, saveSection, stepMenu,
 } from '../src/shell/sections.js';
 
-test('four sections in the owner\'s order; Booth reads the single label constant', () => {
-  assert.deepEqual(ids(), ['albums', 'mixtapes', 'radio', 'booth', 'settings']);
-  assert.deepEqual(SECTIONS.map((s) => s.label), ['Albums', 'Mixtapes', 'Radio', BOOTH_LABEL, 'Settings']);
+test('the sections in the owner\'s order (Songs sits right after Albums); Booth reads the single label constant', () => {
+  assert.deepEqual(ids(), ['albums', 'songs', 'mixtapes', 'radio', 'booth', 'settings']);
+  assert.deepEqual(SECTIONS.map((s) => s.label), ['Albums', 'Songs', 'Mixtapes', 'Radio', BOOTH_LABEL, 'Settings']);
   assert.equal(labelOf('booth'), BOOTH_LABEL);
   assert.equal(labelOf('nope'), '');
-  assert.equal(new Set(ids()).size, 5);
+  assert.equal(new Set(ids()).size, 6);
 });
 
 test('resolveSection falls back to the default for anything unknown', () => {
@@ -45,6 +45,6 @@ test('menu keyboard: arrows wrap, Home/End jump, other keys keep the index', () 
   assert.equal(stepMenu(1, 'End', 4), 3);
   assert.equal(stepMenu(1, 'a', 4), 1);
   assert.equal(stepMenu(1, 'ArrowDown', 0), 0);
-  assert.equal(indexOf('radio'), 2);
+  assert.equal(indexOf('radio'), 3);
   assert.equal(indexOf('zzz'), 0);
 });

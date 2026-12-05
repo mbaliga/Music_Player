@@ -81,7 +81,28 @@ export const deviceLibrary = createDeviceLibrary();
  * itself fresh (MediaStore observer + rescan on resume). Without it, NOTHING is requested: the scan card's Allow
  * button (a user gesture, with the explanation) is the only thing that asks. No-op off Android.
  */
-export async function installDeviceLibrary(library, { adapter = deviceLibrary, prefs = libraryPrefs } = {}) {
+export const AUTO_ASK_KEY = 'runout.device.autoAsked';
+
+/**
+ * First launch, permission never asked: ask ONCE by itself (the card above the Allow button explains why, and stays as the fallback) instead of
+ * waiting for a tap nobody knew to make. `canAsk()` lets the host hold the OS dialog back while its first-run tour is on screen; it is polled for
+ * up to `maxWaitMs`. Once asked (granted or refused) it never auto-asks again: after a refusal only the user's own tap does.
+ */
+export function autoAskOnce(adapter, { canAsk = () => true, storage = (() => { try { return globalThis.localStorage; } catch { return null; } })(), pollMs = 1000, maxWaitMs = 120000, setTimer = setTimeout } = {}) {
+  try { if (storage && storage.getItem(AUTO_ASK_KEY)) return Promise.resolve(false); } catch { /* storage blocked: ask (once per launch) */ }
+  return new Promise((resolve) => {
+    let waited = 0;
+    const tryNow = async () => {
+      let ok = true; try { ok = !!canAsk(); } catch { ok = true; }
+      if (!ok && waited < maxWaitMs) { waited += pollMs; setTimer(tryNow, pollMs); return; }
+      try { storage && storage.setItem(AUTO_ASK_KEY, '1'); } catch { /* ignore */ }
+      try { await adapter.allowAndScan(); resolve(true); } catch { resolve(false); }
+    };
+    setTimer(tryNow, 600);
+  });
+}
+
+export async function installDeviceLibrary(library, { adapter = deviceLibrary, prefs = libraryPrefs, canAsk, autoAsk = true } = {}) {
   if (!adapter.isAvailable()) return null;
   library.registerSource(adapter.source);
   await adapter.restore();
@@ -91,6 +112,8 @@ export async function installDeviceLibrary(library, { adapter = deviceLibrary, p
   if (p === 'granted' && prefs.get().sources.device) {
     adapter.scan().catch(() => {});
     adapter.startWatching().then((stop) => { stopWatching = stop; }).catch(() => {});
+  } else if (autoAsk && p === 'needs-permission' && prefs.get().sources.device) {
+    autoAskOnce(adapter, { canAsk }).catch(() => {});
   }
   return { adapter, detach() { detachResume(); stopWatching(); } };
 }

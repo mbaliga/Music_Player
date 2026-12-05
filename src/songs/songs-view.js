@@ -1,0 +1,338 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// songs-view.js — the SONGS section: every track on the phone as one flat, virtualised list.
+//
+//   const songs = mountSongs(hostEl, deps)      -> { onShow, onHide, refresh, markPlaying, selecting, exitSelect, state }
+//
+// deps = {
+//   getTracks()            the merged library (library.tracks)         subscribe(fn) -> off   library changed
+//   playFrom(tracks)       Promise<bool>  play tracks[0] and queue the rest in this order (main.js)
+//   mixtapes()             the MixtapeUI: quickMake(tracks, {name}) / chooseTape(tracks) / recentTapes()
+//   toast(text)            nowPlayingId()   the library id that is playing now ('' when none)
+//   scanNow()              the empty state's button          allows(kind) -> bool  the device-mode lock gate
+//   storage                localStorage-like for the remembered sort
+// }
+//
+// DRAWING: only the rows in view (+ overscan) exist; each is absolutely placed on a spacer as tall as the whole list, so 20,000 songs cost
+// ~25 DOM rows. The A-Z rail on the right is a fast scroller: drag it to jump to a letter (or, on a date / length sort, to a position).
+// ─────────────────────────────────────────────────────────────────────────────
+import { prepare, buildView, SORTS, DEFAULT_SORT, isSort, letterAt, thinLetters, queueFrom } from './songs-model.js';
+import { virtualWindow } from '../mixtape-pick.js';
+import { unsupportedReason } from '../formats.js';
+
+export const ROW_H = 56;
+const OVERSCAN = 8;
+const LONG_PRESS_MS = 480;
+const PREF_KEY = 'runout.songs.view';
+const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const dur = (s) => { const n = Math.round(Number(s) || 0); return n > 0 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''; };
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+export function mountSongs(host, deps) {
+  const allows = deps.allows || (() => true);
+  const store = (() => { try { return deps.storage !== undefined ? deps.storage : globalThis.localStorage; } catch { return null; } })();
+  const read = () => { try { const [s, r] = String(store && store.getItem(PREF_KEY) || '').split('|'); return { sort: isSort(s) ? s : DEFAULT_SORT, reverse: r === '1' }; } catch { return { sort: DEFAULT_SORT, reverse: false }; } };
+  const state = { ...read(), query: '', selecting: false, selected: new Set(), view: null, cursor: 0, playingId: '' };
+  const save = () => { try { store && store.setItem(PREF_KEY, `${state.sort}|${state.reverse ? 1 : 0}`); } catch { /* blocked */ } };
+
+  // ── DOM ───────────────────────────────────────────────────────────────────
+  host.classList.add('sg-host');
+  const root = el('div', 'sg'); root.setAttribute('data-songs', '');
+  const bar = el('div', 'sg-bar');
+  const row1 = el('div', 'sg-row1');
+  const search = el('input', 'sg-search');
+  search.type = 'search'; search.setAttribute('autocomplete', 'off'); search.setAttribute('autocapitalize', 'off'); search.setAttribute('spellcheck', 'false');
+  search.setAttribute('enterkeyhint', 'search'); search.setAttribute('aria-label', 'Search your songs'); search.placeholder = 'Search songs';
+  const selBtn = el('button', 'sg-chip sg-selbtn', 'Select'); selBtn.type = 'button'; selBtn.setAttribute('aria-pressed', 'false');
+  row1.append(search, selBtn);
+  const count = el('div', 'sg-count'); count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
+  const sorts = el('div', 'sg-sorts'); sorts.setAttribute('role', 'group'); sorts.setAttribute('aria-label', 'Sort songs by');
+  const sortBtns = SORTS.map((s) => { const b = el('button', 'sg-chip', s.label); b.type = 'button'; b.dataset.sort = s.id; b.addEventListener('click', () => setSort(s.id)); sorts.append(b); return b; });
+  bar.append(row1, count, sorts);
+
+  const listWrap = el('div', 'sg-list');
+  const scroll = el('div', 'sg-scroll'); scroll.setAttribute('role', 'listbox'); scroll.setAttribute('aria-label', 'All songs'); scroll.tabIndex = 0;
+  const spacer = el('div', 'sg-spacer'); scroll.append(spacer);
+  const rail = el('div', 'sg-rail'); rail.setAttribute('aria-hidden', 'true');
+  const bubble = el('div', 'sg-bubble'); bubble.hidden = true; bubble.setAttribute('aria-hidden', 'true');
+  const empty = el('div', 'sg-empty'); empty.hidden = true;
+  listWrap.append(scroll, rail, bubble, empty);
+
+  const selbar = el('div', 'sg-selbar'); selbar.hidden = true; selbar.setAttribute('role', 'toolbar'); selbar.setAttribute('aria-label', 'Selected songs');
+  const selInfo = el('div', 'sg-selinfo'); selInfo.setAttribute('role', 'status'); selInfo.setAttribute('aria-live', 'polite');
+  const selAll = el('button', 'sg-chip', 'Select all'); selAll.type = 'button';
+  const selDone = el('button', 'sg-chip', 'Done'); selDone.type = 'button';
+  const mkTape = el('button', 'sg-act sg-act-main'); mkTape.type = 'button';
+  const addTape = el('button', 'sg-act', 'Add to tape ▸'); addTape.type = 'button';
+  const selTop = el('div', 'sg-seltop'); selTop.append(selInfo, selAll, selDone);
+  const selActs = el('div', 'sg-selacts'); selActs.append(mkTape, addTape);
+  selbar.append(selTop, selActs);
+  root.append(bar, listWrap, selbar);
+  host.append(root);
+
+  // ── state -> view ──────────────────────────────────────────────────────────
+  let entries = [], builtFor = null, viewH = 0;
+  const rows = new Map();        // list index -> row element in the DOM
+  const free = [];
+
+  function rebuild({ keepScroll = true } = {}) {
+    const tracks = deps.getTracks() || [];
+    if (builtFor !== tracks) { entries = prepare(tracks); builtFor = tracks; }
+    const top = scroll.scrollTop;
+    state.view = buildView(entries, { sort: state.sort, reverse: state.reverse, query: state.query });
+    spacer.style.height = `${state.view.shown * ROW_H}px`;
+    for (const [, r] of rows) { r.remove(); free.push(r); } rows.clear();
+    scroll.setAttribute('aria-rowcount', String(state.view.shown));
+    paintBar(); paintRail();
+    if (!keepScroll) scroll.scrollTop = 0; else scroll.scrollTop = Math.min(top, Math.max(0, state.view.shown * ROW_H - scroll.clientHeight));
+    renderRows();
+    paintEmpty();
+  }
+
+  function paintBar() {
+    const v = state.view;
+    count.textContent = v.shown === v.total ? `${fmt(v.total)} ${v.total === 1 ? 'song' : 'songs'}` : `${fmt(v.shown)} of ${fmt(v.total)} songs`;
+    search.placeholder = v.total ? `Search ${fmt(v.total)} songs` : 'Search songs';
+    sortBtns.forEach((b) => { const on = b.dataset.sort === state.sort; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    const dirWords = state.sort === 'added' ? ['newest first', 'oldest first'] : state.sort === 'duration' ? ['longest first', 'shortest first'] : ['A to Z', 'Z to A'];
+    sortBtns.forEach((b) => {   // the active chip shows its direction; tapping it again reverses
+      const on = b.dataset.sort === state.sort, base = SORTS.find((x) => x.id === b.dataset.sort).label;
+      b.textContent = on ? base + ' ' + (state.reverse ? '\u2191' : '\u2193') : base;
+      b.setAttribute('aria-label', on ? `Sorted by ${base}, ${state.reverse ? dirWords[1] : dirWords[0]}. Tap to reverse.` : `Sort by ${base}`);
+    });
+    selBtn.setAttribute('aria-pressed', String(state.selecting)); selBtn.classList.toggle('active', state.selecting);
+    selBtn.textContent = state.selecting ? 'Cancel' : 'Select';
+    root.classList.toggle('sg-selecting', state.selecting);
+    selbar.hidden = !state.selecting;
+    const n = state.selected.size;
+    selInfo.textContent = n ? `${fmt(n)} selected` : 'Tap songs to select';
+    mkTape.textContent = n ? `Make tape from ${fmt(n)} ${n === 1 ? 'song' : 'songs'}` : 'Make tape';
+    mkTape.disabled = !n; addTape.disabled = !n;
+    selAll.textContent = n && n >= state.view.shown ? 'Clear' : `Select all ${fmt(state.view.shown)}`;
+  }
+
+  function paintEmpty() {
+    const v = state.view;
+    empty.hidden = v.shown > 0;
+    if (v.shown > 0) return;
+    empty.textContent = '';
+    if (!v.total) {
+      empty.append(el('b', '', 'No songs yet'), el('span', '', 'Scan your phone and every song on it shows up here.'));
+      if (deps.scanNow) { const b = el('button', 'sg-act sg-act-main', 'Scan music'); b.type = 'button'; b.addEventListener('click', () => { Promise.resolve(deps.scanNow()).catch(() => {}); }); empty.append(b); }
+    } else empty.append(el('b', '', 'No songs match'), el('span', '', `Nothing for “${state.query.slice(0, 40)}”. Try fewer words.`));
+  }
+
+  // ── rows ───────────────────────────────────────────────────────────────────
+  function makeRow() {
+    const r = el('div', 'sg-item'); r.setAttribute('role', 'option');
+    const chk = el('span', 'sg-chk'); chk.setAttribute('aria-hidden', 'true');
+    const main = el('button', 'sg-main'); main.type = 'button';
+    const t = el('span', 'sg-title'), s = el('span', 'sg-sub');
+    main.append(t, s);
+    const d = el('span', 'sg-dur');
+    const add = el('button', 'sg-add'); add.type = 'button'; add.textContent = '+';
+    r.append(chk, main, d, add);
+    r._ = { chk, main, t, s, d, add, i: -1 };
+    bindRow(r);
+    return r;
+  }
+
+  function bindRow(r) {
+    const { main, add } = r._;
+    let timer = 0, sx = 0, sy = 0, long = false;
+    const clear = () => { clearTimeout(timer); timer = 0; };
+    main.addEventListener('pointerdown', (e) => {
+      long = false; sx = e.clientX; sy = e.clientY; clear();
+      if (!state.selecting && e.pointerType !== 'mouse') timer = setTimeout(() => { timer = 0; long = true; if (allows('button')) enterSelect(r._.i); }, LONG_PRESS_MS);
+    });
+    main.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clear(); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) main.addEventListener(ev, clear);
+    main.addEventListener('contextmenu', (e) => { e.preventDefault(); });   // the long press is ours, not the browser's menu
+    main.addEventListener('click', () => { if (long) { long = false; return; } onRowTap(r._.i); });
+    add.addEventListener('click', (e) => { e.stopPropagation(); if (!allows('button')) return; const e2 = state.view.rows[r._.i]; if (e2) addOne(e2.t); });
+  }
+
+  function bindData(r, i) {
+    const e = state.view.rows[i], t = e.t, q = r._;
+    q.i = i;
+    r.style.transform = `translateY(${i * ROW_H}px)`;
+    r.id = `sg-opt-${i}`;
+    r.setAttribute('aria-posinset', String(i + 1)); r.setAttribute('aria-setsize', String(state.view.shown));
+    const un = unsupportedReason(t);
+    q.t.textContent = t.title || 'Untitled';
+    q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album].filter(Boolean).join(' · ');
+    q.d.textContent = dur(t.durationSec);
+    const sel = state.selected.has(t.id), on = !!t.id && t.id === state.playingId;
+    r.className = 'sg-item' + (un ? ' unsup' : '') + (sel ? ' sel' : '') + (on ? ' on' : '') + (i === state.cursor ? ' cur' : '');
+    r.setAttribute('aria-selected', String(state.selecting ? sel : on));
+    q.main.setAttribute('aria-label', `${t.title || 'Untitled'}${t.artist ? ', ' + t.artist : ''}${dur(t.durationSec) ? ', ' + dur(t.durationSec) : ''}${un ? ', unsupported format' : ''}. ${state.selecting ? (sel ? 'Selected. Tap to unselect.' : 'Tap to select.') : 'Tap to play.'}`);
+    q.add.setAttribute('aria-label', `Add ${t.title || 'this song'} to a tape`);
+    q.add.tabIndex = state.selecting ? -1 : 0;
+  }
+
+  function renderRows() {
+    if (!state.view) return;
+    viewH = scroll.clientHeight || viewH || 480;
+    const w = virtualWindow({ count: state.view.shown, rowH: ROW_H, scrollTop: scroll.scrollTop, viewH, overscan: OVERSCAN });
+    for (const [i, r] of rows) if (i < w.from || i >= w.to) { rows.delete(i); r.remove(); free.push(r); }
+    for (let i = w.from; i < w.to; i++) {
+      let r = rows.get(i);
+      if (!r) { r = free.pop() || makeRow(); rows.set(i, r); scroll.append(r); }
+      bindData(r, i);
+    }
+    railThumb();
+  }
+
+  let raf = 0;
+  const schedule = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; renderRows(); }); };
+  scroll.addEventListener('scroll', schedule, { passive: true });
+
+  // ── interactions ───────────────────────────────────────────────────────────
+  async function onRowTap(i) {
+    if (!allows('button')) return;
+    const e = state.view.rows[i]; if (!e) return;
+    state.cursor = i;
+    if (state.selecting) { toggle(e.t.id); return; }
+    const why = unsupportedReason(e.t);
+    if (why) { deps.toast && deps.toast(`Cannot play “${e.t.title || 'this song'}”: ${why}`); return; }
+    const q = queueFrom(state.view.rows, i);
+    try { await deps.playFrom(q.tracks, { truncated: q.truncated, total: state.view.shown - i }); } catch { /* playFrom reports its own failure */ }
+  }
+
+  function toggle(id) {
+    if (!id) return;
+    if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+    paintBar(); for (const [i, r] of rows) bindData(r, i);
+  }
+  function enterSelect(i) {
+    state.selecting = true;
+    const e = state.view.rows[i]; if (e && e.t.id) state.selected.add(e.t.id);
+    paintBar(); for (const [k, r] of rows) bindData(r, k);
+    try { navigator.vibrate && navigator.vibrate(12); } catch { /* */ }
+  }
+  function exitSelect() {
+    if (!state.selecting && !state.selected.size) return false;
+    state.selecting = false; state.selected.clear();
+    paintBar(); for (const [i, r] of rows) bindData(r, i);
+    return true;
+  }
+  const selectedTracks = () => { const out = []; for (const e of state.view.rows) if (state.selected.has(e.t.id)) out.push(e.t); return out; };
+
+  selBtn.addEventListener('click', () => { if (!allows('button')) return; if (state.selecting) exitSelect(); else { state.selecting = true; paintBar(); for (const [i, r] of rows) bindData(r, i); } });
+  selDone.addEventListener('click', () => { exitSelect(); });
+  selAll.addEventListener('click', () => {
+    if (state.selected.size >= state.view.shown) state.selected.clear(); else for (const e of state.view.rows) if (e.t.id) state.selected.add(e.t.id);
+    paintBar(); for (const [i, r] of rows) bindData(r, i);
+  });
+  mkTape.addEventListener('click', () => {
+    if (!allows('button')) return;
+    const tracks = selectedTracks(); if (!tracks.length) return;
+    const mt = deps.mixtapes && deps.mixtapes(); if (!mt) return;
+    const made = mt.quickMake(tracks);
+    if (made && made.length) exitSelect();
+  });
+  addTape.addEventListener('click', () => {
+    if (!allows('button')) return;
+    const tracks = selectedTracks(); if (!tracks.length) return;
+    const mt = deps.mixtapes && deps.mixtapes(); if (!mt) return;
+    mt.chooseTape(tracks, { onDone: () => exitSelect() });
+  });
+  function addOne(t) { const mt = deps.mixtapes && deps.mixtapes(); if (mt) mt.chooseTape([t], { title: `“${(t.title || '').slice(0, 24)}”` }); }
+
+  function setSort(id) {
+    if (!allows('button')) return;
+    if (state.sort === id) state.reverse = !state.reverse; else { state.sort = id; state.reverse = false; }
+    save(); rebuild({ keepScroll: false });
+  }
+
+  let qt = 0;
+  search.addEventListener('input', () => {
+    clearTimeout(qt);
+    qt = setTimeout(() => { state.query = search.value; rebuild({ keepScroll: false }); }, 140);
+  });
+  search.addEventListener('keydown', (e) => { if (e.key === 'Enter') search.blur(); });
+
+  // keyboard on the list: arrows / page / home / end move the cursor, Enter plays (or toggles), Space toggles in select mode
+  scroll.addEventListener('keydown', (e) => {
+    if (!state.view || !state.view.shown) return;
+    const page = Math.max(1, Math.floor((scroll.clientHeight || 400) / ROW_H) - 1);
+    const k = e.key; let c = state.cursor;
+    if (k === 'ArrowDown') c++; else if (k === 'ArrowUp') c--; else if (k === 'PageDown') c += page; else if (k === 'PageUp') c -= page; else if (k === 'Home') c = 0; else if (k === 'End') c = state.view.shown - 1;
+    else if (k === 'Enter' || (k === ' ' && state.selecting)) { e.preventDefault(); onRowTap(state.cursor); return; } else return;
+    e.preventDefault();
+    c = Math.max(0, Math.min(state.view.shown - 1, c)); state.cursor = c;
+    const top = c * ROW_H;
+    if (top < scroll.scrollTop) scroll.scrollTop = top; else if (top + ROW_H > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = top + ROW_H - scroll.clientHeight;
+    renderRows();
+    scroll.setAttribute('aria-activedescendant', `sg-opt-${c}`);
+  });
+
+  // ── the A-Z rail (fast scroller) ───────────────────────────────────────────
+  let railLetters = [];
+  const thumb = el('div', 'sg-thumb'); rail.append(thumb);
+  function paintRail() {
+    for (const c of [...rail.querySelectorAll('.sg-rl')]) c.remove();
+    const h = listWrap.clientHeight || 400;
+    railLetters = thinLetters(state.view.letters, Math.max(0, Math.floor((h - 16) / 17)));
+    for (const l of railLetters) { const s = el('span', 'sg-rl', l.letter); rail.insertBefore(s, thumb); }
+    rail.classList.toggle('sg-nolet', !railLetters.length);
+    railThumb();
+  }
+  function railThumb() {
+    const max = Math.max(1, state.view.shown * ROW_H - scroll.clientHeight);
+    const frac = Math.max(0, Math.min(1, scroll.scrollTop / max));
+    const h = listWrap.clientHeight || 400;
+    thumb.style.transform = `translateY(${Math.round(frac * Math.max(0, h - 56 - 8))}px)`;
+    thumb.hidden = state.view.shown * ROW_H <= scroll.clientHeight;
+  }
+  let dragging = false, hideT = 0;
+  function jumpTo(clientY) {
+    if (!state.view || !state.view.shown) return;
+    const r = rail.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientY - r.top - 8) / Math.max(1, r.height - 16)));
+    let index;
+    if (railLetters.length) { const k = Math.min(railLetters.length - 1, Math.floor(frac * railLetters.length)); index = railLetters[k].index; bubble.textContent = railLetters[k].letter; }
+    else { index = Math.round(frac * (state.view.shown - 1)); bubble.textContent = `${fmt(index + 1)}`; }
+    scroll.scrollTop = index * ROW_H;
+    renderRows();
+    bubble.hidden = false; bubble.classList.toggle('sg-bubble-wide', !railLetters.length);
+  }
+  rail.addEventListener('pointerdown', (e) => {
+    if (!allows('list-scroll') && !allows('button')) return;
+    dragging = true; try { rail.setPointerCapture(e.pointerId); } catch { /* */ }
+    clearTimeout(hideT); rail.classList.add('on'); jumpTo(e.clientY); e.preventDefault();
+  });
+  rail.addEventListener('pointermove', (e) => { if (dragging) jumpTo(e.clientY); });
+  const endDrag = () => { if (!dragging) return; dragging = false; rail.classList.remove('on'); hideT = setTimeout(() => { bubble.hidden = true; }, 500); };
+  rail.addEventListener('pointerup', endDrag); rail.addEventListener('pointercancel', endDrag);
+  // while the list scrolls by finger, show the letter of the top row too
+  scroll.addEventListener('scroll', () => {
+    if (dragging || !state.view || !state.view.letters.length) return;
+    bubble.textContent = letterAt(state.view.letters, Math.floor(scroll.scrollTop / ROW_H)); bubble.classList.remove('sg-bubble-wide'); bubble.hidden = false;
+    clearTimeout(hideT); hideT = setTimeout(() => { bubble.hidden = true; }, 650);
+  }, { passive: true });
+
+  // ── life cycle ─────────────────────────────────────────────────────────────
+  let changeT = 0;
+  const off = deps.subscribe ? deps.subscribe(() => { clearTimeout(changeT); changeT = setTimeout(() => { if (!host.hidden) rebuild(); else dirty = true; }, 250); }) : null;
+  let dirty = false;
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!host.isConnected || !state.view) return; viewH = scroll.clientHeight; paintRail(); renderRows(); }) : null;
+  if (ro) ro.observe(listWrap);
+
+  rebuild({ keepScroll: false });
+
+  return {
+    state,
+    onShow() { if (dirty || builtFor !== (deps.getTracks() || [])) { dirty = false; rebuild(); } else { viewH = scroll.clientHeight; renderRows(); paintRail(); } },
+    onHide() { exitSelect(); },
+    refresh() { rebuild(); },
+    markPlaying(id) { if (id === state.playingId) return; state.playingId = id || ''; for (const [i, r] of rows) bindData(r, i); },
+    get selecting() { return state.selecting; },
+    exitSelect,
+    /** Back button: leave select mode first; true when it did */
+    back() { return exitSelect(); },
+    scrollToIndex(i) { scroll.scrollTop = Math.max(0, i * ROW_H); renderRows(); },
+    destroy() { off && off(); ro && ro.disconnect(); },
+    _rows: rows, _scroll: scroll,
+  };
+}

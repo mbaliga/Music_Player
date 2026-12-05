@@ -8,6 +8,7 @@ export const BOOTH_LABEL = 'Booth';
 /** Menu order. `home` = the section a now-playing source returns to. */
 export const SECTIONS = Object.freeze([
   Object.freeze({ id: 'albums', label: 'Albums' }),
+  Object.freeze({ id: 'songs', label: 'Songs', sub: 'Every song' }),   // the flat A-Z list of everything on the phone
   Object.freeze({ id: 'mixtapes', label: 'Mixtapes' }),
   Object.freeze({ id: 'radio', label: 'Radio' }),
   Object.freeze({ id: 'booth', label: BOOTH_LABEL, sub: 'Effects' }),   // `sub`: a small line under the drawer entry (a working name needs a plain-word gloss)

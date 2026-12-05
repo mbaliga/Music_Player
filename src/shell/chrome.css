@@ -101,6 +101,10 @@
 .rt-snack { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); transform: translateX(-50%); z-index: 2147483001; box-sizing: border-box; width: max-content; max-width: min(94vw, 460px);
   display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 16px; border-radius: 14px; background: #202026; color: #f4f4f8; border: 1px solid rgba(255,255,255,.18);
   box-shadow: 0 8px 28px rgba(0,0,0,.5); font: 600 14px/1.35 system-ui, sans-serif; }
+.rt-snack-multi { flex-wrap: wrap; padding-right: 8px; }
+.rt-snack-multi .rt-snack-msg { flex: 1 1 100%; padding-bottom: 0; }
+.rt-snack-multi .rt-snack-btn { margin-left: auto; }
+.rt-snack-multi .rt-snack-btn ~ .rt-snack-btn { margin-left: 0; }
 .rt-snack-msg { min-width: 0; padding: 10px 0; overflow-wrap: anywhere; }
 .rt-snack-btn { flex: none; min-width: 64px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #b9adff; font: 700 14px system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; }
 .rt-snack-btn:active { background: rgba(255,255,255,.12); }

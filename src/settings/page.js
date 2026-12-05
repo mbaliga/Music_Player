@@ -101,13 +101,25 @@ export function mountSettings(host, deps) {
     const deviceOk = lib.deviceAvailable ? !!lib.deviceAvailable() : false;
     if (lib.mountScanCard) { const card = h('div', { class: 'st-scancard' }); try { lib.mountScanCard(card); } catch { /* no card */ } libBody.push(card); }
     libBody.push(h('div', { class: 'st-text' }, 'Runout plays music from your own files. Your song list is saved on this phone.'));
+    // what the last scan found, in numbers (never a silent shortfall): songs, albums, when, per storage, what Settings hides, what was skipped and why
+    if (lib.numbers) {
+      const box = h('div', { class: 'st-numbers', role: 'status', 'aria-label': 'Library numbers' });
+      const paintNumbers = () => {
+        let d = null; try { d = lib.numbers(); } catch { /* */ }
+        box.replaceChildren(...(d ? d.lines : []).map((t, i) => h('div', { class: i === 0 ? 'st-num-head' : 'st-num' }, t)));
+      };
+      painters.push(paintNumbers); paintNumbers();
+      if (lib.subscribe) { try { lib.subscribe(() => paintNumbers()); } catch { /* */ } }
+      libBody.push(box);
+    }
     if (deviceOk) libBody.push(bool('sources.device', 'Songs on this phone', 'The music already on this phone.'));
     libBody.push(bool('sources.folder', 'Songs from a folder I choose', 'Pick a folder of music to add.'));
     const mins = [0, 15, 30, 60, 120];
     const curMin = () => Number(prefs.get().minDurationSec);
     const minOpts = () => (mins.includes(curMin()) ? mins : [...mins, curMin()].sort((x, y) => x - y)).map((n) => ({ value: n, label: n === 0 ? 'Off' : n >= 60 ? `${n / 60} min` : `${n} s` }));
     const minSeg = reg(seg('Hide songs shorter than', minOpts(), curMin, (v) => prefs.set({ minDurationSec: v })));
-    libBody.push(row('Hide short songs', 'Leaves out ringtones and voice notes.', minSeg));
+    libBody.push(row('Hide short songs', 'Off shows everything, even a few seconds long.', minSeg));
+    if (deviceOk) libBody.push(bool('includeSystemSounds', 'Include ringtones and notification sounds', 'Off keeps ringtones, alarms and notification sounds out of your songs.'));
     const listArea = (key, label, hint) => {
       const ta = h('textarea', { class: 'st-area', rows: '3', 'aria-label': label, spellcheck: 'false', autocapitalize: 'off', placeholder: 'One folder name per line' });
       const paint = () => { if (document.activeElement !== ta) ta.value = (prefs.get()[key] || []).join('\n'); };

@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="./src/cassette/cassette.css">
 <link rel="stylesheet" href="./src/shell/shell.css">
 <link rel="stylesheet" href="./src/shell/pages.css">
+<link rel="stylesheet" href="./src/songs/songs.css">
 <link rel="stylesheet" href="./src/devicemode/devicemode.css">
 <link rel="stylesheet" href="./src/settings/settings.css">
 <link rel="stylesheet" href="./src/search/search.css">
@@ -536,6 +537,7 @@
                   <span class="trk-idx" id="trkIdx"></span>
                   <button id="btnNextTrk" type="button" aria-label="Next track">⏭</button>
                 </div>
+                <button class="sort-chip tt-maketape" id="ttMakeTape" type="button" hidden>Make a tape from these songs</button>
                 <ol class="tt-album-tracks" id="ttAlbumTracks" aria-label="Tracks"></ol>
               </div>
               <div class="section" id="ttPlayMode">
@@ -584,6 +586,9 @@
             </aside>
           </div>
         </section>
+
+        <!-- Songs: every song on the phone, one flat list, mounted lazily on first visit (src/songs/songs-view.js) -->
+        <section data-section="songs" id="pageSongs"><div class="pane-fill" id="songsHost"></div></section>
 
         <!-- Mixtapes: the stack of cassettes is the page (src/mixtape-ui.js) -->
         <section data-section="mixtapes" id="pageMixtapes">

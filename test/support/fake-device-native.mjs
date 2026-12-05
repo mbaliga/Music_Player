@@ -16,6 +16,77 @@ export function makeRow(i, over = {}) {
   };
 }
 
+/**
+ * A realistic phone's MediaStore, edge cases included (what a real library looks like, unlike makeRow's tidy albums).
+ * Every row here is AUDIO that the owner expects to find in the list, EXCEPT the ones flagged `expect: 'system'` (ringtones, alarms,
+ * notification sounds: hidden by default behind a Settings switch) and `expect: 'skip'` (not audio at all / empty files, which are counted as skipped).
+ * `expect: 'listed'` is the default. Returns { rows, listed, system, skip } counts too.
+ */
+export function edgeRows({ start = 0 } = {}) {
+  let n = start;
+  const rows = [];
+  const add = (over, expect = 'listed') => { const r = makeRow(n++, { album: 'Edge', relativePath: 'Music/Edge/', ...over }); r.expect = expect; rows.push(r); return r; };
+  // no tags at all (MediaStore writes <unknown> / '' / null)
+  add({ title: '', artist: '<unknown>', album: '<unknown>', name: 'untagged one.mp3', relativePath: 'Music/' });
+  add({ title: '<unknown>', artist: '', album: '', name: 'untagged two.mp3', relativePath: 'Download/' });
+  add({ title: null, artist: null, album: null, name: 'null tags.mp3', relativePath: 'Documents/' });
+  // album artist differs from track artist (compilation); album artist only
+  add({ title: 'Feat Track', artist: 'Guest', albumArtist: 'Host', album: 'Compilation' });
+  add({ title: 'No Artist', artist: '', albumArtist: 'Only AA', album: 'AA Only' });
+  // duration 0 / unknown / tiny clips
+  add({ title: 'Zero Dur', durationMs: 0 });
+  add({ title: 'Five Second Clip', durationMs: 5000 });
+  add({ title: 'One Second', durationMs: 1000 });
+  // IS_MUSIC = 0 but a real song / a voice memo / a podcast / an audiobook / a recording
+  add({ title: 'Not Flagged Music', isMusic: false });
+  add({ title: 'Voice memo 1', isMusic: false, relativePath: 'Recordings/Voice Recorder/', name: 'Voice 001.m4a', mime: 'audio/mp4', artist: '<unknown>', album: '<unknown>' });
+  add({ title: 'Call with Mum', isMusic: false, relativePath: 'Recordings/Call/', name: 'call.amr', mime: 'audio/amr', artist: '<unknown>', album: '<unknown>' });
+  add({ title: 'Episode 12', isMusic: false, isPodcast: true, relativePath: 'Podcasts/Show/', album: 'The Show' });
+  add({ title: 'Chapter 1', isMusic: false, relativePath: 'Audiobooks/Book/', name: 'ch1.m4b', mime: 'audio/mp4', album: 'The Book' });
+  add({ title: 'WhatsApp Audio 1', isMusic: false, relativePath: 'Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio/', name: 'AUD-1.opus', mime: 'audio/ogg', artist: '<unknown>', album: '<unknown>' });
+  add({ title: 'Telegram Voice', isMusic: false, relativePath: 'Telegram/Telegram Audio/', name: 'voice.ogg', mime: 'audio/ogg', artist: '<unknown>', album: '<unknown>' });
+  // formats the WebView cannot decode: still LISTED (greyed, with the reason on a tap)
+  add({ title: 'Old WMA', name: 'old.wma', mime: 'audio/x-ms-wma' });
+  add({ title: 'Midi Tune', name: 'tune.mid', mime: 'audio/midi' });
+  add({ title: 'Wav File', name: 'x.wav', mime: 'audio/x-wav' });
+  add({ title: 'Mislabelled M4A', name: 'm.m4a', mime: 'video/mp4' });
+  add({ title: 'Octet Stream MP3', name: 'o.mp3', mime: 'application/octet-stream' });
+  for (const [ext, mime] of [['aac', 'audio/aac'], ['opus', 'audio/ogg'], ['ogg', 'audio/ogg'], ['flac', 'audio/flac'], ['mp3', 'audio/mpeg']]) add({ title: `Format ${ext}`, name: `f.${ext}`, mime });
+  // SD card / second volume
+  add({ title: 'On The SD Card', volume: '1A2B-3C4D', relativePath: 'Music/SD/', album: 'SD Album' });
+  add({ title: 'SD Card Two', volume: '1A2B-3C4D', relativePath: 'Music/SD/', album: 'SD Album' });
+  // unicode, RTL, emoji, very long
+  add({ title: '日本語のタイトル', artist: '歌手', album: 'アルバム', name: '日本語.mp3' });
+  add({ title: 'أغنية', artist: 'فنان', album: 'ألبوم', name: 'arabic.mp3' });
+  add({ title: 'Emoji 🎵 Song 🔥', artist: 'DJ 🎧', album: 'Party 🎉', name: 'e.mp3' });
+  add({ title: 'L'.repeat(400), artist: 'A'.repeat(300), album: 'B'.repeat(300), name: 'long.mp3' });
+  // duplicates: same title / artist / album in two files stay two songs
+  add({ title: 'Same Song', artist: 'Dup', album: 'Dup Album', name: 'a.mp3', size: 5000 });
+  add({ title: 'Same Song', artist: 'Dup', album: 'Dup Album', name: 'b.mp3', size: 5000 });
+  // a file in the root of the volume, and a deep one
+  add({ title: 'Root File', relativePath: '', name: 'root.mp3' });
+  add({ title: 'Deep', relativePath: 'a/b/c/d/e/f/g/', name: 'deep.mp3' });
+  // system sounds: hidden by default, listed with the Settings switch
+  add({ title: 'Ringtone', isRingtone: true, isMusic: false, relativePath: 'Ringtones/', name: 'ring.mp3' }, 'system');
+  add({ title: 'Alarm Tone', isAlarm: true, isMusic: false, relativePath: 'Alarms/', name: 'alarm.ogg', mime: 'audio/ogg' }, 'system');
+  add({ title: 'Ding', isNotification: true, isMusic: false, relativePath: 'Notifications/', name: 'ding.ogg', mime: 'audio/ogg' }, 'system');
+  // not songs: counted as skipped with a reason
+  add({ title: 'cover', name: 'cover.jpg', mime: 'image/jpeg' }, 'skip');
+  add({ title: 'empty', name: 'empty.mp3', size: 0 }, 'skip');
+  const count = (k) => rows.filter((r) => r.expect === k).length;
+  return { rows, listed: count('listed'), system: count('system'), skip: count('skip') };
+}
+
+/** `n` tidy rows spread over albums of 10, unique titles: the 20,000-song phone. */
+export function bulkRows(n, start = 0) {
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i / 10);
+    rows.push(makeRow(start + i, { title: `Song ${String(i).padStart(5, '0')}`, artist: `Artist ${a % 400}`, album: `Album ${a}`, name: `${String(i % 10 + 1).padStart(2, '0')} s${i}.mp3`, relativePath: `Music/Artist ${a % 400}/Album ${a}/`, track: (i % 10) + 1, size: 3000 + (i % 977), modified: 1700000000 + i }));
+  }
+  return rows;
+}
+
 export function createFakeNative({ rows = [], bytesFor = null, permission = 'prompt', afterRequest = 'granted', sdk = 34, art = {} } = {}) {
   const f = {
     rows, sdk, permission, afterRequest,
@@ -55,13 +126,16 @@ export function createFakeNative({ rows = [], bytesFor = null, permission = 'pro
     count('signatures'); denyIfNeeded();
     const sig = [];
     for (const r of [...f.rows].sort((a, b) => a.id - b.id)) sig.push(r.id, r.size, r.modified);
-    return { sig };
+    return { sig, volumes: [...new Set(['external_primary', ...f.rows.map((r) => r.volume || 'external_primary')])] };
   };
+  f.poisonIds = new Set();   // a query that contains one of these ids throws (a poisoned row sinks the whole native batch, as a bad MediaStore row can)
   f.records = async ({ ids }) => {
     count('records', ids.length); denyIfNeeded();
     if (ids.length > 800) throw new Error('too many ids');
+    if (f.poisonIds.size && ids.some((id) => f.poisonIds.has(id))) throw new Error('records failed: bad row');
     const set = new Set(ids);
-    return { items: f.rows.filter((r) => set.has(r.id)).map((r) => ({ ...r })) };
+    // like the real plugin, null columns come back as ''; `expect` is test bookkeeping and never crosses the bridge
+    return { items: f.rows.filter((r) => set.has(r.id)).map(({ expect, ...r }) => { for (const k of Object.keys(r)) if (r[k] === null) r[k] = ''; return r; }), failed: 0 };
   };
   f.read = async ({ id, offset, length }) => {
     count('read'); denyIfNeeded();

@@ -17,7 +17,7 @@ import { readFileTags } from './tags.js';
 import { trackId, serializeIndex, parseIndex, mergeScanned, uniqueTrackIds, replaceByPath, pruneMissing, linkSummary } from './libindex.js';
 import { saveIndex, loadIndex, saveHandle, loadHandles } from './library-store.js';
 import { libraryPrefs } from './library-prefs.js';
-import { trackSource, filterDeviceTracks, mergeSources, deriveArtists, deriveGenres, folderTrackFields, countShortHidden } from './library-model.js';
+import { trackSource, filterDeviceTracks, mergeSources, deriveArtists, deriveGenres, folderTrackFields, hiddenBreakdown } from './library-model.js';
 
 // ── Dominant hue extraction from album art ───────────────────────────────────
 async function dominantHue(imageUrl) {
@@ -108,7 +108,7 @@ async function processFile(file) {
 }
 
 // ── Library manager ──────────────────────────────────────────────────────────
-const AUDIO_RE = /\.(mp3|flac|ogg|m4a|aac|opus|wav|wma|aiff?)$/i;
+const AUDIO_RE = /\.(mp3|mp2|flac|ogg|oga|m4a|m4b|aac|opus|wav|wma|aiff?|amr|mid|midi|mka|3gp|weba)$/i;   // everything an audio file can be called; formats.js greys the ones the WebView cannot decode
 
 export class LibraryManager {
   constructor() {
@@ -149,8 +149,11 @@ export class LibraryManager {
       lists.push(name === 'device' ? filterDeviceTracks(all, p) : all);
     }
     this._merged = mergeSources(lists, p.sources.folder ? this._folder : []);
-    this._shortHidden = 0;
-    for (const [name, all] of this._sourceAll) if (name === 'device' && p.sources[name]) this._shortHidden += countShortHidden(all, p);
+    this._hidden = { total: 0, systemSounds: 0, short: 0, folders: 0 };
+    for (const [name, all] of this._sourceAll) if (name === 'device' && p.sources[name]) {
+      const h = hiddenBreakdown(all, p);
+      for (const k of Object.keys(this._hidden)) this._hidden[k] += h[k];
+    }
     this._shelf = null;
     for (const fn of [...this._listeners]) { try { fn(this._merged); } catch { /* ignore */ } }
   }
@@ -285,7 +288,12 @@ export class LibraryManager {
   }
 
   /** songs hidden only because they are shorter than the "hide short songs" setting */
-  get shortHidden() { return this._shortHidden || 0; }
+  get shortHidden() { return (this._hidden && this._hidden.short) || 0; }
+  /** device songs kept out of the library by the prefs: { total, systemSounds, short, folders } (never silent: the header and Settings say so) */
+  get hidden() { return this._hidden || { total: 0, systemSounds: 0, short: 0, folders: 0 }; }
+
+  /** how many records the shelf holds (no sorting: cheap enough for a header count) */
+  get albumCount() { this.albums(); return this._shelf.length; }
 
   get isEmpty() { return this.tracks.length === 0; }
 }

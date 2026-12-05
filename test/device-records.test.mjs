@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mapRow, applyTags, deviceTrackId, mediaIdOfDeviceId, trackAndDisc, relativeFromData, folderOf, isAudioRow, isUnknown, toStored, fromStored, UNKNOWN_ARTIST } from '../src/device/records.js';
+import { mapRow, applyTags, deviceTrackId, mediaIdOfDeviceId, trackAndDisc, relativeFromData, folderOf, isAudioRow, skipReason, isUnknown, toStored, fromStored, UNKNOWN_ARTIST } from '../src/device/records.js';
 import { groupTracks, shelfItems } from '../src/albums.js';
 import { makeRow } from './support/fake-device-native.mjs';
 import { deriveArtists } from '../src/library-model.js';
@@ -74,7 +74,13 @@ test('audio filter: audio/* and audio-ish containers pass, non-music mime is ign
   assert.equal(isAudioRow({ mime: 'video/mp4', name: 'song.m4a' }), true);
   assert.equal(isAudioRow({ mime: 'application/octet-stream', name: 'song.mp3' }), true);
   assert.equal(isAudioRow({ mime: 'image/jpeg', name: 'cover.jpg' }), false);
-  assert.equal(isAudioRow({ mime: '', name: 'notes.txt' }), false);
+  // MediaStore already filed these under AUDIO, so a missing / generic MIME is still listed; only plainly non-audio MIMEs are refused
+  assert.equal(isAudioRow({ id: 1, mime: '', name: 'notes.txt' }), true);
+  assert.equal(isAudioRow({ id: 1, mime: 'application/octet-stream', name: 'voice.bin' }), true);
+  assert.equal(isAudioRow({ id: 1, mime: 'video/3gpp', name: 'rec.3gp' }), true);
+  for (const n of ['a.m4b', 'a.amr', 'a.mid', 'a.opus', 'a.aac', 'a.wma', 'a.m4a']) assert.equal(isAudioRow({ id: 1, mime: 'video/mp4', name: n }), true, n);
+  assert.equal(skipReason({ id: 1, mime: 'image/png', name: 'x.png' }), 'not audio');
+  assert.equal(skipReason(null), 'unreadable row');
 });
 
 test('the CD1/CD2/Disc N rule works from device folder names (albums.js unchanged)', () => {

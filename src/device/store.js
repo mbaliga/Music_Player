@@ -4,7 +4,7 @@
 // Kept apart from the folder index (libindex.js) on purpose: that format stays untouched, and a device
 // track needs no "re-link" (its bytes are one native call away), so it must not enter that format.
 export const DEVICE_DB = 'runout-device';
-export const DEVICE_INDEX_VERSION = 1;
+export const DEVICE_INDEX_VERSION = 2;   // v2: the scan lists every audio row (v1 skipped some and persisted that); a v1 index is dropped so the first launch rescans everything
 
 function open(idb) {
   return new Promise((resolve) => {

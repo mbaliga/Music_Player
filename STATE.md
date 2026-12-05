@@ -10,6 +10,18 @@ The app is five sections behind a pull-aside drawer: **Albums** (vinyl stage + c
 **Search** overlay, a **lock key** with a frozen face and a dim always-on display, and, in the Android app, the **phone's own music library** (MediaStore).
 All of it has been integrated and exercised together by `scripts/verify-tour.py` in desktop Chromium; **nothing has been run on a phone by us**.
 
+## Scan completeness, All Songs, one-tap tapes (this round)
+
+Owner report: "it doesn't scan my phone and show everything in the library; I want to make mixtapes with a tap". Root causes and fixes:
+- **Defaults hid songs.** `src/library-prefs.js` defaulted to a 30 s minimum and an exclude-folders list (Recordings, WhatsApp, Notifications ...), and `src/device/records.js` / `DeviceLibraryPlugin.java` filtered `IS_MUSIC`, so non-flagged audio never reached the index. Now: min duration 0, no excluded folders, IS_MUSIC=0 audio is listed (kind `other`). Ringtones / alarms / notifications are hidden by default behind Settings > Library > "Include ringtones and notification sounds". Old (v1) saved prefs are migrated once (`PREFS_VERSION = 2`), and the persisted index is rebuilt (`DEVICE_INDEX_VERSION = 2`).
+- **Silent partial scans.** One bad row sank a whole `records()` batch of 400. Native: per-row try/catch plus a basic-projection fallback and a `failed` count; JS (`src/device/source.js` `fetchRows`): halving retries, an incomplete scan is never marked complete, partial results persist.
+- **No feedback.** "Found N songs" toast (`src/device/summary.js`), a library caption (`N songs · M albums · last scan ...`), and Settings > Library numbers ("N songs, M albums, last scan, skipped K (reason)"). Skipped rows (not audio, empty file) are counted with a reason, never dropped silently.
+- **Permission** is requested automatically once on first launch (`autoAskOnce`).
+- **All Songs** (`src/songs/`): a flat virtualised list, sort Title / Artist / Album / Newest / Length, search, A-Z rail, count, tap plays that song and queues the rest in list order (queue capped at 300), multi-select, per-row "+".
+- **One-tap tapes** (`src/mixtape-quick.js`, `src/mixtape-ui.js`): "Make a tape" on an album (library and stage), "Make tape from N songs" in All Songs, "Add to tape" (recent tapes), "Quick mix" on the Mixtapes shelf. Caps are read from `src/mixtape-model.js`, never hard-coded. Snackbar: Tape made, Play, Edit, Undo.
+- Tests: `test/device-scan-complete.test.mjs`, `test/mixtape-quick.test.mjs`, `test/songs-model.test.mjs` plus updated device / prefs / shell tests; `scripts/verify-songs.py` (Chromium, edge rows and 20,000 rows, 360x780 / 412x915 / 915x412).
+- Environment note: verifiers that pick a folder through a file chooser (shell, mixtapes, search-settings, parts of devicemode) time out in this sandbox on the base commit too; they could not be re-confirmed here.
+
 ## Verified (desktop Chromium, node)
 
 `npm test`: all pass (1,170, 1 skipped). `python3 scripts/verify-all.py`: every browser verifier plus the end-to-end tour (see `HANDOFF.md` §1 for what each proves).

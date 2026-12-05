@@ -23,7 +23,7 @@
 // reports phase 'blocked', which the UI answers with "Open settings". Coming back from settings is picked up by
 // refreshPermission() on app resume.
 // ─────────────────────────────────────────────────────────────────────────────
-import { mapRow, isAudioRow, applyTags, toStored, fromStored } from './records.js';
+import { mapRow, skipReason, applyTags, toStored, fromStored } from './records.js';
 import { DeviceFile } from './device-file.js';
 import { createScanStatus } from './status.js';
 import { createDeviceStore, DEVICE_INDEX_VERSION } from './store.js';
@@ -52,6 +52,7 @@ export function parseSignatures(flat) {
   return m;
 }
 
+const isPermissionError = (e) => e?.code === 'denied' || /permission/i.test(String(e?.message || e || ''));
 const errText = (e) => String(e?.message || e || 'unknown error').slice(0, 200);
 
 export function createDeviceSource({
@@ -71,7 +72,9 @@ export function createDeviceSource({
 } = {}) {
   const listeners = new Set();
   const index = new Map();          // mediaId -> track
-  const skipped = new Map();        // mediaId -> "size:modified" for rows we deliberately ignore (non-audio)
+  const skipped = new Map();        // mediaId -> "size:modified|reason" for rows we deliberately leave out (not audio, empty file): never silently, see summary()
+  let failedIds = [];               // rows MediaStore listed but could not be read this scan (retried by the next scan)
+  let volumeNames = [];             // volumes MediaStore reported on the last scan ('external_primary', an SD card id, ...)
   let generation = '';
   let permission = 'unknown';
   let scanning = null;              // in-flight scan promise
@@ -102,8 +105,22 @@ export function createDeviceSource({
     return p;
   }
 
+  /** Skipped rows grouped by reason: { skippedCount, skipReasons: { 'not audio': 2, 'empty file': 1 } }. */
+  function skipStats() {
+    const reasons = {};
+    for (const v of skipped.values()) { const r = String(v).split('|')[1] || 'skipped'; reasons[r] = (reasons[r] || 0) + 1; }
+    return { skippedCount: skipped.size, skipReasons: reasons, failedCount: failedIds.length };
+  }
+  /** What the owner is shown: how many rows the phone has, how many songs we hold, what was left out and why, per volume. */
+  function summary() {
+    const volumes = {};
+    for (const t of index.values()) { const v = t.volume || 'external_primary'; volumes[v] = (volumes[v] || 0) + 1; }
+    return { songs: index.size, ...skipStats(), volumes, volumeNames: [...volumeNames], lastScanAt, rows: index.size + skipped.size + failedIds.length };
+  }
+
   const api = {
     name: 'device',
+    summary,
     status,
     stats: () => ({ ...stats }),
     isAvailable: () => !!native,
@@ -120,7 +137,7 @@ export function createDeviceSource({
       for (const [k, v] of Array.isArray(doc2.skipped) ? doc2.skipped : []) skipped.set(k, v);
       generation = typeof doc2.generation === 'string' ? doc2.generation : '';
       lastScanAt = Number(doc2.savedAt) || 0;
-      status.set({ trackCount: index.size, lastScanAt });
+      status.set({ trackCount: index.size, lastScanAt, ...skipStats() });
       emit();
       return list();
     },
@@ -250,55 +267,94 @@ export function createDeviceSource({
         return summary;
       }
       status.set({ phase: 'scanning', found: index.size, processed: 0, total: 0, error: '' });
-      const sig = parseSignatures((await native.signatures())?.sig);
+      const sigRes = await native.signatures();
+      const sig = parseSignatures(sigRes?.sig);
+      volumeNames = Array.isArray(sigRes?.volumes) ? sigRes.volumes.filter((v) => typeof v === 'string') : volumeNames;
       const total = sig.size;
       // Deleted rows (and skipped rows that vanished).
       for (const id of [...index.keys()]) if (!sig.has(id)) { index.delete(id); summary.removed++; }
       for (const id of [...skipped.keys()]) if (!sig.has(id)) skipped.delete(id);
+      const sigStamp = (s) => `${s.size}:${s.modified}`;
+      failedIds = [];
       const todo = [];
       for (const [id, s] of sig) {
         const have = index.get(id);
         if (have) { if (have.size === s.size && have.modified === s.modified) continue; }
-        else if (skipped.get(id) === `${s.size}:${s.modified}`) continue;
+        else if (String(skipped.get(id) || '').startsWith(sigStamp(s) + '|')) continue;
+        if (!(s.size > 0)) { skipped.set(id, `${sigStamp(s)}|empty file`); if (have) { index.delete(id); summary.removed++; } continue; }   // 0 bytes: nothing to play (and it may still be being written)
+        skipped.delete(id);
         todo.push(id);
       }
       let processed = total - todo.length;
-      status.set({ found: total, total, processed });
+      status.set({ found: total, total, processed, ...skipStats() });
       onProgress?.({ found: total, processed, total });
       if (summary.removed) emit();
 
+      const budget = { errors: 0 };
       for (let i = 0; i < todo.length; i += batchSize) {
         if (signal?.aborted) { summary.cancelled = true; break; }
         const ids = todo.slice(i, i + batchSize);
-        const r = await native.records({ ids });
+        const got = await fetchRows(ids, budget);
         const batch = [];
-        for (const row of Array.isArray(r?.items) ? r.items : []) {
-          if (!isAudioRow(row)) { skipped.set(row.id, `${row.size}:${row.modified}`); continue; }
-          const t = mapRow(row, { makeFile });
-          if (index.has(row.id)) summary.updated++; else summary.added++;
-          index.set(row.id, t);
-          batch.push(t);
+        for (const row of got.items) {
+          try {
+            if (!Number.isFinite(Number(row?.id))) throw new Error('row without id');
+            const why = skipReason(row);
+            if (why) { skipped.set(row.id, `${row.size}:${row.modified}|${why}`); continue; }
+            const t = mapRow(row, { makeFile });
+            if (index.has(row.id)) summary.updated++; else summary.added++;
+            index.set(row.id, t);
+            batch.push(t);
+          } catch (e) { got.failed.push(row?.id); }   // an odd row is counted and the rest of the batch still lands
         }
+        failedIds.push(...got.failed);
         stats.fetched += ids.length;
         processed += ids.length;
-        status.set({ processed, trackCount: index.size });
+        status.set({ processed, trackCount: index.size, ...skipStats() });
         onProgress?.({ found: total, processed, total });
         onTracks?.(batch);
         emit();
         await yieldNow();
       }
+      summary.failed = failedIds.length;
       summary.total = index.size;
-      if (!summary.cancelled) { generation = gen; lastScanAt = now(); }
-      status.set({ phase: 'idle', trackCount: index.size, lastScanAt: now(), processed: total, total });
-      await persist(summary.cancelled);
+      summary.skipped = skipped.size; summary.skipReasons = skipStats().skipReasons; summary.rows = total;
+      // a scan that could not read every row is NOT remembered as complete: the generation stays unset so the next launch / resume tries again
+      const complete = !summary.cancelled && !failedIds.length;
+      if (complete) { generation = gen; lastScanAt = now(); } else { generation = ''; if (!summary.cancelled) lastScanAt = now(); }
+      status.set({ phase: 'idle', trackCount: index.size, lastScanAt, processed: total, total, ...skipStats(), volumeNames: [...volumeNames] });
+      await persist(!complete);
       emit();
       if (!summary.cancelled) await tagPass(signal);
     } catch (e) {
       summary.error = errText(e);
+      try { if (index.size) await persist(true); } catch { /* best effort */ }   // keep what was read (generation unset: the next scan finishes the job)
       status.set({ phase: e?.code === 'denied' || /permission/i.test(errText(e)) ? 'needs-permission' : 'error', error: errText(e) });
       if (summary.error && status.get().phase === 'needs-permission') { permission = 'unknown'; }
     }
     return summary;
+  }
+
+  /**
+   * records() for `ids`; when the whole call fails (one bad row can poison a MediaStore query) the batch is split in halves and retried, so one row
+   * costs one row, never the rest of the batch. A permission error is not retried (it ends the scan as before); after 25 unreadable single rows the
+   * scan gives up with the real error rather than hammering the provider.
+   */
+  async function fetchRows(ids, budget) {
+    try {
+      const r = await native.records({ ids });
+      return { items: Array.isArray(r?.items) ? r.items : [], failed: Array.from({ length: Math.max(0, Number(r?.failed) | 0) }, () => NaN) };
+    } catch (e) {
+      if (isPermissionError(e)) throw e;
+      if (ids.length <= 1) {
+        if (++budget.errors > 25) throw e;
+        return { items: [], failed: [...ids] };
+      }
+      const mid = ids.length >> 1;
+      const a = await fetchRows(ids.slice(0, mid), budget);
+      const b = await fetchRows(ids.slice(mid), budget);
+      return { items: [...a.items, ...b.items], failed: [...a.failed, ...b.failed] };
+    }
   }
 
   /** Read the file's own tags for tracks MediaStore had nothing for (artist AND album blank). Background, 2 at a time. */

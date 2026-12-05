@@ -116,6 +116,8 @@ const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 const GENERIC_FOLDER_RE = /^(download|downloads|recordings?|voice recorder|voice recordings?|documents?|sounds?|audio|music|ringtones?|notifications?|alarms?|podcasts?|bluetooth|whatsapp.*|telegram.*|dcim|movies|0)$/i;
 const UNKNOWN_ARTIST_RE = /^\s*(unknown artist|<unknown>|unknown|)\s*$/i;
 
+export const UNSORTED_PAGE = 250;   // loose files per "Unsorted (...)" record
+
 export function groupTracks(tracks) {
   const byKey = new Map();
   for (const t of tracks) {
@@ -158,10 +160,21 @@ export function groupTracks(tracks) {
     } else {
       discs = [{ number: 1, tracks: [...a.byDisc.values()].flat().sort(compareVinyl) }];
     }
+    const all = discs.flatMap((d) => d.tracks);
+    // A phone with thousands of loose files in Music/ or Download/ would put ALL of them in one "Unsorted (...)" record: split it in pages so every
+    // page is a record the shelf can show and the track list can hold (every song is also in the Songs list).
+    if (a.unsorted && all.length > UNSORTED_PAGE) {
+      const pages = Math.ceil(all.length / UNSORTED_PAGE);
+      for (let p = 0; p < pages; p++) {
+        const part = all.slice(p * UNSORTED_PAGE, (p + 1) * UNSORTED_PAGE);
+        out.push({ key: `${a.key}\0p${p + 1}`, title: `${a.title} ${p + 1}/${pages}`, artist: a.artist, unsorted: true, kind: KIND_VINYL, discs: [{ number: 1, tracks: part }], tracks: part });
+      }
+      continue;
+    }
     out.push({
       key: a.key, title: a.title, artist: a.artist, unsorted: !!a.unsorted,
       kind: a.isCd ? KIND_CD : KIND_VINYL,
-      discs, tracks: discs.flatMap((d) => d.tracks),
+      discs, tracks: all,
     });
   }
   out.sort((x, y) => (x.unsorted ? 1 : 0) - (y.unsorted ? 1 : 0) || naturalCmp(x.artist, y.artist) || naturalCmp(x.title, y.title));

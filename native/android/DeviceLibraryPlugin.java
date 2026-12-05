@@ -203,7 +203,7 @@ public class DeviceLibraryPlugin extends Plugin {
                     long count = 0, newest = 0;
                     Cursor c = resolver().query(collection(),
                         new String[] { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATE_MODIFIED },
-                        MediaStore.Audio.Media.SIZE + " > 0", null, null);
+                        pendingFilter(), null, null);
                     if (c != null) {
                         try {
                             while (c.moveToNext()) {
@@ -264,7 +264,17 @@ public class DeviceLibraryPlugin extends Plugin {
 
     // ── enumeration ─────────────────────────────────────────────────────────
 
-    /** Every audio row as a flat [id, size, dateModified, id, size, dateModified, ...] array. */
+    /** Rows that are still being written (IS_PENDING = 1) are not songs yet; everything else is, whatever IS_MUSIC / duration / size / folder say. */
+    private static String pendingFilter() {
+        return Build.VERSION.SDK_INT >= 29 ? MediaStore.MediaColumns.IS_PENDING + " = 0" : null;
+    }
+
+    /**
+     * Every audio row as a flat [id, size, dateModified, id, size, dateModified, ...] array, plus the volumes MediaStore knows
+     * (API 29+: "external_primary", an SD card's id ...). NO IS_MUSIC / SIZE / duration / folder filter here: the JS layer decides what to
+     * show (and says what it hid), so a recording, a podcast, an audiobook or a file with IS_MUSIC=0 is still listed. On API 29+ the
+     * "external" collection spans EVERY external volume (internal storage AND SD card / USB).
+     */
     @PluginMethod
     public void signatures(final PluginCall call) {
         if (!granted()) { call.reject("permission", "denied"); return; }
@@ -273,11 +283,9 @@ public class DeviceLibraryPlugin extends Plugin {
             public void run() {
                 Cursor c = null;
                 try {
-                    String sel = MediaStore.Audio.Media.SIZE + " > 0";
-                    if (Build.VERSION.SDK_INT >= 29) sel += " AND " + MediaStore.MediaColumns.IS_PENDING + " = 0";
                     c = resolver().query(collection(), new String[] {
                         MediaStore.Audio.Media._ID, MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.DATE_MODIFIED
-                    }, sel, null, MediaStore.Audio.Media._ID + " ASC");
+                    }, pendingFilter(), null, MediaStore.Audio.Media._ID + " ASC");
                     JSArray flat = new JSArray();
                     if (c != null) {
                         while (c.moveToNext()) {
@@ -288,6 +296,12 @@ public class DeviceLibraryPlugin extends Plugin {
                     }
                     JSObject ret = new JSObject();
                     ret.put("sig", flat);
+                    JSArray vols = new JSArray();
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        try { for (String v : MediaStore.getExternalVolumeNames(getContext())) vols.put(v); }
+                        catch (Exception ignored) { }
+                    }
+                    ret.put("volumes", vols);
                     call.resolve(ret);
                 } catch (Exception e) {
                     call.reject("signatures failed: " + e.getMessage());
@@ -298,7 +312,7 @@ public class DeviceLibraryPlugin extends Plugin {
         });
     }
 
-    private String[] projection() {
+    private String[] projection(boolean full) {
         List<String> p = new ArrayList<String>();
         p.add(MediaStore.Audio.Media._ID);
         p.add(MediaStore.Audio.Media.DISPLAY_NAME);
@@ -318,11 +332,11 @@ public class DeviceLibraryPlugin extends Plugin {
         p.add(MediaStore.Audio.Media.IS_ALARM);
         p.add(MediaStore.Audio.Media.IS_NOTIFICATION);
         p.add(MediaStore.Audio.Media.IS_PODCAST);
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (full && Build.VERSION.SDK_INT >= 29) {
             p.add(MediaStore.MediaColumns.RELATIVE_PATH);
             p.add(MediaStore.MediaColumns.VOLUME_NAME);
         }
-        if (Build.VERSION.SDK_INT >= 30) {
+        if (full && Build.VERSION.SDK_INT >= 30) {
             p.add(MediaStore.Audio.Media.ALBUM_ARTIST);
             p.add(MediaStore.Audio.Media.GENRE);
             p.add(MediaStore.Audio.Media.DISC_NUMBER);
@@ -350,13 +364,28 @@ public class DeviceLibraryPlugin extends Plugin {
                         return;
                     }
                     StringBuilder sel = new StringBuilder(MediaStore.Audio.Media._ID + " IN (");
+                    int used = 0;
                     for (int i = 0; i < n; i++) {
-                        if (i > 0) sel.append(',');
-                        sel.append(idArr.getLong(i));
+                        long id;
+                        try { id = idArr.getLong(i); } catch (Exception bad) { continue; }   // one malformed id must not sink the batch
+                        if (used++ > 0) sel.append(',');
+                        sel.append(id);
                     }
                     sel.append(')');
-                    c = resolver().query(collection(), projection(), sel.toString(), null, MediaStore.Audio.Media._ID + " ASC");
+                    if (used == 0) {
+                        JSObject empty = new JSObject();
+                        empty.put("items", new JSArray());
+                        call.resolve(empty);
+                        return;
+                    }
+                    try {
+                        c = resolver().query(collection(), projection(true), sel.toString(), null, MediaStore.Audio.Media._ID + " ASC");
+                    } catch (Exception e) {
+                        // a column this ROM does not have (the projection is API-gated, but vendors differ): retry with the always-present set
+                        c = resolver().query(collection(), projection(false), sel.toString(), null, MediaStore.Audio.Media._ID + " ASC");
+                    }
                     JSArray items = new JSArray();
+                    int failed = 0;
                     if (c != null) {
                         int iId = col(c, MediaStore.Audio.Media._ID);
                         int iName = col(c, MediaStore.Audio.Media.DISPLAY_NAME);
@@ -383,6 +412,7 @@ public class DeviceLibraryPlugin extends Plugin {
                         int iDisc = Build.VERSION.SDK_INT >= 30 ? col(c, MediaStore.Audio.Media.DISC_NUMBER) : -1;
                         int iCdTrack = Build.VERSION.SDK_INT >= 30 ? col(c, MediaStore.Audio.Media.CD_TRACK_NUMBER) : -1;
                         while (c.moveToNext()) {
+                          try {   // one unreadable row must never drop the rest of the batch
                             JSObject o = new JSObject();
                             o.put("id", lng(c, iId));
                             o.put("name", str(c, iName));
@@ -410,10 +440,14 @@ public class DeviceLibraryPlugin extends Plugin {
                             o.put("isNotification", lng(c, iNotif) != 0);
                             o.put("isPodcast", lng(c, iPod) != 0);
                             items.put(o);
+                          } catch (Exception rowError) {
+                            failed++;
+                          }
                         }
                     }
                     JSObject ret = new JSObject();
                     ret.put("items", items);
+                    ret.put("failed", failed);
                     call.resolve(ret);
                 } catch (Exception e) {
                     call.reject("records failed: " + e.getMessage());

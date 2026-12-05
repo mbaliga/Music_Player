@@ -47,6 +47,8 @@ import { installBackButton } from './backbutton.js';      // hardware Back: clos
 import { LibraryManager } from './library.js';
 import { orderForPlayAll } from './albums.js';
 import { isAccessError, shortTitle, friendlyReason, LOST_ACCESS } from './errtext.js';
+import { describeLibrary, foundToast } from './device/summary.js';
+import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
 import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/index.js';   // the phone's own audio library (Android app only; docs/DEVICE_LIBRARY.md)
 import { createStage } from './turntable/stage.js';
 import { FINISHED } from './turntable/state.js';
@@ -159,7 +161,8 @@ async function boot() {
   installSettingsAndSearch();
   createSleepDriver(sleep);   // the sleep timer's own clock: ticks while the page is hidden too
   bg = startBackground({ step: loop, engine: state.engine, actions: miniActions, getMeta: mediaMeta, getPosition: mediaPosition, artwork: createArtwork(), notice: (t) => toast(t), rationale: createRationale({ storage: lsOk(), show: () => showRationaleCard({ host: el('shell') || document.body }) }) });   // starts the frame loop (rAF visible / timer hidden)
-  installBackButton({ deviceMode, getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5, close: closeLibrary } });
+  const bb = installBackButton({ deviceMode, getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5, close: closeLibrary } });
+  bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
   updateLatencyReadout();
   showBuildId();
 }
@@ -235,6 +238,8 @@ function settingsDeps(devLib) {
       mountScanCard: (c) => { if (devLib && devLib.isAvailable() && devLib.mountScanCard) devLib.mountScanCard(c); },
       scanNow: async () => { if (devLib && devLib.isAvailable() && libraryPrefs.get().sources.device) await devLib.allowAndScan(); else await scanLibrary(); },
       clearCache: async () => { await clearLibraryCache(); flash('CACHE CLEARED'); },
+      numbers: () => libraryNumbers(),
+      subscribe: (fn) => { const offs = [library.onChange(() => fn())]; try { offs.push(deviceLibrary.status.subscribe(() => fn())); } catch { /* web build */ } return () => offs.forEach((o) => { try { o(); } catch { /* */ } }); },
     },
     sleep,
     playback: { openDeckDetails: () => { shell.go('albums'); const s = el('deckSheet'); if (s && s.hidden) el('btnDeck').click(); } },
@@ -248,6 +253,35 @@ function settingsDeps(devLib) {
     privacy: { clearSearches: () => search && search.clearRecents() },
     about: { build: (el('buildId') && el('buildId').textContent) || 'build: dev', walkthrough: () => { shell.close(); walkthrough && walkthrough.show(0); } },
   };
+}
+
+// Play `list` in exactly this order (the first track that has a file and decodes starts it; the rest queue behind it). `section`: go there first
+// ('albums' shows the record spinning; the Songs list passes none and stays where the user is, the mini bar says what plays).
+async function playOrdered(list, { section = null } = {}) {
+  const first = list.findIndex((t) => t.file);
+  if (first < 0) { flash('RE-LINK FILES'); return false; }
+  markPicked();
+  const my = newIntent();
+  if (section) { shell.go(section, { close: true }); await shell.ensure(section); }
+  await state.engine.resume();
+  if (my !== intent) return false;
+  stage.dispatch({ type: 'zoomTo', z: 0 }); stage.dispatch({ type: 'stop', s: 0 });
+  const q = queueFor({ kind: 'vinyl', id: null, tracks: list }, first);
+  let at = first, track = null;
+  for (; at < list.length; at++) {   // the first track that decodes starts it (the others are skipped, marked, and said so)
+    if (!list[at].file) continue;
+    if (unsupportedReason(list[at])) { q.items[at].bad = true; continue; }
+    try { track = await loadFile(list[at].file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: list[at].durationSec }); break; }
+    catch (err) { if (my !== intent) return false; console.error('play failed', err); q.items[at].bad = true; failToast(list[at].title, err, list[at]); }
+  }
+  if (!track) return false;
+  if (my !== intent) return false;
+  q.index = at;
+  try { await loadTrack(track, q, false, false, { id: null, meta: null }); } catch (err) { failToast(list[at].title, err, list[at]); return false; }
+  stage.setDisplay({ lit: true });
+  playTarget({ index: at, time: 0 }, { needle: false });
+  syncDisplay(); syncAlbumUI();
+  return true;
 }
 
 // What a search result does. Each returns true when handled. Seams for the coverflow (T1/T2) and the mixtape maker (D) are marked.
@@ -294,30 +328,7 @@ function searchActionsImpl() {
     // artist "Play all": the artist's songs as one queue
     async playTracks(ids) {
       // an artist's songs play album by album, in disc / track order inside each album
-      const list = orderForPlayAll(ids.map(trackObj).filter(Boolean));
-      const first = list.findIndex((t) => t.file);
-      if (first < 0) { flash('RE-LINK FILES'); return false; }
-      markPicked();
-      const my = newIntent();
-      await gotoSection('albums');
-      await state.engine.resume();
-      if (my !== intent) return false;
-      stage.dispatch({ type: 'zoomTo', z: 0 }); stage.dispatch({ type: 'stop', s: 0 });
-      const q = queueFor({ kind: 'vinyl', id: null, tracks: list }, first);
-      let at = first, track = null;
-      for (; at < list.length; at++) {   // the first track that decodes starts it (the others are skipped, marked, and said so)
-        if (!list[at].file) continue;
-        try { track = await loadFile(list[at].file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: list[at].durationSec }); break; }
-        catch (err) { if (my !== intent) return false; console.error('play all failed', err); q.items[at].bad = true; failToast(list[at].title, err, list[at]); }
-      }
-      if (!track) return false;
-      if (my !== intent) return false;
-      q.index = at;
-      try { await loadTrack(track, q, false, false, { id: null, meta: null }); } catch (err) { failToast(list[at].title, err, list[at]); return false; }
-      stage.setDisplay({ lit: true });
-      playTarget({ index: at, time: 0 }, { needle: false });
-      syncDisplay(); syncAlbumUI();
-      return true;
+      return playOrdered(orderForPlayAll(ids.map(trackObj).filter(Boolean)), { section: 'albums' });
     },
     // artist drill-down lives in the search overlay; Albums has no artist filter yet (SEAM: sort 'artist' + focus the first album)
     async openArtist(name) {
@@ -1166,7 +1177,15 @@ function syncSheetAlbum() {
       li.append(nn, t, d); li.dataset.i = String(i); tl.appendChild(li);
     });
   }
+  const mk = el('ttMakeTape');
+  if (mk) mk.hidden = !(q && q.items.length && !(m && m.builtin) && queueLibraryTracks().length);
   [...tl.children].forEach((li, i) => { const on = !!q && i === q.index; li.classList.toggle('cur', on); if (on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); });
+}
+/** the library tracks the platter's queue is made of (a built-in demo or a stale id gives []) */
+function queueLibraryTracks() {
+  const q = state.queue; if (!q || !library) return [];
+  const by = new Map(library.tracks.map((t) => [t.id, t]));
+  return q.items.map((it) => by.get(it.id)).filter(Boolean);
 }
 function pickSheetTrack(i) {
   const q = state.queue;
@@ -1365,7 +1384,7 @@ function agoText(ms) {
 function announceLibrary(explicit) {
   const n = library.tracks.length;
   if (!n) return;
-  if (explicit) toast(`Found ${plural(n, "song", "songs")}`, 3500);
+  if (explicit) toast(foundToast(libraryNumbers()), 4500);
   const open = !libShown && !lsGet(LS.picked) && shell && shell.current === 'albums' && stage.zoom < 0.5 && !engineOwner()
     && !stage.player.playing && !document.querySelector('.wt-overlay:not(.hidden)');
   if (open) {
@@ -1375,6 +1394,13 @@ function announceLibrary(explicit) {
     pickHintOn = true; syncPickHint();
   }
 }
+/** the numbers shown after a scan, in the library header and in Settings: what the phone has, what is listed, what is hidden / skipped and why */
+function libraryNumbers() {
+  let summary = null;
+  try { summary = deviceLibrary.isAvailable() ? deviceLibrary.source.summary() : null; } catch { /* no device source */ }
+  const albumsN = library ? library.albumCount : 0;
+  return describeLibrary({ shown: library ? library.tracks.length : 0, albums: albumsN, hidden: library ? library.hidden : null, summary, lastScanAt: summary ? summary.lastScanAt : 0 });
+}
 // the Scan chip: "Scan phone" until the phone has been read, then "Rescan" with when it was last read
 function syncScanChip() {
   if (!tlib || !library) return;
@@ -1383,9 +1409,8 @@ function syncScanChip() {
     const st = deviceLibrary.status.get();
     const needsAccess = st.phase === 'needs-permission' || st.phase === 'denied' || st.phase === 'blocked';
     const busy = st.phase === 'scanning' || st.phase === 'tagging';
-    const ago = agoText(st.lastScanAt);
-    const sh = library.shortHidden | 0;
-    const info = [n ? `${plural(n, 'song', 'songs')}${ago ? ` · last scan ${ago}` : ''}` : '', sh ? `${plural(sh, 'short song', 'short songs')} hidden · change in Settings` : ''].filter(Boolean).join(' · ');
+    const d = libraryNumbers();
+    const info = n ? [d.headline, d.agoText ? `last scan ${d.agoText}` : '', d.hiddenText ? d.hiddenText.replace('Hidden by your Settings: ', '') + ' hidden (Settings)' : '', d.skippedText.toLowerCase()].filter(Boolean).join(' · ') : '';
     if (needsAccess || (!n && !busy)) tlib.setScanLabel({ long: 'Scan phone', short: 'Scan', aria: 'Scan phone for music' });
     else if (busy) tlib.setScanLabel({ long: 'Scanning…', short: 'Scanning', aria: 'Scanning your phone for music' });
     else tlib.setScanLabel({ long: 'Rescan phone', short: 'Rescan', aria: `Rescan phone for music${info ? '. ' + info : ''}` });
@@ -1405,7 +1430,7 @@ function syncEmpty() {
   if (show && native && describeStatus(deviceLibrary.status.get()).show) show = false;
   stage.setEmpty({
     show, title: 'Demo record',
-    body: native ? (library.shortHidden ? `${plural(library.shortHidden, 'short song', 'short songs')} hidden (under 30 s). Change that in Settings, or scan your phone again.` : 'Scan your phone to play your own music.') : 'Scan a music folder to play your own music.',
+    body: native ? (library.hidden.total ? `${libraryNumbers().hiddenText.replace('Hidden by your Settings: ', '')} are hidden. Change that in Settings > Library, or scan your phone again.` : 'Scan your phone to play your own music.') : 'Scan a music folder to play your own music.',
     button: native ? 'Scan phone' : 'Choose music folder',
   });
 }
@@ -1430,6 +1455,7 @@ let shell = null;   // the navigation shell (src/shell/nav.js), created by insta
 // Boot work is the shell, the Albums stage + library and the Mixtapes stack. Radio code (src/radio-player.js and everything it lazy-loads)
 // is fetched on the first visit to Radio, and the FX component on the first visit to Booth.
 let radio = null;   // RadioUI, once the Radio section has been opened
+let songsUI = null; // the Songs list, once that section has been opened
 
 function libraryDeps() {
   return { dpr: Math.min(2.5, window.devicePixelRatio || 1) };
@@ -1563,6 +1589,13 @@ function wireLibrary() {
   tlib.on('filter', (kind) => { view.kind = kind; rebuildAlbums(); });
   tlib.on('sort', (sort) => { view.sort = sort; rebuildAlbums(); });
   tlib.on('scan', () => scanLibrary());
+  // one tap: the album in the library becomes a tape ("<Album> / <Artist>", side A then B), with Play / Edit / Undo in the snackbar
+  tlib.on('makeTape', (albumId) => { const it = shelf.find((a) => a.id === albumId); if (it && state.mixtapes) state.mixtapes.makeAlbumTape(it); });
+  el('ttMakeTape').addEventListener('click', () => {
+    const tracks = queueLibraryTracks(); if (!tracks.length || !state.mixtapes) return;
+    const m = state.albumMeta;
+    state.mixtapes.quickMake(tracks, m && !m.builtin ? { name: albumTapeNameOf(m.title, m.artist), tagline: m.artist || '' } : {});
+  });
 }
 
 let scanning = false;
@@ -1596,7 +1629,7 @@ function installLibrary() {
   if (deviceLibrary.isAvailable()) {   // Android app only: device tracks stream into the same library; the card explains / asks / shows progress
     let t = 0;
     library.onChange(() => { clearTimeout(t); t = setTimeout(() => { rebuildAlbums(); state.mixtapes?.refresh?.(); }, 400); });
-    installDeviceLibrary(library).then(() => { rebuildAlbums(); restoreLast(); }).catch(() => {});
+    installDeviceLibrary(library, { canAsk: () => !document.querySelector('.wt-overlay:not(.hidden), .search-ov:not(.hidden), .ed-ov, .mt-dialog') && !document.hidden }).then(() => { rebuildAlbums(); restoreLast(); }).catch(() => {});
     const host = document.createElement('div'); host.className = 'dv-host'; el('pageAlbums').appendChild(host);
     deviceLibrary.mountScanCard(host);
     deviceLibrary.status.subscribe(onDeviceStatus);
@@ -1606,6 +1639,8 @@ function installLibrary() {
   state.mixtapes = new MixtapeUI({
     toast: (t) => toast(t),
     getLibraryTracks: () => library.tracks,
+    getQueueTracks: () => (state.queue && !state.radioOn ? state.queue.items.map((it) => ({ id: it.id })) : []),   // 'Quick mix' starts from what is queued
+    goMixtapes: () => { try { shell.go('mixtapes', { close: true }); } catch { /* */ } },
     closeLibrary: () => { /* the player opens over the page; nothing to close */ },
     playFile: async (file) => {
       const my = newIntent();                // the tape's own song is a user action too: it supersedes an album decode still in flight, and the other way round
@@ -1661,6 +1696,27 @@ function installLibrary() {
     onSection: (id) => { el('shell').dataset.section = id; },
     hooks: {
       albums: { onShow: () => { stage.resize(); stage.kick(); } },
+      songs: {
+        // Lazy: the list code is fetched on the first visit (src/songs/songs-view.js; docs/SONGS.md).
+        async mount(host) {
+          const { mountSongs } = await import('./songs/songs-view.js');
+          songsUI = mountSongs(host.querySelector('#songsHost'), {
+            getTracks: () => library.tracks,
+            subscribe: (fn) => library.onChange(fn),
+            playFrom: async (tracks, info) => {
+              const ok = await playOrdered(tracks, {});
+              if (ok && info && info.truncated) toast(`Playing from here · the next ${tracks.length} songs are queued`);
+              return ok;
+            },
+            mixtapes: () => state.mixtapes,
+            toast: (t) => toast(t),
+            nowPlayingId: () => (state.queue && state.queue.items[state.queue.index] ? state.queue.items[state.queue.index].id : ''),
+            scanNow: async () => { userScan = true; await scanLibrary(); },
+            allows: allowsGesture,
+          });
+          return { onShow: () => songsUI.onShow(), onHide: () => songsUI.onHide() };
+        },
+      },
       mixtapes: { onShow: () => state.mixtapes.refresh() },
       radio: {
         // Lazy: the radio code is fetched here, on the first visit. The session lives on after the user leaves the section.
@@ -1996,6 +2052,7 @@ function refreshNowPlaying() {
   else if (miniHold === 'album' && q && !src.album) src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${q.kind === 'cd' ? 'CD' : 'Vinyl'} · paused · track ${q.index + 1} of ${q.items.length}`, playing: false, canNext: false };
   else if (miniHold && !src[miniHold]) miniHold = null;
   shell.setNowPlaying(src, miniActions);
+  if (songsUI) songsUI.markPlaying(src.album && src.album.playing && state.queue && !state.radioOn ? (state.queue.items[state.queue.index] || {}).id || '' : '');
   bg && bg.sync(src);     // the notification / lock screen / mediaSession follow the same picture
   if (deviceMode) { const n = src.radio || (src.mixtape && src.mixtape.playing ? src.mixtape : null) || (src.album && src.album.playing ? src.album : null); deviceMode.setNowPlaying({ title: n ? n.title : '', playing: !!n }); }
 }

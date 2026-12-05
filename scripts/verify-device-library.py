@@ -65,9 +65,10 @@ INIT = fake_src + r"""
 })();
 """
 
-def open_app(b, w=412, h=860, after='granted'):
+def open_app(b, w=412, h=860, after='granted', auto=False):
     ctx = b.new_context(bypass_csp=True, viewport={'width': w, 'height': h}, device_scale_factor=2)
     ctx.add_init_script(f'window.__afterRequest = {json.dumps(after)};')
+    if not auto: ctx.add_init_script("try { localStorage.setItem('runout.device.autoAsked', '1'); } catch (e) {}")   # the card flow below is tested without the one-time automatic ask
     ctx.add_init_script(INIT)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -81,6 +82,13 @@ def to_albums(pg):
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CH, args=['--autoplay-policy=no-user-gesture-required', '--no-sandbox'])
+
+        # ── 0. the one-time automatic ask (owner report: nothing scanned until they found the button)
+        ctx0, pg0, errs0 = open_app(b, auto=True)
+        try: pg0.wait_for_function('__fake.requested >= 1', timeout=15000)
+        except Exception: pass
+        check(pg0.evaluate('__fake.requested') == 1, 'first launch asks the OS for access once by itself')
+        ctx0.close()
 
         # ── 1. first run: the permission card ─────────────────────────────────────
         ctx, pg, errs = open_app(b)
@@ -117,7 +125,7 @@ try:
         check(info['status']['phase'] == 'idle', f"scan finished: phase {info['status']['phase']}")
         # what the user sees after the scan: a toast with the count, the shelf opened for them, a nudge to pick, and a Rescan chip
         toast = pg.evaluate('(() => { const t = document.getElementById("rtToast"); return t ? [t.textContent, getComputedStyle(t).display] : null; })()')
-        check(toast and re.match(r'^Found \d+ songs$', toast[0]), f'a "Found N songs" toast after the scan ({toast})')
+        check(toast and re.match(r'^Found \d+ songs', toast[0]), f'a "Found N songs" toast after the scan ({toast})')
         check(pg.evaluate('window.__rt.app().stage.zoom') == 1, 'the library (coverflow) opens by itself after the first scan')
         nudge = pg.evaluate('(() => { const e = document.querySelector(".tl-pick"); return e && !e.hidden ? e.textContent : null; })()')
         check(nudge == 'Pick an album', f'the "Pick an album" nudge is up ({nudge!r})')
@@ -125,7 +133,7 @@ try:
         chip = pg.evaluate('document.querySelector(".tl-scan").innerText.trim().toLowerCase()')
         foot = pg.evaluate('document.querySelector(".tl-foot").textContent')
         check('rescan' in chip and 'scan phone' != chip, f'the Scan chip is a Rescan chip once the phone has been read ("{chip}")')
-        check(re.match(r'^\d+ songs · last scan', foot or ''), f'with last-scan info ("{foot}")')
+        check(re.match(r'^\d+ songs · \d+ albums · last scan', foot or ''), f'with last-scan info ("{foot}")')
         check(pg.evaluate('document.querySelector(".tl-scan").getBoundingClientRect().height') >= 44, 'the Rescan chip is >= 44 px tall')
         pg.wait_for_timeout(4000)
         pg.screenshot(path=os.path.join(OUT, '03c-library-after-toast.png'))
@@ -146,7 +154,7 @@ try:
         check('Found Album' in names or 'Mystery' in names, 'untagged files grouped (by their tags / folder)')
         check(not any(a['album'] in ('WhatsApp Audio', 'Ringtones') for a in shelf), 'WhatsApp Audio / Ringtones are filtered out')
         total = sum(a['n'] for a in shelf)
-        check(total == 53 - 3, f'tracks on the shelf after filters: {total} (ringtone, WhatsApp, 6 s clip hidden)')
+        check(total == 53 - 1, f'tracks on the shelf by default: {total} (only the ringtone is hidden; WhatsApp audio and the 6 s clip are listed)')
         # the library as T2's component draws it, fed by the device-backed LibraryManager.albums() (mounted over the page for the shot)
         pg.evaluate("""async () => {
           const lay = await import('/src/turntable/library-layout.js'); const mod = await import('/src/turntable/library.js');

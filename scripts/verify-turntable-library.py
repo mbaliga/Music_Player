@@ -183,6 +183,7 @@ try:
         check(J(pg, 'document.querySelector(".tl-flow").getAttribute("role")') == 'listbox' and J(pg, 'document.querySelectorAll(".tl-cv[role=option]").length') >= 5, 'listbox / option roles')
         pg.keyboard.press('Tab'); check(J(pg, 'document.activeElement.classList.contains("tl-playalb")'), 'Tab from the flow reaches the Play album button')
         l = log_since(pg); pg.keyboard.press('Enter'); l = log_since(pg); check(l == [['tapCover', ids[2]]], f'Enter on Play album -> tapCover, the album plays ({l})')
+        pg.keyboard.press('Tab'); check(J(pg, 'document.activeElement.classList.contains("tl-maketape")'), 'Tab again reaches Make a tape')
         pg.keyboard.press('Tab'); check(J(pg, 'document.activeElement.classList.contains("tl-trk")'), 'Tab again reaches the track list')
         pg.keyboard.press('ArrowDown'); pg.keyboard.press('Enter'); l = log_since(pg)
         check(l == [['selectTrack', ids[2], 1]], f'ArrowDown + Enter on a row -> selectTrack ({l})')

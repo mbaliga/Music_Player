@@ -17,8 +17,9 @@ import {
   STORAGE_KEY, cassetteCfg, resolveTracks, tapeProgress, locateTape, estimateTapeSeconds,
   serializeMixtape, parseImport, serializeCollection, parseCollection, newMixtapeId,
   isFutureCollection, collectionVersion, MIXTAPE_VERSION, withAutoReverse, withRefDuration, withDurations,
-  sideOfFlat, flatIndex, sideRefs, cleanDur, fmtDur,
+  sideOfFlat, flatIndex, sideRefs, cleanDur, fmtDur, suggestName, songCount,
 } from './mixtape.js';
+import { tapesFromTracks, appendToTape, albumTapeName, quickMixPick, quickMixName } from './mixtape-quick.js';
 import { createTransport, reduce as tpReduce, runMode, deckMessage } from './cassette/transport.js';
 import { suggestTapes, draftToMixtape, SUGGEST_KEYS, suggestionBlurb } from './mixtape-suggest.js';
 import { createQueue, reduce as queueReduce } from './queue.js';
@@ -66,6 +67,7 @@ export const SAVE_FAIL_TEXT = 'Could not save: this phone\u2019s storage is full
 export const KEY_AUTO_DEFAULT = 'runout.cassette.auto';      // '1' | '0': AUTO default for NEW tapes (also written when the key is pressed)
 export const KEY_CLICKS = 'runout.cassette.clicks';          // '1': a soft click on the AUTO / FLIP keys (off by default)
 export const KEY_HAPTICS = 'runout.cassette.haptics';        // '1': vibrate on the keys (existing)
+export const KEY_RECENT_TAPES = 'runout.mixtapes.recent';    // JSON array of tape ids, the most recently added-to / made first (the "Add to tape" choices)
 
 let active = null;
 /**
@@ -160,6 +162,9 @@ export class MixtapeUI {
     newBtn.addEventListener('click', () => this.edit(null));
     importBtn.addEventListener('click', () => this.importDialog());
     newBtn.textContent = '+ New'; newBtn.title = 'Make a new mixtape from your library';
+    // one tap: a tape from the queue, what you played lately, or 20 random songs
+    this.quickBtn = h('button', { class: 'sort-chip mt-quick', id: 'mtQuick', type: 'button', title: 'One tap: a tape from your queue, what you played lately, or 20 random songs', onclick: () => this.quickMix() }, 'Quick mix');
+    newBtn.after(this.quickBtn);
     importBtn.title = 'Bring in a mixtape from its exported text';
     const bar = newBtn.parentNode;
     bar.append(h('span', { class: 'mt-bar-sp' }));
@@ -290,6 +295,107 @@ export class MixtapeUI {
     const skipped = picks.length - m.tracks.length;
     this.edit(m, { draft: true, notice: skipped > 0 ? `${skipped} song${skipped === 1 ? '' : 's'} did not fit on the tape and ${skipped === 1 ? 'was' : 'were'} left off.` : '' });
     return true;
+  }
+
+  // ── One-tap tapes (src/mixtape-quick.js is the model; this is the glue) ───────────────────────────────────────────────────
+  _recentIds() { try { const a = JSON.parse(ls.get(KEY_RECENT_TAPES) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; } }
+  _touchRecent(id) { ls.set(KEY_RECENT_TAPES, JSON.stringify([id, ...this._recentIds().filter((x) => x !== id)].slice(0, 12))); }
+  /** The tapes the "Add to tape" sheet offers: recently used first, then the newest ones, at most `n`. */
+  recentTapes(n = 5) {
+    const out = [], seen = new Set();
+    for (const id of [...this._recentIds(), ...this.list.map((m) => m.id).reverse()]) { const m = this.byId(id); if (m && !seen.has(id)) { seen.add(id); out.push(m); } if (out.length >= n) break; }
+    return out;
+  }
+  _go(sectionFirst) { try { this.d.goMixtapes && this.d.goMixtapes(); } catch { /* */ } if (sectionFirst) sectionFirst(); }
+
+  /**
+   * ONE TAP: these library tracks become a tape (more than one when they do not fit a tape). Saved at once, with a snackbar:
+   * "Tape made: <name>"  Play  Edit  Undo. Returns the tapes made ([] when nothing could be placed).
+   */
+  quickMake(tracks, { name = '', tagline = '' } = {}) {
+    const made = tapesFromTracks(tracks, { name: name || suggestName(tracks), tagline, autoReverse: this.autoDefault, ids: () => { const id = newMixtapeId(Date.now(), Math.random(), [...this.list, ...(this._pending || [])]); (this._pending = this._pending || []).push({ id }); return id; } });
+    this._pending = [];
+    if (!made.tapes.length) { this.d.toast && this.d.toast('Those songs do not fit on a tape.'); return []; }
+    const was = this.sel;
+    for (const m of made.tapes) this.list.push(m);
+    this.sel = made.tapes[made.tapes.length - 1].id;
+    this._touchRecent(this.sel);
+    save(this.list); this.render();
+    const first = made.tapes[0], many = made.tapes.length > 1;
+    const nm = first.name.length > 26 ? first.name.slice(0, 25) + '…' : first.name;
+    const left = made.leftOff ? ` ${made.leftOff} song${made.leftOff === 1 ? '' : 's'} did not fit.` : '';
+    showSnackbar(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}.${left}`, {
+      ms: 12000,
+      actions: [
+        { label: 'Play', onAction: () => { this._go(); this.startPlayback(first); } },
+        { label: 'Edit', onAction: () => { this._go(); this.edit(first); } },
+        { label: 'Undo', onAction: () => { const ids = new Set(made.tapes.map((x) => x.id)); this.list = this.list.filter((x) => !ids.has(x.id)); this.sel = was && this.byId(was) ? was : null; save(this.list); this.render(); } },
+      ],
+    });
+    return made.tapes;
+  }
+
+  /** ONE TAP on an album: a tape named "<Album> / <Artist>" with its songs (side A, then B). */
+  makeAlbumTape(item) {
+    const tracks = (item && item.tracks) || [];
+    if (!tracks.length) return [];
+    return this.quickMake(tracks, { name: albumTapeName(item.album || item.title || item.label, item.artist), tagline: item.artist || '' });
+  }
+
+  /** Add library tracks to the tape `id` (side A first, then B). Undo restores it. Returns { added, duplicates, skipped } or null. */
+  addToTape(id, tracks) {
+    const m = this.byId(id);
+    if (!m) return null;
+    const r = appendToTape(m, tracks);
+    const i = this.list.findIndex((x) => x.id === id);
+    if (r.added) { this.list[i] = r.mixtape; this._touchRecent(id); save(this.list); this.render(); }
+    const nm = m.name.length > 24 ? m.name.slice(0, 23) + '…' : m.name;
+    const dup = r.duplicates ? ` ${r.duplicates} already on it.` : '', over = r.skipped.length ? ` ${r.skipped.length} did not fit.` : '';
+    const msg = r.added ? `Added ${r.added} song${r.added === 1 ? '' : 's'} to ${nm}.${dup}${over}` : `Nothing added to ${nm}.${dup}${over}`;
+    showSnackbar(msg, {
+      ms: 9000,
+      actions: r.added ? [
+        { label: 'Open', onAction: () => { this._go(); this.back(this.byId(id)); } },
+        { label: 'Undo', onAction: () => { const j = this.list.findIndex((x) => x.id === id); if (j >= 0) { this.list[j] = m; save(this.list); this.render(); } } },
+      ] : [],
+    });
+    return { added: r.added, duplicates: r.duplicates, skipped: r.skipped };
+  }
+
+  /** The "Add to tape" sheet: New tape, or one of the recent tapes. */
+  chooseTape(tracks, { title = '', onDone = null } = {}) {
+    if (!tracks || !tracks.length || document.querySelector('.mt-menu-ov')) return false;
+    const ov = h('div', { class: 'mt-dialog mt-menu-ov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add to tape' });
+    let release = () => {};
+    const done = () => { ov.remove(); release(); };
+    const n = tracks.length;
+    const item = (label, sub, fn, cls = '') => h('button', { class: 'mt-menu-item ' + cls, type: 'button', onclick: () => { done(); fn(); } }, h('b', {}, label), sub ? h('small', {}, sub) : null);
+    const recents = this.recentTapes(5);
+    const sheet = h('div', { class: 'mt-menu' },
+      h('div', { class: 'mt-menu-title' }, `Add ${n === 1 ? (title || '1 song') : n + ' songs'} to a tape`, h('small', {}, recents.length ? 'Pick a tape, or start a new one' : 'You have no tapes yet')),
+      item('New tape', `Make a tape named “${suggestName(tracks)}”`, () => { this.quickMake(tracks); onDone && onDone(); }),
+      ...recents.map((m) => item(m.name || 'Untitled tape', tapeCaption(m), () => { this.addToTape(m.id, tracks); onDone && onDone(); })),
+      item('Cancel', '', () => {}, 'mt-menu-cancel'));
+    ov.append(sheet);
+    ov.addEventListener('click', (e) => { if (e.target === ov) done(); });
+    document.body.append(ov);
+    release = trapFocus(sheet, { initial: sheet.querySelector('button'), onEscape: done });
+    return true;
+  }
+
+  /** "Quick mix": one tap, a tape from the queue, else what was played lately, else 20 random songs. */
+  quickMix() {
+    if (!allowsGesture('button')) return [];
+    const lib = this.d.getLibraryTracks();
+    if (!lib.length) { this.d.toast && this.d.toast('No music to put on a tape yet. Scan your music first.'); return []; }
+    let history = null;
+    try { const j = JSON.parse(ls.get('runout.radio.offline.history.v1') || 'null'); if (j && j.v === 1 && j.tracks) history = j; } catch { /* no history */ }
+    const byId = new Map(lib.map((t) => [t.id, t]));
+    const queue = (this.d.getQueueTracks ? this.d.getQueueTracks() : []).map((x) => byId.get(x && x.id) || null).filter(Boolean);
+    const recent = history ? Object.entries(history.tracks).map(([id, r]) => ({ t: byId.get(id), last: Number(r && r.last) || 0 })).filter((x) => x.t).sort((a, b) => b.last - a.last).map((x) => x.t) : [];
+    const pick = quickMixPick({ queue, recent, library: lib, n: 20 });
+    if (!pick.tracks.length) { this.d.toast && this.d.toast('No playable songs to put on a tape.'); return []; }
+    return this.quickMake(pick.tracks, { name: quickMixName(), tagline: pick.label });
   }
 
   back(m) {

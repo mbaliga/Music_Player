@@ -15,7 +15,8 @@
 //
 // Prefs (all validated):
 //   sources            { folder: bool, device: bool }  which sources feed the library
-//   minDurationSec     number >= 0   tracks shorter than this are hidden (ringtones, voice notes); default 30
+//   minDurationSec     number >= 0   tracks shorter than this are hidden; default 0 (show everything)
+//   includeSystemSounds bool         list ringtones / alarms / notification sounds too; default false
 //   excludeFolders     string[]      folder names / path fragments hidden from the DEVICE scan
 //   includeFolders     string[]      when non-empty, ONLY these folders are kept (device scan)
 //   rescanOnResume     bool          rescan (throttled) when the app returns to the foreground
@@ -23,16 +24,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const PREFS_KEY = 'runout.library.prefs';
-export const PREFS_VERSION = 1;
+export const PREFS_VERSION = 2;   // v2 (build after adb2e8c): everything on the phone is shown by default (v1 hid songs under 30 s and 9 folders)
 
-export const DEFAULT_EXCLUDE_FOLDERS = Object.freeze([
+/** The v1 defaults, kept only to recognise (and drop) them in a stored v1 envelope: nobody chose them, they were the app's. */
+export const V1_EXCLUDE_FOLDERS = Object.freeze([
   'WhatsApp Audio', 'WhatsApp Voice Notes', 'Ringtones', 'Notifications', 'Alarms',
   'Recordings', 'Voice Recorder', 'Call recordings', 'Podcasts',
 ]);
+/** Nothing is excluded by default: the owner wants EVERYTHING on the phone listed. Ringtones / alarms / notification sounds are kept out by the includeSystemSounds switch, not by folder. */
+export const DEFAULT_EXCLUDE_FOLDERS = Object.freeze([]);
 
 export const DEFAULT_PREFS = Object.freeze({
   sources: Object.freeze({ folder: true, device: true }),
-  minDurationSec: 30,
+  minDurationSec: 0,
+  includeSystemSounds: false,
   excludeFolders: DEFAULT_EXCLUDE_FOLDERS,
   includeFolders: Object.freeze([]),
   rescanOnResume: true,
@@ -67,6 +72,7 @@ export function normalizePrefs(raw, base = DEFAULT_PREFS) {
   return Object.freeze({
     sources: Object.freeze({ folder: bool(src.folder, base.sources.folder), device: bool(src.device, base.sources.device) }),
     minDurationSec: Number.isFinite(min) && min >= 0 && min <= 3600 ? min : base.minDurationSec,
+    includeSystemSounds: bool(r.includeSystemSounds, base.includeSystemSounds),
     excludeFolders: 'excludeFolders' in r ? cleanList(r.excludeFolders, base.excludeFolders) : base.excludeFolders,
     includeFolders: 'includeFolders' in r ? cleanList(r.includeFolders, base.includeFolders) : base.includeFolders,
     rescanOnResume: bool(r.rescanOnResume, base.rescanOnResume),
@@ -76,6 +82,17 @@ export function normalizePrefs(raw, base = DEFAULT_PREFS) {
 
 function safeStorage(getter) {
   try { return getter() || null; } catch { return null; }
+}
+
+/** v1 stored the WHOLE prefs object, so its old defaults (30 s, nine excluded folders) look like choices. Drop those; keep anything else the user set. */
+export function migrateV1(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+  if (Number(r.minDurationSec) === 30) delete r.minDurationSec;
+  if (Array.isArray(r.excludeFolders)) {
+    const mine = r.excludeFolders.map((x) => String(x).trim().toLowerCase()).sort().join('|');
+    if (mine === V1_EXCLUDE_FOLDERS.map((x) => x.toLowerCase()).sort().join('|')) delete r.excludeFolders;
+  }
+  return normalizePrefs(r);
 }
 
 export function createLibraryPrefs({ storage, key = PREFS_KEY } = {}) {
@@ -88,7 +105,9 @@ export function createLibraryPrefs({ storage, key = PREFS_KEY } = {}) {
       const raw = store()?.getItem(key);
       if (!raw) return DEFAULT_PREFS;
       const env = JSON.parse(raw);
-      if (!env || env.v !== PREFS_VERSION) return DEFAULT_PREFS;   // unknown / newer version: ignore, never crash
+      if (!env) return DEFAULT_PREFS;
+      if (env.v === 1) return migrateV1(env.prefs);
+      if (env.v !== PREFS_VERSION) return DEFAULT_PREFS;   // unknown / newer version: ignore, never crash
       return normalizePrefs(env.prefs);
     } catch { return DEFAULT_PREFS; }
   }

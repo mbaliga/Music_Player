@@ -30,7 +30,7 @@ export const LIB_KNOBS = Object.freeze({
   maxFling: 5,           // never fling further than this many albums
   settleEps: 0.003,
   wheelIdleMs: 120,
-  maxTrackRows: 500,     // DOM rows rendered per album (a longer album shows the first 500)
+  maxTrackRows: 1000,    // DOM rows rendered per album (a longer album shows the first 1,000; albums.js pages the loose-file records at 250, and Songs lists everything)
   maxText: 200,          // characters of any library string that reach the DOM
   coverWindow: 3,        // N: covers kept within +-N (+ fade margin) of the focus
 });

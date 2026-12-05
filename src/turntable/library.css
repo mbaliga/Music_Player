@@ -168,4 +168,10 @@
 .tl-playalb:active { transform: scale(.97); }
 .tl-playalb:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tl-playalb[hidden] { display: none; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { height: auto; }
+/* "Make a tape": the second one-tap action under the title (an album becomes a mixtape, side A then B) */
+.tl-maketape { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 4px 0 0 8px; padding: 0 18px; border: 1px solid rgba(255,255,255,.28); border-radius: 24px; background: rgba(255,255,255,.07); color: #f1f1f5;
+  font: 700 14px system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tl-maketape:active { transform: scale(.97); }
+.tl-maketape:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tl-maketape[hidden] { display: none; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-lib.tl-landscape:not(.tl-empty) .tl-meta { height: auto; }

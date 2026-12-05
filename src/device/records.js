@@ -17,17 +17,32 @@ import { addedMs } from '../library-model.js';
 export const SOURCE_DEVICE = 'device';
 export const UNKNOWN_ARTIST = 'Unknown Artist';   // the same bucket name library.js / albums.js already use
 
-const AUDIO_EXT = /\.(mp3|flac|ogg|oga|m4a|m4b|aac|opus|wav|wma|aiff?|amr|mka|mid|midi)$/i;
+const AUDIO_EXT = /\.(mp3|mp2|mpga|flac|ogg|oga|opus|m4a|m4b|m4p|m4r|aac|adts|wav|wave|wma|aiff?|aifc|amr|awb|3ga|3gpp?|mka|mid|midi|kar|rmi|ape|wv|dsf|dff|ac3|dts|caf|weba|ra|mpc|tta)$/i;
 const UNKNOWN_RE = /^\s*(<unknown>|unknown|\[unknown\]|null|undefined|none)?\s*$/i;
 
 /** Blank, "<unknown>" and friends (MediaStore writes "<unknown>" for missing tags). */
 export const isUnknown = (s) => typeof s !== 'string' || UNKNOWN_RE.test(s);
 const clean = (s, max = 300) => (isUnknown(s) ? '' : s.replace(/\s+/g, ' ').trim().slice(0, max));
 
+/**
+ * Is this row from MediaStore's AUDIO collection a song we should list? Almost always yes: MediaStore already classified it as audio, so the
+ * only thing refused is a row whose MIME is plainly NOT audio (image/video/text/pdf) AND whose file name is not an audio extension. A row with no MIME,
+ * application/octet-stream or application/ogg stays (some providers label .m4a / .3gp / .amr audio as video/mp4, video/3gpp or octet-stream; those
+ * stay too because of their extension). Unsupported codecs (wma, amr, mid, ...) are LISTED: formats.js greys them and says why on a tap.
+ */
 export function isAudioRow(row) {
+  return skipReason(row) === '';
+}
+
+/** '' = list it; otherwise the short reason it is left out (shown as "skipped N (reason)"). */
+export function skipReason(row) {
+  if (!row) return 'unreadable row';
   const mime = typeof row.mime === 'string' ? row.mime.toLowerCase() : '';
-  if (mime.startsWith('audio/') || mime === 'application/ogg' || mime === 'application/x-flac') return true;
-  return AUDIO_EXT.test(row.name || '');   // some providers label audio-only containers as video/mp4 or octet-stream
+  if (mime.startsWith('audio/') || mime === 'application/ogg' || mime === 'application/x-flac') return '';
+  if (AUDIO_EXT.test(row.name || '')) return '';
+  if (!mime || mime === 'application/octet-stream') return '';
+  if (/^(image|text|video)\//.test(mime) || mime === 'application/pdf') return 'not audio';
+  return '';
 }
 
 /** "/storage/emulated/0/Music/A/x.mp3" -> "Music/A/"  (API < 29, where RELATIVE_PATH does not exist). */
@@ -78,7 +93,8 @@ export function mediaIdOfDeviceId(id) {
 
 export function deviceUri(id) { return `content://media/external/audio/media/${id}`; }
 
-const kindOf = (row) => (row.isRingtone ? 'ringtone' : row.isAlarm ? 'alarm' : row.isNotification ? 'notification' : row.isPodcast ? 'podcast' : 'music');
+const kindOf = (row) => (row.isRingtone ? 'ringtone' : row.isAlarm ? 'alarm' : row.isNotification ? 'notification' : row.isPodcast ? 'podcast' : row.isMusic === false ? 'other' : 'music');
+export const SYSTEM_SOUND_KINDS = Object.freeze(['ringtone', 'alarm', 'notification']);
 
 /**
  * One native row -> a library track. `makeFile(track)` supplies the DeviceFile (omit in pure tests).

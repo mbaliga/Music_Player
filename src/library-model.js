@@ -57,8 +57,9 @@ export function filterDeviceTracks(tracks, prefs = {}) {
   const min = Number.isFinite(prefs.minDurationSec) ? prefs.minDurationSec : 0;
   const ex = Array.isArray(prefs.excludeFolders) ? prefs.excludeFolders : [];
   const inc = Array.isArray(prefs.includeFolders) ? prefs.includeFolders : [];
+  const sys = !!prefs.includeSystemSounds;
   return tracks.filter((t) => {
-    if (t.kind === 'ringtone' || t.kind === 'alarm' || t.kind === 'notification') return false;
+    if (!sys && isSystemSound(t)) return false;
     const folder = folderOfTrack(t);
     if (inc.length && !inc.some((p) => folderMatches(folder, p))) return false;
     if (ex.some((p) => folderMatches(folder, p))) return false;
@@ -67,21 +68,33 @@ export function filterDeviceTracks(tracks, prefs = {}) {
   });
 }
 
+export const isSystemSound = (t) => t.kind === 'ringtone' || t.kind === 'alarm' || t.kind === 'notification';
+
+/**
+ * Why device tracks are NOT in the library, so the UI can say so instead of showing a mysteriously short list:
+ * { total, systemSounds, short, folders } (a track counts once, in the first reason that applies: system sound, folder rule, short).
+ */
+export function hiddenBreakdown(tracks, prefs = {}) {
+  const min = Number.isFinite(prefs.minDurationSec) ? prefs.minDurationSec : 0;
+  const ex = Array.isArray(prefs.excludeFolders) ? prefs.excludeFolders : [];
+  const inc = Array.isArray(prefs.includeFolders) ? prefs.includeFolders : [];
+  const out = { total: 0, systemSounds: 0, short: 0, folders: 0 };
+  for (const t of tracks) {
+    const folder = folderOfTrack(t);
+    if (!prefs.includeSystemSounds && isSystemSound(t)) out.systemSounds++;
+    else if ((inc.length && !inc.some((p) => folderMatches(folder, p))) || ex.some((p) => folderMatches(folder, p))) out.folders++;
+    else if (min > 0 && t.durationSec > 0 && t.durationSec < min) out.short++;
+    else continue;
+    out.total++;
+  }
+  return out;
+}
+
 /** How many tracks the "hide short songs" preference alone is hiding (so the UI can say so instead of silently showing an empty shelf). */
 export function countShortHidden(tracks, prefs = {}) {
   const min = Number.isFinite(prefs.minDurationSec) ? prefs.minDurationSec : 0;
   if (!(min > 0)) return 0;
-  const ex = Array.isArray(prefs.excludeFolders) ? prefs.excludeFolders : [];
-  const inc = Array.isArray(prefs.includeFolders) ? prefs.includeFolders : [];
-  let n = 0;
-  for (const t of tracks) {
-    if (t.kind === 'ringtone' || t.kind === 'alarm' || t.kind === 'notification') continue;
-    const folder = folderOfTrack(t);
-    if (inc.length && !inc.some((p) => folderMatches(folder, p))) continue;
-    if (ex.some((p) => folderMatches(folder, p))) continue;
-    if (t.durationSec > 0 && t.durationSec < min) n++;
-  }
-  return n;
+  return hiddenBreakdown(tracks, prefs).short;
 }
 
 /** Content identity across sources (a folder scan and the device scan finding the same song). */

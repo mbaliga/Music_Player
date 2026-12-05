@@ -29,7 +29,7 @@ export const FILTERS = Object.freeze(['all', 'vinyl', 'cd']);
 export const SORTS = Object.freeze(['artist', 'album', 'genre', 'colour']);
 const FILTER_LABEL = { all: 'All', vinyl: 'Vinyl', cd: 'CD' };
 const SORT_LABEL = { artist: 'Artist', album: 'Album', genre: 'Genre', colour: 'Colour' };
-const EVENTS = ['focus', 'selectTrack', 'tapCover', 'scan', 'filter', 'sort'];
+const EVENTS = ['focus', 'selectTrack', 'tapCover', 'scan', 'filter', 'sort', 'makeTape'];
 
 let uid = 0;
 
@@ -75,6 +75,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   const titleEl = el('div', 'tl-title', meta), subEl = el('div', 'tl-sub', meta);
   const playAlb = el('button', 'tl-playalb', meta); playAlb.setAttribute('type', 'button');
   playAlb.textContent = 'Play album';   // the play triangle is CSS (::before): no markup but text from this module
+  const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.textContent = 'Make a tape';   // one tap: this album becomes a mixtape
   const list = el('ol', 'tl-tracks', scroll);
   list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Tracks'); list.setAttribute('data-lock-surface', '');
   const foot = el('div', 'tl-foot', scroll);                         // "50 songs · last scan 3 min ago" (setScanInfo)
@@ -142,6 +143,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   }
   bar.addEventListener('click', onBarClick);
   hint.addEventListener('click', () => { if (may('library-chip')) emit('scan'); });
+  tapeBtn.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('makeTape', a.id); });
   playAlb.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('tapCover', a.id); });
 
   // ── album display (title / meta / tracks) ──────────────────────────────────
@@ -158,8 +160,9 @@ export function mountTurntableLibrary(container, deps = {}) {
   function renderAlbum(k) {
     shownIdx = k;
     const a = albums[k];
-    if (!a) { titleEl.textContent = ''; subEl.textContent = ''; playAlb.hidden = true; setRowCount(0); return; }
-    playAlb.hidden = isBuiltinAlbum(a);
+    if (!a) { titleEl.textContent = ''; subEl.textContent = ''; playAlb.hidden = true; tapeBtn.hidden = true; setRowCount(0); return; }
+    playAlb.hidden = isBuiltinAlbum(a); tapeBtn.hidden = isBuiltinAlbum(a);
+    tapeBtn.setAttribute('aria-label', `Make a tape from ${clipText(a.title, 80)}`);
     playAlb.setAttribute('aria-label', `Play album ${clipText(a.title, 80)}`);
     titleEl.textContent = clipText(a.title);
     const tot = totalDuration(a.tracks), nt = a.tracks.length;
@@ -469,6 +472,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     /** platform wording of the Scan chip (native Android: 'Scan phone'); the web keeps the folder picker wording */
     setScanLabel(o = {}) { if (o.long) scanLong.textContent = o.long; if (o.short) scanShort.textContent = o.short; if (o.hint) hint.textContent = o.hint; if (o.aria) scanBtn.btn.setAttribute('aria-label', o.aria); },
     /** one line under the track list ('50 songs · last scan 3 min ago'); also the Scan chip's tooltip. '' clears it. */
+    /** the count in the library header ('1,234 songs · 87 albums'); '' clears it */
     setScanInfo(text) { foot.textContent = text || ''; foot.hidden = !text; if (text) scanBtn.btn.title = text; else scanBtn.btn.removeAttribute('title'); },
     /** a short nudge pinned to the bottom of the library ('Pick an album'); null / '' hides it */
     setPickHint(text) { pick.textContent = text || ''; pick.hidden = !text; root.classList.toggle('tl-has-pick', !!text); },

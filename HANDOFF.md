@@ -105,6 +105,15 @@ Measured in the tour (desktop Chromium on a CPU renderer, **not** phone numbers;
 
 ## 6. On-device checklist (consolidated, in priority order)
 
+**P0b — scan completeness and one-tap tapes (nothing of this has run on a phone)**
+- Fresh install: the permission dialog appears once on first launch; after Allow the toast says "Found N songs" and N matches the phone's own music app (include non-music audio).
+- Settings > Library shows N songs, M albums, last scan and "skipped K (reason)"; the library caption shows the same.
+- Songs on the SD card are listed AND play (volume ids and `read` through the content URI are only provable on a phone). Check the Settings numbers split by volume.
+- Voice memos, WhatsApp audio, 5 s clips and songs with no tags are listed; ringtones/alarms/notifications are hidden until the Settings switch is on.
+- Java: `DeviceLibraryPlugin.java` changes (pending filter, projection fallback, per-row try/catch) are compiled only by CI; confirm no runtime exception in logcat on API 29/30/33/34, and Android 14 "selected photos and music" partial access (the app can only list what was granted).
+- All Songs with the real library (several thousand): scroll the A-Z rail and fast scroll, 60 fps, no blank rows; tap a row plays that song, next follows list order; lock / AOD blocks taps; Back leaves select mode, then the section.
+- One-tap tapes: "Make a tape" from an album (library and stage), multi-select "Make tape from N songs", per-row "+", Quick mix; Undo restores; tapes respect the per-side cap.
+
 **P0 — the v0 gate**
 1. Scrub feel and latency on the RedMagic in the WebView (postMessage path) and over `adb reverse` + `serve.py` (SAB path); loopback measurement (tap near a mic, compare). If the hand does not feel on the sound, swap `audio-engine.js` for native Oboe.
 2. Albums stage with real fingers: dimple drag and flick thresholds (`TONEARM_KNOBS`, `ARM_KNOBS`), palm-brake hold on the label, pinch gain and snaps (`ZOOM`), scratch vs coverflow swipe disambiguation, the 24 px edge strip vs Android back, the full-width landscape stage. Frame rate and memory of the 14,000-point spiral redraw (one full redraw per frame while playing; DPR capped at 2.5).

@@ -74,6 +74,7 @@ test('LibraryManager + device source: merged tracks, filtered by prefs live, onC
     makeRow(3, { title: 'Clip', artist: 'Band', album: 'First', durationMs: 5000, relativePath: 'Music/Band/First/' }),
     makeRow(4, { title: 'Voice', artist: 'Me', album: 'Notes', relativePath: 'WhatsApp Audio/' }),
   ] });
+  libraryPrefs.set({ minDurationSec: 30, excludeFolders: ['WhatsApp Audio'] });   // the OLD default view; the new default shows everything (see device-scan-complete.test.mjs)
   const dev = createDeviceLibrary({ native: fake, store: createMemoryStore(), scheduler: { yield: async () => {} } });
   const lib = new LibraryManager();
   const folder = folderTrack({ id: 'f-1', title: 'Folder Song', artist: 'Zed', album: 'Zed LP' });
@@ -111,8 +112,8 @@ test('installDeviceLibrary is a no-op off Android and never asks for permission 
   assert.equal(await installDeviceLibrary(lib, { adapter: createDeviceLibrary({ native: null }) }), null);
   const fake = createFakeNative({ permission: 'prompt', rows: [makeRow(0)] });
   const dev = createDeviceLibrary({ native: fake, store: createMemoryStore() });
-  const h = await installDeviceLibrary(lib, { adapter: dev });
-  assert.equal(fake.requested, 0, 'only the Allow button asks'); assert.equal(dev.status.get().phase, 'needs-permission');
+  const h = await installDeviceLibrary(lib, { adapter: dev, autoAsk: false });
+  assert.equal(fake.requested, 0, 'autoAsk off: only the Allow button asks'); assert.equal(dev.status.get().phase, 'needs-permission');
   assert.equal(lib.getTracks().length, 0);
   await dev.allowAndScan();
   assert.equal(fake.requested, 1); assert.equal(lib.getTracks().length, 1); assert.equal(fake.observing, true);
