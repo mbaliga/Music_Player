@@ -106,3 +106,46 @@ export function tapeD(f, rL, rR) {
     ' A' + rw + ' ' + rw + ' 0 0 0 ' + fx(t.R.x + rw * cR) + ' ' + fx(t.R.y + rw * sR) +
     ' L' + fx(cr.x + (eR - k) * cR) + ' ' + fx(cr.y + (eR - k) * sR);
 }
+
+// ── spinning a reel with a finger (the record's scratch affordance, on tape) ───────────────────────────────────────────────
+// A circular drag around a reel hub winds the tape by an amount PROPORTIONAL TO THE ANGLE turned: forward = counter-clockwise on screen
+// (the way the hubs turn in play, hubStep), backward = clockwise. Rate follows the finger's angular velocity, capped at the fastest hold-wind.
+// Angles are in the cassette's own SVG frame (y down: a positive atan2 step is clockwise on screen). The cassette skins only rotate it, never
+// mirror it, so the sense is the same on screen.
+export const SPIN = Object.freeze({
+  START_RAD: 0.35,   // ~20 degrees of travel round the hub before a press becomes a spin (less = a hold, as before)
+  MIN_R: 0.22,       // a finger nearer the hub centre than this share of the hit radius gives no usable angle
+  GAIN: 6,           // tape seconds per radian = GAIN / OMEGA_MID (~1.4 s; ~8.6 s per turn); 1 rev/s ~ 8.6x, 3 rev/s ~ 26x
+  MAX_MUL: 64,       // cap: x real time (= the hold-wind's top speed)
+  TAU_S: 0.07,       // smoothing of the shown rate (the reels' drawn spin)
+  IDLE_S: 0.12,      // no movement this long: the shown rate falls to 0 (the finger rests on the reel)
+  HOLD_DELAY_MS: 140,   // a press waits this long for circular motion before it starts the hold-wind (a quick tap still winds)
+});
+
+/** shortest signed angle from a0 to a1, in (-PI, PI] */
+export function angleDelta(a0, a1) {
+  let d = a1 - a0;
+  if (!Number.isFinite(d)) return 0;
+  d %= 2 * Math.PI;
+  if (d > Math.PI) d -= 2 * Math.PI; else if (d <= -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+/** finger angular velocity (rad/s, SVG frame) -> signed wind multiple (+ = forward), proportional, capped */
+export function spinWindMul(omega) {
+  const m = -omega * SPIN.GAIN / OMEGA_MID;
+  return m > SPIN.MAX_MUL ? SPIN.MAX_MUL : m < -SPIN.MAX_MUL ? -SPIN.MAX_MUL : (m || 0);
+}
+/** one finger step of dTheta radians over dt seconds -> signed SECONDS OF TAPE to wind (+ forward): proportional to the angle, capped by MAX_MUL * dt */
+export function spinTapeSeconds(dTheta, dt) {
+  const s = -dTheta * SPIN.GAIN / OMEGA_MID, cap = SPIN.MAX_MUL * Math.max(0, dt);
+  return s > cap ? cap : s < -cap ? -cap : (s || 0);
+}
+/** Spin gesture tracker (pure). createSpin(angle, t) then stepSpin(st, angle, t) per pointer move; t in seconds. */
+export function createSpin(angle, t) { return { a: angle, t, acc: 0, omega: 0, spinning: false, d: 0, dt: 0 }; }
+export function stepSpin(s, angle, t) {
+  const dt = Math.max(1e-3, t - s.t), d = angleDelta(s.a, angle);
+  const k = Math.min(1, dt / SPIN.TAU_S), omega = s.omega + (d / dt - s.omega) * k, acc = s.acc + d;
+  return { a: angle, t, acc, omega, spinning: s.spinning || Math.abs(acc) >= SPIN.START_RAD, d, dt };
+}
+/** the shown wind multiple right now (falls to 0 when the finger rests) */
+export function spinMulAt(s, t) { return t - s.t > SPIN.IDLE_S ? 0 : spinWindMul(s.omega); }

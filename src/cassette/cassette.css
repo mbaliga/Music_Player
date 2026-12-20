@@ -463,3 +463,53 @@
 .ed-bar .pl{flex:none;padding:10px 12px}
 .ed-bar .sv{flex:none;min-width:56px;padding:10px 14px}
 .ed-bar .ed-namechip{margin:0 2px;padding:0 4px}
+
+/* ── jackets (src/cassette/jacket.js): the clear Norelco case, its J-card and the tape inside. A physical object: its own materials,
+   sized by its width (the spine text is in container units, with a px fallback) ── */
+.cj{position:relative;width:100%;aspect-ratio:100/73;container-type:inline-size;border-radius:3.4%/4.6%;background:rgba(14,14,18,.55);box-shadow:0 6px 14px rgba(0,0,0,.42)}
+.cj-card{position:absolute;inset:1.6% 1.4%;border-radius:2.6%/3.6%;background:linear-gradient(170deg,rgba(255,255,255,.10),rgba(0,0,0,.12)),var(--cj-card,#CDA760)}
+.cj-spine{position:absolute;left:3.2%;right:3.2%;top:3.4%;height:13.2%;display:flex;align-items:center;gap:2.4cqw;padding:0 3cqw;border-radius:1.4cqw;background:var(--cj-paper,#EDEBE3);box-shadow:inset 0 -1.1cqw 0 var(--cj-acc,#E9463C);overflow:hidden}
+.cj-name{flex:1 1 auto;min-width:0;font-family:var(--cj-pen,cursive);font-size:15px;font-size:6.6cqw;line-height:1.05;color:var(--cj-ink,#2B2A28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.9cqw}
+.cj-len{flex:none;font:600 9px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:3.2cqw;letter-spacing:.14em;color:var(--cj-ink,#2B2A28);opacity:.62;padding-bottom:.9cqw}
+.cj-tape{position:absolute;left:4.2%;right:4.2%;top:19%;bottom:3.6%}
+.cj .cj-tape > svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .7cqw .9cqw rgba(0,0,0,.38))}
+.cj-glass{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(112deg,rgba(255,255,255,.24) 0,rgba(255,255,255,.07) 26%,rgba(255,255,255,0) 38%,rgba(255,255,255,0) 72%,rgba(255,255,255,.09) 100%);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.26),inset 0 2px 0 rgba(255,255,255,.34),inset 0 -3px 6px rgba(0,0,0,.28)}
+.cj-glass::before,.cj-glass::after{content:'';position:absolute;top:2%;width:5%;height:2.4%;border-radius:999px;background:rgba(255,255,255,.22)}
+.cj-glass::before{left:6%}.cj-glass::after{right:6%}
+
+/* ── the crate (src/cassette/crate.js): the jackets as a crate dig, the focused one popped out ── */
+#pageMixtapes .mt-body .mt-shelf.mt-crate-on{max-width:none;padding-bottom:0}
+.tc{position:relative;isolation:isolate;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 -12px}
+.tc-row{position:absolute;inset:0}
+.tc .cs-card.tc-case{position:absolute;left:0;top:0;right:auto;padding:0;border:0;background:none;transform-origin:50% 50%;will-change:transform;
+  transition:transform .42s cubic-bezier(.2,.8,.2,1),opacity .3s ease;-webkit-tap-highlight-color:transparent}
+.tc .cs-card.tc-case::after{content:'';position:absolute;inset:0;border-radius:3.4%/4.6%;background:#000;opacity:var(--dim,0);pointer-events:none;transition:opacity .3s ease}
+.tc .tc-case.popped .cj{box-shadow:0 22px 34px rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.4)}
+.tc .tc-case:not(.popped) .cj-tape > svg{filter:none}
+.tc .tc-case:focus-visible{outline:2px solid var(--violet,#8fb4ff);outline-offset:6px;border-radius:12px}
+.tc.tc-drag .tc-case,.tc.tc-instant .tc-case,.tc.tc-drag .tc-case::after,.tc.tc-instant .tc-case::after{transition:none}
+.tc-info{position:absolute;left:0;top:0;z-index:2000;display:flex;flex-direction:column;gap:10px;color:var(--ink);transition:transform .3s ease}
+.tc-text{min-width:0;padding-left:2px}
+.tc-name{font:600 20px/1.2 var(--ui-font,Archivo,system-ui,sans-serif);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tc-meta{margin-top:3px;font:400 12.5px/1.3 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);color:var(--ink2);font-variant-numeric:tabular-nums}
+.tc-keys{display:flex;align-items:center;gap:8px}
+.tc-pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--hy-base,#1e1e1e);color:var(--ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;flex:none;-webkit-tap-highlight-color:transparent}
+.tc-key{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--hy-base,#1e1e1e);color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tc-pill:focus-visible,.tc-key:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.tc-keys .hy-info{margin:0 0 0 2px}
+.tc-info .tc-note{position:absolute;left:0;bottom:calc(100% + 10px);width:max(100%,260px);max-width:calc(100vw - 32px);box-sizing:border-box;margin:0;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+/* landscape: name and keys on one row under the popped case */
+.tc.tc-wide .tc-info{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.tc.tc-wide .tc-text{flex:1 1 0}
+.tc.tc-wide .tc-name{font-size:17px;-webkit-line-clamp:1}
+@media (prefers-reduced-motion:reduce){.tc .cs-card.tc-case,.tc-info{transition:none}}
+
+/* ── the Mixtapes shelf (the shared zoom ladder): jackets as the art, no tile box ── */
+#pageMixtapes .shelf-tile .shelf-art{aspect-ratio:100/73;overflow:visible;border-radius:0;background:none;box-shadow:none}
+#pageMixtapes .shelf-row .shelf-art{width:68px;height:50px;display:grid;align-items:center;overflow:visible;border-radius:0;background:none}
+#pageMixtapes .shelf-row .cj{box-shadow:0 3px 8px rgba(0,0,0,.4)}
+#pageMixtapes .shelf .cj-tape > svg{filter:none}
+#pageMixtapes .shelf-tile[data-mark="current"] .shelf-art,#pageMixtapes .shelf-row[data-mark="current"] .shelf-art{box-shadow:none}
+#pageMixtapes .shelf [data-mark="current"] .cj{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--violet)}

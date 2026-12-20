@@ -13,6 +13,12 @@ export const DEFAULT_FACES = Object.freeze({
     aodText: ['#cdTitle'],
     notes: 'Play, Stop and speed keys work.',
   },
+  library: {
+    // The Library home (the stacks) only navigates: nothing on it plays, so while locked it is frozen (the mini bar and lock key stay live globally).
+    buttons: [],
+    aodText: [],
+    notes: 'The library is locked.',
+  },
   songs: {
     // All Songs is a list to browse and pick from, not a playing surface: while locked nothing on it is live (rows, the + buttons, search, sort, select mode and its
     // Make tape bar are all frozen, so a pocket tap cannot start a song or make a tape). Without this entry the generic fallback would leave every button live.

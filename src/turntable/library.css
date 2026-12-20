@@ -14,11 +14,22 @@
 }
 .tl-scroll::-webkit-scrollbar { display: none; }
 .tl-flow { position: relative; width: 100%; height: var(--fh); touch-action: pan-y; outline: none; }
+/* the tray the covers stand in (the owner's carousel reference): a dark rounded well a little taller than the covers, fading at its ends */
+.tl-flow::before { content: ''; position: absolute; left: 10px; right: 10px; top: calc(var(--ct) - var(--cs) * .07); height: calc(var(--cs) * 1.14);
+  border-radius: calc(var(--cs) * .14); pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 30%, #17161a 0%, #070708 70%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 -18px 30px rgba(0, 0, 0, .6); }
+.tl-cv .tl-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 28% 10% 9%; border-radius: 0 0 inherit inherit; text-align: center; color: #fff; pointer-events: none; opacity: 0; transition: opacity 200ms ease;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .55)); text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+.tl-cv .tl-cap b { font-size: calc(var(--cs) * .075); font-weight: 600; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-cv .tl-cap small { font-size: calc(var(--cs) * .05); color: rgba(255, 255, 255, .72); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-cv.art[aria-selected="true"] .tl-cap { opacity: 1; }
+.tl-cv.cd .tl-cap { display: none; }
 
 /* covers: transform-based, one node per visible album (pooled) */
 .tl-cv {
   position: absolute; left: 50%; top: var(--ct); width: var(--cs); height: var(--cs);
-  margin-left: calc(var(--cs) / -2); border-radius: 2px; background: #15151a;
+  margin-left: calc(var(--cs) / -2); border-radius: calc(var(--cs) * .045); background: #15151a;
   box-shadow: 0 16px 34px rgba(0, 0, 0, .65); will-change: transform; cursor: pointer;
 }
 .tl-cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; }

@@ -7,7 +7,7 @@
 //   const pl = Players.mount(el, { player: 'deck'|'player', cassette: cfg });
 //   pl.update({ playing, progress, time, speed, side, title, loaded })   // state in
 //   pl.frame(progress, speedMul, dt)       // once per animation frame (reels)
-//   pl.on('toggle'|'stop'|'eject'|'next'|'prev'|'hold'|'release'|'skip'|'tap', fn)  // keys out
+//   pl.on('toggle'|'stop'|'eject'|'next'|'prev'|'hold'|'release'|'spinStart'|'spin'|'spinEnd'|'skip'|'tap', fn)  // keys out (spin: a finger round a reel)
 //   pl.insert(cfg) / pl.eject() / pl.destroy()
 //
 // Name-only rule (owner): the skin never prints a song name; the deck prints
@@ -338,7 +338,8 @@ export function mountPlayer(el, opts = {}) {
     const st = Cassette.style(cfg.style) || {}, vb = st.vb || [808, 495], bodyW = st.bodyW || 792, m = Cassette.mounts(cfg.style);
     clearTimeout(fade); cass.style.pointerEvents = ''; cass.textContent = '';
     if (driver) driver.destroy();
-    driver = createReelDriver({ onWindStart: (d) => emit('hold', d), onWindEnd: () => emit('release') });
+    driver = createReelDriver({ onWindStart: (d) => emit('hold', d), onWindEnd: () => emit('release'),
+      onSpinStart: (d) => emit('spinStart', d), onSpin: (dTheta, dt, mul) => emit('spin', { dTheta, dt, mul }), onSpinEnd: () => emit('spinEnd') });   // spin a reel = wind by the angle
     cassH = Cassette.mount(cass, Object.assign({}, cfg, { static: true, reelStandIns: true, progress: state.progress }), {
       onRender: (h) => { driver.bind(h, st); driver.set(state.progress); },
     });

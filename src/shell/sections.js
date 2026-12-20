@@ -5,8 +5,10 @@
 // title, the walkthrough and the now-playing bar all read this constant.
 export const BOOTH_LABEL = 'Booth';
 
-/** Menu order. `home` = the section a now-playing source returns to. */
+/** Menu order. `home` = the section a now-playing source returns to. HOME_SECTION is where Back always returns (the owner's stacks). */
+export const HOME_SECTION = 'library';
 export const SECTIONS = Object.freeze([
+  Object.freeze({ id: 'library', label: 'Library', sub: 'Your stacks' }),   // home: Records, Mixtapes and Songs as stacks; Back always returns here
   Object.freeze({ id: 'albums', label: 'Albums' }),
   Object.freeze({ id: 'songs', label: 'Songs', sub: 'Every song' }),   // the flat A-Z list of everything on the phone
   Object.freeze({ id: 'mixtapes', label: 'Mixtapes' }),

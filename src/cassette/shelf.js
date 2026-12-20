@@ -23,7 +23,7 @@ function moreBtn(it, opts) {
   m.addEventListener('click', function (e) { e.stopPropagation(); if (!allowsGesture('shelf-tap')) return; opts.onMenu && opts.onMenu(it, m); });
   return m;
 }
-function longPress(b, it, opts) {
+export function longPress(b, it, opts) {
   var t = 0, fired = false, x0 = 0, y0 = 0;
   b.addEventListener('pointerdown', function (e) { fired = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(t); t = setTimeout(function () { if (!allowsGesture('shelf-tap')) return; fired = true; opts.onMenu && opts.onMenu(it, b); }, 520); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { b.addEventListener(n, function () { clearTimeout(t); }); });

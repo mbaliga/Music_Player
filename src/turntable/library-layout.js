@@ -16,11 +16,12 @@ import { unsupportedReason } from '../formats.js';
 
 // ── tunables ─────────────────────────────────────────────────────────────────
 export const LIB_KNOBS = Object.freeze({
-  stepRatio: 0.62,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
-  farRatio: 0.30,        // spacing between covers further out
-  rotateDeg: 56,         // neighbour rotateY
-  scaleDrop: 0.2,        // neighbour scale = 1 - scaleDrop
-  shadeMax: 0.5,         // neighbour darkening (the prototype's brightness(.5))
+  // The owner's carousel reference (Dec 2026): the centre cover flat, the neighbours turned and packed tight like records in a rack.
+  stepRatio: 0.58,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
+  farRatio: 0.17,        // spacing between covers further out (tight: the far covers overlap, as in the reference)
+  rotateDeg: 58,         // neighbour rotateY
+  scaleDrop: 0.1,        // neighbour scale = 1 - scaleDrop (neighbours stand nearly as tall as the centre cover)
+  shadeMax: 0.55,         // neighbour darkening (the prototype's brightness(.5))
   perspectivePx: 800,
   fadeAt: 3.2,           // |offset| beyond which a cover is invisible (and has no DOM node)
   rowMin: 44,            // minimum track-row height (touch target); the prototype's own is 34..48

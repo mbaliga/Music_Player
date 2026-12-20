@@ -477,6 +477,8 @@
 </style>
 <!-- Hyle: the design system tokens (generated) and the app on Hyle. Last, so they set the look. -->
 <link rel="stylesheet" href="./src/hyle/tokens.css">
+<link rel="stylesheet" href="./src/browse/shelf.css">
+<link rel="stylesheet" href="./src/browse/stacks.css">
 <link rel="stylesheet" href="./src/hyle/hyle.css">
 </head>
 <body>
@@ -591,6 +593,7 @@
         </section>
 
         <!-- Songs: every song on the phone, one flat list, mounted lazily on first visit (src/songs/songs-view.js) -->
+        <section data-section="library" id="pageLibrary"><div class="pane-fill" id="stacksHost"></div></section>
         <section data-section="songs" id="pageSongs"><div class="pane-fill" id="songsHost"></div></section>
 
         <!-- Mixtapes: the stack of cassettes is the page (src/mixtape-ui.js) -->

@@ -66,3 +66,77 @@
   .sg-selbar { padding-top: 4px; padding-bottom: calc(4px + var(--safe-bottom, 0px)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 12px; } .sg-selacts { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sg-chip:active, .sg-act:active { transform: none; } }
 @media (max-width: 400px) { .sg-sorts { gap: 4px; } .sg-sorts .sg-chip { padding: 0 9px; min-width: 0; } }
+
+/* ── the arc (src/songs/songs-arc.js): the bespoke rung. A dark machined dial whatever the theme (like the radio tuner's glass): ticks in
+   ink, the pointer and the chosen spoke in the accent. Portrait: the dial hugs the bottom edge; landscape: the left edge. ─────────────── */
+.sg[hidden], .sa[hidden] { display: none; }
+.sa { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; --sa-ink: rgba(236, 232, 228, .92); --sa-dim: rgba(236, 232, 228, .42); --sa-faint: rgba(236, 232, 228, .16); }
+.sa-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 0 12px; }
+.sa-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.sa-title { display: inline-flex; align-items: center; }
+.sa-views { flex: none; width: 152px; }
+.sa-note.hy-note { flex: none; padding: 0 2px; margin: 0 0 8px; }
+.sa-read { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 6px 2px 10px; }
+.sa-readtop { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sa-cat { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-meta { flex: none; font-family: var(--ui-mono); font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sa-val { min-width: 0; font-family: var(--ui-font); font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.sa-play { flex: none; min-width: 112px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent, #111); font: 600 15px/1 var(--ui-font); cursor: pointer; white-space: nowrap; }
+.sa-play[hidden] { display: none; }
+.sa-play:focus-visible, .sa-row:focus-visible, .sa-morebtn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sa-list { flex: 1; min-height: 0; margin: 0; padding: 0 0 8px; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 28px), transparent); }
+.sa-list::-webkit-scrollbar { display: none; }
+.sa-list[hidden] { display: none; }
+.sa-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 6px; margin: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sa-row:active { background: var(--surface2); }
+.sa-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sa-t { font-size: 15.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-s { font-size: 12.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-d { flex: none; font-family: var(--ui-mono); font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sa-row.on .sa-t, .sa-row.on .sa-d { color: var(--violet); }
+.sa-row.unsup { opacity: .55; }
+.sa-morebtn { min-height: 48px; margin: 4px 0; padding: 0 6px; border: 0; background: none; color: var(--ink2); font: 500 13.5px/1.2 var(--ui-font); cursor: pointer; }
+.sa-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.6; }
+.sa-empty[hidden] { display: none; }
+.sa-empty b { color: var(--ink); font-size: 17px; }
+.sa.sa-none .sa-play, .sa.sa-none .sa-val { display: none; }
+
+.sa-dial { flex: none; position: relative; height: clamp(184px, 32vh, 248px); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+.sa-dial.dragging { cursor: grabbing; }
+.sa[data-orient="landscape"] { flex-direction: row; }
+.sa[data-orient="landscape"] .sa-dial { order: -1; height: auto; width: clamp(176px, 30vw, 248px); }
+.sa[data-orient="landscape"] .sa-main { padding-left: 4px; }
+.sa[data-orient="landscape"] .sa-val { font-size: 24px; }
+.sa-svg { position: absolute; left: 0; top: 0; display: block; overflow: hidden; pointer-events: none; }
+.sa-knob { position: absolute; inset: 0; z-index: 1; outline: none; }
+.sa-knob:focus-visible { box-shadow: inset 0 0 0 2px var(--violet); border-radius: 16px; }
+.sa-spk { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; }
+.sa-spoke { position: absolute; left: 0; top: 0; min-width: 64px; min-height: 48px; padding: 0 4px; margin: 0; border: 0; border-radius: 10px; background: none; color: var(--sa-dim);
+  font: 600 11px/1 var(--ui-mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: color 160ms ease; }
+.sa-spoke.on { color: var(--violet); }
+.sa-spoke:focus-visible { outline: 2px solid var(--violet); outline-offset: -4px; }
+
+/* the disc: a machined face (dark, a lit bevel at the rim), the spoke field a step lower than the value ring */
+.sa-g0 { stop-color: #0b0a0e; }
+.sa-g1 { stop-color: #141318; }
+.sa-g2 { stop-color: #2a2830; }
+.sa-face { stroke: none; }
+.sa-hub { fill: rgba(0, 0, 0, .34); }
+.sa-tk line { stroke: var(--sa-dim); stroke-width: 1; }
+.sa-tk.lab line { stroke: var(--sa-ink); stroke-width: 1.4; }
+.sa-tk text { font-family: var(--ui-mono); font-size: 11px; fill: rgba(236, 232, 228, .66); }
+.sa-tk.on line { stroke: var(--violet); stroke-width: 2; }
+.sa-tk.on text { fill: #ece8e4; }
+.sa-pointer { fill: var(--violet); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--violet) 70%, transparent)); }
+.sa-sp { stroke: var(--sa-faint); stroke-width: 1.2; stroke-linecap: round; }
+.sa-sp.on { stroke: var(--violet); stroke-width: 1.6; }
+.sa-sp.on.in { stroke: color-mix(in srgb, var(--violet) 45%, transparent); }
+.sa-sp-dot { fill: var(--violet); }
+.sa.sa-swap .sa-scale { animation: sa-swap 240ms cubic-bezier(.2, .7, .2, 1); }
+@keyframes sa-swap { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sa.sa-swap .sa-scale { animation: none; } .sa-spoke { transition: none; } .sa-pointer { filter: none; } }
+:root[data-motion="reduce"] .sa.sa-swap .sa-scale { animation: none; }
+:root[data-motion="reduce"] .sa-spoke { transition: none; }
+:root[data-motion="reduce"] .sa-pointer { filter: none; }
+@media (max-width: 400px) { .sa-val { font-size: 24px; } .sa-play { min-width: 96px; padding: 0 16px; } }

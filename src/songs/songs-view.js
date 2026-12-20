@@ -1,7 +1,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// songs-view.js — the SONGS section: every track on the phone as one flat, virtualised list.
+// songs-view.js — the SONGS section. Two rungs of one zoom ladder (Shared-Libraries-asoc's zoom ladder, src/vendor/zoom-ladder):
+//   arc   the bespoke view (src/songs/songs-arc.js): a rotary selector on the bottom edge (portrait) / left edge (landscape), category
+//         spokes All / Genre / Artist / Year, the songs under its pointer listed above it
+//   list  every track on the phone as one flat, virtualised list with search, sorting, an A-Z rail and multi-select (below)
+// Fingers together (or ctrl+wheel down) over the arc show the list; fingers apart over the list, its Arc chip, or Back return to the arc.
+// The last view is remembered (runout.songs.layout). The shared shelf (src/browse/shelf.js) is NOT used here: it draws every item as a
+// tile and would put 20,000 buttons in the page, while this list is already virtualised and has the search / sort / select tools.
 //
-//   const songs = mountSongs(hostEl, deps)      -> { onShow, onHide, refresh, markPlaying, selecting, exitSelect, state }
+//   const songs = mountSongs(hostEl, deps)      -> { onShow, onHide, refresh, markPlaying, selecting, exitSelect, layout, setLayout, zoomIn, state }
 //
 // deps = {
 //   getTracks()            the merged library (library.tracks)         subscribe(fn) -> off   library changed
@@ -9,7 +15,7 @@
 //   mixtapes()             the MixtapeUI: quickMake(tracks, {name}) / chooseTape(tracks) / recentTapes()
 //   toast(text)            nowPlayingId()   the library id that is playing now ('' when none)
 //   scanNow()              the empty state's button          allows(kind) -> bool  the device-mode lock gate
-//   storage                localStorage-like for the remembered sort
+//   storage                localStorage-like for the remembered sort and view          buzz?(ms)  a detent tick as the arc passes a value
 // }
 //
 // DRAWING: only the rows in view (+ overscan) exist; each is absolutely placed on a spacer as tall as the whole list, so 20,000 songs cost
@@ -18,11 +24,17 @@
 import { prepare, buildView, SORTS, DEFAULT_SORT, isSort, letterAt, thinLetters, queueFrom } from './songs-model.js';
 import { virtualWindow } from '../mixtape-pick.js';
 import { unsupportedReason } from '../formats.js';
+import { mountArc } from './songs-arc.js';
+import { createLadder, ZoomCursor, attachPinchLadder } from '../vendor/zoom-ladder/index.js';
 
 export const ROW_H = 56;
 const OVERSCAN = 8;
 const LONG_PRESS_MS = 480;
 const PREF_KEY = 'runout.songs.view';
+export const LAYOUT_KEY = 'runout.songs.layout';
+export const LAYOUTS = Object.freeze(['arc', 'list']);
+/** The Songs ladder: the arc (bespoke) then the full list. */
+export const songsLadder = () => createLadder([{ key: 'arc', kind: 'BESPOKE', label: 'Arc' }, { key: 'list', kind: 'LIST', label: 'List' }]);
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const dur = (s) => { const n = Math.round(Number(s) || 0); return n > 0 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''; };
 
@@ -32,7 +44,8 @@ export function mountSongs(host, deps) {
   const allows = deps.allows || (() => true);
   const store = (() => { try { return deps.storage !== undefined ? deps.storage : globalThis.localStorage; } catch { return null; } })();
   const read = () => { try { const [s, r] = String(store && store.getItem(PREF_KEY) || '').split('|'); return { sort: isSort(s) ? s : DEFAULT_SORT, reverse: r === '1' }; } catch { return { sort: DEFAULT_SORT, reverse: false }; } };
-  const state = { ...read(), query: '', selecting: false, selected: new Set(), view: null, cursor: 0, playingId: '' };
+  const readLayout = () => { try { const v = store && store.getItem(LAYOUT_KEY); return LAYOUTS.includes(v) ? v : 'arc'; } catch { return 'arc'; } };
+  const state = { ...read(), query: '', selecting: false, selected: new Set(), view: null, cursor: 0, playingId: '', layout: readLayout() };
   const save = () => { try { store && store.setItem(PREF_KEY, `${state.sort}|${state.reverse ? 1 : 0}`); } catch { /* blocked */ } };
 
   // ── DOM ───────────────────────────────────────────────────────────────────
@@ -44,7 +57,8 @@ export function mountSongs(host, deps) {
   search.type = 'search'; search.setAttribute('autocomplete', 'off'); search.setAttribute('autocapitalize', 'off'); search.setAttribute('spellcheck', 'false');
   search.setAttribute('enterkeyhint', 'search'); search.setAttribute('aria-label', 'Search your songs'); search.placeholder = 'Search songs';
   const selBtn = el('button', 'sg-chip sg-selbtn', 'Select'); selBtn.type = 'button'; selBtn.setAttribute('aria-pressed', 'false');
-  row1.append(search, selBtn);
+  const arcBtn = el('button', 'sg-chip sg-arcbtn', 'Arc'); arcBtn.type = 'button'; arcBtn.setAttribute('aria-label', 'Back to the songs dial');
+  row1.append(search, selBtn, arcBtn);
   const count = el('div', 'sg-count'); count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
   const sorts = el('div', 'sg-sorts'); sorts.setAttribute('role', 'group'); sorts.setAttribute('aria-label', 'Sort songs by');
   const sortBtns = SORTS.map((s) => { const b = el('button', 'sg-chip', s.label); b.type = 'button'; b.dataset.sort = s.id; b.addEventListener('click', () => setSort(s.id)); sorts.append(b); return b; });
@@ -69,6 +83,16 @@ export function mountSongs(host, deps) {
   selbar.append(selTop, selActs);
   root.append(bar, listWrap, selbar);
   host.append(root);
+
+  // ── the arc (the bespoke rung) ─────────────────────────────────────────────
+  const arc = mountArc(host, {
+    getEntries: () => prepare(deps.getTracks() || []),
+    playFrom: (tracks, info) => deps.playFrom(tracks, info),
+    toast: (t) => deps.toast && deps.toast(t),
+    scanNow: deps.scanNow,
+    allows, storage: store, buzz: deps.buzz,
+    onZoomOut: () => setLayout('list', { focus: true }),
+  });
 
   // ── state -> view ──────────────────────────────────────────────────────────
   let entries = [], builtFor = null, viewH = 0;
@@ -314,25 +338,62 @@ export function mountSongs(host, deps) {
 
   // ── life cycle ─────────────────────────────────────────────────────────────
   let changeT = 0;
-  const off = deps.subscribe ? deps.subscribe(() => { clearTimeout(changeT); changeT = setTimeout(() => { if (!host.hidden) rebuild(); else dirty = true; }, 250); }) : null;
+  const off = deps.subscribe ? deps.subscribe(() => { clearTimeout(changeT); changeT = setTimeout(() => { if (!host.hidden) { rebuild(); if (state.layout === 'arc') arc.refresh(); } else dirty = true; }, 250); }) : null;
   let dirty = false;
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!host.isConnected || !state.view) return; viewH = scroll.clientHeight; paintRail(); renderRows(); }) : null;
   if (ro) ro.observe(listWrap);
 
+  // ── the zoom ladder: arc <-> list ───────────────────────────────────────────
+  const ladder = songsLadder();
+  const cursor = new ZoomCursor(ladder, { startIndex: ladder.indexOfKeyOr(state.layout, 0) });
+  function setLayout(key, { focus = false } = {}) {
+    if (!LAYOUTS.includes(key)) return;
+    const was = state.layout;
+    state.layout = key;
+    cursor.jumpTo(ladder.indexOfKey(key));
+    try { store && store.setItem(LAYOUT_KEY, key); } catch { /* private mode */ }
+    root.hidden = key !== 'list';
+    arc.el.hidden = key !== 'arc';
+    host.dataset.songsLayout = key;
+    if (key === 'arc') {
+      exitSelect();
+      arc.onShow();
+      if (focus && was !== key) arc.focus();
+    } else {
+      viewH = scroll.clientHeight || viewH; paintRail(); renderRows();
+      if (focus && was !== key) try { scroll.focus({ preventScroll: true }); } catch { /* */ }
+    }
+  }
+  const onStep = (_moved, { index }) => {
+    if (!allows('button')) { cursor.jumpTo(ladder.indexOfKey(state.layout)); return; }
+    setLayout(ladder.rungs[index].key, { focus: true });
+  };
+  const detachArcPinch = attachPinchLadder(arc.el, { cursor, onStep, touchAction: 'pan-y' });
+  const detachListPinch = attachPinchLadder(root, { cursor, onStep });
+  arcBtn.addEventListener('click', () => { if (allows('button')) setLayout('arc', { focus: true }); });
+
   rebuild({ keepScroll: false });
+  setLayout(state.layout);
 
   return {
     state,
-    onShow() { if (dirty || builtFor !== (deps.getTracks() || [])) { dirty = false; rebuild(); } else { viewH = scroll.clientHeight; renderRows(); paintRail(); } },
+    onShow() {
+      if (dirty || builtFor !== (deps.getTracks() || [])) { dirty = false; rebuild(); } else { viewH = scroll.clientHeight; renderRows(); paintRail(); }
+      if (state.layout === 'arc') arc.onShow();
+    },
     onHide() { exitSelect(); },
-    refresh() { rebuild(); },
-    markPlaying(id) { if (id === state.playingId) return; state.playingId = id || ''; for (const [i, r] of rows) bindData(r, i); },
+    refresh() { rebuild(); arc.refresh(); },
+    markPlaying(id) { if (id === state.playingId) return; state.playingId = id || ''; for (const [i, r] of rows) bindData(r, i); arc.markPlaying(state.playingId); },
     get selecting() { return state.selecting; },
     exitSelect,
+    get layout() { return state.layout; },
+    setLayout,
+    /** Back from the list: zoom back in to the arc; true when it did */
+    zoomIn() { if (state.layout !== 'list') return false; setLayout('arc', { focus: true }); return true; },
     /** Back button: leave select mode first; true when it did */
     back() { return exitSelect(); },
     scrollToIndex(i) { scroll.scrollTop = Math.max(0, i * ROW_H); renderRows(); },
-    destroy() { off && off(); ro && ro.disconnect(); },
-    _rows: rows, _scroll: scroll,
+    destroy() { off && off(); ro && ro.disconnect(); detachArcPinch(); detachListPinch(); arc.destroy(); },
+    _rows: rows, _scroll: scroll, _arc: arc,
   };
 }

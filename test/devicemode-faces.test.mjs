@@ -11,7 +11,7 @@ test('sections registered in the shell are covered by a lock face; a future sect
   for (const s of SECTIONS) {
     const f = getLockFace(s.id);
     if (!f) { missing.push(s.id); assert.ok(liveSelectors(s.id).includes('button'), 'generic fallback for ' + s.id); continue; }
-    assert.ok(f.buttons.length > 0 || s.id === 'songs', s.id + ' has no live selectors'); assert.ok(f.notes.length > 0, s.id + ' has no hint');
+    assert.ok(f.buttons.length > 0 || s.id === 'songs' || s.id === 'library', s.id + ' has no live selectors'); assert.ok(f.notes.length > 0, s.id + ' has no hint');
   }
   assert.ok(!missing.includes('songs'), 'All Songs has its own (empty) lock face');
   if (missing.length) console.warn('device mode: sections without a lock face (generic fallback in use): ' + missing.join(', '));
