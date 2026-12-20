@@ -262,6 +262,8 @@ def tour(b, w, h, tag, landscape=False):
         page.evaluate(f"{APP}.shell().go('library')"); page.wait_for_timeout(900)
         n = page.evaluate("document.querySelectorAll('#pageLibrary .stk').length")
         check(n == 3, f'{tag}: the Library home shows three stacks ({n})')
+        sr = page.evaluate("(() => { const b = document.querySelector('#pageLibrary .page-search').getBoundingClientRect(); return [b.right, b.bottom, b.width, b.height, innerWidth, innerHeight]; })()")
+        check(abs(sr[2] - sr[3]) < 1 and sr[4] - sr[0] < 24 and sr[5] - sr[1] < 24, f'{tag}: search is a round key in the bottom-right corner ({sr})')
         shot(page, 'library-stacks')
         page.click('#pageLibrary .stk[data-section="mixtapes"]'); page.wait_for_timeout(900)
         check(page.evaluate(f"{APP}.shell().current") == 'mixtapes', f'{tag}: tapping the Mixtapes stack opens Mixtapes')
