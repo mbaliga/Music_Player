@@ -55,13 +55,14 @@ test('coverPose: centre, neighbours, far covers (the prototype updateFlow)', () 
   coverPose(0, cs, o);
   assert.equal(o.x, 0); assert.equal(Math.abs(o.rot), 0); assert.equal(o.scale, 1); assert.equal(o.z, 100); assert.equal(o.shade, 0); assert.equal(o.opacity, 1);
   coverPose(1, cs, o);
-  near(o.x, 124); near(o.rot, -56); near(o.scale, .8); assert.equal(o.z, 90); near(o.shade, .5);
+  const K = LIB_KNOBS, s1 = cs * K.stepRatio, sf = cs * K.farRatio;
+  near(o.x, s1); near(o.rot, -K.rotateDeg); near(o.scale, 1 - K.scaleDrop); assert.equal(o.z, 90); near(o.shade, K.shadeMax);
   coverPose(-1, cs, o);
-  near(o.x, -124); near(o.rot, 56);
+  near(o.x, -s1); near(o.rot, K.rotateDeg);
   coverPose(3, cs, o);
-  near(o.x, 124 + 2 * 60); assert.equal(o.opacity, 1);
+  near(o.x, s1 + 2 * sf); assert.equal(o.opacity, 1);
   coverPose(3.3, cs, o); assert.equal(o.opacity, 0);
-  coverPose(.5, cs, o); near(o.x, 62); near(o.rot, -28); near(o.scale, .9);
+  coverPose(.5, cs, o); near(o.x, s1 / 2); near(o.rot, -K.rotateDeg / 2); near(o.scale, 1 - K.scaleDrop / 2);
 });
 
 test('coverPose is continuous across |o| = 1', () => {
@@ -93,8 +94,9 @@ test('visibleRange: bounded window, never more nodes than the pool', () => {
 // ── motion ───────────────────────────────────────────────────────────────────
 test('dragFocus: finger right = previous album; clamped', () => {
   near(dragFocus(2, 0, 200, 5), 2);
-  near(dragFocus(2, 124, 200, 5), 1);
-  near(dragFocus(2, -124, 200, 5), 3);
+  const step = 200 * LIB_KNOBS.stepRatio;
+  near(dragFocus(2, step, 200, 5), 1);
+  near(dragFocus(2, -step, 200, 5), 3);
   assert.equal(dragFocus(0, 999, 200, 5), 0);
   assert.equal(dragFocus(4, -999, 200, 5), 4);
   assert.equal(dragFocus(0, -50, 200, 0), 0);
@@ -121,7 +123,7 @@ test('easeStep converges and snaps', () => {
 });
 
 test('wheelStep / keyStep', () => {
-  near(wheelStep(124, 200), 1);
+  near(wheelStep(200 * LIB_KNOBS.stepRatio, 200), 1);
   assert.equal(keyStep(2, 'ArrowRight', 5), 3);
   assert.equal(keyStep(2, 'ArrowLeft', 5), 1);
   assert.equal(keyStep(0, 'ArrowLeft', 5), 0);
