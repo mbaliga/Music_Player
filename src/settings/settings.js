@@ -30,6 +30,9 @@ export const FIELDS = Object.freeze({
   'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it
   'playback.shuffle':      { type: 'bool', default: false },
   'playback.repeat':       { type: 'enum', values: ['off', 'all', 'one'], default: 'off' },
+  'context.activity':      { type: 'bool', default: false },   // Right now: live walking pace from the step sensor (asks for Physical activity)
+  'context.health':        { type: 'bool', default: false },   // Right now: heart rate + steps from Health Connect (asks Health Connect)
+  'context.learn':         { type: 'bool', default: true },    // Right now: measure songs' tempo / energy while the phone charges
   'radio.aiStations':      { type: 'bool', default: false },
   'privacy.rememberSearches': { type: 'bool', default: true },
 });
