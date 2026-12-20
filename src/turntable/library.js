@@ -179,8 +179,8 @@ export function mountTurntableLibrary(container, deps = {}) {
       r.num.textContent = pad2(i + 1);
       r.t.textContent = clipText(t.title);
       r.d.textContent = formatDuration(t.durationSec);
-      r.li.setAttribute('aria-label', `${i + 1}. ${clipText(t.title, 80)}${t.unsupported ? ' (unsupported format)' : ''}`);
-      r.unsup = !!t.unsupported; if (r.unsup) r.d.textContent = 'unsupported'; r.li.className = (r.on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : '');
+      r.li.setAttribute('aria-label', `${i + 1}. ${clipText(t.title, 80)}${t.unsupported ? ' (unsupported format)' : t.unavailable ? ' (music server offline)' : ''}`);
+      r.unsup = !!(t.unsupported || t.unavailable); if (t.unsupported) r.d.textContent = 'unsupported'; else if (t.unavailable) r.d.textContent = 'offline'; r.li.className = (r.on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : '');
     }
     setRowCount(count);
     markPlaying(true);

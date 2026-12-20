@@ -229,3 +229,27 @@ test('Settings glue: save validates the address (plain http note), keeps the pas
   s.setShown(false); assert.equal(s.shown(), false);
   s.forget(); assert.equal(cfg.configured(), false); assert.equal(src.status.get().phase, 'off');
 });
+
+test('LibraryManager: server albums sit beside the phone’s, are hidden by the Sources switch, and the status line reads plainly', async () => {
+  const { LibraryManager } = await import('../src/library.js');
+  const { libraryPrefs } = await import('../src/library-prefs.js');
+  const { serverStatusText } = await import('../src/settings/page.js');
+  libraryPrefs.reset();
+  const al = makeAlbum(1, { name: 'Remote LP', artist: 'R' }); const { src } = setup({ albums: [al], songs: [makeSong(1, al), makeSong(2, al)] });
+  const lib = new LibraryManager();
+  lib.tracks = [{ id: 'f1', title: 'Local', artist: 'L', album: 'Local LP', path: 'L/Local LP/01.mp3', size: 1 }];
+  lib.registerSource(src);
+  await src.sync();
+  assert.equal(lib.getTracks().length, 3);
+  const shelf = lib.albums('album');
+  assert.deepEqual(shelf.map((a) => a.album), ['Local LP', 'Remote LP']);
+  assert.ok(shelf[1].tracks.every((t) => t.source === 'server'));
+  libraryPrefs.set({ sources: { server: false } });
+  assert.deepEqual(lib.getTracks().map((t) => t.id), ['f1']);
+  libraryPrefs.reset();
+  assert.equal(lib.getTracks().length, 3);
+  assert.equal(serverStatusText({ phase: 'off' }), 'No server added yet.');
+  assert.equal(serverStatusText({ phase: 'idle', songs: 0 }), 'Not synced yet. Tap Sync now to add the server’s music.');
+  assert.match(serverStatusText({ phase: 'idle', songs: 1, albums: 1, lastSyncAt: 0 }), /^1 song in 1 album from your server\.$/);
+  assert.match(serverStatusText({ phase: 'offline', text: 'Cannot reach your music server.' }), /Cannot reach/);
+});

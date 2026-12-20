@@ -184,12 +184,13 @@ export function mountSongs(host, deps) {
     r.setAttribute('aria-posinset', String(i + 1)); r.setAttribute('aria-setsize', String(state.view.shown));
     const un = unsupportedReason(t);
     q.t.textContent = t.title || 'Untitled';
-    q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album].filter(Boolean).join(' · ');
+    const where = t.source === 'server' ? (t.unavailable ? 'server offline' : 'server') : '';   // a song from the music server says so (and when it cannot play right now)
+    q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album, where].filter(Boolean).join(' · ');
     q.d.textContent = dur(t.durationSec);
     const sel = state.selected.has(t.id), on = !!t.id && t.id === state.playingId;
-    r.className = 'sg-item' + (un ? ' unsup' : '') + (sel ? ' sel' : '') + (on ? ' on' : '') + (i === state.cursor ? ' cur' : '');
+    r.className = 'sg-item' + (un || t.unavailable ? ' unsup' : '') + (sel ? ' sel' : '') + (on ? ' on' : '') + (i === state.cursor ? ' cur' : '');
     r.setAttribute('aria-selected', String(state.selecting ? sel : on));
-    q.main.setAttribute('aria-label', `${t.title || 'Untitled'}${t.artist ? ', ' + t.artist : ''}${dur(t.durationSec) ? ', ' + dur(t.durationSec) : ''}${un ? ', unsupported format' : ''}. ${state.selecting ? (sel ? 'Selected. Tap to unselect.' : 'Tap to select.') : 'Tap to play.'}`);
+    q.main.setAttribute('aria-label', `${t.title || 'Untitled'}${t.artist ? ', ' + t.artist : ''}${dur(t.durationSec) ? ', ' + dur(t.durationSec) : ''}${un ? ', unsupported format' : where ? ', from your ' + (t.unavailable ? 'music server, offline' : 'music server') : ''}. ${state.selecting ? (sel ? 'Selected. Tap to unselect.' : 'Tap to select.') : 'Tap to play.'}`);
     q.add.setAttribute('aria-label', `Add ${t.title || 'this song'} to a tape`);
     q.add.tabIndex = state.selecting ? -1 : 0;
   }
@@ -219,6 +220,7 @@ export function mountSongs(host, deps) {
     if (state.selecting) { toggle(e.t.id); return; }
     const why = unsupportedReason(e.t);
     if (why) { deps.toast && deps.toast(`Cannot play “${e.t.title || 'this song'}”: ${why}`); return; }
+    if (e.t.unavailable) { deps.toast && deps.toast('Your music server cannot be reached right now. The songs on this phone still play.'); return; }
     const q = queueFrom(state.view.rows, i);
     try { await deps.playFrom(q.tracks, { truncated: q.truncated, total: state.view.shown - i }); } catch { /* playFrom reports its own failure */ }
   }

@@ -50,6 +50,7 @@ import { isAccessError, shortTitle, friendlyReason, LOST_ACCESS } from './errtex
 import { describeLibrary, foundToast } from './device/summary.js';
 import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
 import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/index.js';   // the phone's own audio library (Android app only; docs/DEVICE_LIBRARY.md)
+import { installServerLibrary } from './sources/index.js';   // a self-hosted Subsonic / Navidrome server (Settings > Sources)
 import { createStage } from './turntable/stage.js';
 import { DISC_SIZES } from './turntable/geometry.js';
 import { FINISHED } from './turntable/state.js';
@@ -136,6 +137,8 @@ const el = (id) => document.getElementById(id);
 let stage = null;           // src/turntable/stage.js
 let tlib = null;            // the zoom-out library component
 let library = null;        // LibraryManager
+let serverLib = null;      // the music server source + its Settings glue (src/sources/index.js)
+const SERVER_OFFLINE_TEXT = 'Your music server cannot be reached right now. The songs on this phone still play.';
 let shelf = [];            // library.albums() rows, index-aligned with `albums`
 let albums = [];           // album objects for the library component (albumsToCoverflow)
 const view = { kind: 'all', sort: 'artist' };
@@ -249,6 +252,7 @@ function settingsDeps(devLib) {
       numbers: () => libraryNumbers(),
       subscribe: (fn) => { const offs = [library.onChange(() => fn())]; try { offs.push(deviceLibrary.status.subscribe(() => fn())); } catch { /* web build */ } return () => offs.forEach((o) => { try { o(); } catch { /* */ } }); },
     },
+    sources: serverLib ? serverLib.settings : null,
     sleep,
     playback: { openDeckDetails: () => { shell.go('albums'); const s = el('deckSheet'); if (s && s.hidden) el('btnDeck').click(); } },
     radio: {
@@ -266,8 +270,8 @@ function settingsDeps(devLib) {
 // Play `list` in exactly this order (the first track that has a file and decodes starts it; the rest queue behind it). `section`: go there first
 // ('albums' shows the record spinning; the Songs list passes none and stays where the user is, the mini bar says what plays).
 async function playOrdered(list, { section = null } = {}) {
-  const first = list.findIndex((t) => t.file);
-  if (first < 0) { flash('RE-LINK FILES'); return false; }
+  const first = list.findIndex((t) => t.file && !t.unavailable);
+  if (first < 0) { if (list.some((t) => t.unavailable)) { flash('SERVER OFFLINE'); toast(SERVER_OFFLINE_TEXT); } else flash('RE-LINK FILES'); return false; }
   markPicked();
   const my = newIntent();
   if (section) { shell.go(section, { close: true }); await shell.ensure(section); }
@@ -278,7 +282,7 @@ async function playOrdered(list, { section = null } = {}) {
   let at = first, track = null;
   for (; at < list.length; at++) {   // the first track that decodes starts it (the others are skipped, marked, and said so)
     if (!list[at].file) continue;
-    if (unsupportedReason(list[at])) { q.items[at].bad = true; continue; }
+    if (unsupportedReason(list[at]) || list[at].unavailable) { q.items[at].bad = true; continue; }
     try { track = await loadFile(list[at].file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: list[at].durationSec }); break; }
     catch (err) { if (my !== intent) return false; console.error('play failed', err); q.items[at].bad = true; failToast(list[at].title, err, list[at]); }
   }
@@ -561,7 +565,7 @@ function resumeTick() {   // from the frame loop (also while hidden): throttled 
 let resumeChipIntent = 0;
 async function resumeFirst(my = intent) {
   if (!resumePending || my !== intent || !platterIsDemo() || foreignPlaying() || state.jumping || !stage) return false;
-  const tg = resolveResume(resumePending, shelf, (t) => !!t.file && !unsupportedReason(t));
+  const tg = resolveResume(resumePending, shelf, (t) => !!t.file && !t.unavailable && !unsupportedReason(t));
   if (!tg) return false;                                              // gone (or its file is): quietly the normal first-run state
   const rec = resumePending; resumePending = null;
   const a = albums[tg.shelfIndex];
@@ -1016,7 +1020,7 @@ async function jumpTo(target, needle, { natural = false } = {}) {
     for (let idx = target.index; idx >= 0 && idx < q.items.length; idx = playMode().shuffle ? nextGood(q, idx, dir) : idx + dir) {   // after a failed track: the next one in the shuffle order, else the neighbour
       const it = q.items[idx];
       if (!it || !it.file) continue;
-      if (it.bad) { if (idx === target.index && it.unsupported) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${UNSUPPORTED_TEXT}`); continue; }   // known undecodable: skipped without a decode attempt
+      if (it.bad) { if (idx === target.index && it.unsupported) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${UNSUPPORTED_TEXT}`); else if (idx === target.index && it.unavailable) toast(SERVER_OFFLINE_TEXT); continue; }   // known undecodable: skipped without a decode attempt
       try {
         const track = await loadFile(it.file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: it.dur });
         if (my !== intent) return;
@@ -1074,7 +1078,7 @@ function queueFor(item, index) {
     kind: item.kind,
     index,
     albumId: item.id,
-    items: item.tracks.map((t) => { const un = !!unsupportedReason(t); return { id: t.id, file: t.file, title: cleanTrackTitle(t.title), artist: t.artist || '', dur: Number.isFinite(t.durationSec) && t.durationSec > 0 ? t.durationSec : null, ...(un ? { bad: true, unsupported: true } : null) }; }),
+    items: item.tracks.map((t) => { const un = !!unsupportedReason(t); return { id: t.id, file: t.file, title: cleanTrackTitle(t.title), artist: t.artist || '', dur: Number.isFinite(t.durationSec) && t.durationSec > 0 ? t.durationSec : null, ...(un ? { bad: true, unsupported: true } : t.unavailable ? { bad: true, unavailable: true } : null) }; }),   // unavailable: on a music server that cannot be reached
   };
 }
 
@@ -1503,7 +1507,7 @@ function ensureAlbumShelf() {
   if (albumShelf) return albumShelf;
   albumShelf = mountShelf(el('pageAlbums'), {
     id: 'albums', title: 'Albums', bespokeLabel: 'Carousel',
-    items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
+    items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null, a.unavailable ? 'Server offline' : a.remote ? 'Server' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
     art: (it, size) => albumArt(it.album, size),
     onPick: (it, i) => { albumShelf.close(); tlib.focus(i, { animate: false }); stage.dispatch({ type: 'zoomTo', z: 1 }); adoptFocusSoon(i); },
     onLeave: () => { stage.dispatch({ type: 'zoomTo', z: 1 }); },
@@ -1541,6 +1545,7 @@ async function loadAlbumNow(a, index, trackIndex, my) {
   if (!trackObj) return false;
   const why = unsupportedReason(trackObj);
   if (why) { flash('UNSUPPORTED FORMAT'); toast(`Cannot play "${trackObj.title || 'this track'}": ${why}`); return false; }   // wma, ALAC, ...: say so instead of a generic decode error
+  if (trackObj.unavailable) { flash('SERVER OFFLINE'); toast(SERVER_OFFLINE_TEXT); return false; }   // a music server song while the server cannot be reached: say so, no decode attempt
   if (!trackObj.file) { flash('RE-LINK FILES'); toast(`"${trackObj.title || 'This track'}" needs its file back: tap Scan to re-link your music.`); return false; }   // persisted metadata only: needs the file back (a user gesture)
   stage.setDisplay({ loading: true });
   try {
@@ -1664,6 +1669,9 @@ async function scanLibrary() {
 
 function installLibrary() {
   library = new LibraryManager();
+  // The music server's songs from the last sync show at once (kept on this phone); one ping says whether they can play right now.
+  serverLib = installServerLibrary(library);
+  if (!deviceLibrary.isAvailable()) { let ts = 0; serverLib.source.onChange(() => { clearTimeout(ts); ts = setTimeout(() => { rebuildAlbums(); state.mixtapes?.refresh?.(); }, 400); }); }
   // Persisted library metadata (tags only, no audio) -> albums + mixtape refs resolve before any re-scan;
   // those tracks show "needs re-link" until then.
   libReady = library.restore().then((n) => { libLoaded = true; if (n) { rebuildAlbums(); state.mixtapes?.refresh?.(); restoreLast(); announceLibrary(false); } else syncEmpty(); }).catch(() => { libLoaded = true; syncEmpty(); });
