@@ -61,12 +61,17 @@ export function createOfflineSession(station, env = {}) {
     backends: [webSpeechBackend({ synth, Utterance: Utter, timers }), capacitorBackend({ plugin: cap })],
     timers, now, prefs: loadVoicePrefs(storage),
   });
-  const context = createOfflineContext({
+  const baseContext = createOfflineContext({
     getTracks: () => host.getTracks(), getHistory: () => history, getMemory: () => memory, getLocation: () => loadLocation(storage),
     utcOffsetMin: env.utcOffsetMin ?? null,
   });
-  const director = createOfflineDirector({ seed: env.seed ?? 1 });
-  const writer = createTemplateWriter({ seed: env.seed ?? 1, recentIds: () => recentLines(memory) });
+  // The cloud stations (src/radio/cloud, You and You City) swap in their own context, director rotation and writer through `env.cloud`;
+  // every one of them wraps the offline piece, which stays the fallback.
+  const cloud = env.cloud || null;
+  const context = cloud && cloud.wrapContext ? cloud.wrapContext(baseContext, { storage, loadLocation: () => loadLocation(storage) }) : baseContext;
+  const director = createOfflineDirector({ seed: env.seed ?? 1, ...(cloud && cloud.director ? cloud.director : {}) });
+  const templateWriter = createTemplateWriter({ seed: env.seed ?? 1, recentIds: () => recentLines(memory) });
+  const writer = cloud && cloud.wrapWriter ? cloud.wrapWriter(templateWriter) : templateWriter;
   const duck = (() => { try { const p = host.busParam && host.busParam(); return p ? createDuckController({ param: p, now: () => host.audioNow() }) : null; } catch { return null; } })();
 
   let state = { phase: 'idle', error: null };
