@@ -19,6 +19,7 @@
 //     55   turntable settings sheet             (#deckSheet)
 //     50   drawer                               (explicit: shell.close)
 //     45   mixtape / cassette player            (.tp)
+//     42   a zoomed-out shelf (grid / list)      (.shelf; Back zooms back in to the page's own view)
 //     40   album library zoom-out               (explicit: closeLibrary)
 //     30   any section but Albums               (explicit: shell.go('albums'))
 //   else the app minimises (a music player keeps playing; it never exits on Back).
@@ -52,6 +53,7 @@ export function domLayers(doc) {
     byEscape('mixtape-dialog', 85, '.mt-dialog'),
     byEscape('case-back', 80, '.bk-ov', (el) => click(el, '.chip.ghost')),
     byEscape('cassette-editor', 75, '.ed-ov'),
+    byEscape('shelf', 42, '.shelf'),
     {
       id: 'theme-card', order: 70, isOpen: () => visible(doc.getElementById('themeOverlay')),
       close: () => {

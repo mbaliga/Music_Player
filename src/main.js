@@ -53,6 +53,8 @@ import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/in
 import { createStage } from './turntable/stage.js';
 import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
+import { specForAlbum, paintCover } from './turntable/covers.js';
+import { mountShelf } from './browse/shelf.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
 import { albumsToCoverflow, builtinTestPressing, cleanTrackTitle, TEST_PRESSING_ID } from './turntable/library-layout.js';
 import {
   parseTheme, clearThemeVars,
@@ -801,6 +803,7 @@ function joinAlbumNext(index, fadeSec) {
 function installTurntable() {
   const host = el('ttStage');
   stage = createStage(host, {
+    zoomPast: () => { if (!foreignShelfBlocked()) ensureAlbumShelf().open(); },   // pinched out past the carousel: the grid
     toggle: onToggle,
     speed: (id) => setSpeed(id),
     nudge: (dir) => { state.trim = clamp(+(state.trim * (dir < 0 ? 1 - TRIM.step : 1 + TRIM.step)).toFixed(4), TRIM.min, TRIM.max); applyRpm(); },
@@ -1470,6 +1473,7 @@ function rebuildAlbums() {
     albums = [builtinTestPressing({ durationSec: 24, title: 'Demo record', artist: 'Runout' })];
   }
   tlib.setAlbums(albums);
+  if (albumShelf) albumShelf.refresh();
   const at = albums.findIndex((a) => a.id === state.albumId);
   if (at >= 0) tlib.focus(at, { animate: false });
   syncAlbumUI();
@@ -1477,6 +1481,28 @@ function rebuildAlbums() {
   if (platterIsDemo()) scheduleAdopt();
 }
 const indexOfAlbum = (id) => albums.findIndex((a) => a.id === id);
+
+// ── the Albums shelf: pinch out past the carousel for a grid, a smaller grid, then a list; pinch back in for the carousel ──
+let albumShelf = null;
+const foreignShelfBlocked = () => !!document.querySelector('.ed-ov, .dm-sheet');
+function albumArt(a, size) {
+  const px = size === 'row' ? 112 : 360;
+  if (a.coverUrl) { const img = new Image(); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.src = a.coverUrl; return img; }
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  try { paintCover(c.getContext('2d'), px, specForAlbum(a)); } catch { /* no 2d context */ }
+  return c;
+}
+function ensureAlbumShelf() {
+  if (albumShelf) return albumShelf;
+  albumShelf = mountShelf(el('pageAlbums'), {
+    id: 'albums', title: 'Albums', bespokeLabel: 'Carousel',
+    items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
+    art: (it, size) => albumArt(it.album, size),
+    onPick: (it, i) => { albumShelf.close(); tlib.focus(i, { animate: false }); stage.dispatch({ type: 'zoomTo', z: 1 }); adoptFocusSoon(i); },
+    onLeave: () => { stage.dispatch({ type: 'zoomTo', z: 1 }); },
+  });
+  return albumShelf;
+}
 
 // load album `index` of the library list (decode ONE track: the engine decodes whole files, the queue keeps a single resident track).
 // `my` is the playback intent this load belongs to: a user action takes a fresh one, a silent adopt passes the current one, so any later action wins.

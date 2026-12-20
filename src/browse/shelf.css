@@ -1,0 +1,33 @@
+/* shelf.css — the shared zoomed-out views (src/browse/shelf.js), on Hyle: a quiet head (the collection's micro-label and the view as Hyle
+   cell buttons), then a grid of art with the name under it, or a list. No boxes: art, type and whitespace. */
+.shelf { position: absolute; inset: var(--shelf-top, 0px) 0 0 0; z-index: 3; display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+  animation: shelf-in 260ms var(--hy-easing-pane, ease) both; }
+.shelf[hidden] { display: none; }
+@keyframes shelf-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+.shelf-head { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 10px; }
+.shelf-title { padding-left: 2px; }
+.shelf-rungs > .hy-cell { min-height: 44px; font-size: 14px; }
+.shelf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px calc(96px + var(--safe-bottom, 0px)); outline: none; }
+.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--shelf-min, 148px), 1fr)); gap: 20px 14px; }
+.shelf-tile { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shelf-tile .shelf-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--surface2); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.shelf-art > img, .shelf-art > canvas, .shelf-art > svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shelf-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.shelf-name { font-size: 14px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-sub { font-size: 12.5px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf[data-rung="grid-small"] .shelf-grid { gap: 14px 10px; }
+.shelf[data-rung="grid-small"] .shelf-name { font-size: 12.5px; }
+.shelf[data-rung="grid-small"] .shelf-sub { display: none; }
+.shelf[data-rung="grid-small"] .shelf-art { border-radius: 10px; }
+/* chosen: the violet ring (Hyle's selected shape) on the art */
+.shelf-tile[data-mark="current"] .shelf-art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.shelf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.shelf-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 6px 4px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shelf-row .shelf-art { flex: none; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: var(--surface2); }
+.shelf-row[data-mark="current"] .shelf-name { color: var(--violet); }
+.shelf-row[data-mark="current"] .shelf-art { box-shadow: 0 0 0 2px var(--violet); }
+.shelf-tile:focus-visible .shelf-art, .shelf-row:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+.shelf-empty { color: var(--ink2); padding: 32px 4px; text-align: center; }
+@media (orientation: landscape) and (max-height: 520px) { .shelf-head { flex-direction: row; align-items: center; } .shelf-rungs { flex: 0 1 420px; margin-left: auto; } }
+/* Albums: the shelf sits under the page's header band (menu, Library, search stay), above the stage */
+#pageAlbums { --shelf-top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); }

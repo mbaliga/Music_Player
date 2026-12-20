@@ -21,6 +21,8 @@ import { createSeekBar } from '../ui/seekbar.js';   // device mode: frozen gestu
 const NS = 'http://www.w3.org/2000/svg';
 const BRAKE_R = 217;   // inside the label = palm brake (hold)
 
+const PAST_STEP = 0.22;   // one step of the shared zoom ladder (Shared-Libraries-asoc web/zoom-ladder PINCH_STEP_THRESHOLD)
+
 export function createStage(host, hooks = {}) {
   const reducedFn = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   host.classList.add('tt-wrap');
@@ -285,14 +287,19 @@ export function createStage(host, hooks = {}) {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size >= 2) {
-      dispatch({ type: 'pinchMove', z: pinchZ(pinch.z0, dist() / pinch.d0) });
+      pinch.ratio = dist() / pinch.d0;
+      dispatch({ type: 'pinchMove', z: pinchZ(pinch.z0, pinch.ratio) });
       applyCam(); kick();
     }
   }, true);
   const ptrEnd = (e) => {
     if (!ptrs.delete(e.pointerId)) return;
     if (pinch && ptrs.size < 2) {
+      // Already zoomed out to the carousel and the fingers closed by a whole ladder step more: zoom past it, to the shelf's grid
+      // (src/browse/shelf.js, the shared zoom ladder's threshold: ln(1/ratio) >= 0.22).
+      const past = pinch.z0 >= 0.99 && pinch.ratio > 0 && -Math.log(pinch.ratio) >= PAST_STEP;
       const settle = pinchSettle(P.z, pinch.z0); pinch = null;
+      if (past && hooks.zoomPast) { hooks.zoomPast(); return; }
       dispatch({ type: 'pinchEnd', settle }); kick();
       if (hooks.pinchEnd) hooks.pinchEnd(settle);
     }
@@ -302,6 +309,7 @@ export function createStage(host, hooks = {}) {
     if (!e.ctrlKey) return;
     e.preventDefault();
     if (!allowsGesture('pinch-zoom')) return;
+    if (P.z >= 0.999 && e.deltaY > 0 && hooks.zoomPast && !P.zGest) { hooks.zoomPast(); return; }   // ctrl+wheel out, already at the carousel: the shelf
     dispatch({ type: 'pinchStart' });
     dispatch({ type: 'pinchMove', z: wheelZ(P.z, e.deltaY) }); applyCam(); kick();
     clearTimeout(wheelT);

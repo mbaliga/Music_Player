@@ -215,6 +215,15 @@ def tour(b, w, h, tag, landscape=False):
         T.drag(T.line(w * 0.75, fy, w * 0.2, fy, 8)); page.wait_for_timeout(1300)
         t1 = page.inner_text('.tl-title'); shot(page, 'coverflow-swiped')
         check(t1 != t0, f'{tag}: a coverflow swipe moves to another album ("{t0}" -> "{t1}")')
+        # zoom past the carousel (ctrl+wheel = the desktop pinch): the shared ladder's grid, then its list, then back in
+        page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(600)
+        check(page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); return !!s && !s.hidden && s.querySelectorAll('.shelf-tile').length; })()") == 7, f'{tag}: pinching out past the carousel opens the albums grid')
+        shot(page, 'shelf-grid')
+        page.click('#pageAlbums .shelf-rungs .hy-cell:nth-child(4)'); page.wait_for_timeout(400)
+        check(page.evaluate("document.querySelectorAll('#pageAlbums .shelf-row').length") == 7, f'{tag}: the list rung lists every album')
+        shot(page, 'shelf-list')
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        check(page.evaluate("document.querySelector('#pageAlbums .shelf').hidden") and pstate(page)['z'] == 1, f'{tag}: Back zooms in again to the carousel')
         # pick a track from this other (vinyl) album
         before = pstate(page)['album']
         page.locator('.tl-trk').nth(2).tap(); page.wait_for_timeout(2500)
