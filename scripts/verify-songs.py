@@ -2,7 +2,8 @@
 """Verify scan completeness, the All Songs list and one-tap mixtapes in the real app (Chromium, MOCKED native backend).
 
 Phase A (three tone albums): list order, search, sort, tap-to-play (distinct-tone audio, dominant frequency of the output), the queue follows list order,
-  multi-select -> "Make tape", per-row "+", Back button, 48 px targets, no console errors.
+  multi-select -> "Make tape", per-row "+", Back button, 48 px targets, no console errors. These are the LIST rung of Songs (the arc is the section's
+  bespoke view; SONGS_LIST_GO zooms out to the list; the arc itself is checked in verify-tour.py's songs-arc step).
 Phase B (edge rows + 20,000 bulk rows): every audio row is scanned, counted and listed; the list is virtualised; the summary says what was skipped.
 Usage: python3 scripts/verify-songs.py [outdir]   Screenshots at 360x780, 412x915, 915x412 (look at them).
 JS side only: SD-card ids, the OS permission dialog, Java and 20k scroll performance on a phone are in docs/HANDOFF.md.
@@ -18,7 +19,7 @@ check = Checker()
 SIZES = [(360, 780), (412, 915), (915, 412)]
 FREQ = {'Alpha T1': 700, 'Alpha T2': 900, 'Night Shift T1': 500, 'Night Shift T2': 560, 'Night Shift T3': 620, 'Tone Album T1': 1000, 'Tone Album T2': 1200, 'Tone Album T3': 1400, 'Tone Album T4': 1600}
 LIB = [('Zed', 'Alpha', [700, 900]), ('Mara Quill', 'Night Shift', [500, 560, 620]), ('Tone Band', 'Tone Album', [1000, 1200, 1400, 1600])]
-GO = "window.__rt.app().shell().go('songs')"
+GO = SONGS_LIST_GO
 titles = lambda pg: pg.evaluate("[...document.querySelectorAll('.sg-item .sg-title')].map(e => e.textContent)")
 ctext = lambda pg: pg.evaluate("document.querySelector('.sg-count').textContent")
 
@@ -78,7 +79,9 @@ try:
                 pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(400)
                 check(pg.evaluate("document.querySelector('.sg-selbtn').getAttribute('aria-pressed')") == 'false' and pg.evaluate("window.__rt.app().shell().current") == 'songs', 'Back exits select mode first, staying on Songs')
                 pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
-                check(pg.evaluate("window.__rt.app().shell().current") == 'albums', 'second Back leaves Songs')
+                check(pg.evaluate("window.__rt.app().shell().current") == 'songs' and pg.evaluate("window.__rt.app().songs().layout") == 'arc', 'second Back zooms the list back in to the arc, staying on Songs')
+                pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
+                check(pg.evaluate("window.__rt.app().shell().current") == 'library', 'third Back leaves Songs for the Library stacks')
             check(not errs, f'{tag}: no console/page errors ({errs[:2]})')
             ctx.close()
 
@@ -86,7 +89,7 @@ try:
         for (W, H) in [(360, 780), (915, 412)]:
             tag = f'{W}x{H}'; print(f'--- phase B {tag}')
             ctx = b.new_context(bypass_csp=True, viewport={'width': W, 'height': H})
-            ctx.add_init_script("try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+            ctx.add_init_script("try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}"); ctx.add_init_script(SONGS_LIST_INIT)
             ctx.add_init_script(_fake_src := open(os.path.join(ROOT, 'test/support/fake-device-native.mjs')).read().replace('export function', 'function') + BULK)
             pg = ctx.new_page(); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))

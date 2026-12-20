@@ -79,7 +79,7 @@ export function bakeSpinLayer(size) {
   // printed ring text (rotates with the disc so you can see it turning)
   const txt = 'RUNOUT · DIGITAL AUDIO · ';
   g.fillStyle = 'rgba(30,30,40,0.55)';
-  g.font = `600 ${Math.round(R * 0.05)}px system-ui, sans-serif`;
+  g.font = `600 ${Math.round(R * 0.05)}px Archivo, system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const rr = R * 0.205;
   const step = TAU / txt.length;
@@ -231,12 +231,12 @@ export class CdView {
     g.beginPath(); g.arc(cx, cy, pr, 0, TAU); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.stroke();
     g.fillStyle = '#f2f0ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `700 ${Math.round(R * 0.30)}px ui-monospace, Menlo, monospace`;
+    g.font = `700 ${Math.round(R * 0.30)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
     g.fillText(String(this.index + 1).padStart(2, '0'), cx, cy - R * 0.10);
     g.fillStyle = 'rgba(230,226,255,0.78)';
-    g.font = `500 ${Math.round(R * 0.095)}px ui-monospace, Menlo, monospace`;
+    g.font = `500 ${Math.round(R * 0.095)}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
     g.fillText(frame.loading ? 'reading…' : `${formatTime(frame.t)} / ${formatTime(frame.T)}`, cx, cy + R * 0.14);
-    g.font = `500 ${Math.round(R * 0.065)}px system-ui, sans-serif`;
+    g.font = `500 ${Math.round(R * 0.065)}px Archivo, system-ui, sans-serif`;
     g.fillStyle = 'rgba(230,226,255,0.5)';
     g.fillText(`of ${this.arcs.length}`, cx, cy + R * 0.27);
 

@@ -25,6 +25,7 @@ export const FIELDS = Object.freeze({
   'appearance.accent':     { type: 'accent', default: 'violet' },
   'appearance.reduceMotion': { type: 'enum', values: MOTION, default: 'system' },
   'haptics':               { type: 'bool', default: true },
+  'turntable.discSize':    { type: 'enum', values: ['12', '10', '7', '4'], default: '12' },   // the record on the Albums stage (src/turntable/geometry.js DISC_SIZES)
   'playback.defaultRpm':   { type: 'rpm', values: RPMS, default: 33.333 },
   'playback.audiophile':   { type: 'bool', default: false },
   'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it

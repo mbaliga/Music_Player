@@ -111,7 +111,7 @@ body[data-devicemode~="locked"] .tt-sr, body[data-devicemode~="aod"] .tt-sr { di
 .dm-hint { left: auto; right: 10px; transform: none; top: calc(env(safe-area-inset-top) + var(--head-h, 56px) + 8px); max-width: min(62vw, 230px); padding: 8px 12px; font-size: 12.5px; line-height: 1.35; text-align: left; }
 .dm-key.dm-nudge .dm-ring { opacity: 1; animation: dm-nudge 1.6s ease-out 1; }
 .dm-key.dm-nudge .dm-ring-fg { stroke: var(--violet, #8E7BFF); stroke-dasharray: 100; stroke-dashoffset: 75; }
-.dm-key.dm-nudge::after { content: 'Hold to unlock'; position: absolute; right: 2px; top: 44px; white-space: nowrap; font: 600 12px/1 system-ui, sans-serif; color: var(--ink, #eee); background: rgba(20,20,26,.94); border-radius: 8px; padding: 5px 8px; pointer-events: none; }
+.dm-key.dm-nudge::after { content: 'Hold to unlock'; position: absolute; right: 2px; top: 44px; white-space: nowrap; font: 600 12px/1 Archivo, system-ui, sans-serif; color: var(--ink, #eee); background: rgba(20,20,26,.94); border-radius: 8px; padding: 5px 8px; pointer-events: none; }
 @keyframes dm-nudge { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 1; } }
 body[data-devicemode~="aod"] .dm-key.dm-nudge::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .dm-key.dm-nudge .dm-ring { animation: none; } }

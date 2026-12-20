@@ -23,7 +23,7 @@ function moreBtn(it, opts) {
   m.addEventListener('click', function (e) { e.stopPropagation(); if (!allowsGesture('shelf-tap')) return; opts.onMenu && opts.onMenu(it, m); });
   return m;
 }
-function longPress(b, it, opts) {
+export function longPress(b, it, opts) {
   var t = 0, fired = false, x0 = 0, y0 = 0;
   b.addEventListener('pointerdown', function (e) { fired = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(t); t = setTimeout(function () { if (!allowsGesture('shelf-tap')) return; fired = true; opts.onMenu && opts.onMenu(it, b); }, 520); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { b.addEventListener(n, function () { clearTimeout(t); }); });
@@ -133,7 +133,7 @@ function longPress(b, it, opts) {
       txt = T('', fg);
     } else if (v === 2) {     /* white label, black type, tiny repeated line */
       bg = dark ? '#F4F2EC' : bg; fg = '#111';
-      art = '<rect x="34" y="82" width="732" height="26" fill="' + acc + '"/><text x="44" y="102" font-family="system-ui,sans-serif" font-weight="700" font-size="14" letter-spacing=".2em" fill="#fff">' + e((sub || title) + '   ·   ' + (sub || title) + '   ·   ' + (sub || title)) + '</text>';
+      art = '<rect x="34" y="82" width="732" height="26" fill="' + acc + '"/><text x="44" y="102" font-family="Archivo, system-ui,sans-serif" font-weight="700" font-size="14" letter-spacing=".2em" fill="#fff">' + e((sub || title) + '   ·   ' + (sub || title) + '   ·   ' + (sub || title)) + '</text>';
       y = 70; size = 66; txt = T('font-style="italic"', fg);
     } else if (v === 3) {     /* typewriter on a halftone field */
       art = '<defs><pattern id="' + id + 'h" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="7" cy="7" r="3.2" fill="' + acc + '"/></pattern></defs><rect x="34" y="10" width="732" height="98" fill="url(#' + id + 'h)" opacity=".7"/><rect x="40" y="38" width="' + Math.min(700, 30 + title.length * 28) + '" height="62" fill="' + (dark ? '#111' : '#fff') + '"/>';
@@ -146,7 +146,7 @@ function longPress(b, it, opts) {
       art = '<defs><pattern id="' + id + 'k" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#000"/><rect x="12" y="12" width="12" height="12" fill="#000"/></pattern></defs><rect x="34" y="10" width="732" height="16" fill="url(#' + id + 'k)" opacity=".85"/><rect x="34" y="92" width="732" height="16" fill="url(#' + id + 'k)" opacity=".85"/><circle cx="720" cy="60" r="30" fill="' + acc + '"/><text x="720" y="72" text-anchor="middle" font-family="'+COND+'" font-weight="700" font-size="40" fill="' + inv + '">' + e(side) + '</text>';
       maxW = 600; txt = T('', fg);
     }
-    var subTxt = (sub && v !== 2 && v !== 3) ? '<text x="' + (x + 2) + '" y="' + (v === 4 ? 22 : 30) + '" font-family="system-ui,sans-serif" font-weight="600" font-size="12" letter-spacing=".22em" fill="' + (v === 4 ? '#fff' : fg) + '" fill-opacity=".85" data-fit="' + maxW + '" data-size="12">' + e(sub) + '</text>' : '';
+    var subTxt = (sub && v !== 2 && v !== 3) ? '<text x="' + (x + 2) + '" y="' + (v === 4 ? 22 : 30) + '" font-family="Archivo, system-ui,sans-serif" font-weight="600" font-size="12" letter-spacing=".22em" fill="' + (v === 4 ? '#fff' : fg) + '" fill-opacity=".85" data-fit="' + maxW + '" data-size="12">' + e(sub) + '</text>' : '';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 118" data-cassette="' + id + '" role="img" aria-label="' + e(title) + '"><defs>' +
       '<clipPath id="' + id + 'c"><rect x="34" y="8" width="732" height="102" rx="3"/></clipPath>' +
       '<clipPath id="' + id + 'o"><rect x="0" y="0" width="800" height="118" rx="7"/></clipPath>' +

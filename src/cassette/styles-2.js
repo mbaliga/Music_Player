@@ -56,7 +56,7 @@ import { Cassette } from './core.js';
     slots: { body: '#7F9FDC', panel: '#AFC7F2', accent: '#F4A6C8', paper: '#F7F8FC', ink: '#2B3A66', rule: '#8AA0D6', window: '#4F6FB8', glass: '#F7F8FC' }, screw: 'silver', editable: ['body', 'panel', 'accent', 'ink'],
     after: function (c) {
       var d = '<g clip-path="url(#' + c.id('bodyClip') + ')">', A = c.S.accent, txt = 'MIXTAPE · SIDE ' + (c.T.side || 'A') + ' · ';
-      [[20, 330, -14], [560, 20, 18], [30, 440, 6], [520, 470, -8], [680, 150, 70], [60, 80, -60]].forEach(function (b) { d += '<g transform="translate(' + b[0] + ' ' + b[1] + ') rotate(' + b[2] + ')"><rect x="0" y="-13" width="360" height="26" fill="' + A + '"/><text x="8" y="6" font-family="system-ui,-apple-system,Roboto,sans-serif" font-weight="700" font-size="14" letter-spacing="3" fill="#fff">' + txt + txt + txt + '</text></g>'; });
+      [[20, 330, -14], [560, 20, 18], [30, 440, 6], [520, 470, -8], [680, 150, 70], [60, 80, -60]].forEach(function (b) { d += '<g transform="translate(' + b[0] + ' ' + b[1] + ') rotate(' + b[2] + ')"><rect x="0" y="-13" width="360" height="26" fill="' + A + '"/><text x="8" y="6" font-family="Archivo, system-ui, sans-serif" font-weight="700" font-size="14" letter-spacing="3" fill="#fff">' + txt + txt + txt + '</text></g>'; });
       return d + '</g>';
     } });
 

@@ -67,6 +67,40 @@ spiral has 12 turns (`TURNS`); the disc rotation that keeps groove point *s* und
 * Palm brake: hold the platter **label** (r < 217), or the space bar (unless a control has focus). The old BRAKE pad is gone.
 * FX: `src/fx/**` untouched; the platter pointer angle / rate are exposed (`stage.scratchAngle()`, `state.fingerOmega`, `engine._rate`) so Booth's Blend scratch can be wired later.
 
+## Disc sizes
+
+Settings > Appearance > **Disc size** (`turntable.discSize`): **12″** LP (default), **10″**, **7″** single, **4″** pocket. The record is always drawn
+in its reference frame (`C`, `RDISC`, grooves 612..268, label 217); a size is that frame scaled by `k` about its own stage centre
+(`geometry.js DISC_SIZES`, `discLayout`, `DISC.frame`): 12″ (278, 457) k 1 as before; 10″ (320, 436); 7″ (420, 392); 4″ (560, 330), fully on the
+stage ("centred further in"). The mat is scaled with it (flush), the platter's hit-test and palm brake use disc-frame distances (`discDist`). The arm's
+kinematics are unchanged; only its stop moves: `QS` (stylus at the outer groove) and `TRAVEL` (to the inner groove) are live bindings set by
+`setDiscSize` (12″ 934..1326, 10″ 933..1267, 7″ 981..1220, 4″ 1090..1220 on the 920..1340 rail). `rOf(s)` is the groove radius in the disc frame
+(612..268 for every size), so the spiral tables are rebuilt on a change and the audio mapping (`s`) is untouched. `test/turntable-disc-size.test.mjs`
+proves for each size: lead-in / lead-out reach, the carriage on the rail and clear of the disc, the disc clear of the display, keys, slot and
+now-playing band, and every arm pose (park .. lead-out) on screen in portrait and landscape at three phone sizes.
+
+## Record change (placing a record)
+
+The owner's rule: *the disc is placed onto the mat, it does not dissolve in / out; the arm moves away, the disc is placed, then the arm moves across
+to play.* Every path that puts a **different** album on the platter ends in `loadAlbum` (carousel settle, cover tap, grid / list pick, search, a track
+row of another album), which calls `stage.changeRecord()` before decoding and `stage.recordReady(id)` when the load ends (also on a failure: the old
+record, untouched by a failed load, is put back). The timeline is pure state (`state.js`: `swap`, `SWAP`, `recordLook`; tests in
+`test/turntable-record-change.test.mjs`):
+
+| phase | what moves | time |
+|---|---|---|
+| `park` (only if the arm is out) | the arm lifts and folds home into its slot (`dep` 1 -> 0; the carriage carries it) | `PARK_S` .3 s; the next phase starts at `dep <= .3` (~.21 s) |
+| `off` | the old record lifts (scale +7 %, a growing offset shadow) then slides away from the arm (off the left edge; the top in portrait); zoomed out it rises toward the carousel slot | `OFF_S` .36 s |
+| `wait` | the bare mat, until the newest load is ready (a slow decode) | - |
+| `on` | the new record is lowered onto the mat from a little way off, with a small settle | `ON_S` .46 s |
+| then | only if Play was asked for meanwhile: the arm swings across to the lead-in (fast deploy) and play starts | `DEPLOY_S` .38 s |
+
+Total: ~1.4 s from a playing record to the next one playing, ~.8 s for a silent adopt. The arm cannot be grabbed, the record cannot be scratched and
+no audio begins during a change. A newer change mid-sequence jumps to the newest (an older `recordReady` id is stale and ignored; a change while a
+record is being lowered lifts it off again). Reduced motion, a hidden stage or the always-on outline skip it all (instant). The outgoing record is drawn
+from a snapshot of its grooves and label (`DiscPainter.snapshot`), so the new album's decode can repaint the live ones underneath. Test hook:
+`stage.swap` (the phase); `scripts/verify-tour.py` takes a `record-change` shot mid-sequence.
+
 ## Albums page
 
 The stage fills the card (`.tt-wrap`, black always — a physical object). The drawer hamburger, Library, search, Turntable settings and lock keys sit over the top as dark chips

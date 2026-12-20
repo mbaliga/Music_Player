@@ -5,13 +5,13 @@
 //   svg.tt-bot (phone body, phone frame, platter + mat)  ->  .tt-libbg  ->  canvas.tt-disc (disc, spiral, label, display)
 //   ->  svg.tt-top (slot, controls, arm, dimple, hit areas)  ->  .tt-lib (the zoom-out library, mounted by main.js)
 // Drawing is demand-driven: update() redraws only while something moves (needsFrame) or after a change marks the stage dirty.
-import { C, RDISC, BTN, PORTRAIT_TRANSFORM, DISP, SLOT } from './geometry.js';
-import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM } from './camera.js';
+import { C, RDISC, BTN, PORTRAIT_TRANSFORM, DISP, SLOT, DISC, setDiscSize, discDist } from './geometry.js';
+import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm } from './camera.js';
 import { armPose, armTransform, dimpleTransform, sFromPointer, grabOffset } from './arm.js';
-import { createPlayer, reduce, playheadS, needsFrame, ARM_Z } from './state.js';
+import { createPlayer, reduce, playheadS, needsFrame, ARM_Z, recordLook, SWAP } from './state.js';
 import { DiscPainter } from './disc-draw.js';
 import { botSvgInner, topSvgInner, LABEL_SVG } from './stage-svg.js';
-import { fillSilence, fillPlaceholder, computePeaks, binRange } from './spiral.js';
+import { fillSilence, fillPlaceholder, computePeaks, binRange, makeTables } from './spiral.js';
 import { eqFromBytes, eqFake, EQ_BARS } from './display.js';
 import { classifyArmFlick } from '../tonearm.js';
 import { paintLabel } from './label-art.js';
@@ -19,7 +19,11 @@ import { allowsGesture } from '../devicemode/guard.js';
 import { createSeekBar } from '../ui/seekbar.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
 
 const NS = 'http://www.w3.org/2000/svg';
-const BRAKE_R = 217;   // inside the label = palm brake (hold)
+const BRAKE_R = 217;   // inside the label = palm brake (hold); disc-frame units (scaled with the disc size)
+/** canvas matrix product M∘F ([a b c d e f] order): a point goes through F first */
+const mul = (M, F) => [M[0] * F[0] + M[2] * F[1], M[1] * F[0] + M[3] * F[1], M[0] * F[2] + M[2] * F[3], M[1] * F[2] + M[3] * F[3], M[0] * F[4] + M[2] * F[5] + M[4], M[1] * F[4] + M[3] * F[5] + M[5]];
+
+const PAST_STEP = 0.22;   // one step of the shared zoom ladder (Shared-Libraries-asoc web/zoom-ladder PINCH_STEP_THRESHOLD)
 
 export function createStage(host, hooks = {}) {
   const reducedFn = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -49,6 +53,7 @@ export function createStage(host, hooks = {}) {
   host.append(bot, libBg, cv, top, hud, libEl, sr);
 
   const $ = (id) => host.querySelector('#tt-' + id);
+  const platterHit = host.querySelector('#tt-platterHit');
   const botRot = $('botRot'), topRot = $('topRot'), matG = $('matG'), phoneFrame = $('phoneFrame');
   const armG = $('arm'), grabG = $('grab'), playBtn = $('playBtn'), playIcon = $('playIcon'), dispHit = $('dispHit');
   const ctl = { b78: $('b78'), b33: $('b33'), b45: $('b45'), bm: $('bm'), bp: $('bp'), prev: $('prev'), next: $('next') };
@@ -63,6 +68,7 @@ export function createStage(host, hooks = {}) {
   let ghost = null, drop = null, lib = null, lastLive = null, lastZ = -1, outline = false, libOpen = false, outlineAt = 0, outlineSig = '', pendingLabel, stats = { draws: 0, places: 0 };
   const anaBuf = new Uint8Array(32);
   let labelCv = null, labelTok = 0;
+  let outRec = null, swapSeq = 0;   // record change: the outgoing record's snapshot (grooves + label + playhead) and the change counter
 
   const dispatch = (a) => {
     const r = reduce(P, a); P = r.state;
@@ -243,12 +249,12 @@ export function createStage(host, hooks = {}) {
   // ── the platter: scratch on the groove annulus, palm brake on the label ───────────────────────────────────────────────
   let scratch = null;   // { id, mode: 'scratch'|'brake', angle }
   top.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || scratch || arm || isCtl(e.target)) return;
-    const p = stagePt(e), d = Math.hypot(p.x - C.x, p.y - C.y);
+    if (!e.isPrimary || scratch || arm || isCtl(e.target) || P.swap) return;   // no scratching a record that is being changed
+    const p = stagePt(e), d = discDist(p);   // disc-frame units: the same thresholds for every disc size
     if (d > RDISC) return;
     const mode = d <= BRAKE_R ? 'brake' : 'scratch';
     if (!allowsGesture(mode === 'brake' ? 'platter-brake' : 'platter-scrub')) return;   // locked: the record is a frozen face
-    scratch = { id: e.pointerId, mode, angle: Math.atan2(p.y - C.y, p.x - C.x) };
+    scratch = { id: e.pointerId, mode, angle: Math.atan2(p.y - DISC.cy, p.x - DISC.cx) };
     try { top.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     if (mode === 'brake') hooks.brake && hooks.brake(true);
     else hooks.scratchBegin && hooks.scratchBegin(scratch.angle);
@@ -257,7 +263,7 @@ export function createStage(host, hooks = {}) {
   top.addEventListener('pointermove', (e) => {
     if (!scratch || e.pointerId !== scratch.id || scratch.mode !== 'scratch') return;
     const p = stagePt(e);
-    scratch.angle = Math.atan2(p.y - C.y, p.x - C.x);
+    scratch.angle = Math.atan2(p.y - DISC.cy, p.x - DISC.cx);
     if (hooks.scratchMove) hooks.scratchMove(scratch.angle);
   });
   const endScratch = (e) => {
@@ -285,14 +291,19 @@ export function createStage(host, hooks = {}) {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size >= 2) {
-      dispatch({ type: 'pinchMove', z: pinchZ(pinch.z0, dist() / pinch.d0) });
+      pinch.ratio = dist() / pinch.d0;
+      dispatch({ type: 'pinchMove', z: pinchZ(pinch.z0, pinch.ratio) });
       applyCam(); kick();
     }
   }, true);
   const ptrEnd = (e) => {
     if (!ptrs.delete(e.pointerId)) return;
     if (pinch && ptrs.size < 2) {
+      // Already zoomed out to the carousel and the fingers closed by a whole ladder step more: zoom past it, to the shelf's grid
+      // (src/browse/shelf.js, the shared zoom ladder's threshold: ln(1/ratio) >= 0.22).
+      const past = pinch.z0 >= 0.99 && pinch.ratio > 0 && -Math.log(pinch.ratio) >= PAST_STEP;
       const settle = pinchSettle(P.z, pinch.z0); pinch = null;
+      if (past && hooks.zoomPast) { hooks.zoomPast(); return; }
       dispatch({ type: 'pinchEnd', settle }); kick();
       if (hooks.pinchEnd) hooks.pinchEnd(settle);
     }
@@ -302,6 +313,7 @@ export function createStage(host, hooks = {}) {
     if (!e.ctrlKey) return;
     e.preventDefault();
     if (!allowsGesture('pinch-zoom')) return;
+    if (P.z >= 0.999 && e.deltaY > 0 && hooks.zoomPast && !P.zGest) { hooks.zoomPast(); return; }   // ctrl+wheel out, already at the carousel: the shelf
     dispatch({ type: 'pinchStart' });
     dispatch({ type: 'pinchMove', z: wheelZ(P.z, e.deltaY) }); applyCam(); kick();
     clearTimeout(wheelT);
@@ -351,19 +363,47 @@ export function createStage(host, hooks = {}) {
       });
       ctx.globalAlpha = 1;
     }
-    const place = P.z > 0.002 ? discPlacement(P.z, MX, slotRect(), C, RDISC) : null;
-    setM(place ? place.M : MX);
-    painter.drawDisc(ctx, s, 1, view.dust);
-    if (!place && (ghost || drop)) { setM(MX); painter.drawGhost(ctx, ghost, drop, portrait); }
+    const place = P.z > 0.002 ? discPlacement(P.z, MX, slotRect(), { x: DISC.cx, y: DISC.cy }, DISC.r) : null;
+    const base = mul(place ? place.M : MX, DISC.frame);   // the record is drawn in its own frame (geometry.js disc sizes)
+    const look = recordLook(P.swap);
+    if (look.out && outRec) drawRecord(base, outRec.s, look.out.h, look.out.slide, outRec);
+    if (look.inn) drawRecord(base, s, look.inn.h, look.inn.drop * APPROACH, null);
+    if (!place && !P.swap && (ghost || drop)) { setM(mul(MX, DISC.frame)); painter.drawGhost(ctx, ghost, drop, portrait, DISC.k); }
+  }
+  // A record change (state.js recordLook): the record is LIFTED (scale + a growing, offset shadow) and SLID, never faded. The slide runs away from the
+  // arm (stage -x, a little down: off the left edge / the top in portrait); zoomed out it rises toward the carousel slot. A new record comes in from
+  // APPROACH of that way and is lowered onto the mat.
+  const APPROACH = 0.3;
+  function swapMatrix(b, h, off) {
+    if (h === 0 && off === 0) return b;
+    const cx = b[0] * C.x + b[2] * C.y + b[4], cy = b[1] * C.x + b[3] * C.y + b[5];
+    const rs = Math.hypot(b[0], b[1]) * RDISC;
+    let dx = -b[0] + 0.25 * b[2], dy = -b[1] + 0.25 * b[3];
+    let n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const zf = sm(0.3, 0.6, P.z); dx *= 1 - zf; dy = dy * (1 - zf) - zf;
+    n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const dist = rs * 2.2 * off, sc = 1 + SWAP.LIFT * h;
+    return [sc * b[0], sc * b[1], sc * b[2], sc * b[3], sc * (b[4] - cx) + cx + dx * dist, sc * (b[5] - cy) + cy + dy * dist];
+  }
+  function drawRecord(b, s, h, off, rec) {
+    const m = swapMatrix(b, h, off);
+    if (h > 0.001) {
+      const rs = Math.hypot(m[0], m[1]) * RDISC;
+      setM(m); painter.drawLiftShadow(ctx, h, rs * 0.035 * h * DPR, rs * 0.06 * h * DPR, Math.min(64, rs * (0.02 + 0.08 * h)) * DPR);
+    }
+    setM(m);
+    painter.drawDisc(ctx, s, 1, view.dust, rec);
   }
 
   // Always-on display (device mode): hairline circles only (platter, disc, label, spindle), the dot display dimmed and static. No spiral, no
   // mat / cover art / label image; the arm and the slot are the SVG layer's hairlines (devicemode.css). Redrawn only when something changed.
   function drawOutline(L) {
-    setM(MX);
-    ctx.lineWidth = 1.25 / Math.max(0.2, Math.sqrt(Math.abs(MX[0] * MX[3] - MX[1] * MX[2])));
+    const dmx = mul(MX, DISC.frame);
+    setM(dmx);
+    ctx.lineWidth = 1.25 / Math.max(0.02, Math.sqrt(Math.abs(dmx[0] * dmx[3] - dmx[1] * dmx[2])));
     ctx.strokeStyle = 'rgba(190,190,205,.75)'; ctx.fillStyle = 'rgba(0,0,0,0)';
     for (const r of [RDISC + 2, RDISC, BRAKE_R, 9]) { ctx.beginPath(); ctx.arc(C.x, C.y, r, 0, Math.PI * 2); ctx.stroke(); }
+    setM(MX);
     if (L.showDisplay) {
       ctx.globalAlpha = 0.3;
       painter.drawDisplay(ctx, { portrait, active: view.lit, mode: 0, name: view.loading ? 'LOADING...' : view.name, trackCount: view.trackCount, trackIndex: view.trackIndex, now: 0, vals: null });
@@ -462,6 +502,31 @@ export function createStage(host, hooks = {}) {
     setGhost(g) { ghost = g; dirty = true; kick(); },
     setDrop(s) { drop = s == null ? null : { s, t: 0, t0: performance.now() }; kick(); },
     /**
+     * A different record is going onto the platter (state.js 'changeRecord'): the arm parks, this record lifts off and slides away, the mat waits
+     * for recordReady(id) (the new record is decoded, or the load failed and this one comes back), the record is lowered onto the mat, and only then
+     * may the arm deploy for a Play asked meanwhile. Instant under reduced motion, while the stage is hidden or in the always-on outline.
+     * Returns the change id to pass to recordReady.
+     */
+    changeRecord() {
+      const id = ++swapSeq;
+      const sNow = preview ? preview.s : playheadS(P, view.posS);
+      const r = dispatch({ type: 'changeRecord', id, instant: reducedFn() || !visible || !W || outline });
+      if (r.effects.includes('recordOut')) { outRec = painter.snapshot(outRec); outRec.s = sNow; }
+      ghost = null; drop = null; kick();
+      return id;
+    },
+    recordReady(id) { dispatch({ type: 'recordReady', id }); kick(); },
+    /** Settings > Appearance > Disc size ('12' | '10' | '7' | '4'): the record, its mat and the platter's hit area move / scale together; the arm's stop follows */
+    setDiscSize(id) {
+      const was = DISC.id, L = setDiscSize(id);
+      if (L.id !== was) painter.tables = makeTables();   // the groove radius along the chord depends on the layout
+      applyDiscFrame(); placeArm(); dirty = true; kick();
+      return L.id;
+    },
+    get discSize() { return DISC.id; },
+    /** the record change in progress, or null: { ph: 'park'|'off'|'wait'|'on', t, ready, id } (test hook) */
+    get swap() { return P.swap; },
+    /**
      * Fill the spiral's peaks. layout = buildArmLayout(...) (bands in unit s), current = index of the decoded track, channels/frames its PCM.
      * Other bands get a quiet placeholder groove, gaps stay bare vinyl.
      */
@@ -512,8 +577,14 @@ export function createStage(host, hooks = {}) {
     tip: (s) => armPose(s, 1),
     setName(n) { view.name = n; dirty = true; },
     setScroll(ms) { scrollT = ms / 1000; dirty = true; },
-    geom: { C, RDISC },
+    geom: { C, RDISC, disc: () => DISC },
   };
+  function applyDiscFrame() {
+    const f = DISC.frame;
+    if (f[0] === 1 && f[4] === 0 && f[5] === 0) matG.removeAttribute('transform'); else matG.setAttribute('transform', `matrix(${f.map((v) => +v.toFixed(4)).join(' ')})`);
+    if (platterHit) { platterHit.setAttribute('cx', DISC.cx); platterHit.setAttribute('cy', DISC.cy); platterHit.setAttribute('r', +DISC.r.toFixed(2)); }
+  }
+  applyDiscFrame();
   resize();
   placeArm();
   return api;

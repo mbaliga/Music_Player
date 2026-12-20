@@ -24,6 +24,16 @@ const h = (tag, props = {}, ...kids) => {
   return e;
 };
 
+// A section head with its explanation behind an info key (Hyle: explanatory copy goes behind a tip, not on the surface).
+let infoSeq = 0;
+function infoHead(title, text) {
+  const id = 'dial-note-' + (++infoSeq);
+  const note = h('p', { class: 'dial-sub hy-note', id, hidden: true }, text);
+  const key = h('button', { type: 'button', class: 'hy-info', 'aria-expanded': 'false', 'aria-controls': id, 'aria-label': 'About ' + title.toLowerCase() });
+  key.addEventListener('click', () => { const open = note.hidden; note.hidden = !open; key.setAttribute('aria-expanded', String(open)); });
+  return [h('div', { class: 'radio-sec-head' }, h('span', {}, title, key)), note];
+}
+
 let auditioner = null;
 
 /**
@@ -42,8 +52,7 @@ export async function renderDial(root, ctx) {
 
   if (cat.canned.length) {
     kids.push(h('section', { class: 'dial-sec', 'data-sec': 'canned' },
-      h('div', { class: 'radio-sec-head' }, h('span', {}, 'Offline shows')),
-      h('p', { class: 'dial-sub' }, 'Made-up stations with hosts who chat between your own songs. Everything is written in advance, so they work without internet. The ones that suit this time of day come first.'),
+      ...infoHead('Offline shows', 'Made-up stations with hosts who chat between your own songs. Everything is written in advance, so they work without internet. The ones that suit this time of day come first.'),
       h('div', { class: 'dial-cards' }, cat.canned.map((c) => cannedCard(c, ctx)))));
   } else {
     kids.push(h('section', { class: 'dial-sec', 'data-sec': 'canned' }, h('div', { class: 'radio-sec-head' }, h('span', {}, 'Offline shows')),
@@ -51,8 +60,7 @@ export async function renderDial(root, ctx) {
   }
   if (cat.styles.length) {
     kids.push(h('section', { class: 'dial-sec', 'data-sec': 'styles' },
-      h('div', { class: 'radio-sec-head' }, h('span', {}, 'AI station styles')),
-      h('p', { class: 'dial-sub' }, 'These need an internet connection and are not available yet. Tap one to read about it and hear its hosts through this phone’s voice.'),
+      ...infoHead('AI station styles', 'These need an internet connection and are not available yet. Tap one to read about it and hear its hosts through this phone’s voice.'),
       h('div', { class: 'dial-cards' }, cat.styles.map((c) => styleCard(c, ctx)))));
   }
   root.replaceChildren(...kids);

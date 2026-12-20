@@ -133,7 +133,8 @@ jobs:
       - name: Sync web assets into the Android project
         run: npx --no-install cap sync android
 
-      # The sideload build never depends on secrets (the debug build type ignores the release signing config).
+      # The debug build never depends on secrets (the debug build type ignores the release signing config). It is the sideload APK only
+      # when no release key resolves; with the key, the release-signed APK is staged instead (see "Stage artifacts").
       - name: Build debug APK
         run: |
           cd android
@@ -166,8 +167,13 @@ jobs:
           SHORT=$(git rev-parse --short=7 HEAD)
           SUF=""; [ "${{ steps.release.outputs.signed }}" = true ] || SUF="-debugsigned"
           mkdir -p out/apk out/release
-          cp android/app/build/outputs/apk/debug/app-debug.apk "out/apk/runout-${SHORT}.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk out/apk/app-debug.apk
+          # The APK people install: signed with the release key whenever the secrets resolve, so every build installs over the last one
+          # (a debug APK is signed by each runner's own throwaway key, and Android refuses to update an app signed by a different key).
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          if [ "${{ steps.release.outputs.signed }}" = true ] && [ -f android/app/build/outputs/apk/release/app-release.apk ]; then APK=android/app/build/outputs/apk/release/app-release.apk; fi
+          echo "sideload APK: $APK"
+          cp "$APK" "out/apk/runout-${SHORT}.apk"
+          cp "$APK" out/apk/app-debug.apk
           AAB=$(ls android/app/build/outputs/bundle/release/*.aab)
           cp "$AAB" "out/release/runout-${SHORT}${SUF}.aab"
           cp "$AAB" "out/release/app-release${SUF}.aab"

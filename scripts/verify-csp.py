@@ -120,7 +120,7 @@ try:
         pg.on('console', lambda m: viol3.append(m.text) if ('Content Security Policy' in m.text or 'CSPVIOL' in m.text) else None)
         pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
         check(poll(pg, 'window.__rt.app().library && window.__rt.app().library.tracks.length >= 6'), 'phase 3: the phone scan lists six songs under the CSP')
-        pg.evaluate("window.__rt.app().shell().go('songs')"); time.sleep(1.2)
+        pg.evaluate(vi.SONGS_LIST_GO); time.sleep(1.2)   # the list rung of Songs (the arc is its bespoke view)
         check(poll(pg, "document.querySelectorAll('.sg-item').length >= 6"), 'phase 3: All Songs draws its rows')
         check(pg.evaluate("(() => { const r = document.querySelector('.sg-item .sg-main').getBoundingClientRect(); const s = document.querySelector('.sg-scroll'); return r.width > 150 && r.height >= 44 && getComputedStyle(s).overflowY !== 'visible'; })()"), 'phase 3: All Songs is styled (rows >= 44 px, scrolling list)')
         pg.evaluate("document.querySelectorAll('.sg-item .sg-main')[0].click()"); time.sleep(2.0)

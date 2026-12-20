@@ -51,8 +51,14 @@ import { describeLibrary, foundToast } from './device/summary.js';
 import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
 import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/index.js';   // the phone's own audio library (Android app only; docs/DEVICE_LIBRARY.md)
 import { createStage } from './turntable/stage.js';
+import { DISC_SIZES } from './turntable/geometry.js';
 import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
+import { specForAlbum, paintCover } from './turntable/covers.js';
+import { mountShelf } from './browse/shelf.js';
+import { mountStacks } from './browse/stacks.js';       // the Library home: Records, Mixtapes and Songs as stacks (Back returns here)
+import { makeJacket } from './cassette/jacket.js';
+import { cassetteCfg } from './mixtape.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
 import { albumsToCoverflow, builtinTestPressing, cleanTrackTitle, TEST_PRESSING_ID } from './turntable/library-layout.js';
 import {
   parseTheme, clearThemeVars,
@@ -161,8 +167,9 @@ async function boot() {
   installSettingsAndSearch();
   createSleepDriver(sleep);   // the sleep timer's own clock: ticks while the page is hidden too
   bg = startBackground({ step: loop, engine: state.engine, actions: miniActions, getMeta: mediaMeta, getPosition: mediaPosition, artwork: createArtwork(), notice: (t) => toast(t), rationale: createRationale({ storage: lsOk(), show: () => showRationaleCard({ host: el('shell') || document.body }) }) });   // starts the frame loop (rAF visible / timer hidden)
-  const bb = installBackButton({ deviceMode, getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
+  const bb = installBackButton({ deviceMode, home: 'library', getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
+  bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout === 'list' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the full list zooms back in to the arc
   updateLatencyReadout();
   showBuildId();
 }
@@ -193,6 +200,7 @@ function installSettingsAndSearch() {
     if (path === 'haptics' || path === '*') applyHaptics();
     if (path === 'playback.audiophile' || path === '*') applyMode();
     if (path === 'playback.defaultRpm') setSpeed(RPM_ID(all.playback.defaultRpm));
+    if ((path === 'turntable.discSize' || path === '*') && stage) stage.setDiscSize(all.turntable.discSize);
     if (path === 'radio.aiStations' && radio && radio._aiOn() !== all.radio.aiStations) radio._setAi(all.radio.aiStations);
     if (path === 'playback.shuffle' || path === 'playback.repeat' || path === '*') onPlayModeChange();
   });
@@ -231,7 +239,7 @@ function settingsDeps(devLib) {
       reset: () => { clearStoredTheme(); clearThemeVars(); settings.customThemeChanged(); },
       subscribe: (fn) => settings.onCustomTheme(fn),
     },
-    layouts: [],   // the old compact / utilitarian / cinematic turntable layouts no longer exist (T1/T2's single stage): the row is hidden
+    discSizes: DISC_SIZES,   // Settings > Appearance > Disc size (the old compact / utilitarian / cinematic layouts are gone; this is the one layout choice)
     library: {
       prefs: libraryPrefs,
       deviceAvailable: () => !!(devLib && devLib.isAvailable()),
@@ -458,7 +466,7 @@ function toast(text, ms = 6000) {
       toastEl = document.createElement('div');
       toastEl.id = 'rtToast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'assertive');
       toastEl.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);transform:translateX(-50%);max-width:min(92vw,420px);z-index:2147483000;'
-        + 'padding:10px 16px;border-radius:12px;background:#1b1b1f;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);'
+        + 'padding:10px 16px;border-radius:12px;background:#1b1b1f;color:#fff;font:600 13px/1.4 Archivo, system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);'
         + 'pointer-events:none;text-align:center;border:1px solid rgba(255,255,255,.18)';
       document.body.appendChild(toastEl);
     }
@@ -801,6 +809,7 @@ function joinAlbumNext(index, fadeSec) {
 function installTurntable() {
   const host = el('ttStage');
   stage = createStage(host, {
+    zoomPast: () => { if (!foreignShelfBlocked()) ensureAlbumShelf().open(); },   // pinched out past the carousel: the grid
     toggle: onToggle,
     speed: (id) => setSpeed(id),
     nudge: (dir) => { state.trim = clamp(+(state.trim * (dir < 0 ? 1 - TRIM.step : 1 + TRIM.step)).toFixed(4), TRIM.min, TRIM.max); applyRpm(); },
@@ -829,9 +838,10 @@ function installTurntable() {
   stage.setLibrary(tlib = mountTurntableLibrary(stage.libHost, { ...libraryDeps(), scanLabel: deviceLibrary.isAvailable() ? { long: 'Scan phone', short: 'Scan', hint: 'Scan your phone to play your own music' } : undefined }));
   wireLibrary();
   stage.setSpeedUI(state.speedBase);
+  try { stage.setDiscSize(settings.store.get('turntable.discSize')); } catch { /* default 12-inch */ }
   // rt test hooks (the prototype's window.__rt, plus the app handle for scripts/verify-turntable.py)
   window.__rt = Object.assign(stage.rt, {
-    app: () => ({ shell: () => shell, settingsStore: settings.store, state, stage, tlib, albums, shelf, limits: DECODE_LIMITS, aiHost: () => makeAiHost(library), actions: () => searchActionsImpl(), library, intent: () => intent, radio: () => radio }),
+    app: () => ({ shell: () => shell, settingsStore: settings.store, state, stage, tlib, albums, shelf, limits: DECODE_LIMITS, aiHost: () => makeAiHost(library), actions: () => searchActionsImpl(), library, intent: () => intent, radio: () => radio, songs: () => songsUI }),
     goTo: (t, n) => goTo(t, n),
   });
 }
@@ -1470,6 +1480,7 @@ function rebuildAlbums() {
     albums = [builtinTestPressing({ durationSec: 24, title: 'Demo record', artist: 'Runout' })];
   }
   tlib.setAlbums(albums);
+  if (albumShelf) albumShelf.refresh();
   const at = albums.findIndex((a) => a.id === state.albumId);
   if (at >= 0) tlib.focus(at, { animate: false });
   syncAlbumUI();
@@ -1478,11 +1489,42 @@ function rebuildAlbums() {
 }
 const indexOfAlbum = (id) => albums.findIndex((a) => a.id === id);
 
+// ── the Albums shelf: pinch out past the carousel for a grid, a smaller grid, then a list; pinch back in for the carousel ──
+let albumShelf = null;
+const foreignShelfBlocked = () => !!document.querySelector('.ed-ov, .dm-sheet');
+function albumArt(a, size) {
+  const px = size === 'row' ? 112 : 360;
+  if (a.coverUrl) { const img = new Image(); img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.src = a.coverUrl; return img; }
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  try { paintCover(c.getContext('2d'), px, specForAlbum(a)); } catch { /* no 2d context */ }
+  return c;
+}
+function ensureAlbumShelf() {
+  if (albumShelf) return albumShelf;
+  albumShelf = mountShelf(el('pageAlbums'), {
+    id: 'albums', title: 'Albums', bespokeLabel: 'Carousel',
+    items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
+    art: (it, size) => albumArt(it.album, size),
+    onPick: (it, i) => { albumShelf.close(); tlib.focus(i, { animate: false }); stage.dispatch({ type: 'zoomTo', z: 1 }); adoptFocusSoon(i); },
+    onLeave: () => { stage.dispatch({ type: 'zoomTo', z: 1 }); },
+  });
+  return albumShelf;
+}
+
 // load album `index` of the library list (decode ONE track: the engine decodes whole files, the queue keeps a single resident track).
 // `my` is the playback intent this load belongs to: a user action takes a fresh one, a silent adopt passes the current one, so any later action wins.
+// A DIFFERENT record going onto the platter (every path ends here: carousel settle, cover tap, grid / list pick, search, a track row) is a record
+// change on the stage (state.js 'changeRecord'): the arm parks, the old record lifts off and slides away, the new one is lowered onto the mat when
+// it is decoded, and a Play asked meanwhile waits for it. A load that fails or is superseded by a non-load action still ends the wait: the record
+// that is actually loaded (the old one, untouched by a failed load) is put back. A newer change makes an older ready stale (the stage ignores it).
 async function loadAlbum(index, trackIndex = 0, my = newIntent()) {
   const a = albums[index];
   if (!a) return false;
+  const change = stage && a.kind !== 'cd' && a.id !== state.albumId ? stage.changeRecord() : 0;
+  try { return await loadAlbumNow(a, index, trackIndex, my); }
+  finally { if (change) stage.recordReady(change); }
+}
+async function loadAlbumNow(a, index, trackIndex, my) {
   if (a.builtin) {
     stage.setDisplay({ loading: true });
     try {
@@ -1695,9 +1737,23 @@ function installLibrary() {
     isPageGestureLive: () => state.touchingPlatter || state.seeking || (stage && stage.isGestureLive()),
     onSection: (id) => { el('shell').dataset.section = id; },
     hooks: {
+      library: {
+        mount(host) {
+          const home = mountStacks(host.querySelector('#stacksHost'), {
+            records: () => albums,
+            recordArt: (a) => albumArt(a, 'tile'),
+            tapes: () => (state.mixtapes && state.mixtapes.list ? state.mixtapes.list : []).map((m) => ({ cfg: cassetteCfg(m), name: m.cfg && m.cfg.text && m.cfg.text.title })),
+            tapeArt: (t) => makeJacket({ cfg: t.cfg, name: t.name }),
+            songCount: () => (library && library.tracks ? library.tracks.length : 0),
+            songs: () => (library && library.tracks ? library.tracks.slice(0, 3) : []),
+            go: (id) => shell.go(id),
+          });
+          return { onShow: () => home.refresh() };
+        },
+      },
       albums: { onShow: () => { stage.resize(); stage.kick(); } },
       songs: {
-        // Lazy: the list code is fetched on the first visit (src/songs/songs-view.js; docs/SONGS.md).
+        // Lazy: the arc + list code is fetched on the first visit (src/songs/songs-view.js, songs-arc.js; docs/SONGS.md).
         async mount(host) {
           const { mountSongs } = await import('./songs/songs-view.js');
           songsUI = mountSongs(host.querySelector('#songsHost'), {
@@ -1713,6 +1769,7 @@ function installLibrary() {
             nowPlayingId: () => (state.queue && state.queue.items[state.queue.index] ? state.queue.items[state.queue.index].id : ''),
             scanNow: async () => { userScan = true; await scanLibrary(); },
             allows: allowsGesture,
+            buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the arc passing a value: a light detent
           });
           return { onShow: () => songsUI.onShow(), onHide: () => songsUI.onHide() };
         },
@@ -1728,10 +1785,11 @@ function installLibrary() {
             libraryEmpty: () => !!libLoaded && !libHasAlbums(),   // offline shows need songs: say so on the card instead of starting an empty session
             openAlbums: () => { try { shell.go('albums', { close: true }); } catch { /* */ } },
             aiHost: makeAiHost(library), // You Radio (src/radio/offline) plays your library through this engine
+            buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the tuner settling on a station: a light tick
           });
           radio.mount(host.querySelector('#paneRadio'));
           foreignPlaybackHook = () => { radio.foreignPlayback(); if (state.radioOn) radio.stop(); };   // a streamed station has its own <audio> and mutes the bus: the user's own track ends it (else the record plays silently under a live station)
-          return { onShow: () => radio.activate() };
+          return { onShow: () => radio.activate(), onHide: () => radio.deactivate() };
         },
       },
       booth: {
@@ -1963,9 +2021,10 @@ function boothDeps() {
   };
 }
 
+const radioPhase = () => { try { return radio && radio.session && radio.session.state ? radio.session.state.phase : null; } catch { return null; } };
 // Which radio / mixtape session owns the engine right now, or null.
 function engineOwner() {
-  if (radio && radio.station) return 'radio';
+  if (radio && radio.station && radioPhase() !== 'error') return 'radio';   // a station that failed owns nothing (Booth, albums and tapes work again)
   const p = state.mixtapes && state.mixtapes.play;
   if (p && !p.ended) return 'mixtape';
   return null;
@@ -2038,7 +2097,7 @@ function refreshNowPlaying() {
   const src = {};
   if (radio && radio.station) {
     const ph = radio.session?.state?.phase;
-    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · error' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
+    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
   }
   const p = state.mixtapes && state.mixtapes.play;
   if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · track ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };

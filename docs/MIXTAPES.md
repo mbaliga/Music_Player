@@ -118,6 +118,7 @@ so the existing gapless queue (`queue.js`) ends the run at the end of side A whe
   Haptics chip (`runout.cassette.haptics`).
 * Tap the cassette: the **current side's** songs; a Side A / Side B tab switches the list (tapping a song on the
   other side flips and plays it).
+* **Spin a reel** (the record's scratch affordance on tape): a finger moved round either reel hub (>= ~20 degrees) winds the tape by the angle turned, counter-clockwise = forward, clockwise = back, about 1.4 s of tape per radian (~8.6 s per turn), the rate following the finger's angular velocity and capped at the hold-wind's 64x (`src/cassette/reels-physics.js` `SPIN`, `spinTapeSeconds`; the reels draw the finger's rate; release commits the position like a wind). A still press on a reel is the hold-wind as before (it waits 140 ms for circular motion; a quick tap still winds the minimum). Frozen while the device is locked (`wind-hold`).
 * Wind keys (hold rew/ff) are per side. The deck message `FLIP TAPE` / `END` blinks on the deck's side panel and
   the Player's LCD.
 
@@ -246,8 +247,17 @@ sheet (`.dm-sheet`, Done in the header) full-screen. Tablets and desktop keep th
   `data-key` / `role=button` and stay live.
 * **Shelf**: `+ New`, `Import`, and a **Stack | Spines** view toggle (44 px). Per-tape actions (Play / Songs and details / Edit tape / Export)
   live in a bottom sheet opened by the visible `...` button (`.cs-more`) or a long press on a tape. Spines show a caption line ("C60 tape - Side A 3
-  songs - Side B 1 song") under the spine instead of a badge on the name. At >= 700 px wide the stack becomes a grid (`.cs-grid`) and the spines
-  flow in columns.
+  songs - Side B 1 song") under the spine instead of a badge on the name. At >= 700 px wide the spines flow in columns.
+* **Stack = the crate** (Dec 2026, `src/cassette/crate.js`, maths in `crate-layout.js`, jackets in `jacket.js`): every tape is shown in its jacket
+  (clear Norelco case, J-card in the tape's label colour, the spine strip with the name handwritten in the tape's own pen and ink, the cassette
+  itself drawn by the shared `Cassette.mount`). The jackets stand in a crate dig: the newest at the front, popped out (raised, full size, straight),
+  the rest leaning back up the diagonal (portrait) or to the left (landscape); tapes flipped past bunch at the right edge. Swipe along the row (any
+  direction), the arrow keys or the mouse wheel flip through; tap the popped case to play it, tap another to bring it up; touch and hold or `...`
+  for the tape's menu; **Edit look** opens the editor on its Style tab (also in the menu; `openEditor({ tab: 'style' })`). Only the cases near the
+  focus are in the document. Name and `25 songs · C30` sit under the popped case; the how-to is behind the info key.
+* **Zoom ladder**: pinching the fingers together on the crate (or on the spines; Ctrl + wheel down on a desktop) opens the shared shelf
+  (`src/browse/shelf.js`, the same one as Albums): grid, small grid, list, with the jackets as the art. Picking a tape closes it and focuses that
+  tape; fingers apart, Back or Escape zoom back in.
 * **Suggested tapes**: each suggestion is a card with a static cassette preview of the draft, its blurb, a **Create** button (opens the draft in the
   editor, nothing is saved) and a 44 px dismiss.
 * **Editor**: Add tab "Select" is **Pick several** (with an on-screen explanation); side headers read `30:00 left - 0 of 20 songs`; Tracks shows each

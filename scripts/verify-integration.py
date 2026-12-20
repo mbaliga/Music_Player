@@ -15,7 +15,7 @@ Usage: python3 scripts/verify-integration.py [outdir] [scenario letters]      CH
 """
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from basics_common import ROOT, CH, TAP, serve, Checker, READY, settle_dom, near
+from basics_common import ROOT, CH, TAP, serve, Checker, READY, settle_dom, near, SONGS_LIST_INIT, SONGS_LIST_GO
 from playwright.sync_api import sync_playwright
 import importlib.util
 spec = importlib.util.spec_from_file_location('mk', os.path.join(ROOT, 'scripts/make-long-fixtures.py')); mk = importlib.util.module_from_spec(spec); spec.loader.exec_module(mk)
@@ -66,6 +66,7 @@ def boot(b, URL, specs, vp=(412, 860), settings=None, init=None, scan=True, touc
     ctx = b.new_context(bypass_csp=bypass, **kw, **(extra_ctx or {}))
     ctx.add_init_script(TAP)
     ctx.add_init_script("try { localStorage.getItem('runout.wtDone') || localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+    ctx.add_init_script(SONGS_LIST_INIT)
     if settings: ctx.add_init_script("try { if (!localStorage.getItem('runout.settings.v1')) localStorage.setItem('runout.settings.v1', %s); } catch (e) {}" % json.dumps(json.dumps(settings)))
     ctx.add_init_script(lib_script(specs))
     for s in (init or []): ctx.add_init_script(s)
@@ -92,7 +93,11 @@ def boot(b, URL, specs, vp=(412, 860), settings=None, init=None, scan=True, touc
         pg.wait_for_function('window.__rt.app().library && window.__rt.app().library.tracks.length >= 1', timeout=60000); pg.wait_for_timeout(1500)
     return ctx, pg, errs
 
-def go(pg, section): pg.evaluate("s => window.__rt.app().shell().go(s)", section); pg.wait_for_timeout(500)
+def go(pg, section):
+    # Songs opens on the arc; these checks are about the flat list, its LIST rung (SONGS_LIST_GO zooms out to it)
+    if section == 'songs': pg.evaluate(SONGS_LIST_GO)
+    else: pg.evaluate("s => window.__rt.app().shell().go(s)", section)
+    pg.wait_for_timeout(500)
 def dom(pg): return pg.evaluate('window.__dom()')
 def eng(pg, js): return pg.evaluate("() => { const e = window.__rt.app().state.engine; return (" + js + "); }")
 def pos_s(pg): return eng(pg, 'e.position / e.sampleRate')
@@ -311,7 +316,7 @@ EDGE_INIT = fake_src + r"""
 def scenario_C(b, URL):
     print('--- C: scan defaults and counts', flush=True)
     ctx = b.new_context(bypass_csp=True, viewport={'width': 412, 'height': 915})
-    ctx.add_init_script(TAP); ctx.add_init_script("try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}"); ctx.add_init_script(EDGE_INIT)
+    ctx.add_init_script(TAP); ctx.add_init_script("try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}"); ctx.add_init_script(SONGS_LIST_INIT); ctx.add_init_script(EDGE_INIT)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
@@ -436,16 +441,18 @@ def scenario_D(b, URL):
     check(sel == 'false' and cur() == 'songs', f'D: Back 1: leaves select mode, stays in All Songs (select={sel}, section={cur()})')
     # a snackbar on screen does not trap or swallow Back: Back goes on to the section
     pg.click('.sg-selbtn'); pg.locator('.sg-item .sg-main').nth(0).click(); pg.click('.sg-act-main'); snack(pg)
-    back(); check(cur() == 'albums', f'D: Back with the tape-made snackbar still up leaves All Songs (select mode already ended with the tape); the snackbar neither blocks nor swallows it ({cur()})')
+    back(); lay = pg.evaluate("window.__rt.app().songs().layout")
+    check(cur() == 'songs' and lay == 'arc', f'D: Back with the tape-made snackbar still up zooms the list back in to the arc (select mode already ended with the tape); the snackbar neither blocks nor swallows it ({cur()}, {lay})')
+    back(); check(cur() == 'library', f'D: the next Back leaves Songs for the Library stacks ({cur()})')
     # the editor opened from the snackbar's Edit is the top layer
     go(pg, 'songs'); pg.click('.sg-selbtn'); pg.locator('.sg-item .sg-main').nth(1).click(); pg.click('.sg-act-main'); snack(pg); snack_btn(pg, 'Edit'); pg.wait_for_selector('.ed', timeout=8000); pg.wait_for_timeout(500)
     back(); check(pg.locator('.ed').count() == 0 and cur() == 'mixtapes', f'D: Back closes the tape editor first and stays in Mixtapes ({cur()}, editors {pg.locator(".ed").count()})')
-    back(); check(cur() == 'albums', f'D: next Back leaves Mixtapes ({cur()})')
+    back(); check(cur() == 'library', f'D: next Back leaves Mixtapes for the Library stacks ({cur()})')
     # a stage sheet is above the section
     pg.evaluate("() => { const b = document.querySelector('#ttSleepHost [data-v=\"5\"]'); }")
     drawer_open = pg.evaluate("window.__rt.app().shell().isOpen"); pg.evaluate("window.__rt.app().shell().open && window.__rt.app().shell().open()"); pg.wait_for_timeout(500)
     check(pg.evaluate("window.__rt.app().shell().isOpen"), 'D: the drawer opens')
-    back(); check(not pg.evaluate("window.__rt.app().shell().isOpen") and cur() == 'albums', 'D: Back closes the drawer first')
+    back(); check(not pg.evaluate("window.__rt.app().shell().isOpen") and cur() == 'library', 'D: Back closes the drawer first')
     check(not [e for e in errs if 'TooLong' not in e], f'D: no page errors (Back) ({errs[:2]})')
     ctx.close()
 

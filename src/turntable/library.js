@@ -88,8 +88,10 @@ export function mountTurntableLibrary(container, deps = {}) {
     n.setAttribute('role', 'option'); n.setAttribute('id', `tl-cv-${id}-${p}`);
     n.style.visibility = 'hidden';
     const sp = el('i', 'tl-sp', n), gl = el('i', 'tl-gl', n), bd = el('span', 'tl-bd', n), sh = el('i', 'tl-sh', n);
-    sp.setAttribute('aria-hidden', 'true'); gl.setAttribute('aria-hidden', 'true'); bd.setAttribute('aria-hidden', 'true'); sh.setAttribute('aria-hidden', 'true');
-    const nd = { el: n, bd, sh, canvas: null, idx: -1, lt: '', lz: -1, ls: -1, lv: false, lcd: null, cur: undefined, p };
+    // the caption on the cover (the carousel reference): the album and artist over a soft scrim, shown on the centre cover when the art is a real picture
+    const cap = el('span', 'tl-cap', n), capT = el('b', null, cap), capA = el('small', null, cap);
+    sp.setAttribute('aria-hidden', 'true'); gl.setAttribute('aria-hidden', 'true'); bd.setAttribute('aria-hidden', 'true'); sh.setAttribute('aria-hidden', 'true'); cap.setAttribute('aria-hidden', 'true');
+    const nd = { el: n, bd, sh, capT, capA, canvas: null, idx: -1, lt: '', lz: -1, ls: -1, lv: false, lcd: null, cur: undefined, p };
     n.__tl = { kind: 'cv', nd };
     pool.push(nd);
   }
@@ -207,7 +209,8 @@ export function mountTurntableLibrary(container, deps = {}) {
       if (nd.canvas && nd.canvas.parentNode === nd.el) nd.el.removeChild(nd.canvas);
       nd.el.insertBefore(cv, nd.el.firstChild); nd.canvas = cv;
     }
-    if (nd.lcd !== (a.kind === 'cd')) { nd.lcd = a.kind === 'cd'; nd.el.className = nd.lcd ? 'tl-cv cd' : 'tl-cv lp'; }
+    nd.el.className = (a.kind === 'cd' ? 'tl-cv cd' : 'tl-cv lp') + (a.coverUrl ? ' art' : ''); nd.lcd = a.kind === 'cd';
+    nd.capT.textContent = clipText(a.title, 80); nd.capA.textContent = clipText(a.artist, 60);
     nd.bd.textContent = a.kind === 'cd' ? 'CD' : 'LP';
     nd.el.setAttribute('aria-label', `${clipText(a.title, 80)} — ${clipText(a.artist, 60)}, ${a.kind === 'cd' ? 'CD' : 'vinyl'}`);
     nd.el.setAttribute('aria-posinset', String(k + 1)); nd.el.setAttribute('aria-setsize', String(n));

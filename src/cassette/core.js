@@ -332,7 +332,7 @@ const global = typeof window !== 'undefined' ? window : globalThis;
 
   /* developer overlay: reel mounts, clip regions, writing rows */
   function guidesLayer(c) {
-    var mk = '#FF2BD6', cy = '#00B7FF', s = '<g data-layer="guides" pointer-events="none" font-family="ui-monospace,Menlo,monospace" font-size="11">';
+    var mk = '#FF2BD6', cy = '#00B7FF', s = '<g data-layer="guides" pointer-events="none" font-family="JetBrains Mono, ui-monospace,Menlo,monospace" font-size="11">';
     var P = GEO.pill;
     if (c.F.reelsIn === 'pill') s += '<rect x="' + P.x + '" y="' + P.y + '" width="' + P.w + '" height="' + P.h + '" rx="' + P.r + '" fill="none" stroke="' + mk + '" stroke-dasharray="5 4"/>';
     else s += '<path d="' + GEO.panel + '" fill="none" stroke="' + mk + '" stroke-dasharray="5 4"/>';

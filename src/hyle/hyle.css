@@ -1,0 +1,257 @@
+/* hyle.css — Runout on the Hyle design system. Loaded last (after index.html's inline tokens), so it is the one place the app's look is set.
+ *
+ * Sources, all in github.com/mbaliga/Hyle-Design-System:
+ *   tokens.css               generated from Hyle's tokens/*.json by scripts/sync-hyle-tokens.mjs (never edited by hand)
+ *   capsules (.hy-cap)       docs/reference/capsule-fields.html: the full pill, the left status badge, the tinted wash that spreads from the
+ *                            badge like a light turning on, the round disc toggle (white pill, grey off / red off for a bad outcome / green on,
+ *                            the pill turns clockwise to switch on, anticlockwise to switch off, the colour change instant)
+ *   cell buttons (.hy-cells) the Hyle Cell Buttons: each option its own tile, the shared walls leaning, the chosen name in the accent with an
+ *                            underline and no highlight box
+ *   type                     Archivo (font.family.sans) for the interface, JetBrains Mono (font.family.mono) for numbers and data
+ * Player surfaces (turntable, cassette deck, CD view) keep their own materials; this file sets the chrome around them. */
+
+@font-face { font-family: 'Archivo'; src: url('../fonts/Archivo.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('../fonts/JetBrainsMono.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
+
+@property --hy-t { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* ── the app's tokens, mapped onto Hyle ──
+ * "OLED black" is pixels off (#000, the one place Hyle allows pure black); "Dark" stands on Hyle's inky ground (field.near); Light is the
+ * capsule reference's light palette. The accent stays user-selectable: Settings writes --violet inline on <html>, which wins over this. */
+:root {
+  --ui-font: Archivo, system-ui, sans-serif;
+  --ui-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --violet: var(--hy-color-palette-accent-violet);
+  --on-accent: var(--hy-color-action-on-primary);
+  --bg: #000;
+  --surface: var(--hy-color-palette-field-raised);
+  --surface2: #1e1e1e;
+  --border: var(--hy-color-palette-hairline-default);
+  --ink: var(--hy-color-palette-ink-pure);
+  --ink2: rgba(236, 232, 228, .64);
+  --ink3: rgba(236, 232, 228, .38);
+  --ease: var(--hy-easing-standard);
+  /* capsule parts (dark) */
+  --hy-h: 52px;
+  --hy-base: #1e1e1e;
+  --hy-badge: #2e2e2e;
+  --hy-chev: #6a6a6a;
+  --hy-on: #a5be00;
+  --hy-off: #989898;
+  --hy-err: var(--hy-color-palette-signal-danger);
+  --hy-ok: #3ebd54;
+  --hy-w-err: rgba(255, 80, 80, .38);
+  --hy-w-ok: rgba(70, 220, 110, .34);
+  --hy-w-focus: rgba(160, 149, 255, .34);
+  --hy-lean: 10px;          /* how far a shared wall leans across a cell's height (Hyle seam slope, about 0.2) */
+  --hy-gap: 3px;            /* the strip of ground between cells */
+}
+:root[data-theme="dark"][data-tone="soft"] {
+  --bg: var(--hy-color-palette-field-near); --surface: var(--hy-color-palette-field-raised); --surface2: #1e1e1e; --border: var(--hy-color-palette-hairline-default);
+  --ink: var(--hy-color-palette-ink-pure); --ink2: rgba(236, 232, 228, .64);
+}
+:root[data-theme="light"] {
+  --bg: #ffffff; --surface: #f9f9f9; --surface2: #f1f1f1; --border: #e8e8e8;
+  --ink: #2c2c2c; --ink2: rgba(44, 44, 44, .72); --ink3: rgba(44, 44, 44, .4);
+  --hy-base: #f4f4f4; --hy-badge: #ffffff; --hy-chev: #dddddd;
+  --hy-w-err: #ffbaba; --hy-w-ok: #a6ffb5; --hy-w-focus: rgba(160, 149, 255, .30);
+}
+
+html, body { font-family: var(--ui-font); }
+body { font-feature-settings: 'ss01' 0; -webkit-font-smoothing: antialiased; }
+button, input, textarea, select { font-family: inherit; }
+::selection { background: color-mix(in srgb, var(--violet) 40%, transparent); }
+
+/* ── the capsule ── everything inside is sized from --hy-h */
+.hy-cap { position: relative; min-height: var(--hy-h); border-radius: 999px; background: var(--hy-base); isolation: isolate; --hy-c: transparent; --hy-reach: calc(var(--hy-h) * .7);
+  transition: --hy-t 640ms cubic-bezier(.22, .7, .2, 1); }
+.hy-cap::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle farthest-corner at calc(var(--hy-h) / 2) 50%, var(--hy-c) 0, transparent calc(var(--hy-t) * var(--hy-reach)));
+  transition: opacity 360ms ease; }
+.hy-cap[data-wash="on"] { --hy-t: 1; }
+.hy-cap[data-wash="on"]::before { opacity: 1; transition: opacity 50ms linear; }
+.hy-badge { position: absolute; left: calc(var(--hy-h) * .075); top: 50%; width: calc(var(--hy-h) * .85); height: calc(var(--hy-h) * .85); margin-top: calc(var(--hy-h) * -.425); pointer-events: none; }
+.hy-badge svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hy-dot { fill: var(--hy-badge); }
+
+/* settings row: the whole capsule is the switch; the disc toggle sits at the right end */
+.hy-row { display: flex; align-items: center; width: 100%; margin: 0; border: 0; color: var(--ink); font: inherit; font-size: 16px; font-weight: 500; line-height: 1.25; text-align: left; cursor: pointer;
+  padding: 8px calc(var(--hy-h) * 1.1) 8px calc(var(--hy-h) * 1.08); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  --hy-c: var(--hy-w-ok); }
+.hy-row .hy-name { flex: 1; min-width: 0; font: inherit; color: inherit; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hy-disc { --d: calc(var(--hy-h) * .85); --c0: var(--hy-off); position: absolute; right: calc(var(--hy-h) * .075); top: 50%; width: var(--d); height: var(--d); margin-top: calc(var(--d) / -2);
+  border-radius: 50%; background: var(--c0); box-shadow: inset 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); }
+.hy-disc i { position: absolute; left: 50%; top: 50%; width: calc(var(--d) * .167); height: calc(var(--d) * .917); margin: calc(var(--d) * -.4585) 0 0 calc(var(--d) * -.0835); border-radius: 999px; background: #fff;
+  box-shadow: 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); transform: rotate(90deg); transition: transform 180ms cubic-bezier(.2, .8, .2, 1); }
+.hy-row[aria-checked="true"] .hy-disc { background: var(--hy-on); }
+.hy-row[aria-checked="true"] .hy-disc i { transform: rotate(180deg); }
+.hy-row.neg .hy-disc { --c0: var(--hy-err); }
+.hy-row:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+
+/* the info key and its note: explanatory copy lives here, not on the surface */
+.hy-swrap { position: relative; }
+.hy-swrap.has-tip .hy-row { padding-right: calc(var(--hy-h) * 1.1 + 40px); }
+.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1 + 4px); top: calc(var(--hy-h) / 2); margin-top: -18px; }
+.hy-info { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
+  cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
+.hy-info::before { content: 'i'; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: italic 600 11px/1 Georgia, 'Times New Roman', serif; }
+.hy-info[aria-expanded="true"] { color: var(--violet); }
+.hy-info:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+.hy-note { margin: 8px 0 0; padding: 0 calc(var(--hy-h) * .3); font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.hy-note[hidden] { display: none; }
+
+/* ── Hyle cell buttons ── */
+.hy-cells { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+.hy-cells > .hy-cell { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; border: 0; border-radius: 0; background: var(--surface2); color: var(--ink2);
+  font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; padding: 8px calc(var(--hy-lean) + 6px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; -webkit-tap-highlight-color: transparent;
+  clip-path: polygon(var(--hy-lean) 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); }
+.hy-cells > .hy-cell + .hy-cell { margin-left: calc(var(--hy-gap) - var(--hy-lean)); }
+.hy-cells > .hy-cell:first-child { border-radius: 12px 0 0 12px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); padding-left: 10px; }
+.hy-cells > .hy-cell:last-child { border-radius: 0 12px 12px 0; clip-path: polygon(var(--hy-lean) 0, 100% 0, 100% 100%, 0 100%); padding-right: 10px; }
+.hy-cells > .hy-cell:only-child { border-radius: 12px; clip-path: none; }
+.hy-cell .hy-cell-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-decoration: underline 2px transparent; text-underline-offset: 6px;
+  transition: color 160ms ease, text-decoration-color 160ms ease; }
+.hy-cell small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hy-cell[aria-checked="true"], .hy-cell[aria-pressed="true"] { color: var(--violet); }
+.hy-cell[aria-checked="true"] .hy-cell-l, .hy-cell[aria-pressed="true"] .hy-cell-l { text-decoration-color: currentColor; font-weight: 600; }
+.hy-cell:focus-visible { outline: none; background: color-mix(in srgb, var(--surface2) 80%, var(--violet)); }
+.hy-cells.dense > .hy-cell { font-size: 13.5px; padding-left: calc(var(--hy-lean) + 2px); padding-right: calc(var(--hy-lean) + 2px); }
+
+/* ── buttons: pills. Primary is filled with the accent (Hyle: dark text on the violet); the rest sit on the surface; text buttons are bare ── */
+.hy-btn, .st-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.hy-btn.primary, .st-btn.primary { background: var(--violet); color: var(--on-accent); font-weight: 600; }
+.hy-btn.text { background: none; color: var(--ink2); padding: 0 8px; }
+.st-btn.danger[data-armed="true"] { background: var(--hy-err); color: #fff; }
+.hy-btn:focus-visible, .st-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.hy-btn:disabled, .st-btn:disabled { opacity: .4; cursor: default; }
+
+/* micro-labels: Hyle's uppercase tracked labels */
+.hy-label { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
+
+/* ── Settings on Hyle ── whitespace instead of boxes: groups are micro-labelled sections, rows are capsules and cell buttons */
+.st-page { padding: 4px 16px calc(32px + var(--safe-bottom, 0px)); }
+.st-group { background: none; border: 0; border-radius: 0; margin: 0 0 6px; }
+.st-group > summary { min-height: 52px; padding: 0 4px; font-size: 12.5px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); border-radius: 12px; }
+.st-group[open] > summary { color: var(--ink); }
+.st-group > summary::after { width: 7px; height: 7px; border-width: 0 1.75px 1.75px 0; }
+.st-sub { font-size: 11px; letter-spacing: .08em; text-transform: none; color: var(--ink3); font-weight: 500; }
+.st-body { padding: 0 0 24px; gap: 16px; }
+.st-row { gap: 10px; }
+.st-label { display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 500; color: var(--ink); }
+.st-hint { font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.st-text { font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.st-btns { gap: 10px; }
+.st-switch.hy-row { min-height: var(--hy-h); }
+.st-hex { width: 140px; min-height: var(--hy-h); padding: 0 20px; border: 0; border-radius: 999px; background: var(--hy-base); font-family: var(--ui-mono); font-size: 15px; }
+.st-hex[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--hy-err); border-color: transparent; }
+.st-hexrow { gap: 12px; }
+.st-area { border: 0; border-radius: 20px; background: var(--hy-base); padding: 14px 18px; font-size: 14px; }
+.st-pre { border: 0; border-radius: 16px; background: var(--hy-base); }
+.st-note, .st-numbers { border: 0; border-radius: 16px; background: var(--hy-base); padding: 12px 16px; }
+.st-preview { border: 0; background: var(--hy-base); border-radius: 20px; }
+.st-pv-chip { border-radius: 999px; }
+.st-pv-chip.off { border: 0; }
+.st-sw { border-width: 0; box-shadow: none; }
+.st-sw[aria-checked="true"] { border: 0; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sw); }
+.st-sw:focus-visible { outline: 2px solid var(--violet); outline-offset: 6px; }
+
+/* Hyle hairline slider (the tactile kit's): a recessed 3 px rail, the accent fill, a lifted round thumb */
+.st-range { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; }
+.st-range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--hy-base); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.st-range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11.5px; border-radius: 50%; background: linear-gradient(158deg, #2c2c34, #212128 55%, #16161a);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1.5px 0 rgba(255, 255, 255, .16), 0 3px 8px rgba(0, 0, 0, .88); }
+:root[data-theme="light"] .st-range::-webkit-slider-thumb { background: linear-gradient(158deg, #fff, #f1f3f8 55%, #e4e6ec); box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 8px rgba(0, 0, 0, .18); }
+.st-val { font-family: var(--ui-mono); font-weight: 500; }
+
+/* ── shared chrome on Hyle ──
+ * chips: Hyle's hy-chip (transparent with a hairline; chosen = the inverse, ink on light, which reads by brightness, not hue alone)
+ * primary pills (.lib-scan): the accent fill, no glow; round icon keys (.tb-btn): flat on the surface */
+.sort-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2);
+  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease), border-color 120ms var(--ease); }
+.sort-chip.active, .sort-chip[aria-pressed="true"], .radio-chips .sort-chip.active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.radio-chips .sort-chip.active::before { content: none; }
+.sort-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.lib-scan { border-radius: 999px; background: var(--violet); color: var(--on-accent); box-shadow: none; font-weight: 600; letter-spacing: .01em; }
+.tb-btn { background: var(--surface2); border: 0; box-shadow: none; }
+.tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
+[data-theme="light"] .tb-btn { box-shadow: none; }
+
+/* ── Radio on Hyle (the tuner, src/radio/tuner.js, heads the tab; the dial cards follow it) ──
+ * cards lose their outlines; chosen = the violet ring (Hyle's selected shape); the search field is a capsule; Play is the primary pill */
+#paneRadio .radio-input { height: var(--hy-h); padding: 0 48px 0 22px; border: 0; border-radius: 999px; background: var(--hy-base); color: var(--ink); }
+#paneRadio .radio-input:focus { box-shadow: 0 0 0 2px var(--violet); }
+.radio-go { border-radius: 999px; }
+.radio-sec-head { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); color: var(--ink2); }
+.radio-sec-head .hy-info { margin-left: 2px; }
+.dial-sub.hy-note { padding: 0 2px; margin: 0 0 12px; }
+.dial-cards, .radio-list { gap: 12px; }
+.dial-card, .radio-row, .radio-resume, .radio-setting { border: 0; border-radius: 24px; background: var(--hy-base); }
+.dial-play::after { border-radius: 24px; }
+.dial-card { padding: 16px 18px; }
+.dial-card.on, .radio-row.on { box-shadow: 0 0 0 2px var(--violet); border-color: transparent; }
+.dial-num { border: 0; padding: 0; font-family: var(--ui-mono); font-weight: 500; color: var(--ink2); }
+.dial-name { font-weight: 600; letter-spacing: .005em; }
+.dial-chip { border: 0; background: var(--surface2); }
+.dial-info { border-top: 0; }
+.dial-host, .dial-host button { border: 0; border-radius: 16px; }
+.rr-name { font-weight: 600; }
+.rr-play, .dial-card .dial-play[data-play] { border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
+.rr-play.stop, .dial-card .dial-play[data-play].stop { background: var(--surface2); color: var(--ink); }
+.radio-back { border: 0; border-radius: 999px; background: var(--surface2); }
+.radio-now { border-top: 0; background: var(--surface); }
+.radio-pill { border: 0; border-radius: 999px; }
+
+/* ── the menu and the mini player on Hyle ── */
+.drawer-search { border: 0; }
+.drawer-name { font-weight: 600; letter-spacing: var(--hy-font-tracking-title); font-size: 13px; text-transform: uppercase; }
+.drawer-item { font-weight: 400; letter-spacing: 0; }
+.drawer-item.active { font-weight: 600; letter-spacing: -.01em; }
+.minibar { border: 0; border-radius: 999px; background: var(--surface2); padding: 4px 6px 4px 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.minibar-main { padding-left: 16px; }
+/* the playing mark is Hyle's on-device mark: a radium disc (the music is the phone's own files) */
+.minibar-sub::before { background: var(--hy-color-provenance-native); box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-native) 60%, transparent); }
+.minibar-stop { background: transparent; }
+/* radio comes from the internet: Hyle's cloud mark, an alien-cyan diamond. Stopped or failed: a plain grey dot */
+.minibar[data-source="radio"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
+.minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
+
+/* ── the cassette deck's keys and chips: Hyle pills (the deck itself keeps its machined look) ── */
+.tp .tp-back, .tp-chip, .tp-songs-btn { border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; background: transparent; font-weight: 500; }
+.tp-chip { padding: 0 14px; }
+.tp-chip[aria-pressed="true"] { background: #ece8e4; color: #0a0809; border-color: #ece8e4; }
+.mt-sug-chip { border: 0; border-radius: 20px; background: var(--hy-base); }
+.mt-sug-create { border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
+.mt-view { border: 0; border-radius: 999px; background: var(--surface2); }
+.mt-menu { background: var(--surface); border-radius: 28px 28px 0 0; }
+.mt-menu-item { border-radius: 16px; }
+
+/* specificity guards: rules injected at runtime (the You Radio panel) and settings.css's older segment fill must not win over Hyle */
+.hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; background: var(--surface2); }
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { color: var(--violet); }
+#paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
+#paneRadio .ai-panel { border-top: 0; }
+#paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
+
+/* the mixtapes view switch as Hyle cell buttons */
+.mt-view { border: 0; border-radius: 0; background: none; overflow: visible; }
+.mt-view-btn { background: var(--surface2); color: var(--ink2); font-weight: 500; padding: 0 calc(var(--hy-lean) + 8px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); border-radius: 12px 0 0 12px; }
+.mt-view-btn + .mt-view-btn { margin-left: calc(var(--hy-gap) - var(--hy-lean)); clip-path: polygon(var(--hy-lean) 0, 100% 0, 100% 100%, 0 100%); border-radius: 0 12px 12px 0; }
+.mt-view-btn.active { background: var(--surface2); color: var(--violet); text-decoration: underline 2px; text-underline-offset: 6px; }
+.st-swatches { gap: 4px; }
+
+/* ── Booth: the tactile kit's faceplates (Hyle control tokens), no hairline boxes; the tip is a quiet note with a pill ── */
+#pageBooth .fx-panel { border: 0; border-radius: 24px; background: linear-gradient(158deg, var(--hy-control-surface-raised), var(--hy-control-surface));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft), 0 4px 14px rgba(0, 0, 0, .32); }
+#pageBooth .fx-tip { border: 0; border-radius: 24px; background: var(--hy-base); }
+#pageBooth .fx-tip-ok { border-radius: 999px; }
+#pageBooth .fx-btn { border: 0; border-radius: 999px; }
+
+/* ── Search: the field is a capsule with the focus wash; scope chips are Hyle chips ── */
+.so-field { height: var(--hy-h); border: 0; border-radius: 999px; background: var(--hy-base); padding: 0 6px 0 18px; }
+.so-field:focus-within { box-shadow: none; background: radial-gradient(circle at calc(var(--hy-h) / 2) 50%, var(--hy-w-focus) 0, transparent calc(var(--hy-h) * 1.8)), var(--hy-base); }
+.so-chip { border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font-weight: 500; }
+.so-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.minibar { z-index: 400; }   /* above the zoomed-out shelf (z 300), so the mini player stays in reach */
