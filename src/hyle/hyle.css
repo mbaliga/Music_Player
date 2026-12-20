@@ -201,3 +201,18 @@ button, input, textarea, select { font-family: inherit; }
 .radio-back { border: 0; border-radius: 999px; background: var(--surface2); }
 .radio-now { border-top: 0; background: var(--surface); }
 .radio-pill { border: 0; border-radius: 999px; }
+
+/* ── the menu and the mini player on Hyle ── */
+.drawer-search { border: 0; }
+.drawer-name { font-weight: 600; letter-spacing: var(--hy-font-tracking-title); font-size: 13px; text-transform: uppercase; }
+.drawer-item { font-weight: 400; letter-spacing: 0; }
+.drawer-item.active { font-weight: 600; letter-spacing: -.01em; }
+.minibar { border: 0; border-radius: 999px; background: var(--surface2); padding: 4px 6px 4px 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.minibar-main { padding-left: 16px; }
+/* the playing mark is Hyle's on-device mark: a radium disc (the music is the phone's own files) */
+.minibar-sub::before { background: var(--hy-color-provenance-native); box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-native) 60%, transparent); }
+.minibar-stop { background: transparent; }
+/* radio comes from the internet: Hyle's cloud mark, an alien-cyan diamond. Stopped or failed: a plain grey dot */
+.minibar[data-source="radio"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
+.minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
