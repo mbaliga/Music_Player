@@ -167,10 +167,26 @@ export function mountSettings(host, deps) {
   const radioMsg = h('div', { class: 'st-hint' });
   const refreshRadio = () => { clearFav.refresh(); clearRec.refresh(); try { radioMsg.textContent = `${rd.favouriteCount ? rd.favouriteCount() : 0} favourites, ${rd.recentCount ? rd.recentCount() : 0} recents saved on this phone.`; } catch { radioMsg.textContent = ''; } };
   painters.push(refreshRadio); refreshRadio();
-  const radio = group('Radio', null, ai,
+  // You and You City (who writes the talk, the city): its own module, fetched the first time this group is opened, so neither the
+  // providers nor the settings model load with Settings.
+  const stationsHost = h('div', { class: 'st-row', 'data-part': 'stations-host' });
+  let stationsUi = null, stationsLoading = false;
+  const loadStations = () => {
+    if (stationsUi || stationsLoading || !store.get('radio.aiStations')) return;
+    stationsLoading = true;
+    import('../radio/cloud/settings-ui.js')
+      .then((m) => { let st = null; try { st = window.localStorage; } catch { /* private window */ } stationsUi = m.mountStationSettings(stationsHost, { storage: st }); })
+      .catch(() => { stationsHost.textContent = 'The station settings could not load.'; })
+      .finally(() => { stationsLoading = false; });
+  };
+  painters.push(() => { stationsHost.hidden = !store.get('radio.aiStations'); if (radioGroup.open) loadStations(); });
+  const radio = group('Radio', null, ai, stationsHost,
     h('div', { class: 'st-text' }, h('b', {}, 'Pre-written shows'), ' always work, even with no internet.'),
     h('div', { class: 'st-text' }, h('b', {}, 'Host voices'), ' are chosen on each show’s own card.'),
     h('div', { class: 'st-btns' }, clearFav, clearRec, resetVoices), radioMsg);
+  const radioGroup = radio;
+  radio.addEventListener('toggle', () => { if (radio.open) loadStations(); });
+  stationsHost.hidden = !store.get('radio.aiStations');
 
   // ── Booth ──
   const bt = deps.booth || {};
@@ -192,7 +208,7 @@ export function mountSettings(host, deps) {
   const privacy = group('Privacy & about', null,
     h('div', { class: 'st-brand' }, h('img', { src: './assets/icon-192.png', alt: '', width: '48', height: '48' }), h('div', { class: 'st-grow' }, h('div', { class: 'st-label' }, 'Runout'), h('div', { class: 'st-hint' }, 'Version ' + version))),
     h('div', { class: 'st-text' }, h('b', {}, 'Stays on this phone. '), 'Your library, mixtapes, favourites, searches and settings are saved here and never uploaded.'),
-    h('div', { class: 'st-text' }, h('b', {}, 'The internet is used only when you ask. '), 'To play a radio station or search the radio directory. Pre-written shows work offline.'),
+    h('div', { class: 'st-text' }, h('b', {}, 'The internet is used only when you ask. '), 'To play a radio station, search the radio directory, or, when you choose an online writer for You and You City, to have it write the talk. Pre-written shows work offline.'),
     remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),
     h('div', { class: 'st-text' }, h('b', {}, 'Licence. '), 'Free for personal, noncommercial use (PolyForm Noncommercial 1.0.0). A commercial licence is available separately.'));
 

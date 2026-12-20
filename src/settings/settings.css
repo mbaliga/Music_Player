@@ -95,3 +95,12 @@
 .st-numbers { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface2, rgba(255,255,255,.05)); }
 .st-num-head { font-size: 15px; font-weight: 700; color: var(--ink); }
 .st-num { font-size: 13px; line-height: 1.5; color: var(--ink2); }
+
+/* Settings > Radio > You and You City (src/radio/cloud/settings-ui.js) */
+.st-hex.st-field { flex: 1 1 auto; width: auto; min-width: 0; }
+.st-hex.st-field[aria-invalid="true"] { border-color: var(--ink); border-style: dashed; }
+.st-panel { padding-left: 2px; }
+.st-result { padding: 0 2px; color: var(--ink); }
+.st-result[data-state="busy"] { color: var(--ink2); }
+.st-bq { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
+.st-bq[data-installed="true"] { border-color: var(--violet); }
