@@ -36,6 +36,7 @@ jobs:
         run: npm test
       - name: Tour at phone size (portrait + landscape), smoke assertions
         run: |
+          set -o pipefail   # a failed smoke assertion fails the job (tee would hide the exit code); the screenshots still publish (always())
           python3 serve.py 8123 > /tmp/serve.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:8123/index.html >/dev/null && break; sleep 1; done
           URL=http://localhost:8123/index.html python3 scripts/verify-tour.py /tmp/tour | tee /tmp/tour.log
