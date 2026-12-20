@@ -233,3 +233,11 @@ button, input, textarea, select { font-family: inherit; }
 #paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
 #paneRadio .ai-panel { border-top: 0; }
 #paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
+
+/* the mixtapes view switch as Hyle cell buttons */
+.mt-view { border: 0; border-radius: 0; background: none; overflow: visible; }
+.mt-view-btn { background: var(--surface2); color: var(--ink2); font-weight: 500; padding: 0 calc(var(--hy-lean) + 8px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); border-radius: 12px 0 0 12px; }
+.mt-view-btn + .mt-view-btn { margin-left: calc(var(--hy-gap) - var(--hy-lean)); clip-path: polygon(var(--hy-lean) 0, 100% 0, 100% 100%, 0 100%); border-radius: 0 12px 12px 0; }
+.mt-view-btn.active { background: var(--surface2); color: var(--violet); text-decoration: underline 2px; text-underline-offset: 6px; }
+.st-swatches { gap: 4px; }
