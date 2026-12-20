@@ -236,7 +236,7 @@ def sec_snackbar(b, URL):
     pg.evaluate("window.__runoutBack()"); pg.wait_for_timeout(600)
     print('     after Back: snackbar', pg.locator('.rt-snack').count(), 'page', pg.evaluate('document.querySelector(".page:not([hidden])").dataset.section'))
     sec_now = pg.evaluate('document.querySelector(".page:not([hidden])").dataset.section')
-    check(sec_now == 'albums' and pg.locator('.rt-snack').count() == 1, f'Back leaves the Mixtapes page as usual and the snackbar stays ({sec_now}, snackbars {pg.locator(".rt-snack").count()})')
+    check(sec_now == 'library' and pg.locator('.rt-snack').count() == 1, f'Back leaves the Mixtapes page as usual and the snackbar stays ({sec_now}, snackbars {pg.locator(".rt-snack").count()})')
     pg.evaluate(f"{A}.shell().go('mixtapes', {{ close: true }})"); pg.wait_for_timeout(600)
     check(pg.locator('.cs-card').count() == n0 - 1 and pg.locator('.rt-snack').count() == 1, 'Back does not undo the delete (the shelf is still without the tape)')
     # lock: the Undo is inert while locked

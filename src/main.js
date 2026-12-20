@@ -55,7 +55,10 @@ import { DISC_SIZES } from './turntable/geometry.js';
 import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
 import { specForAlbum, paintCover } from './turntable/covers.js';
-import { mountShelf } from './browse/shelf.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
+import { mountShelf } from './browse/shelf.js';
+import { mountStacks } from './browse/stacks.js';       // the Library home: Records, Mixtapes and Songs as stacks (Back returns here)
+import { makeJacket } from './cassette/jacket.js';
+import { cassetteCfg } from './mixtape.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
 import { albumsToCoverflow, builtinTestPressing, cleanTrackTitle, TEST_PRESSING_ID } from './turntable/library-layout.js';
 import {
   parseTheme, clearThemeVars,
@@ -164,7 +167,7 @@ async function boot() {
   installSettingsAndSearch();
   createSleepDriver(sleep);   // the sleep timer's own clock: ticks while the page is hidden too
   bg = startBackground({ step: loop, engine: state.engine, actions: miniActions, getMeta: mediaMeta, getPosition: mediaPosition, artwork: createArtwork(), notice: (t) => toast(t), rationale: createRationale({ storage: lsOk(), show: () => showRationaleCard({ host: el('shell') || document.body }) }) });   // starts the frame loop (rAF visible / timer hidden)
-  const bb = installBackButton({ deviceMode, getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
+  const bb = installBackButton({ deviceMode, home: 'library', getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
   bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout === 'list' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the full list zooms back in to the arc
   updateLatencyReadout();
@@ -1734,6 +1737,20 @@ function installLibrary() {
     isPageGestureLive: () => state.touchingPlatter || state.seeking || (stage && stage.isGestureLive()),
     onSection: (id) => { el('shell').dataset.section = id; },
     hooks: {
+      library: {
+        mount(host) {
+          const home = mountStacks(host.querySelector('#stacksHost'), {
+            records: () => albums,
+            recordArt: (a) => albumArt(a, 'tile'),
+            tapes: () => (state.mixtapes && state.mixtapes.list ? state.mixtapes.list : []).map((m) => ({ cfg: cassetteCfg(m), name: m.cfg && m.cfg.text && m.cfg.text.title })),
+            tapeArt: (t) => makeJacket({ cfg: t.cfg, name: t.name }),
+            songCount: () => (library && library.tracks ? library.tracks.length : 0),
+            songs: () => (library && library.tracks ? library.tracks.slice(0, 3) : []),
+            go: (id) => shell.go(id),
+          });
+          return { onShow: () => home.refresh() };
+        },
+      },
       albums: { onShow: () => { stage.resize(); stage.kick(); } },
       songs: {
         // Lazy: the arc + list code is fetched on the first visit (src/songs/songs-view.js, songs-arc.js; docs/SONGS.md).

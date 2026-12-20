@@ -255,6 +255,19 @@ def tour(b, w, h, tag, landscape=False):
         check(pstate(page)['z'] == 0, f'{tag}: spreading brings the player back (z {pstate(page)["z"]})')
     step('library', s_library)
 
+    # ── 3b. Library home: the three stacks; tapping one opens it, Back comes home again ─────────────────────────────────────────────────────
+    def s_stacks():
+        page.evaluate(f"{APP}.shell().go('library')"); page.wait_for_timeout(900)
+        n = page.evaluate("document.querySelectorAll('#pageLibrary .stk').length")
+        check(n == 3, f'{tag}: the Library home shows three stacks ({n})')
+        shot(page, 'library-stacks')
+        page.click('#pageLibrary .stk[data-section="mixtapes"]'); page.wait_for_timeout(900)
+        check(page.evaluate(f"{APP}.shell().current") == 'mixtapes', f'{tag}: tapping the Mixtapes stack opens Mixtapes')
+        page.evaluate('window.__runoutBack && window.__runoutBack()'); page.wait_for_timeout(600)
+        check(page.evaluate(f"{APP}.shell().current") == 'library', f'{tag}: Back returns to the stacks')
+        page.evaluate(f"{APP}.shell().go('albums')"); page.wait_for_timeout(900)
+    step('stacks', s_stacks)
+
     # ── 4. Search ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def s_search():
         page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(500)

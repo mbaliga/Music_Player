@@ -443,16 +443,16 @@ def scenario_D(b, URL):
     pg.click('.sg-selbtn'); pg.locator('.sg-item .sg-main').nth(0).click(); pg.click('.sg-act-main'); snack(pg)
     back(); lay = pg.evaluate("window.__rt.app().songs().layout")
     check(cur() == 'songs' and lay == 'arc', f'D: Back with the tape-made snackbar still up zooms the list back in to the arc (select mode already ended with the tape); the snackbar neither blocks nor swallows it ({cur()}, {lay})')
-    back(); check(cur() == 'albums', f'D: the next Back leaves Songs ({cur()})')
+    back(); check(cur() == 'library', f'D: the next Back leaves Songs for the Library stacks ({cur()})')
     # the editor opened from the snackbar's Edit is the top layer
     go(pg, 'songs'); pg.click('.sg-selbtn'); pg.locator('.sg-item .sg-main').nth(1).click(); pg.click('.sg-act-main'); snack(pg); snack_btn(pg, 'Edit'); pg.wait_for_selector('.ed', timeout=8000); pg.wait_for_timeout(500)
     back(); check(pg.locator('.ed').count() == 0 and cur() == 'mixtapes', f'D: Back closes the tape editor first and stays in Mixtapes ({cur()}, editors {pg.locator(".ed").count()})')
-    back(); check(cur() == 'albums', f'D: next Back leaves Mixtapes ({cur()})')
+    back(); check(cur() == 'library', f'D: next Back leaves Mixtapes for the Library stacks ({cur()})')
     # a stage sheet is above the section
     pg.evaluate("() => { const b = document.querySelector('#ttSleepHost [data-v=\"5\"]'); }")
     drawer_open = pg.evaluate("window.__rt.app().shell().isOpen"); pg.evaluate("window.__rt.app().shell().open && window.__rt.app().shell().open()"); pg.wait_for_timeout(500)
     check(pg.evaluate("window.__rt.app().shell().isOpen"), 'D: the drawer opens')
-    back(); check(not pg.evaluate("window.__rt.app().shell().isOpen") and cur() == 'albums', 'D: Back closes the drawer first')
+    back(); check(not pg.evaluate("window.__rt.app().shell().isOpen") and cur() == 'library', 'D: Back closes the drawer first')
     check(not [e for e in errs if 'TooLong' not in e], f'D: no page errors (Back) ({errs[:2]})')
     ctx.close()
 

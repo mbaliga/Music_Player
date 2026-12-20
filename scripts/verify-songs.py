@@ -81,7 +81,7 @@ try:
                 pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
                 check(pg.evaluate("window.__rt.app().shell().current") == 'songs' and pg.evaluate("window.__rt.app().songs().layout") == 'arc', 'second Back zooms the list back in to the arc, staying on Songs')
                 pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
-                check(pg.evaluate("window.__rt.app().shell().current") == 'albums', 'third Back leaves Songs')
+                check(pg.evaluate("window.__rt.app().shell().current") == 'library', 'third Back leaves Songs for the Library stacks')
             check(not errs, f'{tag}: no console/page errors ({errs[:2]})')
             ctx.close()
 
