@@ -163,3 +163,16 @@ button, input, textarea, select { font-family: inherit; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1.5px 0 rgba(255, 255, 255, .16), 0 3px 8px rgba(0, 0, 0, .88); }
 :root[data-theme="light"] .st-range::-webkit-slider-thumb { background: linear-gradient(158deg, #fff, #f1f3f8 55%, #e4e6ec); box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 8px rgba(0, 0, 0, .18); }
 .st-val { font-family: var(--ui-mono); font-weight: 500; }
+
+/* ── shared chrome on Hyle ──
+ * chips: Hyle's hy-chip (transparent with a hairline; chosen = the inverse, ink on light, which reads by brightness, not hue alone)
+ * primary pills (.lib-scan): the accent fill, no glow; round icon keys (.tb-btn): flat on the surface */
+.sort-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2);
+  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease), border-color 120ms var(--ease); }
+.sort-chip.active, .sort-chip[aria-pressed="true"], .radio-chips .sort-chip.active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.radio-chips .sort-chip.active::before { content: none; }
+.sort-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.lib-scan { border-radius: 999px; background: var(--violet); color: var(--on-accent); box-shadow: none; font-weight: 600; letter-spacing: .01em; }
+.tb-btn { background: var(--surface2); border: 0; box-shadow: none; }
+.tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
+[data-theme="light"] .tb-btn { box-shadow: none; }
