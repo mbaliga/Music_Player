@@ -176,3 +176,28 @@ button, input, textarea, select { font-family: inherit; }
 .tb-btn { background: var(--surface2); border: 0; box-shadow: none; }
 .tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
 [data-theme="light"] .tb-btn { box-shadow: none; }
+
+/* ── Radio on Hyle (the tuner view replaces the dial list in a later step) ──
+ * cards lose their outlines; chosen = the violet ring (Hyle's selected shape); the search field is a capsule; Play is the primary pill */
+#paneRadio .radio-input { height: var(--hy-h); padding: 0 48px 0 22px; border: 0; border-radius: 999px; background: var(--hy-base); color: var(--ink); }
+#paneRadio .radio-input:focus { box-shadow: 0 0 0 2px var(--violet); }
+.radio-go { border-radius: 999px; }
+.radio-sec-head { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); color: var(--ink2); }
+.radio-sec-head .hy-info { margin-left: 2px; }
+.dial-sub.hy-note { padding: 0 2px; margin: 0 0 12px; }
+.dial-cards, .radio-list { gap: 12px; }
+.dial-card, .radio-row, .radio-resume, .radio-setting { border: 0; border-radius: 24px; background: var(--hy-base); }
+.dial-play::after { border-radius: 24px; }
+.dial-card { padding: 16px 18px; }
+.dial-card.on, .radio-row.on { box-shadow: 0 0 0 2px var(--violet); border-color: transparent; }
+.dial-num { border: 0; padding: 0; font-family: var(--ui-mono); font-weight: 500; color: var(--ink2); }
+.dial-name { font-weight: 600; letter-spacing: .005em; }
+.dial-chip { border: 0; background: var(--surface2); }
+.dial-info { border-top: 0; }
+.dial-host, .dial-host button { border: 0; border-radius: 16px; }
+.rr-name { font-weight: 600; }
+.rr-play, .dial-card .dial-play[data-play] { border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
+.rr-play.stop, .dial-card .dial-play[data-play].stop { background: var(--surface2); color: var(--ink); }
+.radio-back { border: 0; border-radius: 999px; background: var(--surface2); }
+.radio-now { border-top: 0; background: var(--surface); }
+.radio-pill { border: 0; border-radius: 999px; }
