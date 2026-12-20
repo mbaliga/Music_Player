@@ -6,9 +6,9 @@
 //   ->  svg.tt-top (slot, controls, arm, dimple, hit areas)  ->  .tt-lib (the zoom-out library, mounted by main.js)
 // Drawing is demand-driven: update() redraws only while something moves (needsFrame) or after a change marks the stage dirty.
 import { C, RDISC, BTN, PORTRAIT_TRANSFORM, DISP, SLOT } from './geometry.js';
-import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM } from './camera.js';
+import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm } from './camera.js';
 import { armPose, armTransform, dimpleTransform, sFromPointer, grabOffset } from './arm.js';
-import { createPlayer, reduce, playheadS, needsFrame, ARM_Z } from './state.js';
+import { createPlayer, reduce, playheadS, needsFrame, ARM_Z, recordLook, SWAP } from './state.js';
 import { DiscPainter } from './disc-draw.js';
 import { botSvgInner, topSvgInner, LABEL_SVG } from './stage-svg.js';
 import { fillSilence, fillPlaceholder, computePeaks, binRange } from './spiral.js';
@@ -65,6 +65,7 @@ export function createStage(host, hooks = {}) {
   let ghost = null, drop = null, lib = null, lastLive = null, lastZ = -1, outline = false, libOpen = false, outlineAt = 0, outlineSig = '', pendingLabel, stats = { draws: 0, places: 0 };
   const anaBuf = new Uint8Array(32);
   let labelCv = null, labelTok = 0;
+  let outRec = null, swapSeq = 0;   // record change: the outgoing record's snapshot (grooves + label + playhead) and the change counter
 
   const dispatch = (a) => {
     const r = reduce(P, a); P = r.state;
@@ -245,7 +246,7 @@ export function createStage(host, hooks = {}) {
   // ── the platter: scratch on the groove annulus, palm brake on the label ───────────────────────────────────────────────
   let scratch = null;   // { id, mode: 'scratch'|'brake', angle }
   top.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || scratch || arm || isCtl(e.target)) return;
+    if (!e.isPrimary || scratch || arm || isCtl(e.target) || P.swap) return;   // no scratching a record that is being changed
     const p = stagePt(e), d = Math.hypot(p.x - C.x, p.y - C.y);
     if (d > RDISC) return;
     const mode = d <= BRAKE_R ? 'brake' : 'scratch';
@@ -360,9 +361,35 @@ export function createStage(host, hooks = {}) {
       ctx.globalAlpha = 1;
     }
     const place = P.z > 0.002 ? discPlacement(P.z, MX, slotRect(), C, RDISC) : null;
-    setM(place ? place.M : MX);
-    painter.drawDisc(ctx, s, 1, view.dust);
-    if (!place && (ghost || drop)) { setM(MX); painter.drawGhost(ctx, ghost, drop, portrait); }
+    const base = place ? place.M : MX;
+    const look = recordLook(P.swap);
+    if (look.out && outRec) drawRecord(base, outRec.s, look.out.h, look.out.slide, outRec);
+    if (look.inn) drawRecord(base, s, look.inn.h, look.inn.drop * APPROACH, null);
+    if (!place && !P.swap && (ghost || drop)) { setM(MX); painter.drawGhost(ctx, ghost, drop, portrait); }
+  }
+  // A record change (state.js recordLook): the record is LIFTED (scale + a growing, offset shadow) and SLID, never faded. The slide runs away from the
+  // arm (stage -x, a little down: off the left edge / the top in portrait); zoomed out it rises toward the carousel slot. A new record comes in from
+  // APPROACH of that way and is lowered onto the mat.
+  const APPROACH = 0.3;
+  function swapMatrix(b, h, off) {
+    if (h === 0 && off === 0) return b;
+    const cx = b[0] * C.x + b[2] * C.y + b[4], cy = b[1] * C.x + b[3] * C.y + b[5];
+    const rs = Math.hypot(b[0], b[1]) * RDISC;
+    let dx = -b[0] + 0.25 * b[2], dy = -b[1] + 0.25 * b[3];
+    let n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const zf = sm(0.3, 0.6, P.z); dx *= 1 - zf; dy = dy * (1 - zf) - zf;
+    n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const dist = rs * 2.2 * off, sc = 1 + SWAP.LIFT * h;
+    return [sc * b[0], sc * b[1], sc * b[2], sc * b[3], sc * (b[4] - cx) + cx + dx * dist, sc * (b[5] - cy) + cy + dy * dist];
+  }
+  function drawRecord(b, s, h, off, rec) {
+    const m = swapMatrix(b, h, off);
+    if (h > 0.001) {
+      const rs = Math.hypot(m[0], m[1]) * RDISC;
+      setM(m); painter.drawLiftShadow(ctx, h, rs * 0.035 * h * DPR, rs * 0.06 * h * DPR, Math.min(64, rs * (0.02 + 0.08 * h)) * DPR);
+    }
+    setM(m);
+    painter.drawDisc(ctx, s, 1, view.dust, rec);
   }
 
   // Always-on display (device mode): hairline circles only (platter, disc, label, spindle), the dot display dimmed and static. No spiral, no
@@ -469,6 +496,23 @@ export function createStage(host, hooks = {}) {
     },
     setGhost(g) { ghost = g; dirty = true; kick(); },
     setDrop(s) { drop = s == null ? null : { s, t: 0, t0: performance.now() }; kick(); },
+    /**
+     * A different record is going onto the platter (state.js 'changeRecord'): the arm parks, this record lifts off and slides away, the mat waits
+     * for recordReady(id) (the new record is decoded, or the load failed and this one comes back), the record is lowered onto the mat, and only then
+     * may the arm deploy for a Play asked meanwhile. Instant under reduced motion, while the stage is hidden or in the always-on outline.
+     * Returns the change id to pass to recordReady.
+     */
+    changeRecord() {
+      const id = ++swapSeq;
+      const sNow = preview ? preview.s : playheadS(P, view.posS);
+      const r = dispatch({ type: 'changeRecord', id, instant: reducedFn() || !visible || !W || outline });
+      if (r.effects.includes('recordOut')) { outRec = painter.snapshot(outRec); outRec.s = sNow; }
+      ghost = null; drop = null; kick();
+      return id;
+    },
+    recordReady(id) { dispatch({ type: 'recordReady', id }); kick(); },
+    /** the record change in progress, or null: { ph: 'park'|'off'|'wait'|'on', t, ready, id } (test hook) */
+    get swap() { return P.swap; },
     /**
      * Fill the spiral's peaks. layout = buildArmLayout(...) (bands in unit s), current = index of the decoded track, channels/frames its PCM.
      * Other bands get a quiet placeholder groove, gaps stay bare vinyl.

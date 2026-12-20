@@ -1506,9 +1506,18 @@ function ensureAlbumShelf() {
 
 // load album `index` of the library list (decode ONE track: the engine decodes whole files, the queue keeps a single resident track).
 // `my` is the playback intent this load belongs to: a user action takes a fresh one, a silent adopt passes the current one, so any later action wins.
+// A DIFFERENT record going onto the platter (every path ends here: carousel settle, cover tap, grid / list pick, search, a track row) is a record
+// change on the stage (state.js 'changeRecord'): the arm parks, the old record lifts off and slides away, the new one is lowered onto the mat when
+// it is decoded, and a Play asked meanwhile waits for it. A load that fails or is superseded by a non-load action still ends the wait: the record
+// that is actually loaded (the old one, untouched by a failed load) is put back. A newer change makes an older ready stale (the stage ignores it).
 async function loadAlbum(index, trackIndex = 0, my = newIntent()) {
   const a = albums[index];
   if (!a) return false;
+  const change = stage && a.kind !== 'cd' && a.id !== state.albumId ? stage.changeRecord() : 0;
+  try { return await loadAlbumNow(a, index, trackIndex, my); }
+  finally { if (change) stage.recordReady(change); }
+}
+async function loadAlbumNow(a, index, trackIndex, my) {
   if (a.builtin) {
     stage.setDisplay({ loading: true });
     try {
