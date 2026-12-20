@@ -371,6 +371,9 @@ export class RadioUI {
         const worked = urls.length ? { ...station, streamUrl: urls[i], streamUrls: [urls[i], ...urls.filter((_, j) => j !== i)] } : station;
         this._commit(recordPlayed(this.store, worked, Date.now(), this._cannedIndex)); this._renderSaved(); }
       if (st.phase === 'idle' && session.isCanned && this._recorded && !this._stopping) { this.stop(); return; } // a graceful sign-off finished
+      // A station that failed gives the app back: a streamed one had muted the record player and held Booth; keep its card (Retry) but
+      // unmute, so albums and tapes play again (Retry mutes again through play()).
+      if (st.phase === 'error' && this._muted) { this.d.onActive?.(false); this._muted = false; }
       this._showNow(station, st);
       if (st.phase === 'idle' || st.phase === 'error') this._renderSaved();   // not on air any more: Resume may show again
     });
