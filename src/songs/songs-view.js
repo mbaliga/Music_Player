@@ -10,6 +10,7 @@
 //   toast(text)            nowPlayingId()   the library id that is playing now ('' when none)
 //   scanNow()              the empty state's button          allows(kind) -> bool  the device-mode lock gate
 //   storage                localStorage-like for the remembered sort
+//   rightNow()             optional: start a Right now queue (src/context/), shown as a chip beside Select
 // }
 //
 // DRAWING: only the rows in view (+ overscan) exist; each is absolutely placed on a spacer as tall as the whole list, so 20,000 songs cost
@@ -45,6 +46,11 @@ export function mountSongs(host, deps) {
   search.setAttribute('enterkeyhint', 'search'); search.setAttribute('aria-label', 'Search your songs'); search.placeholder = 'Search songs';
   const selBtn = el('button', 'sg-chip sg-selbtn', 'Select'); selBtn.type = 'button'; selBtn.setAttribute('aria-pressed', 'false');
   row1.append(search, selBtn);
+  if (deps.rightNow) {   // Right now (src/context/): songs picked for this moment from the phone and body readings
+    const rn = el('button', 'sg-chip sg-rightnow', 'Right now'); rn.type = 'button'; rn.title = 'Play songs picked for this moment';
+    rn.addEventListener('click', () => { if (!allows('button')) return; Promise.resolve(deps.rightNow()).catch(() => {}); });
+    row1.insertBefore(rn, selBtn);
+  }
   const count = el('div', 'sg-count'); count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
   const sorts = el('div', 'sg-sorts'); sorts.setAttribute('role', 'group'); sorts.setAttribute('aria-label', 'Sort songs by');
   const sortBtns = SORTS.map((s) => { const b = el('button', 'sg-chip', s.label); b.type = 'button'; b.dataset.sort = s.id; b.addEventListener('click', () => setSort(s.id)); sorts.append(b); return b; });

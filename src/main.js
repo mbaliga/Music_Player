@@ -242,6 +242,12 @@ function settingsDeps(devLib) {
       subscribe: (fn) => { const offs = [library.onChange(() => fn())]; try { offs.push(deviceLibrary.status.subscribe(() => fn())); } catch { /* web build */ } return () => offs.forEach((o) => { try { o(); } catch { /* */ } }); },
     },
     sleep,
+    rightNow: {
+      native: () => { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch { return false; } },
+      request: async (kind) => { await rightNowMods(); return rightNow.signals.request(kind); },
+      openHealthSettings: async () => { await rightNowMods(); return rightNow.signals.openHealthSettings(); },
+      play: () => playRightNow(),
+    },
     playback: { openDeckDetails: () => { shell.go('albums'); const s = el('deckSheet'); if (s && s.hidden) el('btnDeck').click(); } },
     radio: {
       favouriteCount: () => model().favs.length, recentCount: () => model().recents.length,
@@ -282,6 +288,107 @@ async function playOrdered(list, { section = null } = {}) {
   playTarget({ index: at, time: 0 }, { needle: false });
   syncDisplay(); syncAlbumUI();
   return true;
+}
+
+// ── Right now (src/context/): songs picked for what the phone and the body say ──────────────────────────────────────────────
+// Battery, headphones / speaker, time of day, live walking pace (step sensor), and heart rate + steps from Health Connect choose the
+// songs; the reason is shown. While a Right now queue plays it re-checks at every new song: songs that have not started are re-picked
+// when the situation changed (walking -> running, heart rate up, battery low) and more are added before it runs out. Everything is
+// lazy: the context modules load on the first tap. Tempo / energy of a song are measured from the 60 s excerpt the app keeps anyway.
+const rightNow = { q: null, target: null, played: [], mods: null, signals: null, store: null, busy: false, learn: null };
+async function rightNowMods() {
+  if (rightNow.mods) return rightNow.mods;
+  const [R, F, S] = await Promise.all([import('./context/rules.js'), import('./context/features.js'), import('./context/signals.js')]);
+  rightNow.mods = { R, F, S };
+  rightNow.store = F.createFeatureStore();
+  rightNow.signals = S.createSignals();
+  return rightNow.mods;
+}
+// a decoded song's tempo / energy, from the excerpt loadTrack keeps (tempoFeed), measured when the main thread is idle
+function noteFeatures(id, feed) {
+  if (id == null || !feed || !feed.channels) return;
+  const run = async () => {
+    const { F } = await rightNowMods();
+    if (rightNow.store.has(id)) return;
+    const f = F.featuresFromPcm(feed.channels, feed.frames, feed.sampleRate);
+    if (f) rightNow.store.set(id, f);
+  };
+  const ric = typeof requestIdleCallback === 'function' ? requestIdleCallback : (fn) => setTimeout(fn, 400);
+  ric(() => { run().catch(() => {}); });
+}
+async function rightNowSnapshot() {
+  const { R } = await rightNowMods();
+  const S = settings.store;
+  if (S.get('context.activity')) rightNow.signals.start(); else rightNow.signals.stop();
+  const snap = await rightNow.signals.snapshot();
+  if (!S.get('context.activity')) snap.cadence = null;
+  if (!S.get('context.health')) { snap.heartRate = null; snap.stepsToday = null; }
+  return { snap, target: R.targetFor(snap) };
+}
+async function playRightNow() {
+  if (rightNow.busy) return false;
+  rightNow.busy = true;
+  try {
+    const { R, F } = await rightNowMods();
+    const tracks = (library && library.tracks) || [];
+    if (!tracks.some((t) => t.file)) { toast('Scan your music first, then Right now can pick from it.'); return false; }
+    const { target } = await rightNowSnapshot();
+    const picks = R.pickQueue(tracks, F.featuresOf(rightNow.store), target, { n: 8, exclude: new Set(rightNow.played.slice(-40)) });
+    if (!picks.length) { toast('No playable songs found for Right now.'); return false; }
+    const ok = await playOrdered(picks, { section: 'albums' });
+    if (ok) { rightNow.q = state.queue; rightNow.target = target; toast(`Right now: ${target.label}`); }
+    return ok;
+  } finally { rightNow.busy = false; }
+}
+// at every new song of a Right now queue: remember it, re-pick what has not started if the situation changed, top it up near the end
+async function rightNowOnTrack() {
+  const q = state.queue;
+  if (!q || q !== rightNow.q || !rightNow.mods) return;
+  const it = q.items[q.index]; if (it && it.id != null) rightNow.played.push(it.id);
+  if (rightNow.played.length > 200) rightNow.played.splice(0, rightNow.played.length - 200);
+  const { R, F } = rightNow.mods;
+  const { target } = await rightNowSnapshot();
+  if (state.queue !== q) return;
+  const keep = q.index + 2;   // the playing song and the one that may already be decoded ahead stay
+  const changed = R.targetChanged(rightNow.target, target);
+  const short = q.items.length - q.index <= 3;
+  if (!changed && !short) return;
+  const exclude = new Set([...rightNow.played.slice(-40), ...q.items.slice(0, keep).map((x) => x.id)]);
+  const picks = R.pickQueue((library && library.tracks) || [], F.featuresOf(rightNow.store), target, { n: changed ? 8 : 6, exclude });
+  if (!picks.length) return;
+  const fresh = queueFor({ kind: 'vinyl', id: null, tracks: picks }, 0).items;
+  q.items = changed ? q.items.slice(0, keep).concat(fresh) : q.items.concat(fresh);
+  rightNow.target = target;
+  const pre = state.pre;
+  state.aq = createQueue({ playable: q.items.map((x) => !!x.file && !x.bad), durations: q.items.map((x) => x.dur), opts: { maxResidentBytes: DECODE_LIMITS.preloadBytes * 2, bytesPerSec: state.engine.sampleRate * 8 } });
+  state.aq = queueReduce(state.aq, { type: 'start', index: q.index }).state;
+  if (pre && pre.index === q.index + 1) state.aq = queueReduce(state.aq, { type: 'preloaded', index: pre.index, bytes: pre.frames * (pre.nch || 2) * 4 }).state;   // the decoded-ahead song stays parked
+  syncQueueMode();
+  refreshRecord(); syncAlbumUI();
+  if (changed) toast(`Right now: ${target.label}`);
+}
+// "Learn my music while charging": measure songs nobody has played yet, one at a time, only while charging with the app on screen
+let learnTimer = 0;
+function scheduleLearn() {
+  clearTimeout(learnTimer);
+  learnTimer = setTimeout(async () => {
+    try {
+      if (!settings.store.get('context.learn') || document.hidden || rightNow.learn || !library || !state.engine) return;
+      const { F } = await rightNowMods();
+      const snap = await rightNow.signals.snapshot();
+      if (!snap.battery || !snap.battery.charging) return;
+      const charging = { on: true };
+      rightNow.learn = F.analyseLibrary({
+        tracks: library.tracks, store: rightNow.store,
+        decode: async (t) => { const d = await loadFile(t.file, state.engine.ctx, { copy: false, durationSec: t.durationSec || 0 }); return { channels: d.channels, frames: d.frames, sampleRate: state.engine.sampleRate }; },
+        shouldRun: () => charging.on && !document.hidden && !state.jumping && settings.store.get('context.learn') !== false,
+      });
+      const poll = setInterval(async () => { try { const s = await rightNow.signals.snapshot(); if (!s.battery || !s.battery.charging) charging.on = false; } catch { charging.on = false; } }, 30000);
+      await rightNow.learn.done.catch(() => {});
+      clearInterval(poll);
+      rightNow.store.flush && rightNow.store.flush();
+    } catch { /* */ } finally { rightNow.learn = null; }
+  }, 20000);
 }
 
 // What a search result does. Each returns true when handled. Seams for the coverflow (T1/T2) and the mixtape maker (D) are marked.
@@ -411,6 +518,8 @@ async function loadTrack(track, q = null, fromRadio = false, foreign = false, al
   if (state.aq) state.aq = queueReduce(state.aq, { type: 'start', index: q.index }).state;
   syncQueueMode();   // shuffle order / repeat onto the new queue
   refreshRecord();
+  if (q && q.items[q.index]) noteFeatures(q.items[q.index].id, feed);
+  if (q && q === rightNow.q) rightNowOnTrack().catch(() => {});
   if (wsrc) {              // the spiral is drawn from the envelope, which grows as windows are decoded: redraw it now and then (not on every window)
     let t = 0;
     wsrc.onEnvelope = () => { if (t) return; t = setTimeout(() => { t = 0; if (state.track === track && stage) { try { stage.setRecordFromEnvelope(state.layout, state.queue?.index ?? 0, state.envelope); } catch { /* */ } } }, 1500); };
@@ -574,7 +683,7 @@ async function resumeFirst(my = intent) {
   }
   return true;
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) resumeSaver.flush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) resumeSaver.flush(); else scheduleLearn(); });
 window.addEventListener('pagehide', () => resumeSaver.flush());
 
 // arm position s (0..1 along the album chord) for the audio time t
@@ -794,6 +903,8 @@ function joinAlbumNext(index, fadeSec) {
   refreshRecord();
   stage.dispatch({ type: 'play', s: sFor(state.layout, index, 0) });
   syncAlbumUI();
+  noteFeatures(q.items[index] && q.items[index].id, pre.tempoFeed);
+  if (q === rightNow.q) rightNowOnTrack().catch(() => {});
   lsSet(LS.last, { id: q.albumId, index });
 }
 
@@ -1624,6 +1735,7 @@ function installLibrary() {
   library = new LibraryManager();
   // Persisted library metadata (tags only, no audio) -> albums + mixtape refs resolve before any re-scan;
   // those tracks show "needs re-link" until then.
+  setTimeout(scheduleLearn, 30000);   // learn my music while charging (Right now): first look 30 s + 20 s after start, then on every return to the app
   libReady = library.restore().then((n) => { libLoaded = true; if (n) { rebuildAlbums(); state.mixtapes?.refresh?.(); restoreLast(); announceLibrary(false); } else syncEmpty(); }).catch(() => { libLoaded = true; syncEmpty(); });
   rebuildAlbums();
   if (deviceLibrary.isAvailable()) {   // Android app only: device tracks stream into the same library; the card explains / asks / shows progress
@@ -1712,6 +1824,7 @@ function installLibrary() {
             toast: (t) => toast(t),
             nowPlayingId: () => (state.queue && state.queue.items[state.queue.index] ? state.queue.items[state.queue.index].id : ''),
             scanNow: async () => { userScan = true; await scanLibrary(); },
+            rightNow: () => playRightNow(),
             allows: allowsGesture,
           });
           return { onShow: () => songsUI.onShow(), onHide: () => songsUI.onHide() };
