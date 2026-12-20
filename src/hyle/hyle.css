@@ -255,3 +255,20 @@ button, input, textarea, select { font-family: inherit; }
 .so-chip { border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font-weight: 500; }
 .so-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .minibar { z-index: 400; }   /* above the zoomed-out shelf (z 300), so the mini player stays in reach */
+
+/* Search is always a round key in the bottom-right corner (the owner's spec), on every page except the full turntable, where the
+   corner belongs to the deck: there it stays in the header. When the mini player shows, it shortens so the two sit side by side. */
+.page:not(#pageAlbums) .page-search, #pageAlbums[data-lib="1"] .page-search {
+  position: fixed; right: 12px; bottom: calc(10px + var(--safe-bottom, 0px)); z-index: 410;
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface2); color: var(--ink); border: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+.page:not(#pageAlbums) .page-search svg, #pageAlbums[data-lib="1"] .page-search svg { width: 22px; height: 22px; }
+.card[data-mini="true"]:not(:has(#pageAlbums:not([hidden]):not([data-lib="1"]))) .minibar { right: 76px; }
+.card:not([data-mini="true"]) .page:not(#pageAlbums) { padding-bottom: calc(76px + var(--safe-bottom, 0px)); }   /* the last row scrolls clear of the round key */
+
+/* Songs: its sort and select keys are Hyle chips (hairline, transparent; the chosen one inverse), its search field a capsule */
+.sg-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); }
+.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sg-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sg-search { border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--ui-font); }
