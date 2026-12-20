@@ -216,3 +216,13 @@ button, input, textarea, select { font-family: inherit; }
 .minibar[data-source="radio"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
   box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
 .minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
+
+/* ── the cassette deck's keys and chips: Hyle pills (the deck itself keeps its machined look) ── */
+.tp .tp-back, .tp-chip, .tp-songs-btn { border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; background: transparent; font-weight: 500; }
+.tp-chip { padding: 0 14px; }
+.tp-chip[aria-pressed="true"] { background: #ece8e4; color: #0a0809; border-color: #ece8e4; }
+.mt-sug-chip { border: 0; border-radius: 20px; background: var(--hy-base); }
+.mt-sug-create { border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
+.mt-view { border: 0; border-radius: 999px; background: var(--surface2); }
+.mt-menu { background: var(--surface); border-radius: 28px 28px 0 0; }
+.mt-menu-item { border-radius: 16px; }
