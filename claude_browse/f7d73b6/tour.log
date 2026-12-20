@@ -1,0 +1,358 @@
+     time to first interactive (Play tapped and acting): 0.7 s; app ready 0.51 s; FCP 99 ms; DCL 250 ms; 135 requests, 1608 KB at boot
+ok   first interactive in 0.70 s (local dev server, headless CPU)
+
+=== tour 360x780 ===
+ok   360x780: first run shows the walkthrough (5 steps)
+ok   360x780: the last step closes it and remembers (Welcome to Runout ... Keep listening)
+ok   360x780: Play starts the built-in demo record and it is audible (rms 0.055)
+ok   360x780: Stop freezes the record exactly (pos 2.46 -> 2.46)
+ok   360x780: resume continues from the same place (pos 2.46 -> 3.28)
+ok   360x780: the 45 key sets 45 rpm (state 45.0, engine rate 1.35)
+ok   360x780: the 78 key sets 78 rpm (state 78.0, engine rate 2.34)
+ok   360x780: the 33 key sets 33 rpm (state 33.3, engine rate 1.00)
+ok   360x780: the + key nudges the speed up (34.00)
+ok   360x780: scratching moves the audio rate with the finger (rates -0.03..0.00)
+ok   360x780: ... and the motor winds it back after release (1.00)
+ok   360x780: the dimple drag seeks (dragging True; pos 9.1 -> 22.8 s)
+ok   360x780: pinch in zooms out to the library (z 1)
+ok   360x780: the scan fills the library: 7 albums, 2 CD cases (['Double Set · CD 1', 'Double Set · CD 2', 'Tidal', 'Night Shift', 'Orchard Hum', 'Short Cuts', 'Various Voices'])
+ok   360x780: the library toolbar chips do not run under the header chips (0 overlaps)
+ok   360x780: a coverflow swipe moves to another album ("DOUBLE SET · CD 1" -> "TIDAL")
+ok   360x780: pinching out past the carousel opens the albums grid
+FAIL STEP "library" raised TimeoutError: Page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#pageAlbums .shelf-rungs .hy-cell:nth-child(4)")
+    - locator resolved to <button role="radio" type="button" tabindex="-1" class="hy-cell" aria-checked="false">…</button>
+  - attempting click action
+    2 × waiting for element
+ok   360x780: search finds a song ("tide table 3")
+ok   360x780: search finds an album ("orchard hum")
+ok   360x780: search finds an artist ("mara quill")
+ok   360x780: the two-disc set is found as an album and its artist
+ok   360x780: a track artist from the multi-artist set is found
+ok   360x780: search finds a radio station ("lamplight", 1 rows)
+ok   360x780: choosing a result closes the overlay
+ok   360x780: ... and plays the song
+ok   360x780: Ctrl+K opens the overlay
+ok   360x780: three albums via search are added to side A (C-tape cap is 40 songs a side, 15 min on a C30): "Added 7 songs to side A."
+ok   360x780: side A holds the 21 short songs, 19 of the 40 left (A | 3:30 / 15:00 | 21 songs, 19 left)
+ok   360x780: side B takes songs (['A | 3:30 / 15:00 | 21 songs, 19 left', 'B | 0:32 / 15:00 | 4 songs, 36 left'])
+ok   360x780: saved: side A 21 songs, side B 4 songs
+ok   360x780: the crate pops out the saved tape in its jacket ({'cases': 1, 'popped': 'Mixtape: Three Albums, 25 songs · C30', 'name': 'Three Albums', 'meta': '25 songs · C30', 'spine': 'Three Albums'})
+ok   360x780: the popped tape names itself, its songs and its spine
+ok   360x780: Edit look opens the editor on its Style tab
+ok   360x780: pinching out of the crate opens the mixtapes grid (['grid', 1], 1 tapes)
+ok   360x780: picking a tape in the grid brings the crate back on it
+ok   360x780: search finds the new mixtape
+ok   360x780: the tape plays side A with AUTO on (rms 0.024)
+ok   360x780: while a tape plays the Albums key says Stop and the stage names the tape ('Stop')
+ok   360x780: Stop on the stage pauses the tape (paused True, label 'Play')
+ok   360x780: Play on the stage resumes the tape
+ok   360x780: AUTO on: the end of side A flips to side B and keeps playing
+ok   360x780: the end of side B stops
+ok   360x780: AUTO releases
+ok   360x780: FLIP turns the tape (now side A)
+ok   360x780: AUTO off: side A ends and waits with "FLIP TAPE"
+ok   360x780: a canned station plays ("WORKS OFFLINE")
+ok   360x780: the music ducks while a host speaks (fake speech)
+ok   360x780: the tuner is a slider naming frequency and station ("91.5 FM, Lamplight")
+ok   360x780: the glass is laid out (332x112) with every offline show marked (6)
+ok   360x780: one Play pill under the needle ([128, 48, '▶ Play', True])
+ok   360x780: the frequency is in the mono face ("JetBrains Mono", ui-monospace, Menlo, m)
+ok   360x780: the right arrow steps to the next station ("98.1 FM, Small Hours")
+ok   360x780: settling on a station does not start it
+ok   360x780: ctrl+wheel down over the tuner zooms out to the radio shelf (6 stations)
+ok   360x780: picking a tile closes the shelf and tunes the band to it ("91.5 FM, Lamplight")
+ok   360x780: ...without starting it
+ok   360x780: beat repeat engages from a real pad touch ({'engaged': True, 'mode': 'repeat', 'div': '1/4'})
+ok   360x780: ... and releases
+ok   360x780: Light applies live
+ok   360x780: accent orange applies live
+ok   360x780: custom theme import shows the exact text as a preview
+ok   360x780: the custom theme is applied
+ok   360x780: lock step starts on the vinyl platter (view vinyl)
+ok   360x780: the lock key locks
+FAIL 360x780: locked: the disc and pinch are frozen
+ok   360x780: locked: Play / Stop still works
+FAIL 360x780: locked: the speed keys work
+ok   360x780: the always-on display starts after the idle time
+ok   360x780: a double tap wakes it (still locked)
+ok   360x780: hold the key to unlock
+FAIL 360x780: after unlock the disc scratches again
+ok   360x780: the library comes back after a reload (7 -> 7 albums, tracks "need re-link")
+ok   360x780: the mixtapes persist (['Three Albums', 'Blips'])
+ok   360x780: theme and speed persist (dark, {"base":"33","trim":1,"rpm":33.333333333333336})
+ok   360x780: a fresh launch starts unlocked
+ok   360x780: the custom theme persists
+
+=== tour 412x915 ===
+ok   412x915: first run shows the walkthrough (5 steps)
+ok   412x915: the last step closes it and remembers (Welcome to Runout ... Keep listening)
+ok   412x915: Play starts the built-in demo record and it is audible (rms 0.036)
+ok   412x915: Stop freezes the record exactly (pos 2.53 -> 2.53)
+ok   412x915: resume continues from the same place (pos 2.53 -> 3.37)
+ok   412x915: the 45 key sets 45 rpm (state 45.0, engine rate 1.35)
+ok   412x915: the 78 key sets 78 rpm (state 78.0, engine rate 2.34)
+ok   412x915: the 33 key sets 33 rpm (state 33.3, engine rate 1.00)
+ok   412x915: the + key nudges the speed up (34.00)
+ok   412x915: scratching moves the audio rate with the finger (rates -0.02..0.00)
+ok   412x915: ... and the motor winds it back after release (1.00)
+ok   412x915: the dimple drag seeks (dragging True; pos 9.6 -> 23.5 s)
+ok   412x915: pinch in zooms out to the library (z 1)
+ok   412x915: the scan fills the library: 7 albums, 2 CD cases (['Double Set · CD 1', 'Double Set · CD 2', 'Tidal', 'Night Shift', 'Orchard Hum', 'Short Cuts', 'Various Voices'])
+ok   412x915: the library toolbar chips do not run under the header chips (0 overlaps)
+ok   412x915: a coverflow swipe moves to another album ("DOUBLE SET · CD 1" -> "TIDAL")
+ok   412x915: pinching out past the carousel opens the albums grid
+FAIL STEP "library" raised TimeoutError: Page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#pageAlbums .shelf-rungs .hy-cell:nth-child(4)")
+    - locator resolved to <button role="radio" type="button" tabindex="-1" class="hy-cell" aria-checked="false">…</button>
+  - attempting click action
+    2 × waiting for element
+ok   412x915: search finds a song ("tide table 3")
+ok   412x915: search finds an album ("orchard hum")
+ok   412x915: search finds an artist ("mara quill")
+ok   412x915: the two-disc set is found as an album and its artist
+ok   412x915: a track artist from the multi-artist set is found
+ok   412x915: search finds a radio station ("lamplight", 1 rows)
+ok   412x915: choosing a result closes the overlay
+ok   412x915: ... and plays the song
+ok   412x915: Ctrl+K opens the overlay
+ok   412x915: three albums via search are added to side A (C-tape cap is 40 songs a side, 15 min on a C30): "Added 7 songs to side A."
+ok   412x915: side A holds the 21 short songs, 19 of the 40 left (A | 3:30 / 15:00 | 21 songs, 19 left)
+ok   412x915: side B takes songs (['A | 3:30 / 15:00 | 21 songs, 19 left', 'B | 0:32 / 15:00 | 4 songs, 36 left'])
+ok   412x915: saved: side A 21 songs, side B 4 songs
+ok   412x915: the crate pops out the saved tape in its jacket ({'cases': 1, 'popped': 'Mixtape: Three Albums, 25 songs · C30', 'name': 'Three Albums', 'meta': '25 songs · C30', 'spine': 'Three Albums'})
+ok   412x915: the popped tape names itself, its songs and its spine
+ok   412x915: Edit look opens the editor on its Style tab
+ok   412x915: pinching out of the crate opens the mixtapes grid (['grid', 1], 1 tapes)
+ok   412x915: picking a tape in the grid brings the crate back on it
+ok   412x915: search finds the new mixtape
+ok   412x915: the tape plays side A with AUTO on (rms 0.024)
+ok   412x915: while a tape plays the Albums key says Stop and the stage names the tape ('Stop')
+ok   412x915: Stop on the stage pauses the tape (paused True, label 'Play')
+ok   412x915: Play on the stage resumes the tape
+ok   412x915: AUTO on: the end of side A flips to side B and keeps playing
+ok   412x915: the end of side B stops
+ok   412x915: AUTO releases
+ok   412x915: FLIP turns the tape (now side A)
+ok   412x915: AUTO off: side A ends and waits with "FLIP TAPE"
+ok   412x915: a canned station plays ("WORKS OFFLINE")
+ok   412x915: the music ducks while a host speaks (fake speech)
+ok   412x915: the tuner is a slider naming frequency and station ("91.5 FM, Lamplight")
+ok   412x915: the glass is laid out (384x112) with every offline show marked (6)
+ok   412x915: one Play pill under the needle ([128, 48, '▶ Play', True])
+ok   412x915: the frequency is in the mono face ("JetBrains Mono", ui-monospace, Menlo, m)
+ok   412x915: the right arrow steps to the next station ("98.1 FM, Small Hours")
+ok   412x915: settling on a station does not start it
+ok   412x915: ctrl+wheel down over the tuner zooms out to the radio shelf (6 stations)
+ok   412x915: picking a tile closes the shelf and tunes the band to it ("91.5 FM, Lamplight")
+ok   412x915: ...without starting it
+ok   412x915: beat repeat engages from a real pad touch ({'engaged': True, 'mode': 'repeat', 'div': '1/4'})
+ok   412x915: ... and releases
+ok   412x915: Light applies live
+ok   412x915: accent orange applies live
+ok   412x915: custom theme import shows the exact text as a preview
+ok   412x915: the custom theme is applied
+ok   412x915: lock step starts on the vinyl platter (view vinyl)
+ok   412x915: the lock key locks
+FAIL 412x915: locked: the disc and pinch are frozen
+ok   412x915: locked: Play / Stop still works
+FAIL 412x915: locked: the speed keys work
+ok   412x915: the always-on display starts after the idle time
+ok   412x915: a double tap wakes it (still locked)
+ok   412x915: hold the key to unlock
+FAIL 412x915: after unlock the disc scratches again
+     JS heap at the end of the tour, before the reload (after GC): 8.0 MB used / 9.1 MB total
+ok   412x915: JS heap at the end of the tour 8.0 MB (< 250)
+ok   412x915: the library comes back after a reload (7 -> 7 albums, tracks "need re-link")
+ok   412x915: the mixtapes persist (['Three Albums', 'Blips'])
+ok   412x915: theme and speed persist (dark, {"base":"33","trim":1,"rpm":33.333333333333336})
+ok   412x915: a fresh launch starts unlocked
+ok   412x915: the custom theme persists
+     rAF cost on the Albums stage while playing: avg 0.039 ms/frame, max 1.37 ms, 60.0 frames/s, 0 frames > 50 ms (headless CPU renderer; the frame rate here is the machine's, not a phone's)
+ok   412x915: the Albums stage costs 0.039 ms per frame on average (< 8 ms budget on this machine)
+     JS heap after reload + playing (after GC): 4.4 MB used / 5.1 MB total
+ok   412x915: JS heap after the tour 4.4 MB (< 200)
+
+=== tour landscape-915x412 ===
+ok   landscape-915x412: the stage is landscape
+ok   landscape-915x412: Albums takes the full width (915 of 915)
+ok   landscape-915x412: Play works and is audible
+ok   landscape-915x412: the disc scratches
+ok   landscape-915x412: pinch to the library
+ok   landscape-915x412: AOD in landscape
+ok   landscape-915x412: unlocked
+
+=== journey-412x915: the real-library user journey ===
+ok   journey-412x915: the Library button is visible on first run
+ok   journey-412x915: with nothing scanned the stage offers the Demo record and a Scan card ('Demo record\nScan a music folder to play your own music.\nChoose music folder')
+ok   journey-412x915: every Albums header button (Library, search, settings, lock) is on screen (0 off the edge)
+ok   journey-412x915: after the scan the library opens by itself
+ok   journey-412x915: (nudge present or not; the library is what matters)
+ok   journey-412x915: scanning does not start any sound (playing False, dominant 0 Hz)
+ok   journey-412x915: the coverflow centres "Tidal" ('TIDAL')
+ok   journey-412x915: tapping the track plays THAT real track: dominant 366 Hz == 366 Hz (not the demo)
+ok   journey-412x915: the now-playing line names the real track and album (['Tide Table 3', 'Low Tide Orchestra · Tidal', '0:02 / 0:09'])
+ok   journey-412x915: no Demo record / test pressing wording on the player
+ok   journey-412x915: picking a track brings the player back
+ok   journey-412x915: Library opens the shelf and the button becomes "Player"
+ok   journey-412x915: the same real track keeps playing while the library is open
+ok   journey-412x915: Player brings the turntable back and the button reads "Library"
+ok   journey-412x915: Tracks and options is a full page ([0, 0, 412, 915])
+ok   journey-412x915: it shows the album on the platter and its tracks
+ok   journey-412x915: no developer wording above the Advanced fold
+ok   journey-412x915: Close returns to the player
+ok   journey-412x915: the mixtape editor is full screen ([0, 0, 412, 915])
+ok   journey-412x915: the tape is saved with its two songs
+ok   journey-412x915: the tape plays its first real song: dominant 439 Hz == 438 Hz
+ok   journey-412x915: the upright now-playing block names the tape and song ('JOURNEY MIX · SIDE A\nOrchard Song 2\nSigur Ros\nSongs\n0:03 / 0:18 · Side A · song 1 of 2\nNext: Harbor Light 4 — Mara Quill')
+ok   journey-412x915: ... and is not rotated
+ok   journey-412x915: a station search shows results first (17 rows)
+ok   journey-412x915: every result has a visible Play button of >= 44 px ([44, 44, '☆'])
+ok   journey-412x915: picking a real track after a tape plays THAT track (dominant 366 Hz == 366 Hz) and the tape no longer claims the engine
+ok   journey-412x915: holding the Booth pad engages beat repeat ({'engaged': True, 'mode': 'repeat'})
+ok   journey-412x915: ... and releasing lets go
+ok   journey-412x915: Settings points at "Tracks and options" and never "Deck details" ('AppearanceThemeApplies to menus and settings. Player surface')
+ok   journey-412x915: after leaving and returning to Albums the now-playing line does not sit on the keys (0 overlaps)
+ok   journey-412x915: the lock key locks
+ok   journey-412x915: the always-on display starts after the idle time
+ok   journey-412x915: the always-on clock reads a time ('5:01 PM')
+ok   journey-412x915: the always-on title names the real album track that is playing, not the earlier tape ('Tide Table 4')
+ok   journey-412x915: wake and unlock
+
+=== journey-360x780: the real-library user journey ===
+ok   journey-360x780: the Library button is visible on first run
+ok   journey-360x780: with nothing scanned the stage offers the Demo record and a Scan card ('Demo record\nScan a music folder to play your own music.\nChoose music folder')
+ok   journey-360x780: every Albums header button (Library, search, settings, lock) is on screen (0 off the edge)
+ok   journey-360x780: after the scan the library opens by itself
+ok   journey-360x780: (nudge present or not; the library is what matters)
+ok   journey-360x780: scanning does not start any sound (playing False, dominant 0 Hz)
+ok   journey-360x780: the coverflow centres "Tidal" ('TIDAL')
+ok   journey-360x780: tapping the track plays THAT real track: dominant 366 Hz == 366 Hz (not the demo)
+ok   journey-360x780: the now-playing line names the real track and album (['Tide Table 3', 'Low Tide Orchestra · Tidal', '0:02 / 0:09'])
+ok   journey-360x780: no Demo record / test pressing wording on the player
+ok   journey-360x780: picking a track brings the player back
+ok   journey-360x780: Library opens the shelf and the button becomes "Player"
+ok   journey-360x780: the same real track keeps playing while the library is open
+ok   journey-360x780: Player brings the turntable back and the button reads "Library"
+ok   journey-360x780: Tracks and options is a full page ([0, 0, 360, 780])
+ok   journey-360x780: it shows the album on the platter and its tracks
+ok   journey-360x780: no developer wording above the Advanced fold
+ok   journey-360x780: Close returns to the player
+ok   journey-360x780: the mixtape editor is full screen ([0, 0, 360, 780])
+ok   journey-360x780: the tape is saved with its two songs
+ok   journey-360x780: the tape plays its first real song: dominant 439 Hz == 438 Hz
+ok   journey-360x780: the upright now-playing block names the tape and song ('JOURNEY MIX · SIDE A\nOrchard Song 2\nSigur Ros\nSongs\n0:03 / 0:18 · Side A · song 1 of 2\nNext: Harbor Light 4 — Mara Quill')
+ok   journey-360x780: ... and is not rotated
+ok   journey-360x780: a station search shows results first (17 rows)
+ok   journey-360x780: every result has a visible Play button of >= 44 px ([44, 44, '☆'])
+ok   journey-360x780: picking a real track after a tape plays THAT track (dominant 366 Hz == 366 Hz) and the tape no longer claims the engine
+ok   journey-360x780: holding the Booth pad engages beat repeat ({'engaged': True, 'mode': 'repeat'})
+ok   journey-360x780: ... and releasing lets go
+ok   journey-360x780: Settings points at "Tracks and options" and never "Deck details" ('AppearanceThemeApplies to menus and settings. Player surface')
+ok   journey-360x780: after leaving and returning to Albums the now-playing line does not sit on the keys (0 overlaps)
+ok   journey-360x780: the lock key locks
+ok   journey-360x780: the always-on display starts after the idle time
+ok   journey-360x780: the always-on clock reads a time ('5:02 PM')
+ok   journey-360x780: the always-on title names the real album track that is playing, not the earlier tape ('Tide Table 4')
+ok   journey-360x780: wake and unlock
+
+=== mocked native Android device library ===
+ok   native: the permission card explains first
+ok   native: three device albums reach the coverflow (3)
+ok   native: the library toolbar button says "RESCAN PHONE"
+ok   native: the empty-shelf hint (if shown) talks about the phone, not a folder
+ok   native: device songs are searchable
+ok   native: device songs are in the mixtape picker
+     suggested tapes from device rows: ['Fresh Finds', 'Rock', 'The 1990s', 'Heat Wave', 'Jazz']
+ok   native: device rows feed Fresh Finds and the decade tape (['Fresh Finds', 'Rock', 'The 1990s', 'Heat Wave', 'Jazz'])
+
+=== 5,000-track library ===
+     boot + restore of 5,000 tracks: 0.67 s
+ok   5k: the coverflow has 400 albums
+     search over 5,000 songs: first results 85 ms, a later query 81 ms (incl. 120-ish ms debounce and Playwright overhead)
+ok   5k: search answers in 85 ms / 81 ms
+ok   5k: the picker sees all 5000 songs (400 albums · 5000 songs · “Pick several” adds many at once)
+ok   5k: the picker answers in 6 ms
+ok   5k: a C90 side cap (time, or 40 songs) holds on a big library ("Added 0 of 11 to side A. 11 did not fit (Side A has 1:35 left; this song is 1:40.).")
+     bytes shipped: www/ 3445 KB in 239 files (JS 1903 KB); largest: [('assets/mat.jpg', 216), ('stations/pirate-1400.json', 146), ('stations/sunbelt-soul-1060.json', 136), ('stations/static-city-98-1.json', 133), ('stations/tape-hiss-fm.json', 132), ('src/main.js', 129)]
+ok   build:web stages www/
+
+console errors/warnings: 9 total, 0 beyond the known stations/ noise; failed requests: 13 total, 0 beyond it; page errors: 0
+   (known noise) ('360x780', 'error', 'Failed to load resource: the server responded with a status of 404 (File not found)')
+   (known noise) ('360x780', 'error', 'Failed to load resource: the server responded with a status of 404 (File not found)')
+   (known noise) ('412x915', 'error', 'Failed to load resource: the server responded with a status of 404 (File not found)')
+ok   no console errors or warnings during the whole tour except the known stations/ 404
+ok   no failed requests during the whole tour except the known stations/ 404
+ok   no uncaught page errors during the whole tour
+
+METRICS {
+ "first_contentful_paint_ms": 99,
+ "dom_content_loaded_ms": 250,
+ "app_ready_s": 0.51,
+ "time_to_first_interactive_s": 0.7,
+ "boot_requests": 135,
+ "boot_bytes_kb": 1608,
+ "js_heap_used_mb_end_of_tour_before_reload": 8.0,
+ "js_heap_total_mb_end_of_tour": 9.1,
+ "stage_update_ms_avg": 0.039,
+ "stage_update_ms_max": 1.37,
+ "frames_per_s_playing": 60.0,
+ "frames_over_50ms": 0,
+ "js_heap_used_mb_after_reload": 4.4,
+ "js_heap_total_mb": 5.1,
+ "boot_with_5k_tracks_s": 0.67,
+ "search_5k_first_results_ms": 85,
+ "search_5k_second_query_ms": 81,
+ "picker_5k_query_ms": 6,
+ "www_total_kb": 3445,
+ "www_js_kb": 1903,
+ "www_files": 239,
+ "www_largest": [
+  [
+   "assets/mat.jpg",
+   216
+  ],
+  [
+   "stations/pirate-1400.json",
+   146
+  ],
+  [
+   "stations/sunbelt-soul-1060.json",
+   136
+  ],
+  [
+   "stations/static-city-98-1.json",
+   133
+  ],
+  [
+   "stations/tape-hiss-fm.json",
+   132
+  ],
+  [
+   "src/main.js",
+   129
+  ]
+ ]
+}
+
+FAILED: 8
+ - STEP "library" raised TimeoutError: Page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#pageAlbums .shelf-rungs .hy-cell:nth-child(4)")
+    - locator resolved to <button role="radio" type="button" tabindex="-1" class="hy-cell" aria-checked="false">…</button>
+  - attempting click action
+    2 × waiting for element
+ - 360x780: locked: the disc and pinch are frozen
+ - 360x780: locked: the speed keys work
+ - 360x780: after unlock the disc scratches again
+ - STEP "library" raised TimeoutError: Page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#pageAlbums .shelf-rungs .hy-cell:nth-child(4)")
+    - locator resolved to <button role="radio" type="button" tabindex="-1" class="hy-cell" aria-checked="false">…</button>
+  - attempting click action
+    2 × waiting for element
+ - 412x915: locked: the disc and pinch are frozen
+ - 412x915: locked: the speed keys work
+ - 412x915: after unlock the disc scratches again
