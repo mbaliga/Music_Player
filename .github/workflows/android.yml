@@ -84,6 +84,11 @@ jobs:
       - name: Install Runout playback service, Back / gesture glue and black theme
         run: node scripts/apply-android-playback.mjs android
 
+      # The You / You City writers: plain http only to this phone itself (ASOM on 127.0.0.1), https everywhere else; coarse location for
+      # "Use this phone's location" (asked only when tapped). Fails the build if an anchor moved.
+      - name: Install Runout station network rules and coarse location
+        run: node scripts/apply-android-network.mjs android
+
       # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
       - name: Compute version
         run: |
