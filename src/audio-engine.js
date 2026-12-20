@@ -62,6 +62,19 @@ export class AudioEngine {
     return this._bus;
   }
 
+  /**
+   * The deck bus: every deck feeds this unity GainNode, which feeds musicBus. It exists so a whole-mix process that must sit BEFORE the
+   * ducking / FX / analyser taps (the karaoke vocal cut, src/lyrics/vocal-cut.js) can re-route deckBus -> musicBus without touching them.
+   * At unity it changes nothing audible.
+   */
+  get deckBus() {
+    if (!this._deckBus) {
+      this._deckBus = this.ctx.createGain();
+      this._deckBus.connect(this.musicBus);
+    }
+    return this._deckBus;
+  }
+
   async init() {
     this.ctx = new (window.AudioContext || window.webkitAudioContext)({
       latencyHint: 'interactive', // lowest output latency the device offers (§3)
@@ -113,7 +126,7 @@ export class AudioEngine {
     });
     const gain = this.ctx.createGain();
     node.connect(gain);
-    gain.connect(this.musicBus);
+    gain.connect(this.deckBus);
 
     const deck = { node, gain, control, usingSAB, frames: win ? win.total : frames, channels: nch, fallbackPos: 0, win: null };
     // The worklet tells the main thread when it is about to run out / has run out ('near' / 'ended'), so a hidden page whose timers are
