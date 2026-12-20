@@ -9,7 +9,7 @@ Tour (portrait 360x780 and 412x915, touch, DSF 2; then one landscape pass 915x41
   first run -> walkthrough -> Albums: play, stop / resume, speed, scratch, dimple seek, pinch to the library, scan, coverflow swipe, pick a
   track from another album, a CD album opens the CD view -> Search overlay (song / album / artist / station) -> Mixtapes: a tape from 3 albums
   through search, hit the 20-song cap, side B, style, save, search finds the tape, a short tape plays with AUTO on (flips to B) and off
-  (FLIP TAPE) -> Radio: a canned station plays and ducks the music -> Booth: beat repeat engages -> Settings: theme + accent live, custom theme
+  (FLIP TAPE) -> Radio: a canned station plays and ducks the music; the tuner steps by arrow key and zooms out to its tiles -> Booth: beat repeat engages -> Settings: theme + accent live, custom theme
   import preview -> lock (frozen / live) -> AOD -> wake -> unlock -> reload and persistence.
 Extra phases: a mocked native Android device library ("Scan phone", device tracks in search / picker / coverflow) and a 5,000-track library
 (search + picker speed). Measured: time to first interactive, JS heap after the tour, per-frame cost of the Albums stage, bytes shipped.
@@ -369,6 +369,37 @@ def tour(b, w, h, tag, landscape=False):
         shot(page, 'radio-playing')
         page.evaluate("document.querySelector('.radio-now .theme-btn') && document.querySelector('.radio-now .theme-btn').click()"); page.wait_for_timeout(600)
     step('radio', s_radio)
+
+    # ── 6b. Radio tuner: the tab's own view, a drag-to-tune band; ctrl+wheel down over it zooms out to the shared shelf of tiles ────────
+    def s_radio_tuner():
+        drawer_to(page, 'radio'); page.wait_for_selector('.tuner-glass[role=slider]', timeout=10000)
+        page.wait_for_function('document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=10000)
+        page.evaluate("document.querySelector('.lib-grid-wrap').scrollTop = 0"); page.wait_for_timeout(300)
+        g = page.evaluate('''() => { const g = document.querySelector('.tuner-glass'), r = g.getBoundingClientRect(), p = document.querySelector('.tuner-play'), pr = p.getBoundingClientRect();
+            return { vt: g.getAttribute('aria-valuetext'), w: r.width, h: r.height, marks: document.querySelectorAll('.tuner .tn-st').length, play: [Math.round(pr.width), Math.round(pr.height), p.textContent.trim(), !p.hidden],
+                     mono: getComputedStyle(document.querySelector('.tuner-freq')).fontFamily, needle: getComputedStyle(document.querySelector('.tuner-needle')).backgroundImage } }''')
+        check(bool(g['vt']) and (' FM, ' in g['vt'] or ' AM, ' in g['vt']), f'{tag}: the tuner is a slider naming frequency and station ("{g["vt"]}")')
+        check(g['marks'] >= 6 and g['w'] > 200 and g['h'] >= 96, f'{tag}: the glass is laid out ({g["w"]:.0f}x{g["h"]:.0f}) with every offline show marked ({g["marks"]})')
+        check(g['play'][3] and g['play'][1] >= 44 and 'Play' in g['play'][2], f'{tag}: one Play pill under the needle ({g["play"]})')
+        check('mono' in g['mono'].lower(), f'{tag}: the frequency is in the mono face ({g["mono"][:40]})')
+        page.focus('.tuner-glass'); page.keyboard.press('ArrowRight'); page.wait_for_timeout(700)
+        vt2 = page.get_attribute('.tuner-glass', 'aria-valuetext')
+        check(vt2 != g['vt'] and 'no station' not in vt2, f'{tag}: the right arrow steps to the next station ("{vt2}")')
+        on_air = page.evaluate("(() => { const n = document.querySelector('.radio-now'); return !!n && !n.classList.contains('hidden'); })()")
+        check(not on_air and page.evaluate(f'!{APP}.radio() || !{APP}.radio().station'), f'{tag}: settling on a station does not start it')
+        shot(page, 'radio-tuner')
+        page.evaluate('''() => { const g = document.querySelector('.tuner-glass'), r = g.getBoundingClientRect();
+            g.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, ctrlKey: true, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }''')
+        page.wait_for_selector('#paneRadio .shelf:not([hidden])', timeout=3000); page.wait_for_timeout(400)
+        tiles = page.locator('#paneRadio .shelf .shelf-tile, #paneRadio .shelf .shelf-row').count()
+        check(tiles >= 6, f'{tag}: ctrl+wheel down over the tuner zooms out to the radio shelf ({tiles} stations)')
+        shot(page, 'radio-shelf')
+        pick = page.evaluate("(() => { const b = document.querySelectorAll('#paneRadio .shelf .shelf-tile, #paneRadio .shelf .shelf-row')[1]; const t = b.querySelector('.shelf-name').textContent; b.click(); return t; })()")
+        page.wait_for_timeout(500)
+        vt3 = page.get_attribute('.tuner-glass', 'aria-valuetext')
+        check(page.locator('#paneRadio .shelf:not([hidden])').count() == 0 and vt3.endswith(', ' + pick), f'{tag}: picking a tile closes the shelf and tunes the band to it ("{vt3}")')
+        check(page.evaluate(f'!{APP}.radio() || !{APP}.radio().station'), f'{tag}: ...without starting it')
+    step('radio tuner', s_radio_tuner)
 
     # ── 7. Booth ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def s_booth():

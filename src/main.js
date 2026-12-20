@@ -1754,10 +1754,11 @@ function installLibrary() {
             libraryEmpty: () => !!libLoaded && !libHasAlbums(),   // offline shows need songs: say so on the card instead of starting an empty session
             openAlbums: () => { try { shell.go('albums', { close: true }); } catch { /* */ } },
             aiHost: makeAiHost(library), // You Radio (src/radio/offline) plays your library through this engine
+            buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the tuner settling on a station: a light tick
           });
           radio.mount(host.querySelector('#paneRadio'));
           foreignPlaybackHook = () => { radio.foreignPlayback(); if (state.radioOn) radio.stop(); };   // a streamed station has its own <audio> and mutes the bus: the user's own track ends it (else the record plays silently under a live station)
-          return { onShow: () => radio.activate() };
+          return { onShow: () => radio.activate(), onHide: () => radio.deactivate() };
         },
       },
       booth: {
