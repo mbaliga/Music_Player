@@ -67,6 +67,18 @@ spiral has 12 turns (`TURNS`); the disc rotation that keeps groove point *s* und
 * Palm brake: hold the platter **label** (r < 217), or the space bar (unless a control has focus). The old BRAKE pad is gone.
 * FX: `src/fx/**` untouched; the platter pointer angle / rate are exposed (`stage.scratchAngle()`, `state.fingerOmega`, `engine._rate`) so Booth's Blend scratch can be wired later.
 
+## Disc sizes
+
+Settings > Appearance > **Disc size** (`turntable.discSize`): **12″** LP (default), **10″**, **7″** single, **4″** pocket. The record is always drawn
+in its reference frame (`C`, `RDISC`, grooves 612..268, label 217); a size is that frame scaled by `k` about its own stage centre
+(`geometry.js DISC_SIZES`, `discLayout`, `DISC.frame`): 12″ (278, 457) k 1 as before; 10″ (320, 436); 7″ (420, 392); 4″ (560, 330), fully on the
+stage ("centred further in"). The mat is scaled with it (flush), the platter's hit-test and palm brake use disc-frame distances (`discDist`). The arm's
+kinematics are unchanged; only its stop moves: `QS` (stylus at the outer groove) and `TRAVEL` (to the inner groove) are live bindings set by
+`setDiscSize` (12″ 934..1326, 10″ 933..1267, 7″ 981..1220, 4″ 1090..1220 on the 920..1340 rail). `rOf(s)` is the groove radius in the disc frame
+(612..268 for every size), so the spiral tables are rebuilt on a change and the audio mapping (`s`) is untouched. `test/turntable-disc-size.test.mjs`
+proves for each size: lead-in / lead-out reach, the carriage on the rail and clear of the disc, the disc clear of the display, keys, slot and
+now-playing band, and every arm pose (park .. lead-out) on screen in portrait and landscape at three phone sizes.
+
 ## Record change (placing a record)
 
 The owner's rule: *the disc is placed onto the mat, it does not dissolve in / out; the arm moves away, the disc is placed, then the arm moves across

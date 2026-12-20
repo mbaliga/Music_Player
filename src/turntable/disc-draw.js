@@ -3,7 +3,7 @@
 //
 // Hot-loop rule: nothing is allocated per frame here. The ribbon points live in one Float32Array, the display bitmap in one
 // Uint8Array, gradients are built once, strings come from small precomputed tables.
-import { C, RDISC, DISP, rOf, Tp, phiOf } from './geometry.js';
+import { C, RDISC, DISP, rOf, Tp, phiOf, toDisc } from './geometry.js';
 import { M, makeTables, makeEnv, fillRibbon, playIndex, highlightRange, highlightAlpha, BUMP_STEP } from './spiral.js';
 import * as D from './display.js';
 
@@ -162,17 +162,17 @@ export class DiscPainter {
    * position `s`, a marker on the chord, a pill label, and after a set-down an expanding ripple.
    *   ghost = { s, label, gap }, drop = { s, t (0..1) } | null
    */
-  drawGhost(ctx, ghost, drop, portrait) {
+  drawGhost(ctx, ghost, drop, portrait, k = 1) {   // drawn in the DISC frame (k = its scale, so the pill keeps its stage size)
     if (!ghost && !drop) return;
     ctx.save();
     if (ghost) {
-      const r = rOf(ghost.s), p = Tp(ghost.s);
+      const r = rOf(ghost.s), p = toDisc(Tp(ghost.s));
       ctx.strokeStyle = ghost.gap ? 'rgba(255,214,140,0.85)' : 'rgba(170,150,255,0.8)';
       ctx.lineWidth = ghost.gap ? 3 : 2; ctx.setLineDash([9, 9]);
       ctx.beginPath(); ctx.arc(C.x, C.y, r, 0, TAU7); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = ghost.gap ? '#ffd68c' : '#b9acff'; ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, TAU7); ctx.fill();
+      ctx.fillStyle = ghost.gap ? '#ffd68c' : '#b9acff'; ctx.beginPath(); ctx.arc(p.x, p.y, 8 / k, 0, TAU7); ctx.fill();
       if (ghost.label) {
-        ctx.translate(p.x, p.y + 52); if (portrait) ctx.rotate(-Math.PI / 2);
+        ctx.translate(p.x, p.y + 52 / k); ctx.scale(1 / k, 1 / k); if (portrait) ctx.rotate(-Math.PI / 2);
         ctx.font = '600 24px Archivo, system-ui, sans-serif';
         const w = ctx.measureText(ghost.label).width + 28;
         ctx.fillStyle = 'rgba(16,16,22,0.88)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;

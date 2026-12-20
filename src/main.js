@@ -51,6 +51,7 @@ import { describeLibrary, foundToast } from './device/summary.js';
 import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
 import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/index.js';   // the phone's own audio library (Android app only; docs/DEVICE_LIBRARY.md)
 import { createStage } from './turntable/stage.js';
+import { DISC_SIZES } from './turntable/geometry.js';
 import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
 import { specForAlbum, paintCover } from './turntable/covers.js';
@@ -195,6 +196,7 @@ function installSettingsAndSearch() {
     if (path === 'haptics' || path === '*') applyHaptics();
     if (path === 'playback.audiophile' || path === '*') applyMode();
     if (path === 'playback.defaultRpm') setSpeed(RPM_ID(all.playback.defaultRpm));
+    if ((path === 'turntable.discSize' || path === '*') && stage) stage.setDiscSize(all.turntable.discSize);
     if (path === 'radio.aiStations' && radio && radio._aiOn() !== all.radio.aiStations) radio._setAi(all.radio.aiStations);
     if (path === 'playback.shuffle' || path === 'playback.repeat' || path === '*') onPlayModeChange();
   });
@@ -233,7 +235,7 @@ function settingsDeps(devLib) {
       reset: () => { clearStoredTheme(); clearThemeVars(); settings.customThemeChanged(); },
       subscribe: (fn) => settings.onCustomTheme(fn),
     },
-    layouts: [],   // the old compact / utilitarian / cinematic turntable layouts no longer exist (T1/T2's single stage): the row is hidden
+    discSizes: DISC_SIZES,   // Settings > Appearance > Disc size (the old compact / utilitarian / cinematic layouts are gone; this is the one layout choice)
     library: {
       prefs: libraryPrefs,
       deviceAvailable: () => !!(devLib && devLib.isAvailable()),
@@ -832,6 +834,7 @@ function installTurntable() {
   stage.setLibrary(tlib = mountTurntableLibrary(stage.libHost, { ...libraryDeps(), scanLabel: deviceLibrary.isAvailable() ? { long: 'Scan phone', short: 'Scan', hint: 'Scan your phone to play your own music' } : undefined }));
   wireLibrary();
   stage.setSpeedUI(state.speedBase);
+  try { stage.setDiscSize(settings.store.get('turntable.discSize')); } catch { /* default 12-inch */ }
   // rt test hooks (the prototype's window.__rt, plus the app handle for scripts/verify-turntable.py)
   window.__rt = Object.assign(stage.rt, {
     app: () => ({ shell: () => shell, settingsStore: settings.store, state, stage, tlib, albums, shelf, limits: DECODE_LIMITS, aiHost: () => makeAiHost(library), actions: () => searchActionsImpl(), library, intent: () => intent, radio: () => radio }),

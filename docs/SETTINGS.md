@@ -17,7 +17,7 @@ Search is described in `docs/SEARCH.md`.
 
 ## Storage: `runout.settings.v1`
 
-One versioned blob, `{ v: 1, appearance: { theme, accent, reduceMotion }, haptics, playback: { defaultRpm, audiophile, coverTap: 'play'|'open' }, radio: { aiStations }, privacy: { rememberSearches } }`.
+One versioned blob, `{ v: 1, appearance: { theme, accent, reduceMotion }, haptics, turntable: { discSize: '12'|'10'|'7'|'4' }, playback: { defaultRpm, audiophile, coverTap: 'play'|'open' }, radio: { aiStations }, privacy: { rememberSearches } }`.
 Unknown keys are dropped, bad values fall back to the default per field, a different version reads as "no blob" (defaults + old keys), every storage call is try/caught.
 
 Three preferences already had keys that other code reads directly. They stay in step by **write-through** (a change here also writes the old key) and **read-through**
@@ -37,7 +37,7 @@ Other keys keep their owners: `runout.customTheme` (theme.js), `runout.tt.speed`
 * **Appearance** - **Theme**: Dark (soft, `data-tone="soft"`: `#14141a` / `#1d1d26`), OLED black (the original palette, default for existing installs), Light. **Accent colour**: Violet (default, `#8E7BFF`), Logo orange `#FE5031`,
   Teal, Blue, Green, Pink, Amber, or any `#rrggbb` you type (validated). It sets `--violet`, `--violet-glow` (alpha .28 dark / .18 light) and `--on-accent` (white or near-black, whichever contrasts better) on the root;
   the few hard-coded violet gradients (speed buttons, brake) now follow `--violet`. **Live preview card.** **No Text size setting** (removed 2026-12 by owner decision: the app does not follow system text scaling)
-  cassettes and Booth keep their drawn size). **Reduce motion**: Follow system / Reduce always (answers the `prefers-reduced-motion` query for scripts, adds a CSS rule; it never forces motion on). **Custom theme**: Import JSON...
+  cassettes and Booth keep their drawn size). **Disc size** (`turntable.discSize`): 12″ LP (default) / 10″ / 7″ single / 4″ pocket: the record on the Albums turntable, its mat and hit area scale together, smaller records sit further in and the tonearm's stop follows (`src/turntable/geometry.js` `DISC_SIZES`, `stage.setDiscSize`). **Reduce motion**: Follow system / Reduce always (answers the `prefers-reduced-motion` query for scripts, adds a CSS rule; it never forces motion on). **Custom theme**: Import JSON...
   (the existing overlay: paste, then the **mandatory plain-text preview** of exactly what you pasted, Apply is disabled for anything that does not validate), Export... (the stored theme, or the built-in palette as a valid starting template), Copy, Reset. **Haptics**.
 * **Library** - driven by `libraryPrefs` (`src/library-prefs.js`): sources (phone library when available, folder picker), hide songs shorter than N seconds, folders to leave out / only include, rescan on resume, read tags from files,
   **Scan now**, **Clear library cache**, **Reset library options** (the destructive ones ask for a second tap). The device scan card (`deviceLibrary.mountScanCard`) is shown when the native plugin is available.
