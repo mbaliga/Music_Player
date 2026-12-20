@@ -90,6 +90,7 @@ let edEl = null, edCloser = null;
  *   mixtape: existing mixtape | null (new),
  *   draft?: true  the mixtape is a NEW unsaved draft (suggested tape, "add to mixtape"): Save adds it
  *   notice?: string  shown as a toast on open
+ *   tab?: 'tape' | 'add' | 'tracks' | 'style'  the tab to open on (default: Tracks when the tape has songs, else Tape)
  *   defaultAuto?: boolean  AUTO default for a new tape
  *   existing: mixtape[] (for collision-free ids),
  *   getLibraryTracks(): track[],
@@ -113,7 +114,7 @@ export function openEditor(ctx) {
   m = withDurations(m, resolveTracks(m, lib()));          // real durations beat estimates
   let orig = ctx.draft ? '' : JSON.stringify(m);          // a draft is dirty from the start (nothing saved yet)
   const dirty = () => JSON.stringify(m) !== orig;
-  let side = 'A', tab = m.tracks.length ? 'tracks' : 'tape';
+  let side = 'A', tab = ['tape', 'add', 'tracks', 'style'].includes(ctx.tab) ? ctx.tab : (m.tracks.length ? 'tracks' : 'tape');   // ctx.tab: open on that tab ("Edit look" opens Style)
 
   // ── frame
   const live = h('div', { class: 'ed-live', 'aria-live': 'polite', role: 'status' });

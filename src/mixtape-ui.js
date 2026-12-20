@@ -24,7 +24,11 @@ import { createTransport, reduce as tpReduce, runMode, deckMessage } from './cas
 import { suggestTapes, draftToMixtape, SUGGEST_KEYS, suggestionBlurb } from './mixtape-suggest.js';
 import { createQueue, reduce as queueReduce } from './queue.js';
 import { mountPlayer, SKINS, SKIN_IDS } from './cassette/players.js';
-import { mountStack, mountLibrary } from './cassette/shelf.js';
+import { mountLibrary } from './cassette/shelf.js';
+import { mountCrate } from './cassette/crate.js';           // the Stack view: the tapes in their jackets as a crate dig
+import { makeJacket } from './cassette/jacket.js';
+import { mountShelf, shelfLadder } from './browse/shelf.js';  // the shared zoomed-out views: grid, small grid, list
+import { attachPinchLadder, ZoomCursor } from './vendor/zoom-ladder/index.js';
 import { Cassette } from './cassette/index.js';
 import { openEditor, openBack, closeBack } from './cassette/editor.js';
 import { allowsGesture } from './devicemode/guard.js';
@@ -189,6 +193,9 @@ export class MixtapeUI {
   // ── Shelf ──────────────────────────────────────────────────────────────────
   render() {
     const el = this.listEl;
+    if (this._crate) { this._crate.destroy(); this._crate = null; }
+    if (this._spinesPinch) { this._spinesPinch(); this._spinesPinch = null; }
+    el.classList.remove('mt-crate-on');
     el.replaceChildren();
     for (const [b, on] of [[this.viewStack, this.view === 'stack'], [this.viewSpines, this.view === 'spines']]) { b?.classList.toggle('active', on); b?.setAttribute('aria-pressed', String(on)); }
     const sug = this._suggestRow();
@@ -199,6 +206,7 @@ export class MixtapeUI {
       el.append(h('div', { class: 'mt-empty' },
         h('p', {}, sug ? 'Start with a suggestion above, or tap “+ New”.' : noLib && this.d.scanMusic ? 'No mixtapes yet, and no music to put on one. Scan your music first.' : 'No mixtapes yet. Tap “+ New” to make one from your library.'),
         noLib && this.d.scanMusic ? h('button', { class: 'lib-scan mt-scan', type: 'button', onclick: async () => { try { await this.d.scanMusic(); } catch { /* cancelled */ } this.refresh(); } }, 'Scan music') : null));
+      if (this._shelf) this._shelf.refresh();
       return;
     }
     const items = this.list.map((m) => ({ id: m.id, cfg: cassetteCfg(m), meta: tapeMeta(m), caption: tapeCaption(m) }));
@@ -208,14 +216,72 @@ export class MixtapeUI {
     el.append(host);
     const wide = !!(this._wide && this._wide.matches);
     if (this.view === 'stack') {
-      // the top tape is the one on top of the stack: tap it to play, tap another to bring it up; the ⋯ button (or a long press) opens the tape's menu
-      const top = this.byId(this.sel) ? this.sel : (this.list.length ? this.list[this.list.length - 1].id : null);
-      if (!this.sel && top) this.sel = top;
-      mountStack(host, items, { selected: top, bringToTop: true, grid: wide, onMenu, step: this.list.length <= 4 ? 0.45 : this.list.length <= 6 ? 0.36 : 0.24, onSelect, onOpen: (it) => { const m = this.byId(it.id); if (m) this.startPlayback(m); } });
+      // the crate: the newest tape at the front, popped out; swipe to flip through, tap the popped case to play it, ⋯ (or a long
+      // press) for its menu, Edit look for its Style tab; pinch out for the shelf's grid and list (src/cassette/crate.js)
+      el.classList.add('mt-crate-on');
+      const top = this.byId(this.sel) ? this.sel : this.list[this.list.length - 1].id;
+      this.sel = top;
+      this._crate = mountCrate(host, this._crateItems(), {
+        focusId: top,
+        onFocus: (it) => { this.sel = it.id; },
+        onOpen: (it) => { const m = this.byId(it.id); if (m) this.startPlayback(m); },
+        onMenu,
+        onEditLook: (it) => { const m = this.byId(it.id); if (m) this.edit(m, { tab: 'style' }); },
+        onZoomOut: (rung) => this.openShelf(rung),
+      });
     } else {
       host.classList.toggle('cs-wide', wide);
       mountLibrary(host, items, { selected: this.sel, onMenu, onSelect, onOpen: (it) => { const m = this.byId(it.id); if (m) this.back(m); } });
+      // the spines pinch out to the same shelf (fingers together / Ctrl + wheel down); one finger still scrolls them
+      const cursor = new ZoomCursor(shelfLadder('Spines'), { startIndex: 0 });
+      let out = false;
+      this._spinesPinch = attachPinchLadder(host, {
+        cursor,
+        onStep: (moved, { index }) => { cursor.jumpTo(0); if (out || index <= 0 || !allowsGesture('shelf-tap')) return; out = true; this.openShelf(shelfLadder().rungs[index].key); },
+        onEnd: () => { out = false; cursor.jumpTo(0); },
+      });
     }
+    if (this._shelf) this._shelf.refresh();
+  }
+
+  /** The crate's order: the newest tape first (at the front), the oldest at the back. */
+  _crateItems() {
+    return this.list.slice().reverse().map((m) => {
+      const n = songCount(m);
+      return { id: m.id, cfg: cassetteCfg(m), name: m.name || 'Untitled tape', length: m.tape.length,
+        meta: `${n} song${n === 1 ? '' : 's'} · ${m.tape.length === 'LP' ? 'Long play' : m.tape.length}` };
+    });
+  }
+
+  /** The shared zoomed-out shelf (grid, small grid, list) over the Mixtapes page; picking a tape brings the crate back on it. */
+  _ensureShelf() {
+    if (this._shelf) return this._shelf;
+    const page = this.listEl.closest('section') || this.listEl.parentNode;
+    let refit = 0;
+    this._shelf = mountShelf(page, {
+      id: 'mixtapes', title: 'Mixtapes', bespokeLabel: this.view === 'spines' ? 'Spines' : 'Stack',
+      items: () => this._crateItems().map((it) => ({ key: it.id, title: it.name, sub: it.meta, item: it, mark: it.id === this.sel ? 'current' : null })),
+      art: (it) => {
+        const j = makeJacket({ cfg: it.item.cfg, name: it.item.name, length: it.item.length });
+        cancelAnimationFrame(refit); refit = requestAnimationFrame(() => Cassette.refit());   // the label text fits once the tiles are in the page
+        return j;
+      },
+      onPick: (it) => {
+        this._shelf.close(); this.sel = it.key;
+        if (this._crate) this._crate.focus(it.key, { animate: false });
+        else this.render();   // the spines: the picked tape is the selected one
+      },
+      onLeave: () => { if (this._crate) this._crate.layout(); },
+    });
+    return this._shelf;
+  }
+  /** Open the shelf on a rung ('grid' | 'grid-small' | 'list'), under the page's header. */
+  openShelf(rung) {
+    if (!this.list.length || document.querySelector('.ed-ov, .dm-sheet, .mt-menu-ov')) return;
+    const sh = this._ensureShelf();
+    const page = sh.el.parentNode, head = page && page.querySelector('.page-head');
+    if (page && head) page.style.setProperty('--shelf-top', Math.max(0, Math.round(head.getBoundingClientRect().bottom - page.getBoundingClientRect().top)) + 'px');
+    sh.open(rung || 'grid');
   }
 
   /** The per-tape menu (the ⋯ button, or a long press on a tape): play, edit, export. A bottom sheet; text nodes only. */
@@ -229,7 +295,8 @@ export class MixtapeUI {
       h('div', { class: 'mt-menu-title' }, m.name || 'Untitled tape', h('small', {}, tapeCaption(m))),
       item('Play', 'Open the cassette player', () => this.startPlayback(m)),
       item('Songs and details', 'See the tracklist on the back of the case', () => this.back(m)),
-      item('Edit tape', 'Change the songs, sides, title and look', () => this.edit(m)),
+      item('Edit tape', 'Change the songs, sides and title', () => this.edit(m)),
+      item('Edit look', 'Cassette type, handwriting and ink', () => this.edit(m, { tab: 'style' })),
       item('Export', 'Copy this mixtape as text to back it up or share it', () => this.exportDialog(m)),
       item('Delete', 'Remove this tape. You can undo it for a few seconds', () => this.deleteTape(m.id), 'mt-menu-danger'),
       item('Cancel', '', () => {}, 'mt-menu-cancel'));
@@ -409,6 +476,7 @@ export class MixtapeUI {
       mixtape: existing,
       draft: !!opts.draft,
       notice: opts.notice || '',
+      tab: opts.tab,
       defaultAuto: this.autoDefault,
       existing: this.list,
       getLibraryTracks: () => this.d.getLibraryTracks(),
