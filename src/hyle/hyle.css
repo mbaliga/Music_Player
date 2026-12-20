@@ -226,3 +226,10 @@ button, input, textarea, select { font-family: inherit; }
 .mt-view { border: 0; border-radius: 999px; background: var(--surface2); }
 .mt-menu { background: var(--surface); border-radius: 28px 28px 0 0; }
 .mt-menu-item { border-radius: 16px; }
+
+/* specificity guards: rules injected at runtime (the You Radio panel) and settings.css's older segment fill must not win over Hyle */
+.hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; background: var(--surface2); }
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { color: var(--violet); }
+#paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
+#paneRadio .ai-panel { border-top: 0; }
+#paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
