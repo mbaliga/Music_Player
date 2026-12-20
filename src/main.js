@@ -51,6 +51,7 @@ import { describeLibrary, foundToast } from './device/summary.js';
 import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
 import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/index.js';   // the phone's own audio library (Android app only; docs/DEVICE_LIBRARY.md)
 import { createStage } from './turntable/stage.js';
+import { createPeaksCache, profileFromChannels, backfillProfiles } from './turntable/peaks-cache.js';   // every album track's real waveform on the disc
 import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
 import { albumsToCoverflow, builtinTestPressing, cleanTrackTitle, TEST_PRESSING_ID } from './turntable/library-layout.js';
@@ -411,9 +412,10 @@ async function loadTrack(track, q = null, fromRadio = false, foreign = false, al
   if (state.aq) state.aq = queueReduce(state.aq, { type: 'start', index: q.index }).state;
   syncQueueMode();   // shuffle order / repeat onto the new queue
   refreshRecord();
+  startBackfill();
   if (wsrc) {              // the spiral is drawn from the envelope, which grows as windows are decoded: redraw it now and then (not on every window)
     let t = 0;
-    wsrc.onEnvelope = () => { if (t) return; t = setTimeout(() => { t = 0; if (state.track === track && stage) { try { stage.setRecordFromEnvelope(state.layout, state.queue?.index ?? 0, state.envelope); } catch { /* */ } } }, 1500); };
+    wsrc.onEnvelope = () => { if (t) return; t = setTimeout(() => { t = 0; if (state.track === track && stage) { try { stage.setRecordFromEnvelope(state.layout, state.queue?.index ?? 0, state.envelope, profileFor); } catch { /* */ } } }, 1500); };
   }
   track.channels = null;     // the engine packed its own copy and the peaks / envelope / tempo feed are made: do not keep the decoded PCM alive (a 100 MB FLAC is ~500 MB)
   syncAlbumUI();
@@ -425,13 +427,34 @@ function rebuildLayout() {
   state.layout = buildArmLayout(estimateDurations(known));
 }
 // Spiral peaks + the dot display's name / pips for what the engine holds now.
+const peaks = createPeaksCache();
+const itemId = (i) => { const q = state.queue; return q && q.items[i] ? q.items[i].id : null; };
+const profileFor = (i) => peaks.get(itemId(i));
 function refreshRecord() {
   rebuildLayout();
   if (!stage) return;
   const ch = state.track && state.track.channels;
-  stage.setRecord({ layout: state.layout, current: state.queue?.index ?? 0, channels: ch || null, frames: state.frames });
-  if (!ch) stage.setRecordFromEnvelope(state.layout, state.queue?.index ?? 0, state.envelope);   // a gapless join: the engine owns the PCM now
+  const cur = state.queue?.index ?? 0;
+  if (ch && itemId(cur) != null && !peaks.has(itemId(cur))) peaks.set(itemId(cur), profileFromChannels(ch, state.frames));
+  // decoded PCM, else this track's cached profile (a gapless join: the engine owns the PCM now), else its RMS envelope (windowed)
+  stage.setRecord({ layout: state.layout, current: cur, channels: ch || null, frames: state.frames, profileFor, envelope: state.envelope });
   syncDisplay();
+}
+// Idle back-fill of the other album tracks' peak profiles (peaks-cache.js): decode one at a time, keep only the 16 KB summary, redraw.
+let backfill = null, aodOn = false;
+onAodOutlineMode((on) => { aodOn = !!on; });
+function startBackfill() {
+  if (backfill) { backfill.cancel(); backfill = null; }
+  const q = state.queue;
+  if (!q || q.kind !== 'vinyl' || q.items.length < 2 || !state.engine) return;
+  backfill = backfillProfiles({
+    items: q.items,
+    cache: peaks,
+    decode: (it) => loadFile(it.file, state.engine.ctx, { copy: false, durationSec: it.dur || 0 }),
+    shouldPause: () => state.queue !== q || state.radioOn || aodOn || document.hidden,
+    maxSec: 420,   // one transient decode of <= 7 min (~150 MB of float PCM) at a time; longer tracks show their envelope while they play
+    onProfile: () => { if (state.queue === q && stage) stage.setRecord({ layout: state.layout, current: q.index, channels: state.track && state.track.channels, frames: state.frames, profileFor, envelope: state.envelope }); },
+  });
 }
 function trackTitle() {
   const q = state.queue;
@@ -763,6 +786,7 @@ async function preloadAlbumNext(index) {
     const envelope = computeEnvelope((i) => (R ? (L[i] + R[i]) * 0.5 : L[i]), track.frames, 1024);
     const tempoFeed = makeTempoFeed(track.channels, track.frames, state.engine.sampleRate);
     const nch = track.channels.length, bytes = track.frames * nch * 4;
+    if (it.id != null && !peaks.has(it.id)) peaks.set(it.id, profileFromChannels(track.channels, track.frames));   // the joined track's band keeps its real peaks
     await state.engine.prepareNext(track.channels, track.frames);
     track.channels = null;
     if (stale()) { state.engine.dropNext(); return; }

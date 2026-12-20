@@ -12,6 +12,7 @@ import { createPlayer, reduce, playheadS, needsFrame, ARM_Z } from './state.js';
 import { DiscPainter } from './disc-draw.js';
 import { botSvgInner, topSvgInner, LABEL_SVG } from './stage-svg.js';
 import { fillSilence, fillPlaceholder, computePeaks, binRange } from './spiral.js';
+import { applyProfile } from './peaks-cache.js';
 import { eqFromBytes, eqFake, EQ_BARS } from './display.js';
 import { classifyArmFlick } from '../tonearm.js';
 import { paintLabel } from './label-art.js';
@@ -465,29 +466,31 @@ export function createStage(host, hooks = {}) {
      * Fill the spiral's peaks. layout = buildArmLayout(...) (bands in unit s), current = index of the decoded track, channels/frames its PCM.
      * Other bands get a quiet placeholder groove, gaps stay bare vinyl.
      */
-    setRecord({ layout, current, channels, frames }) {
+    // Each band, best source first: the decoded PCM of the current track (min/max peaks), a cached peak profile of that track
+    // (peaks-cache.js: any track decoded this session, incl. the idle back-fill), the current track's RMS envelope (a windowed long
+    // track whose PCM is never whole), else the quiet placeholder. `profileFor(index)` -> profile | null.
+    setRecord({ layout, current, channels, frames, profileFor = null, envelope = null }) {
       const env = painter.env; fillSilence(env, 0, env.n - 1);
       const Lc = channels && channels[0], Rc = channels && channels[1];
       const mono = !Lc ? null : Rc ? (i) => (Lc[i] + Rc[i]) * 0.5 : (i) => Lc[i];
       const bands = layout ? layout.bands : [{ index: 0, uA: 0, uB: 1 }];
+      let real = 0;
       for (const b of bands) {
         const [i0, i1] = binRange(b.uA, b.uB);
-        if (b.index === current && mono) computePeaks(env, mono, frames, i0, i1);
-        else fillPlaceholder(env, i0, i1, b.index + 1);
-      }
-      dirty = true;
-    },
-    /** like setRecord but from the app's RMS envelope (a gapless join: the PCM is the engine's): a mirrored one-sided shape */
-    setRecordFromEnvelope(layout, current, envelope) {
-      const env = painter.env; fillSilence(env, 0, env.n - 1);
-      const bands = layout ? layout.bands : [{ index: 0, uA: 0, uB: 1 }];
-      for (const b of bands) {
-        const [i0, i1] = binRange(b.uA, b.uB);
-        if (b.index === current && envelope && envelope.length) {
+        const prof = profileFor ? profileFor(b.index) : null;
+        if (b.index === current && mono) { computePeaks(env, mono, frames, i0, i1); real++; }
+        else if (prof && applyProfile(env, prof, i0, i1)) real++;
+        else if (b.index === current && envelope && envelope.length) {
           for (let i = i0; i <= i1; i++) { const v = envelope[Math.min(envelope.length - 1, Math.floor((i - i0) / Math.max(1, i1 - i0) * envelope.length))]; env.hi[i] = v; env.lo[i] = -v; }
+          real++;
         } else fillPlaceholder(env, i0, i1, b.index + 1);
       }
-      dirty = true;
+      stats.realBands = real; stats.bands = bands.length;
+      dirty = true; kick();
+    },
+    /** like setRecord but from the app's RMS envelope for the current band (a windowed long track): a mirrored one-sided shape */
+    setRecordFromEnvelope(layout, current, envelope, profileFor = null) {
+      api.setRecord({ layout, current, channels: null, frames: 0, profileFor, envelope });
     },
     /** device mode AOD: outline-only draw (see drawOutline); the CSS shows the canvas + hairline SVG while body[data-aod-outline] */
     setOutline(on) { on = !!on; if (on === outline) return; outline = on; outlineSig = ''; if (!on && pendingLabel !== undefined) { const a = pendingLabel; pendingLabel = undefined; api.setLabelArt(a); } cv.dataset.outline = on ? '1' : ''; dirty = true; ghost = null; drop = null; if (visible) { placeArm(); draw(); } kick(); },
