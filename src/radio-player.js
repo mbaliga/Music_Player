@@ -17,6 +17,9 @@ import {
   loadModel, saveModel, stationKey, stationFromEntry, isFavourite, toggleFavourite, recordPlayed, clearRecents,
   refreshCannedSnapshots, isMissingCanned, removeEntry,
 } from './radio-store.js';
+import { createTuner, tileArt, KIND as TUNER_KIND } from './radio/tuner.js';   // the bespoke view: an analogue tuner (pure part: radio/tuner-model.js)
+import { formatFreq } from './radio/tuner-model.js';
+import { mountShelf } from './browse/shelf.js';   // zoomed out: the shared grid / small grid / list (Shared-Libraries-asoc zoom ladder)
 
 // ── StationType 'radio-browser': a Session is an <audio> element on a URL ────
 // (alternate-URL fallback + reconnect/backoff live in radio-session.js)
@@ -113,7 +116,15 @@ export class RadioUI {
       h('div', { class: 'radio-sec-head' }, h('span', {}, 'Settings')),
       h('div', { class: 'radio-setting' }, aiToggle));
     this.bar = h('div', { class: 'lib-toolbar radio-bar' }, form, chips);
-    this.scroller = h('div', { class: 'lib-grid-wrap' }, this.bar, this.resHead, this.aiSec, this.savedEl, this.dialEl, this.netHead, this.status, this.listEl, this.settingsEl);
+    // The tuner: the tab's own view. Its Play goes through toggle() like every row and card; settling on a station starts nothing.
+    this.tuner = createTuner({
+      play: (s) => { this._tunerPlay = true; try { this.toggle(s); } finally { this._tunerPlay = false; } },
+      paintButton: (el) => this._paintPlayButton(el, this.station && el.dataset.k === stationKey(this.station) ? (this.session?.state?.phase || 'connecting') : ''),
+      onZoomOut: () => this._openShelf(),
+      buzz: (ms) => { try { this.d.buzz?.(ms); } catch { /* */ } },
+      storage: this._storage(),
+    });
+    this.scroller = h('div', { class: 'lib-grid-wrap' }, this.bar, this.resHead, this.tuner.el, this.aiSec, this.savedEl, this.dialEl, this.netHead, this.status, this.listEl, this.settingsEl);
     // the now-playing card appears (and grows) a moment after a station starts: keep the station's card in view above it for those first seconds
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (Date.now() < (this._revealUntil || 0)) this._revealCurrent(); }).observe(this.scroller);
     pane.append(this.scroller, this._aiPanel, this.now); // the card sits BEFORE the now-bar so CSS can hide the bar while the card is up (radio.css)
@@ -152,6 +163,48 @@ export class RadioUI {
   /** Called when the Radio tab is shown: first visit loads the top stations. */
   activate() { this._renderSaved(); this._renderAi(); this._renderDial(); if (!this.loadedOnce) this.search({}, { results: false }); }
 
+  /** The Radio tab was left: a zoomed-out shelf closes with it (Back must never be spent on a layer nobody can see). */
+  deactivate() { if (this._shelf && this._shelf.isOpen) this._shelf.close(); }
+
+  /** The tuner's stations: the offline shows (once the stations index is in), You Radio when its flag is on, then favourite and recent
+   *  internet stations at spare frequencies (radio/tuner-model.js). Cheap to call: the glass redraws only when the set changes. */
+  _renderTuner() {
+    if (!this.tuner || !this._tunerReady) return;
+    const m = this.store, seen = new Set(), extras = [], kinds = new Map();
+    const take = (list, kind) => {
+      for (const e of list) {
+        const s = stationFromEntry(e), k = stationKey(s);
+        if (!k || seen.has(k) || s.type === 'canned' || String(s.type).startsWith('ai-')) continue;   // shows sit at their own numbers; You Radio has its own
+        seen.add(k); kinds.set(k, kind); extras.push(s);
+      }
+    };
+    take(m.favs, 'favourite'); take(m.recents, 'recent');
+    this.tuner.setStations({ offline: this._cannedIndex || [], extras, you: this._aiOn() ? aiYouStation() : null, kindOf: (s) => kinds.get(stationKey(s)) || 'recent' });
+    if (this._followKey && (!this.station || stationKey(this.station) !== this._followKey)) this._followKey = null;
+    if (this._followKey && this.tuner.tuneTo(this._followKey)) this._followKey = null;
+    if (this._shelf) this._shelf.refresh();
+  }
+
+  /** Zoomed out from the tuner (fingers together, ctrl+wheel down, or See all): the same stations as tiles, then a list. Picking one
+   *  tunes the band to it (it does not start it); zooming back in, Back or Escape returns to the tuner. */
+  _openShelf() {
+    if (!this.tuner) return;
+    if (!this._shelf) {
+      this._shelf = mountShelf(this.pane, {
+        id: 'radio', title: 'Radio', bespokeLabel: 'Tuner',
+        items: () => {
+          const on = this.station ? stationKey(this.station) : null, tuned = this.tuner.current ? this.tuner.current.key : null;
+          return this.tuner.stations.map((st) => ({ key: st.key, title: st.name, sub: `${formatFreq(st.band, st.freq)} ${st.band} · ${TUNER_KIND[st.kind] || ''}`, st,
+            mark: st.key === (on || tuned) ? 'current' : null }));
+        },
+        art: (it, size) => tileArt(it.st, size),
+        onPick: (it) => { this._shelf.close(); this.tuner.tuneTo(it.key, { animate: false }); this.tuner.focus(); },
+        onLeave: () => this.tuner.focus(),
+      });
+    }
+    if (!this._shelf.isOpen) this._shelf.open();
+  }
+
   /** The dial (pre-written shows, AI style cards): lazy-loaded the first time the Radio tab is shown. */
   _renderDial() {
     if (!this.dialEl) return;
@@ -159,12 +212,13 @@ export class RadioUI {
       aiOn: () => this._aiOn(), isFav: (s) => isFavourite(this.store, s), toggleFav: (s) => this.toggleFav(s),
       play: (s) => this.toggle(s), isCurrent: (s) => this._isCurrent(s), isPlaying: () => !!this.session, storage: this._storage(),
       onIndex: (idx) => this._onIndex(idx), paintCard: (el) => this._paintPlayButton(el, this.station && el.dataset.k === stationKey(this.station) ? (this.session?.state?.phase || 'connecting') : ''),
-    })).catch(() => { this.dialEl.replaceChildren(h('p', { class: 'radio-status err' }, 'The station list could not be loaded.')); });
+    })).catch(() => { this.dialEl.replaceChildren(h('p', { class: 'radio-status err' }, 'The station list could not be loaded.')); this._tunerReady = true; this._renderTuner(); });
   }
 
   /** The stations index loaded: refresh saved canned snapshots from it, and re-draw Resume / Favourites / Recents. */
   _onIndex(idx) {
-    if (!Array.isArray(idx) || !idx.length) return;
+    this._tunerReady = true;   // the tuner waits for the index, so internet stations do not shift when the shows arrive
+    if (!Array.isArray(idx) || !idx.length) { this._renderTuner(); return; }
     this._cannedIndex = idx;
     const m = refreshCannedSnapshots(this.store, idx);
     if (m !== this.store) this._commit(m);
@@ -180,6 +234,7 @@ export class RadioUI {
     else { if (this.station && this.station.type.startsWith('ai-')) this.stop(); unregisterAiStationTypes(); }
     this._renderAi();
     this._renderDial();
+    this._renderTuner();
   }
 
   _renderAi() {
@@ -211,7 +266,7 @@ export class RadioUI {
 
   /** Play / Stop wording + the "now playing" line on a row or dial card (phase '' = not the current station). */
   _paintPlayButton(el, phase) {
-    const btn = el.querySelector('.rr-play, .dial-play[data-play]'); if (!btn) return;
+    const btn = el.querySelector('.rr-play, .dial-play[data-play], .tuner-play'); if (!btn) return;
     const name = btn.dataset.name || '';
     const on = !!phase && phase !== 'idle';
     const retry = phase === 'error';
@@ -226,7 +281,7 @@ export class RadioUI {
 
   /** Re-label every row / card for the current station + phase (called whenever either changes). */
   _syncPlayState(station, phase) {
-    this.pane?.querySelectorAll('.radio-row[data-k], .dial-card[data-k][data-station]').forEach((r) => {
+    this.pane?.querySelectorAll('.radio-row[data-k], .dial-card[data-k][data-station], .tuner-read[data-k]').forEach((r) => {
       this._paintPlayButton(r, station && r.dataset.k === stationKey(station) ? phase : '');
     });
   }
@@ -234,9 +289,9 @@ export class RadioUI {
   /** The current station is under the now-playing card (it pushes the list up): keep it in view above the card. */
   _revealCurrent(first) {
     if (first) this._revealUntil = Date.now() + 3000;
-    const el = this.pane?.querySelector('.radio-row.on, .dial-card.on'); if (!el || !this.scroller) return;
+    const el = this.pane?.querySelector(this._revealSel || '.radio-row.on, .dial-card.on'); if (!el || !this.scroller) return;   // a play from the tuner keeps the tuner in view
     setTimeout(() => { // the whole card if it fits above the now-playing card, else at least its Stop button
-      try { (el.offsetHeight <= this.scroller.clientHeight - 8 ? el : (el.querySelector('.rr-play, .dial-play[data-play]') || el)).scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch { /* old webview */ }
+      try { (el.offsetHeight <= this.scroller.clientHeight - 8 ? el : (el.querySelector('.rr-play, .dial-play[data-play], .tuner-play') || el)).scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch { /* old webview */ }
     }, 80);
   }
 
@@ -290,6 +345,7 @@ export class RadioUI {
     kids.push(section('Favourites', m.favs));
     kids.push(section('Recents', m.recents.slice(0, 8), h('button', { class: 'sort-chip', type: 'button', onclick: () => { this._commit(clearRecents(this.store)); this._renderSaved(); } }, 'Clear')));
     this.savedEl.replaceChildren(...kids.filter(Boolean));
+    this._renderTuner();
   }
 
   /** opts.results = the user's own search: the results come first and the other sections step aside. */
@@ -353,6 +409,7 @@ export class RadioUI {
       if (this.session) this.stop();   // the card must not name a station that is not the one still playing underneath it
       this._showNow(station, { phase: 'error', error: { kind: 'missing', message: NO_LONGER } }); return;
     }
+    this._revealSel = this._tunerPlay ? '.tuner-read.on' : '.radio-row.on, .dial-card.on';
     try { this.d.onPlay?.(station); } catch { /* */ }   // the tap itself is the user's latest intent: a tape / album decode that began earlier is superseded, one that begins later wins
     const prevEngine = !!(this.session && this.session.usesEngine);
     this.session?.stop();
@@ -428,7 +485,10 @@ export class RadioUI {
     const was = this._shownKey; this._shownKey = stationKey(station);
     this._syncPlayState(station, st.phase);
     this.pane.toggleAttribute('data-playing', true);
-    if (was !== this._shownKey) this._revealCurrent(true);
+    if (was !== this._shownKey) {   // the tuner follows whatever goes on air (a station not on the glass yet is tuned once it lands there)
+      this._revealCurrent(true);
+      this._followKey = this.tuner && this.tuner.tuneTo(this._shownKey) ? null : this._shownKey;
+    }
   }
 }
 

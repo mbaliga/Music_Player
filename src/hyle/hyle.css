@@ -177,7 +177,7 @@ button, input, textarea, select { font-family: inherit; }
 .tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
 [data-theme="light"] .tb-btn { box-shadow: none; }
 
-/* ── Radio on Hyle (the tuner view replaces the dial list in a later step) ──
+/* ── Radio on Hyle (the tuner, src/radio/tuner.js, heads the tab; the dial cards follow it) ──
  * cards lose their outlines; chosen = the violet ring (Hyle's selected shape); the search field is a capsule; Play is the primary pill */
 #paneRadio .radio-input { height: var(--hy-h); padding: 0 48px 0 22px; border: 0; border-radius: 999px; background: var(--hy-base); color: var(--ink); }
 #paneRadio .radio-input:focus { box-shadow: 0 0 0 2px var(--violet); }
