@@ -9,6 +9,13 @@ _src = open(os.path.join(ROOT, 'scripts/verify-real-playback.py')).read()
 TAP = re.search(r'TAP = r"""(.*?)"""', _src, re.S).group(1)     # the audio tap lives in one place: verify-real-playback.py
 _fake = open(os.path.join(ROOT, 'test/support/fake-device-native.mjs')).read().replace('export function', 'function')
 
+# Songs opens on the arc (its bespoke view); the scripts that test the flat list (verify-songs / -integration / -csp) open the LIST rung:
+# SONGS_LIST_INIT presets the remembered view before boot, SONGS_LIST_GO goes to Songs and zooms out to the list (also after a Back put the arc back).
+SONGS_LIST_INIT = "try { localStorage.getItem('runout.songs.layout') || localStorage.setItem('runout.songs.layout', 'list'); } catch (e) {}"
+SONGS_LIST_GO = """(async () => { const a = window.__rt.app(); a.shell().go('songs');
+  for (let i = 0; i < 200 && !(a.songs && a.songs()); i++) await new Promise((r) => setTimeout(r, 25));
+  if (a.songs && a.songs()) a.songs().setLayout('list'); })()"""
+
 def device_script(albums, secs=60):
     """albums = [(artist, album, [freq, ...])]: a fake phone library, one WAV tone file per track."""
     return _fake + r"""
@@ -43,6 +50,7 @@ def open_app(b, URL, albums, secs=60, viewport=None, scan=True, ctx=None):
     ctx = ctx or b.new_context(bypass_csp=True, viewport=viewport or {'width': 412, 'height': 860}, device_scale_factor=1)
     ctx.add_init_script(TAP)
     ctx.add_init_script("try { localStorage.getItem('runout.wtDone') || localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+    ctx.add_init_script(SONGS_LIST_INIT)
     ctx.add_init_script(device_script(albums, secs))
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -95,6 +103,7 @@ def open_app_pb(b, URL, albums, secs=60, viewport=None, ctx=None):
     ctx = ctx or b.new_context(bypass_csp=True, viewport=viewport or {'width': 412, 'height': 860}, device_scale_factor=1)
     ctx.add_init_script(TAP)
     ctx.add_init_script("try { localStorage.getItem('runout.wtDone') || localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+    ctx.add_init_script(SONGS_LIST_INIT)
     ctx.add_init_script(device_script(albums, secs))
     ctx.add_init_script(PLAYBACK_MOCK)
     pg = ctx.new_page(); errs = []

@@ -165,6 +165,7 @@ async function boot() {
   bg = startBackground({ step: loop, engine: state.engine, actions: miniActions, getMeta: mediaMeta, getPosition: mediaPosition, artwork: createArtwork(), notice: (t) => toast(t), rationale: createRationale({ storage: lsOk(), show: () => showRationaleCard({ host: el('shell') || document.body }) }) });   // starts the frame loop (rAF visible / timer hidden)
   const bb = installBackButton({ deviceMode, getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
+  bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout === 'list' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the full list zooms back in to the arc
   updateLatencyReadout();
   showBuildId();
 }
@@ -834,7 +835,7 @@ function installTurntable() {
   stage.setSpeedUI(state.speedBase);
   // rt test hooks (the prototype's window.__rt, plus the app handle for scripts/verify-turntable.py)
   window.__rt = Object.assign(stage.rt, {
-    app: () => ({ shell: () => shell, settingsStore: settings.store, state, stage, tlib, albums, shelf, limits: DECODE_LIMITS, aiHost: () => makeAiHost(library), actions: () => searchActionsImpl(), library, intent: () => intent, radio: () => radio }),
+    app: () => ({ shell: () => shell, settingsStore: settings.store, state, stage, tlib, albums, shelf, limits: DECODE_LIMITS, aiHost: () => makeAiHost(library), actions: () => searchActionsImpl(), library, intent: () => intent, radio: () => radio, songs: () => songsUI }),
     goTo: (t, n) => goTo(t, n),
   });
 }
@@ -1723,7 +1724,7 @@ function installLibrary() {
     hooks: {
       albums: { onShow: () => { stage.resize(); stage.kick(); } },
       songs: {
-        // Lazy: the list code is fetched on the first visit (src/songs/songs-view.js; docs/SONGS.md).
+        // Lazy: the arc + list code is fetched on the first visit (src/songs/songs-view.js, songs-arc.js; docs/SONGS.md).
         async mount(host) {
           const { mountSongs } = await import('./songs/songs-view.js');
           songsUI = mountSongs(host.querySelector('#songsHost'), {
@@ -1739,6 +1740,7 @@ function installLibrary() {
             nowPlayingId: () => (state.queue && state.queue.items[state.queue.index] ? state.queue.items[state.queue.index].id : ''),
             scanNow: async () => { userScan = true; await scanLibrary(); },
             allows: allowsGesture,
+            buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the arc passing a value: a light detent
           });
           return { onShow: () => songsUI.onShow(), onHide: () => songsUI.onHide() };
         },

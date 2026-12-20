@@ -9,7 +9,8 @@ Tour (portrait 360x780 and 412x915, touch, DSF 2; then one landscape pass 915x41
   first run -> walkthrough -> Albums: play, stop / resume, speed, scratch, dimple seek, pinch to the library, scan, coverflow swipe, pick a
   track from another album, a CD album opens the CD view -> Search overlay (song / album / artist / station) -> Mixtapes: a tape from 3 albums
   through search, hit the 20-song cap, side B, style, save, search finds the tape, a short tape plays with AUTO on (flips to B) and off
-  (FLIP TAPE) -> Radio: a canned station plays and ducks the music; the tuner steps by arrow key and zooms out to its tiles -> Booth: beat repeat engages -> Settings: theme + accent live, custom theme
+  (FLIP TAPE) -> Radio: a canned station plays and ducks the music; the tuner steps by arrow key and zooms out to its tiles -> Songs: the arc
+  (a dial on the bottom edge, left in landscape) spins by arrow key, a spoke picks Genre, a song plays, ctrl+wheel down shows the list, Back returns -> Booth: beat repeat engages -> Settings: theme + accent live, custom theme
   import preview -> lock (frozen / live) -> AOD -> wake -> unlock -> reload and persistence.
 Extra phases: a mocked native Android device library ("Scan phone", device tracks in search / picker / coverflow) and a 5,000-track library
 (search + picker speed). Measured: time to first interactive, JS heap after the tour, per-frame cost of the Albums stage, bytes shipped.
@@ -423,6 +424,47 @@ def tour(b, w, h, tag, landscape=False):
         check(page.evaluate(f'!{APP}.radio() || !{APP}.radio().station'), f'{tag}: ...without starting it')
     step('radio tuner', s_radio_tuner)
 
+    # ── 6c. Songs: the arc, the section's bespoke view. A rotary dial hugging the bottom edge, spokes All / Genre / Artist / Year on its inner ring,
+    #        the songs under its pointer listed above it; ctrl+wheel down (fingers together) zooms out to the full list, Back zooms back in ────────
+    def s_songs_arc():
+        drawer_to(page, 'songs'); page.wait_for_function(f'{APP}.songs && {APP}.songs()', timeout=10000)
+        page.evaluate(f"{APP}.songs().setLayout('arc')"); page.wait_for_selector('.sa-knob[role=slider]', timeout=10000)
+        page.wait_for_function('document.querySelectorAll(".sa .sa-tk").length >= 3 && document.querySelectorAll(".sa .sa-row").length >= 1', timeout=10000)
+        page.wait_for_timeout(300)
+        g = page.evaluate('''() => { const p = document.querySelector('#pageSongs').getBoundingClientRect(), a = document.querySelector('.sa'), d = document.querySelector('.sa-dial').getBoundingClientRect(),
+              k = document.querySelector('.sa-knob'), sp = [...document.querySelectorAll('.sa-spoke')], pl = document.querySelector('.sa-play').getBoundingClientRect(), small = [];
+            for (const e of document.querySelectorAll('.sa-spoke, .sa-play, .sa-row, .sa-views .hy-cell')) { const r = e.getBoundingClientRect(); if (r.width && (r.width < 44 || r.height < 44)) small.push(e.className + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); }
+            return { orient: a.dataset.orient, page: [p.left, p.top, p.right, p.bottom], dial: [d.left, d.top, d.right, d.bottom, d.width, d.height], vt: k.getAttribute('aria-valuetext'),
+                     spokes: sp.map((b) => [b.textContent, b.getAttribute('aria-checked')]), group: document.querySelector('.sa-spk').getAttribute('role'), rows: document.querySelectorAll('.sa-row').length,
+                     ticks: document.querySelectorAll('.sa-tk').length, on: document.querySelectorAll('.sa-tk.on').length, play: [Math.round(pl.width), Math.round(pl.height)], small,
+                     listHidden: document.querySelector('.sg').hidden, pointer: getComputedStyle(document.querySelector('.sa-pointer')).fill,
+                     mono: getComputedStyle(document.querySelector('.sa-tk text') || document.querySelector('.sa-meta')).fontFamily } }''')
+        check(g['orient'] == 'portrait' and g['listHidden'], f'{tag}: Songs opens on the arc, portrait ({g["orient"]})')
+        check(abs(g['dial'][3] - g['page'][3]) < 90 and g['dial'][4] > w * 0.9 and 150 <= g['dial'][5] <= 260, f'{tag}: the dial hugs the bottom edge, full width ({[round(x) for x in g["dial"]]} in page {[round(x) for x in g["page"]]})')
+        check(g['group'] == 'radiogroup' and [x[0] for x in g['spokes']] == ['All', 'Genre', 'Artist', 'Year'] and sum(1 for x in g['spokes'] if x[1] == 'true') == 1, f'{tag}: four category spokes, one chosen ({g["spokes"]})')
+        check(bool(g['vt']) and g['ticks'] >= 3 and g['on'] == 1 and g['rows'] >= 1, f'{tag}: the slider names its value ("{g["vt"]}"), {g["ticks"]} ticks, {g["rows"]} songs under the pointer')
+        check(not g['small'], f'{tag}: the arc\'s controls are >= 44 px ({g["small"][:4]})')
+        check('mono' in g['mono'].lower(), f'{tag}: the scale is in the mono face ({g["mono"][:40]})')
+        shot(page, 'songs-arc')
+        page.focus('.sa-knob'); page.keyboard.press('ArrowRight'); page.wait_for_timeout(600)
+        vt2 = page.get_attribute('.sa-knob', 'aria-valuetext')
+        check(vt2 != g['vt'] or g['ticks'] <= 1, f'{tag}: the right arrow spins to the next value ("{g["vt"]}" -> "{vt2}")')
+        page.click('.sa-spoke[data-cat="genre"]'); page.wait_for_timeout(600)
+        vt3 = page.get_attribute('.sa-knob', 'aria-valuetext')
+        check(vt3.startswith('Genre ') and page.get_attribute('.sa-spoke[data-cat="genre"]', 'aria-checked') == 'true', f'{tag}: the Genre spoke shows genres ("{vt3}")')
+        shot(page, 'songs-arc-genre')
+        first = page.evaluate("document.querySelector('.sa-row .sa-t').textContent")
+        page.click('.sa-row'); page.wait_for_timeout(2500)
+        check(pstate(page)['playing'] or pstate(page)['starting'], f'{tag}: a tap on a song under the pointer plays it ("{first}")')
+        page.evaluate('''() => { const a = document.querySelector('.sa-main'), r = a.getBoundingClientRect();
+            a.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, ctrlKey: true, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }''')
+        page.wait_for_selector('.sg:not([hidden]) .sg-item', timeout=4000); page.wait_for_timeout(400)
+        check(page.evaluate(f"{APP}.songs().layout") == 'list' and page.evaluate("document.querySelector('.sa').hidden"), f'{tag}: ctrl+wheel down over the arc zooms out to the full list')
+        shot(page, 'songs-list')
+        page.evaluate('window.__runoutBack()'); page.wait_for_timeout(500)
+        check(page.evaluate(f"{APP}.songs().layout") == 'arc' and page.evaluate(f"{APP}.shell().current") == 'songs', f'{tag}: Back from the list zooms back in to the arc')
+    step('songs arc', s_songs_arc)
+
     # ── 7. Booth ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def s_booth():
         drawer_to(page, 'albums'); page.wait_for_timeout(500)
@@ -580,6 +622,16 @@ def tour_landscape(b):
         page.evaluate('runoutDeviceMode.unlock()'); time.sleep(0.5)
         check(not page.evaluate('runoutDeviceMode.state.locked'), f'{tag}: unlocked')
     step('landscape', s)
+    def s_arc():   # Songs in landscape: the arc hugs the LEFT edge, the songs to its right
+        drawer_to(page, 'songs'); page.wait_for_function(f'{APP}.songs && {APP}.songs()', timeout=10000)
+        page.evaluate(f"{APP}.songs().setLayout('arc')"); page.wait_for_selector('.sa-knob[role=slider]', timeout=10000); page.wait_for_timeout(600)
+        g = page.evaluate('''() => { const p = document.querySelector('#pageSongs').getBoundingClientRect(), d = document.querySelector('.sa-dial').getBoundingClientRect(), m = document.querySelector('.sa-main').getBoundingClientRect();
+            return { orient: document.querySelector('.sa').dataset.orient, page: [p.left, p.top, p.right, p.bottom], dial: [d.left, d.top, d.right, d.bottom, d.width, d.height], main: [m.left, m.right] } }''')
+        check(g['orient'] == 'landscape' and abs(g['dial'][0] - g['page'][0]) < 4 and g['dial'][5] > (g['page'][3] - g['page'][1]) * 0.5 and g['main'][0] >= g['dial'][2] - 1,
+              f'{tag}: the arc hugs the left edge, the songs to its right ({g})')
+        shot(page, 'songs-arc')
+        drawer_to(page, 'albums')
+    step('landscape songs arc', s_arc)
     ctx.close()
 
 # ═══ extra phases ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
