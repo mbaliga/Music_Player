@@ -1,0 +1,147 @@
+// The Mixtapes crate's pure maths (src/cassette/crate-layout.js): poses per offset, the visible window, drag, fling and clamping.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  JACKET_ASPECT, INFO_H, crateGeometry, cratePose, visibleWindow, clampFocus, dragSteps, dragFocus, flingTarget,
+} from '../src/cassette/crate-layout.js';
+
+const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
+
+test('portrait geometry: the popped case fits, with room above for the row and below for the name and keys', () => {
+  const g = crateGeometry(360, 600);
+  assert.equal(g.landscape, false);
+  assert.ok(g.caseW <= 360 * 0.76 + 1e-9 && g.caseW >= 200, `caseW ${g.caseW}`);
+  assert.ok(close(g.caseH, g.caseW * JACKET_ASPECT));
+  assert.ok(g.cx - g.caseW / 2 >= 0 && g.cx + g.caseW / 2 <= 360, 'the popped case is fully on screen across');
+  assert.ok(g.cy - g.caseH / 2 - g.lift >= 0, 'and down from the top');
+  assert.ok(g.info.y + INFO_H.portrait <= 600 + 1e-9, `the info block fits under it (${g.info.y})`);
+  assert.ok(close(g.info.x, g.cx - g.caseW / 2) && close(g.info.w, g.caseW), 'the info block lines up with the case');
+  assert.ok(g.back.x < 0 && g.back.y < 0, 'portrait: the row runs up and to the left behind the focus');
+  assert.ok(g.front.x > 0, 'tapes flipped past go off to the right');
+  assert.ok(close(g.step, Math.hypot(g.back.x, g.back.y) * g.caseW));
+});
+
+test('landscape geometry lays the row flat and keeps the name and keys on one row under the case', () => {
+  const g = crateGeometry(915, 300);
+  assert.equal(g.landscape, true);
+  assert.ok(Math.abs(g.back.y) < 0.05 && g.back.x < 0, 'behind = to the left');
+  assert.ok(g.caseH + INFO_H.landscape + 18 <= 300, `case ${g.caseH} + info fits a ${300} px stage`);
+  assert.ok(g.info.y + INFO_H.landscape <= 300 + 1, `info y ${g.info.y}`);
+  assert.ok(g.cy - g.caseH / 2 - g.lift >= 0);
+});
+
+test('geometry survives nonsense sizes', () => {
+  for (const [w, h] of [[0, 0], [NaN, 500], [-5, 900], [100, 100]]) {
+    const g = crateGeometry(w, h);
+    for (const k of ['caseW', 'caseH', 'cx', 'cy', 'step']) assert.ok(Number.isFinite(g[k]) && g[k] > 0, `${k} for ${w}x${h}`);
+  }
+});
+
+test('pose at the focus is popped out: full size, straight, raised, on top', () => {
+  const g = crateGeometry(360, 600);
+  const p = cratePose(0, g);
+  assert.equal(p.scale, 1); assert.equal(p.rot, 0); assert.equal(p.opacity, 1); assert.equal(p.popped, true); assert.equal(p.dim, 0);
+  assert.ok(close(p.x, g.cx) && close(p.y, g.cy - g.lift));
+  for (const o of [-2, -1, -0.5, 0.5, 1, 2, 3]) assert.ok(cratePose(o, g).z < p.z, `z at ${o}`);
+});
+
+test('cases behind lean back, shrink and recede up the diagonal; the ones in front of them stack on top', () => {
+  const g = crateGeometry(360, 600);
+  let prev = cratePose(0, g);
+  for (const o of [1, 2, 3, 4]) {
+    const p = cratePose(o, g);
+    assert.ok(p.scale < prev.scale && p.scale >= 0.42, `scale shrinks at ${o}`);
+    assert.ok(p.x < prev.x && p.y < prev.y, `recedes up-left at ${o}`);
+    assert.ok(p.rot < 0, 'leans back');
+    assert.ok(p.z < prev.z, 'nearer cases are drawn over farther ones');
+    assert.equal(p.popped, false);
+    prev = p;
+  }
+  assert.ok(cratePose(5, g).opacity < 1 && cratePose(5, g).opacity >= 0, 'far back cases fade out');
+  assert.equal(cratePose(6, g).opacity, 0);
+});
+
+test('cases flipped past lean the other way, go to the far edge and fade soon', () => {
+  const g = crateGeometry(360, 600);
+  const p1 = cratePose(-1, g), p2 = cratePose(-2, g);
+  assert.ok(p1.x > g.cx + g.caseW / 2 - 1e-9, 'past the right edge of the popped case');
+  assert.ok(p1.rot > 0 && p2.rot > p1.rot);
+  assert.ok(p1.z > cratePose(1, g).z, 'a flipped-past case sits over the one behind the focus');
+  assert.equal(p1.opacity, 1); assert.ok(p2.opacity < 1); assert.equal(cratePose(-3, g).opacity, 0);
+});
+
+test('poses are continuous through the focus (a drag never jumps)', () => {
+  const g = crateGeometry(412, 700);
+  for (const o of [0, 1, -1, 2]) {
+    const a = cratePose(o - 1e-4, g), b = cratePose(o + 1e-4, g);
+    for (const k of ['x', 'y', 'scale', 'rot']) assert.ok(Math.abs(a[k] - b[k]) < 0.05, `${k} at ${o}: ${a[k]} vs ${b[k]}`);
+  }
+  assert.deepEqual(cratePose(NaN, g), cratePose(0, g));
+});
+
+test('visible window: two flipped past, four behind, clamped to the list', () => {
+  assert.deepEqual(visibleWindow(0, 0), [0, -1]);
+  assert.deepEqual(visibleWindow(0, 1), [0, 0]);
+  assert.deepEqual(visibleWindow(0, 50), [0, 4]);
+  assert.deepEqual(visibleWindow(10, 50), [8, 14]);
+  assert.deepEqual(visibleWindow(10.4, 50), [8, 15]);
+  assert.deepEqual(visibleWindow(49, 50), [47, 49]);
+  assert.deepEqual(visibleWindow(-0.3, 50), [0, 4]);
+  assert.deepEqual(visibleWindow(NaN, 3), [0, 2]);
+  const [lo, hi] = visibleWindow(25, 200); assert.ok(hi - lo + 1 <= 8, 'a long crate never draws more than a handful');
+});
+
+test('clampFocus rounds into range', () => {
+  assert.equal(clampFocus(3.4, 10), 3); assert.equal(clampFocus(3.6, 10), 4);
+  assert.equal(clampFocus(-2, 10), 0); assert.equal(clampFocus(42, 10), 9);
+  assert.equal(clampFocus(5, 0), 0); assert.equal(clampFocus(NaN, 4), 0);
+});
+
+test('dragging toward the front brings the tapes behind forward, along the row and on either axis', () => {
+  const g = crateGeometry(360, 600);
+  const u = { x: -g.back.x, y: -g.back.y }, len = Math.hypot(u.x, u.y);
+  assert.ok(close(dragSteps(u.x / len * g.step, u.y / len * g.step, g), 1), 'one step of travel along the row = one tape');
+  assert.ok(close(dragSteps(-u.x / len * g.step * 2, -u.y / len * g.step * 2, g), -2));
+  assert.ok(dragSteps(80, 0, g) > 0 && dragSteps(0, 80, g) > 0, 'a plain right or down swipe goes deeper');
+  assert.ok(dragSteps(-80, 0, g) < 0, 'left comes back');
+  assert.equal(dragSteps(0, 0, g), 0); assert.equal(dragSteps(NaN, undefined, g), 0);
+  const l = crateGeometry(915, 300);
+  assert.ok(dragSteps(l.step, 0, l) > 0.99 && Math.abs(dragSteps(0, 40, l)) < 0.1, 'landscape: horizontal swipes do the work');
+});
+
+test('dragFocus follows the finger inside the crate and rubber-bands past the ends', () => {
+  assert.equal(dragFocus(2, 1.5, 10), 3.5);
+  const under = dragFocus(0, -3, 10), over = dragFocus(9, 5, 10);
+  assert.ok(under < 0 && under > -0.35, `under ${under}`);
+  assert.ok(over > 9 && over < 9.35, `over ${over}`);
+  assert.ok(dragFocus(0, -0.2, 10) > dragFocus(0, -1, 10), 'more pull, more stretch');
+  const one = dragFocus(0, 4, 1); assert.ok(one > 0 && one < 0.35, 'a single tape only stretches');
+  assert.ok(Math.abs(dragFocus(0, -1, 0)) < 0.35, 'an empty crate does not run away');
+});
+
+test('fling: slow releases snap, flicks carry on, clamped to the crate', () => {
+  assert.equal(flingTarget(3.3, 0, 10), 3);
+  assert.equal(flingTarget(3.6, 0.3, 10), 4);
+  assert.equal(flingTarget(3, 8, 10), 5);
+  assert.equal(flingTarget(3, -8, 10), 1);
+  assert.equal(flingTarget(3, 400, 10), 9, 'a wild flick stops at the end');
+  assert.equal(flingTarget(1, -400, 10), 0);
+  assert.equal(flingTarget(3.1, 2.5, 10, 3), 4, 'a clear flick that would round back still moves one tape');
+  assert.equal(flingTarget(2.9, -2.5, 10, 3), 2);
+  assert.equal(flingTarget(-0.3, 0, 10), 0); assert.equal(flingTarget(9.3, 0, 10), 9);
+  assert.equal(flingTarget(0, 5, 0), 0); assert.equal(flingTarget(NaN, NaN, 4), 0);
+});
+
+test('the Mixtapes page wires the crate, the shared shelf and the Edit look entry', () => {
+  const ui = readFileSync(new URL('../src/mixtape-ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /mountCrate\(host, this\._crateItems\(\)/);
+  assert.match(ui, /onEditLook: \(it\) => \{ const m = this\.byId\(it\.id\); if \(m\) this\.edit\(m, \{ tab: 'style' \}\); \}/);
+  assert.match(ui, /item\('Edit look', /);
+  assert.match(ui, /mountShelf\(page, \{\s*id: 'mixtapes'/);
+  const ed = readFileSync(new URL('../src/cassette/editor.js', import.meta.url), 'utf8');
+  assert.match(ed, /\['tape', 'add', 'tracks', 'style'\]\.includes\(ctx\.tab\) \? ctx\.tab/);
+  const crate = readFileSync(new URL('../src/cassette/crate.js', import.meta.url), 'utf8');
+  assert.match(crate, /attachPinchLadder\(stage, \{/);
+  assert.match(crate, /allowsGesture\('shelf-tap'\)/);
+});

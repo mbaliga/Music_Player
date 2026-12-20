@@ -300,6 +300,28 @@ def tour(b, w, h, tag, landscape=False):
         check(len(m['sides']['A']) == 21 and len(m['sides']['B']) == 4, f'{tag}: saved: side A {len(m["sides"]["A"])} songs, side B {len(m["sides"]["B"])} songs')
         shot(page, 'mixtape-shelf')
     step('mixtape build', s_mix_build)
+    def s_mix_crate():
+        # the Stack view is a crate of jackets: the saved tape is the popped case, its name and song count beside it, "Edit look" opens Style
+        crate = page.evaluate("""(() => { const t = document.querySelector('#pageMixtapes .tc'); if (!t) return null;
+          const p = t.querySelector('.tc-case.popped'); return { cases: t.querySelectorAll('.tc-case .cj .cj-tape svg[data-cassette]').length,
+          popped: p ? p.getAttribute('aria-label') : '', name: t.querySelector('.tc-name').textContent, meta: t.querySelector('.tc-meta').textContent,
+          spine: p ? p.querySelector('.cj-name').textContent : '' }; })()""")
+        check(bool(crate) and crate['cases'] >= 1 and crate['popped'].startswith('Mixtape: Three Albums'), f'{tag}: the crate pops out the saved tape in its jacket ({crate})')
+        check(bool(crate) and crate['name'] == 'Three Albums' and '25 songs' in crate['meta'] and 'three albums' in crate['spine'].lower(), f'{tag}: the popped tape names itself, its songs and its spine')
+        shot(page, 'mixtape-crate')
+        page.tap('#pageMixtapes .tc-pill'); page.wait_for_selector('.ed'); page.wait_for_timeout(500)
+        check(page.evaluate("document.getElementById('edtab-style').getAttribute('aria-selected')") == 'true' and page.locator('.ed-sty').count() >= 30, f'{tag}: Edit look opens the editor on its Style tab')
+        page.keyboard.press('Escape'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(400)
+        # pinch out (Ctrl + wheel down = the desktop pinch) over the crate: the shared shelf's grid of jackets
+        x, y, _, _ = center(page, '#pageMixtapes .tc-case.popped')
+        page.mouse.move(x, y); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(600)
+        n_tapes = len(stored()['mixtapes'])
+        g = page.evaluate("(() => { const s = document.querySelector('#pageMixtapes .shelf'); return s && !s.hidden ? [s.dataset.rung, s.querySelectorAll('.shelf-tile .cj').length] : null; })()")
+        check(g is not None and g[0] == 'grid' and g[1] == n_tapes, f'{tag}: pinching out of the crate opens the mixtapes grid ({g}, {n_tapes} tapes)')
+        shot(page, 'mixtape-grid')
+        page.locator('#pageMixtapes .shelf-tile', has_text='Three Albums').first.click(); page.wait_for_timeout(500)
+        check(page.evaluate("document.querySelector('#pageMixtapes .shelf').hidden") and (page.get_attribute('#pageMixtapes .tc-case.popped', 'aria-label') or '').startswith('Mixtape: Three Albums'), f'{tag}: picking a tape in the grid brings the crate back on it')
+    step('mixtape crate', s_mix_crate)
     def s_mix_search():
         page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(400)
         page.fill('.so-input', 'three albums'); page.wait_for_timeout(600)

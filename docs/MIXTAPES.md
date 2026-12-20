@@ -246,8 +246,17 @@ sheet (`.dm-sheet`, Done in the header) full-screen. Tablets and desktop keep th
   `data-key` / `role=button` and stay live.
 * **Shelf**: `+ New`, `Import`, and a **Stack | Spines** view toggle (44 px). Per-tape actions (Play / Songs and details / Edit tape / Export)
   live in a bottom sheet opened by the visible `...` button (`.cs-more`) or a long press on a tape. Spines show a caption line ("C60 tape - Side A 3
-  songs - Side B 1 song") under the spine instead of a badge on the name. At >= 700 px wide the stack becomes a grid (`.cs-grid`) and the spines
-  flow in columns.
+  songs - Side B 1 song") under the spine instead of a badge on the name. At >= 700 px wide the spines flow in columns.
+* **Stack = the crate** (Dec 2026, `src/cassette/crate.js`, maths in `crate-layout.js`, jackets in `jacket.js`): every tape is shown in its jacket
+  (clear Norelco case, J-card in the tape's label colour, the spine strip with the name handwritten in the tape's own pen and ink, the cassette
+  itself drawn by the shared `Cassette.mount`). The jackets stand in a crate dig: the newest at the front, popped out (raised, full size, straight),
+  the rest leaning back up the diagonal (portrait) or to the left (landscape); tapes flipped past bunch at the right edge. Swipe along the row (any
+  direction), the arrow keys or the mouse wheel flip through; tap the popped case to play it, tap another to bring it up; touch and hold or `...`
+  for the tape's menu; **Edit look** opens the editor on its Style tab (also in the menu; `openEditor({ tab: 'style' })`). Only the cases near the
+  focus are in the document. Name and `25 songs · C30` sit under the popped case; the how-to is behind the info key.
+* **Zoom ladder**: pinching the fingers together on the crate (or on the spines; Ctrl + wheel down on a desktop) opens the shared shelf
+  (`src/browse/shelf.js`, the same one as Albums): grid, small grid, list, with the jackets as the art. Picking a tape closes it and focuses that
+  tape; fingers apart, Back or Escape zoom back in.
 * **Suggested tapes**: each suggestion is a card with a static cassette preview of the draft, its blurb, a **Create** button (opens the draft in the
   editor, nothing is saved) and a 44 px dismiss.
 * **Editor**: Add tab "Select" is **Pick several** (with an on-screen explanation); side headers read `30:00 left - 0 of 20 songs`; Tracks shows each
