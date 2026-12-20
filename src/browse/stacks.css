@@ -25,3 +25,5 @@
   .stk { flex-direction: column; align-items: center; gap: 14px; text-align: center; }
   .stk-pile { width: 132px; height: 132px; }
 }
+/* no tapes yet: an empty cassette outline holds the stack's place (a tape jacket would have no background to show) */
+.stk-tapes .stk-empty, .stk-empty { background: none; border: 1.5px dashed color-mix(in srgb, currentColor 28%, transparent); box-shadow: none; filter: none; }
