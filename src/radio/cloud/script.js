@@ -1,16 +1,14 @@
-// claude-writer.js — the Writer for the You and You City stations: Claude writes each talk break from the facts the show hands it, with
-// the listener's own API key, called straight from the phone (no server of ours in between). Same seam as the template writer:
+// script.js — the words of a You / You City talk break: the system prompt, the per-break prompt, the JSON schema a break is written
+// in, and toScript (model JSON -> Script). The provider-neutral writer that uses them is writer.js; who answers is providers.js (Claude
+// with the listener's key, an OpenAI-compatible server, or ASOM on the phone). Same seam as the template writer:
 //     write({ slot, facts, persona, seed, brief }) -> Script (runout/script/1)
 // The show still runs every script through validateScript and the grounding verifier (show-runner.js): a line that claims weather or a
 // place without citing the fact is regenerated once, then replaced by a canned link. Any failure here (no key, offline, a timeout, an
 // error, a refusal, bad JSON) falls back to the template writer for that break, so the show never waits on the network.
 //
-// Model: Claude Opus 5.5 (`claude-opus-5-5`), structured JSON output, low effort (a 10 to 30 second link is short work and the break
-// has to be ready before the song ends), server-side refusal fallbacks on. The SDK is the official @anthropic-ai/sdk, bundled into
-// src/vendor/anthropic-sdk.mjs; `dangerouslyAllowBrowser` is right here because the key is the listener's own, typed on this phone.
+// Claude: Opus 5.5 (`claude-opus-5-5`), structured JSON output, low effort (a 10 to 30 second link is short work and the break has to be
+// ready before the song ends), server-side refusal fallbacks on (providers.js anthropicParams).
 
-export const MODEL = 'claude-opus-5-5';
-export const TIMEOUT_MS = 15000;
 const EMOTIONS = ['warm', 'wry', 'hype', 'hushed', 'wistful', 'deadpan', 'playful', 'serious'];
 const WORDS_PER_SEC = 2.6;
 
@@ -103,64 +101,5 @@ export function toScript(json, { slot, facts }) {
   return { schemaVersion: 1, slotId: slot.slotId, utterances, ...(claimed.length ? { claimedTrackIds: claimed.slice(0, 12) } : {}) };
 }
 
-/**
- * deps = { getKey() -> string, loadSdk() -> Promise<{ Anthropic }>, fallback: Writer, focus: 'you'|'city', hosts: {a, b},
- *          online() -> bool, timeoutMs, onUsage?(usage), onError?(kind, message) }
- */
-export function createClaudeWriter(deps) {
-  let client = null, clientKey = null, failures = 0, pausedUntil = 0;
-  const stats = { calls: 0, ok: 0, fallbacks: 0, lastError: null };
-  const getClient = async (key) => {
-    if (client && clientKey === key) return client;
-    const { Anthropic } = await deps.loadSdk();
-    client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1, timeout: deps.timeoutMs || TIMEOUT_MS });
-    clientKey = key;
-    return client;
-  };
-  const fallback = (args, why) => { stats.fallbacks++; stats.lastError = why || stats.lastError; return deps.fallback.write(args); };
-
-  return {
-    name: 'claude-writer',
-    stats,
-    usedIds: () => (deps.fallback && deps.fallback.usedIds ? deps.fallback.usedIds() : []),
-    async write(args) {
-      const key = String((deps.getKey && deps.getKey()) || '').trim();
-      if (!key) return fallback(args, 'no_key');
-      if (deps.online && !deps.online()) return fallback(args, 'offline');
-      if (Date.now() < pausedUntil) return fallback(args, 'paused');
-      stats.calls++;
-      const persona = args.persona || {};
-      try {
-        const c = await getClient(key);
-        const msg = await c.beta.messages.create({
-          model: MODEL,
-          max_tokens: 2000,
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-          system: [{ type: 'text', text: systemPrompt({ stationName: persona.stationName || 'You Radio', hostA: deps.hosts.a, hostB: deps.hosts.b, focus: deps.focus }), cache_control: { type: 'ephemeral' } }],
-          output_config: { effort: 'low', format: { type: 'json_schema', schema: SCRIPT_SCHEMA } },
-          messages: [{ role: 'user', content: breakPrompt(args) }],
-        });
-        try { deps.onUsage && deps.onUsage(msg.usage); } catch { /* */ }
-        if (msg.stop_reason === 'refusal') return fallback(args, 'refusal');
-        if (msg.stop_reason === 'max_tokens') return fallback(args, 'too_long');
-        const textBlock = (msg.content || []).find((b) => b.type === 'text');
-        if (!textBlock) return fallback(args, 'empty');
-        let json;
-        try { json = JSON.parse(textBlock.text); } catch { return fallback(args, 'invalid_json'); }
-        const script = toScript(json, args);
-        if (!script) return fallback(args, 'empty');
-        failures = 0; stats.ok++;
-        return script;
-      } catch (e) {
-        const status = e && e.status;
-        const kind = status === 401 || status === 403 ? 'bad_key' : status === 429 ? 'rate_limited' : status === 402 || (e && /credit|billing/i.test(String(e.message))) ? 'billing' : 'error';
-        failures++;
-        if (kind === 'bad_key' || kind === 'billing') pausedUntil = Date.now() + 10 * 60 * 1000;   // don't hammer a key that can't work
-        else if (failures >= 3) pausedUntil = Date.now() + 2 * 60 * 1000;
-        try { deps.onError && deps.onError(kind, String((e && e.message) || e).slice(0, 200)); } catch { /* */ }
-        return fallback(args, kind);
-      }
-    },
-  };
-}
+/** One line for servers that cannot be held to the schema: the exact JSON shape, in words. */
+export const SCHEMA_HINT = `Answer with JSON only, no other text: {"utterances":[{"speaker":"a" or "b","text":"what is said","emotion":one of ${EMOTIONS.map((e) => `"${e}"`).join(', ')},"factRefs":["fact ids used"]}]}`;

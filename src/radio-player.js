@@ -13,6 +13,7 @@ import { discoverServers, searchStations, describeStation, streamCandidates, MAX
 import { registerStationType, registerAiStationTypes, unregisterAiStationTypes, registerCannedStationType, createSessionFor, listStationTypes, aiYouStation, aiYouCityStation } from './stations.js';
 import { createStreamSession } from './radio-session.js';
 import { isRadioAiEnabled, setRadioAiEnabled } from './radio/flag.js';
+import { loadStationSettings, writerLabel, youCityReady } from './radio/cloud/settings-model.js';   // pure and small: who writes You / You City
 import {
   loadModel, saveModel, stationKey, stationFromEntry, isFavourite, toggleFavourite, recordPlayed, clearRecents,
   refreshCannedSnapshots, isMissingCanned, removeEntry,
@@ -37,7 +38,7 @@ function registerAi() {
     isEnabled: () => { try { return isRadioAiEnabled(window.localStorage); } catch { return false; } },
     loadCore: () => import('./radio/core/index.js'),
     loadHost: () => import('./radio/offline/index.js'),
-    loadCloud: () => import('./radio/cloud/index.js'),   // You / You City written by Claude with the listener's own key (only when a key is saved)
+    loadCloud: () => import('./radio/cloud/index.js'),   // You / You City written by the listener's chosen model (only when one is set up in Settings > Radio)
   });
 }
 registerAi();
@@ -254,9 +255,10 @@ export class RadioUI {
       'aria-label': (fav ? 'Remove ' : 'Add ') + s.name + (fav ? ' from favourites' : ' to favourites'),
       onclick: (e) => { e.stopPropagation(); this.toggleFav(s); } }, fav ? '★' : '☆');
     const go = h('button', { class: 'rr-play', type: 'button', 'data-name': s.name, onclick: (e) => { e.stopPropagation(); this.toggle(s); } });
-    const hasKey = (() => { try { return !!window.localStorage.getItem('runout.radio.claudeKey.v1'); } catch { return false; } })();
-    const meta = s.type === 'ai-you' ? (hasKey ? 'A show about you, written by Claude with your key, between your own songs.' : 'Hosts chat between your own songs. Works offline.')
-      : s.type === 'ai-you-city' ? (hasKey ? 'Your city, its weather and your songs, written by Claude.' : 'Needs your Claude key and city: Settings > Radio.') : s.type === 'canned' ? 'Works offline' : describeStation({ country: '', codec: '', bitrate: 0, tags: [], ...s });
+    const cfg = (s.type === 'ai-you' || s.type === 'ai-you-city') ? (() => { try { return loadStationSettings(window.localStorage); } catch { return loadStationSettings(null); } })() : null;
+    const by = cfg ? writerLabel(cfg) : '';
+    const meta = s.type === 'ai-you' ? (by ? `A show about you, written by ${by}, between your own songs.` : 'Hosts chat between your own songs. Works offline.')
+      : s.type === 'ai-you-city' ? (youCityReady(cfg).ok ? `Your city, its weather and your songs, written by ${by}.` : youCityReady(cfg).why) : s.type === 'canned' ? 'Works offline' : describeStation({ country: '', codec: '', bitrate: 0, tags: [], ...s });
     const row = h('div', { class: 'radio-row', 'data-k': stationKey(s) || '', onclick: () => this.toggle(s) },
       h('div', { class: 'radio-row-main' },
         h('div', { class: 'rr-name' }, s.name),

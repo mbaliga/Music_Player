@@ -1,0 +1,160 @@
+{
+ "version": 1,
+ "_note": "Trimmed from ASOM's fixtures/catalogue.starter.v1.json (file URLs and hashes removed: Runout never downloads). qwen3-4b-phone is made up for the ordering test.",
+ "models": [
+  {
+   "id": "stories260k",
+   "family": "llama2c-tinystories",
+   "kind": "chat",
+   "deviceClasses": [
+    "phone",
+    "tablet",
+    "handheld",
+    "laptop",
+    "desktop"
+   ],
+   "oneClick": {
+    "starterFor": [],
+    "order": 900
+   },
+   "minRamBytes": 317718528,
+   "ciOnly": true,
+   "files": [
+    {
+     "bytes": 1185376,
+     "format": "gguf"
+    }
+   ]
+  },
+  {
+   "id": "smollm2-135m-instruct-q4km",
+   "family": "smollm2",
+   "kind": "chat",
+   "licence": "Apache-2.0",
+   "deviceClasses": [
+    "watch",
+    "phone"
+   ],
+   "oneClick": {
+    "starterFor": [
+     "watch:watchos"
+    ],
+    "order": 10
+   },
+   "minRamBytes": 467664896,
+   "files": [
+    {
+     "bytes": 105454432,
+     "format": "gguf"
+    }
+   ]
+  },
+  {
+   "id": "qwen2.5-0.5b-instruct-q4km",
+   "family": "qwen2.5",
+   "kind": "chat",
+   "licence": "Apache-2.0",
+   "deviceClasses": [
+    "phone",
+    "tablet"
+   ],
+   "oneClick": {
+    "starterFor": [],
+    "order": 31
+   },
+   "minRamBytes": 831520768,
+   "files": [
+    {
+     "bytes": 491400032,
+     "format": "gguf"
+    }
+   ]
+  },
+  {
+   "id": "qwen3-1.7b",
+   "family": "qwen3",
+   "kind": "chat",
+   "licence": "Apache-2.0",
+   "deviceClasses": [
+    "phone",
+    "tablet",
+    "laptop",
+    "desktop"
+   ],
+   "oneClick": {
+    "starterFor": [
+     "phone",
+     "tablet",
+     "laptop:macos-x86_64"
+    ],
+    "order": 41
+   },
+   "minRamBytes": 2384461824,
+   "files": [
+    {
+     "bytes": 1834426016,
+     "format": "gguf"
+    }
+   ]
+  },
+  {
+   "id": "qwen3-14b",
+   "family": "qwen3",
+   "kind": "chat",
+   "licence": "Apache-2.0",
+   "deviceClasses": [
+    "desktop"
+   ],
+   "oneClick": {
+    "starterFor": [],
+    "order": 70
+   },
+   "minRamBytes": 9652142080,
+   "files": [
+    {
+     "bytes": 9001752960,
+     "format": "gguf"
+    }
+   ]
+  },
+  {
+   "id": "qwen3-embedding-0.6b",
+   "family": "qwen3",
+   "kind": "embedding",
+   "licence": "Apache-2.0",
+   "deviceClasses": [
+    "phone",
+    "tablet",
+    "handheld",
+    "laptop",
+    "desktop"
+   ],
+   "minRamBytes": 1189085184,
+   "files": [
+    {
+     "bytes": 639150592,
+     "format": "gguf"
+    }
+   ]
+  },
+  {
+   "id": "qwen3-4b-phone",
+   "family": "qwen3",
+   "kind": "chat",
+   "licence": "Apache-2.0",
+   "deviceClasses": [
+    "phone"
+   ],
+   "oneClick": {
+    "starterFor": [],
+    "order": 99
+   },
+   "files": [
+    {
+     "bytes": 2497280256,
+     "format": "gguf"
+    }
+   ]
+  }
+ ]
+}
