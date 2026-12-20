@@ -213,7 +213,18 @@ def tour(b, w, h, tag, landscape=False):
         check(ov == 0, f'{tag}: the library toolbar chips do not run under the header chips ({ov} overlaps)')
         t0 = page.inner_text('.tl-title')
         fy = center(page, '.tl-slot')[1]       # across the centre cover (the toolbar chips sit above it)
-        T.drag(T.line(w * 0.75, fy, w * 0.2, fy, 8)); page.wait_for_timeout(1300)
+        T.drag(T.line(w * 0.75, fy, w * 0.2, fy, 8))
+        # the carousel settling on another album puts that record onto the mat (state.js 'changeRecord'): the old record lifts off and slides away,
+        # the new one is lowered onto the mat, then the arm swings across
+        seen, snapped = [], False
+        for _ in range(80):
+            ph = page.evaluate(f'(() => {{ const w = {APP}.stage.swap; return w ? w.ph : null; }})()')
+            if ph and (not seen or seen[-1] != ph): seen.append(ph)
+            if ph in ('off', 'on') and not snapped: shot(page, 'record-change'); snapped = True
+            if ph is None and seen: break
+            page.wait_for_timeout(40)
+        check(any(p in seen for p in ('off', 'on')), f'{tag}: another album is placed onto the mat, not swapped in place (phases {seen})')
+        page.wait_for_timeout(600)
         t1 = page.inner_text('.tl-title'); shot(page, 'coverflow-swiped')
         check(t1 != t0, f'{tag}: a coverflow swipe moves to another album ("{t0}" -> "{t1}")')
         # zoom past the carousel (ctrl+wheel = the desktop pinch): the shared ladder's grid, then its list, then back in
@@ -228,15 +239,6 @@ def tour(b, w, h, tag, landscape=False):
         # pick a track from this other (vinyl) album
         before = pstate(page)['album']
         page.locator('.tl-trk').nth(2).tap()
-        # record change (state.js 'changeRecord'): the old record lifts off and slides away, the new one is lowered onto the mat, then the arm swings across
-        seen, snapped = [], False
-        for _ in range(60):
-            ph = page.evaluate(f'(() => {{ const w = {APP}.stage.swap; return w ? w.ph : null; }})()')
-            if ph and (not seen or seen[-1] != ph): seen.append(ph)
-            if ph in ('off', 'on') and not snapped: shot(page, 'record-change'); snapped = True
-            if ph is None and seen: break
-            page.wait_for_timeout(40)
-        check(any(p in seen for p in ('off', 'on')), f'{tag}: another album is placed onto the mat, not swapped in place (phases {seen})')
         page.wait_for_timeout(1500)
         S = pstate(page)
         check(S['album'] != before and S['view'] == 'vinyl' and rms(page) > 0.005 or S['playing'], f'{tag}: a track from another album loads and plays (album {S["album"]}, playing {S["playing"]})')
