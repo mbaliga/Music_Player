@@ -162,6 +162,7 @@ async function boot() {
   createSleepDriver(sleep);   // the sleep timer's own clock: ticks while the page is hidden too
   bg = startBackground({ step: loop, engine: state.engine, actions: miniActions, getMeta: mediaMeta, getPosition: mediaPosition, artwork: createArtwork(), notice: (t) => toast(t), rationale: createRationale({ storage: lsOk(), show: () => showRationaleCard({ host: el('shell') || document.body }) }) });   // starts the frame loop (rAF visible / timer hidden)
   const bb = installBackButton({ deviceMode, getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
+  bb.registry.register('lyrics', { order: 88, isOpen: () => !!(lyricsPanel && lyricsPanel.isOpen), close: () => lyricsPanel.close() });   // Back closes the lyrics sheet first
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
   updateLatencyReadout();
   showBuildId();
@@ -1757,9 +1758,86 @@ function installLibrary() {
       },
     },
   });
+  mountLyricsKeys();        // the lyrics key in every section header (before the lock key, which stays last)
   deviceMode.mountKeys();   // the lock key goes into every section header the shell just built
   el('shell').dataset.section = shell.current;
   setInterval(refreshNowPlaying, 500);
+}
+
+// ── Lyrics and Karaoke (src/lyrics/) ──────────────────────────────────────────────────────────────────────────────────────────
+// A key in every section header opens the Lyrics sheet for whatever song the engine plays (album, CD or mixtape). The sheet, the
+// provider and the vocal cut load on the first tap (nothing on the boot path). Lyrics follow the engine position, so a scratch or a
+// reverse spin moves them with the music.
+const LYRICS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 6h11M4 10h11M4 14h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="17.5" cy="16.5" r="2.5" fill="currentColor"/><path d="M20 16.5V7l-2.5 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+let lyricsPanel = null, lyricsLoading = null, vocalCut = null;
+function libraryTrackFor(id, file) {
+  const all = (library && library.tracks) || [];
+  if (id != null) { const t = all.find((x) => x.id === id); if (t) return t; }
+  if (file) { const t = all.find((x) => x.file === file); if (t) return t; }
+  return null;
+}
+// the song the engine plays right now, for the lyrics sheet: { key, track, timeSec, canSeek } | null
+function lyricsSong() {
+  if (!state.engine || !state.track) return null;
+  const timeSec = state.engine.position / state.engine.sampleRate;
+  const p = state.mixtapes && state.mixtapes.play;
+  if (engineOwner() === 'mixtape' && p && p.idx >= 0) {
+    const file = p.files[p.idx];
+    const lt = libraryTrackFor(null, file);
+    const ref = p.mix && p.mix.tracks && p.mix.tracks[p.idx];
+    const track = lt || { id: null, file, title: (ref && ref.title) || '', artist: (ref && ref.artist) || '', durationSec: state.T };
+    return { key: `m:${p.mix.id}:${p.idx}:${track.id || track.title}`, track, timeSec, canSeek: false };
+  }
+  if (engineOwner() || !state.vinylOwned) return null;   // a station owns the engine
+  const q = state.queue, it = q && q.items[q.index];
+  if (!it) return null;
+  const lt = libraryTrackFor(it.id, it.file);
+  const track = lt ? { ...lt, durationSec: lt.durationSec || state.T } : { id: it.id, file: it.file, title: it.title, artist: it.artist, album: (state.albumMeta && state.albumMeta.title) || '', durationSec: state.T };
+  return { key: `a:${it.id || it.title}`, track, timeSec, canSeek: !state.jumping };
+}
+async function openLyrics(o = {}) {
+  if (!lyricsPanel) {
+    lyricsLoading = lyricsLoading || Promise.all([import('./lyrics/panel.js'), import('./lyrics/provider.js'), import('./lyrics/vocal-cut.js'), import('./tags.js')]).then(([P, V, C, T]) => {
+      const cache = V.createLyricsCache();
+      const find = (track) => V.findLyrics(track, {
+        cache,
+        readTagLyrics: (file) => T.readFileLyrics(file),
+        sidecar: (t) => (library && library.lrcFor ? library.lrcFor(t) : null),
+        readText: (f) => f.text(),
+        online: () => (typeof navigator === 'undefined' || navigator.onLine !== false),
+        allowOnline: () => settings.store.get('lyrics.online') !== false,
+        fetchOnline: (t) => V.fetchLrclib(t),
+      });
+      const vocals = {
+        set: (a) => {
+          if (!state.engine || !state.engine.ctx) return;
+          if (!vocalCut && a > 0) vocalCut = C.createVocalCut(state.engine.ctx, state.engine.deckBus, state.engine.musicBus);
+          if (vocalCut) vocalCut.set(a);
+        },
+        canCut: () => (state.track && state.track.nch === 1 ? "This song is mono, so its vocals can't be taken out." : ''),
+      };
+      lyricsPanel = P.createLyricsPanel({
+        getSong: lyricsSong,
+        seek: (t) => { const q = state.queue; if (q) goTo({ index: q.index, time: Math.max(0, Math.min(t, state.T - 0.5)) }, false); },
+        find, vocals,
+        reduced: () => document.body.dataset.reduceMotion === '1' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
+      });
+      return lyricsPanel;
+    });
+    await lyricsLoading;
+  }
+  lyricsPanel.open(o);
+}
+function mountLyricsKeys() {
+  for (const actions of document.querySelectorAll('.page-head .page-actions')) {
+    if (actions.querySelector('.ly-key')) continue;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ly-key'; b.setAttribute('aria-label', 'Lyrics'); b.title = 'Lyrics and karaoke';
+    b.dataset.lockOk = '1';
+    b.innerHTML = LYRICS_ICON;
+    b.addEventListener('click', () => { openLyrics().catch((e) => { console.error('lyrics failed', e); toast('Could not open the lyrics just now.'); }); });
+    actions.prepend(b);
+  }
 }
 
 // A streamed station takes the engine from a tape that was playing: release the tape's UI AND park its engine track in the runout groove.

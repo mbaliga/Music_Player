@@ -30,6 +30,7 @@ export const FIELDS = Object.freeze({
   'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it
   'playback.shuffle':      { type: 'bool', default: false },
   'playback.repeat':       { type: 'enum', values: ['off', 'all', 'one'], default: 'off' },
+  'lyrics.online':         { type: 'bool', default: true },    // look lyrics up on LRCLIB when a song carries none (title, artist, album and length are sent)
   'radio.aiStations':      { type: 'bool', default: false },
   'privacy.rememberSearches': { type: 'bool', default: true },
 });
