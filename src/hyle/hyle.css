@@ -254,3 +254,4 @@ button, input, textarea, select { font-family: inherit; }
 .so-field:focus-within { box-shadow: none; background: radial-gradient(circle at calc(var(--hy-h) / 2) 50%, var(--hy-w-focus) 0, transparent calc(var(--hy-h) * 1.8)), var(--hy-base); }
 .so-chip { border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font-weight: 500; }
 .so-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.minibar { z-index: 400; }   /* above the zoomed-out shelf (z 300), so the mini player stays in reach */
