@@ -266,3 +266,9 @@ button, input, textarea, select { font-family: inherit; }
 .page:not(#pageAlbums) .page-search svg, #pageAlbums[data-lib="1"] .page-search svg { width: 22px; height: 22px; }
 .card[data-mini="true"]:not(:has(#pageAlbums:not([hidden]):not([data-lib="1"]))) .minibar { right: 76px; }
 .card:not([data-mini="true"]) .page:not(#pageAlbums) { padding-bottom: calc(76px + var(--safe-bottom, 0px)); }   /* the last row scrolls clear of the round key */
+
+/* Songs: its sort and select keys are Hyle chips (hairline, transparent; the chosen one inverse), its search field a capsule */
+.sg-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); }
+.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.sg-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sg-search { border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--ui-font); }
