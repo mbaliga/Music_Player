@@ -118,6 +118,7 @@ so the existing gapless queue (`queue.js`) ends the run at the end of side A whe
   Haptics chip (`runout.cassette.haptics`).
 * Tap the cassette: the **current side's** songs; a Side A / Side B tab switches the list (tapping a song on the
   other side flips and plays it).
+* **Spin a reel** (the record's scratch affordance on tape): a finger moved round either reel hub (>= ~20 degrees) winds the tape by the angle turned, counter-clockwise = forward, clockwise = back, about 1.4 s of tape per radian (~8.6 s per turn), the rate following the finger's angular velocity and capped at the hold-wind's 64x (`src/cassette/reels-physics.js` `SPIN`, `spinTapeSeconds`; the reels draw the finger's rate; release commits the position like a wind). A still press on a reel is the hold-wind as before (it waits 140 ms for circular motion; a quick tap still winds the minimum). Frozen while the device is locked (`wind-hold`).
 * Wind keys (hold rew/ff) are per side. The deck message `FLIP TAPE` / `END` blinks on the deck's side panel and
   the Player's LCD.
 
