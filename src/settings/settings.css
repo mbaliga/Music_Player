@@ -57,7 +57,7 @@
 .st-sw[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw); }
 .st-sw[aria-checked="true"]::after { content: ''; position: absolute; left: 14px; top: 8px; width: 9px; height: 17px; border-right: 3px solid var(--sw-ink); border-bottom: 3px solid var(--sw-ink); transform: rotate(40deg); }
 .st-hexrow { display: flex; gap: 8px; align-items: center; }
-.st-hex { width: 112px; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-family: ui-monospace, monospace; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; user-select: text; }
+.st-hex { width: 112px; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; user-select: text; }
 .st-hex[aria-invalid="true"] { border-color: #e5484d; }
 
 .st-btn { min-height: 44px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
@@ -75,7 +75,7 @@
 .st-pv-bar { flex: 1; min-width: 80px; height: 6px; border-radius: 3px; background: var(--surface2); position: relative; overflow: hidden; }
 .st-pv-bar::after { content: ''; position: absolute; inset: 0 55% 0 0; background: var(--violet); }
 
-.st-pre { margin: 0; padding: 10px; max-height: 180px; overflow: auto; font: 11.5px/1.5 ui-monospace, monospace; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; }
+.st-pre { margin: 0; padding: 10px; max-height: 180px; overflow: auto; font: 11.5px/1.5 "JetBrains Mono", ui-monospace, monospace; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; white-space: pre-wrap; word-break: break-all; user-select: text; -webkit-user-select: text; }
 .st-brand { display: flex; align-items: center; gap: 12px; }
 .st-brand img { width: 48px; height: 48px; border-radius: 11px; display: block; }
 .st-note { padding: 10px 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; color: var(--ink2); }

@@ -38,7 +38,7 @@ export function openSheet({ settings, doc = document }) {
     else if (s.type === 'enum') {
       const num = typeof s.allowed[0] === 'number';
       const sg = seg(label, s.allowed.map((v) => ({ value: v, label: (names && names[v]) || String(v) })), get, (v) => set(num ? Number(v) : v));
-      c = { el: h('div', { class: 'st-row' }, h('div', { class: 'st-label' }, label), help ? h('div', { class: 'st-hint' }, help) : null, sg.el), paint: sg.paint };
+      c = { el: labelled(label, help, sg.el), paint: sg.paint };
     } else c = range(label, help, { min: s.min, max: s.max }, get, set, (v) => v + '%');
     painters.push(c.paint);
     return c.el;

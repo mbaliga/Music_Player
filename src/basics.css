@@ -1,6 +1,6 @@
 /* basics.css — the small additions of the "player basics" round: Resume chip, shuffle / repeat, sleep timer, notification rationale. */
 .rs-chip { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(var(--head-h, 56px) + 8px); display: inline-flex; align-items: center; gap: 8px;
-  min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--accent, #8e7bff); color: var(--on-accent, #111); font: 600 14px/1 system-ui, sans-serif; cursor: pointer;
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--accent, #8e7bff); color: var(--on-accent, #111); font: 600 14px/1 Archivo, system-ui, sans-serif; cursor: pointer;
   box-shadow: 0 2px 10px rgba(0,0,0,.45); }
 .rs-chip[hidden] { display: none; }
 .rs-chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -11,7 +11,7 @@
 .st-seg.sl-seg button { flex: 1 1 28%; min-height: 44px; }
 .sl-line { margin-top: 6px; }
 .sl-chip { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(var(--head-h, 56px) + 8px); min-height: 44px; padding: 0 16px; border-radius: 22px;
-  border: 1px solid rgba(255,255,255,.28); background: rgba(20,20,26,.92); color: #f2f2f6; font: 600 14px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
+  border: 1px solid rgba(255,255,255,.28); background: rgba(20,20,26,.92); color: #f2f2f6; font: 600 14px/1 Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
 .sl-chip[hidden] { display: none; }
 .rs-chip:not([hidden]) ~ .sl-chip { top: calc(var(--head-h, 56px) + 60px); }
 .sl-chip:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -19,8 +19,8 @@
 /* notification rationale */
 .nr-card { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(64px + env(safe-area-inset-top, 0px)); max-width: 460px; margin: 0 auto; padding: 14px 16px; border-radius: 16px;
   background: #1c1c24; color: #f2f2f6; border: 1px solid rgba(255,255,255,.18); box-shadow: 0 8px 28px rgba(0,0,0,.6); }
-.nr-text { margin: 0 0 12px; font: 500 15px/1.35 system-ui, sans-serif; }
+.nr-text { margin: 0 0 12px; font: 500 15px/1.35 Archivo, system-ui, sans-serif; }
 .nr-row { display: flex; gap: 10px; justify-content: flex-end; }
-.nr-btn { min-height: 44px; min-width: 96px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #f2f2f6; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.nr-btn { min-height: 44px; min-width: 96px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #f2f2f6; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer; }
 .nr-allow { background: var(--accent, #8e7bff); color: var(--on-accent, #111); border-color: transparent; }
 .nr-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

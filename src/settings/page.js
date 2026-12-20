@@ -16,7 +16,7 @@
 //     about: { build: string, walkthrough?() },
 //   }
 import { ACCENT_PRESETS, resolveAccent, onAccent } from '../theme.js';
-import { h, seg, sw } from './controls.js';
+import { h, seg, sw, labelled, tip } from './controls.js';
 import { mountSleep } from '../sleep-ui.js';
 
 function confirmBtn(label, armedLabel, run, { disabled = () => false } = {}) {
@@ -33,7 +33,7 @@ export function mountSettings(host, deps) {
   const { store } = deps;
   const painters = [];
   const reg = (x) => { painters.push(x.paint || x.refresh); return x.el || x; };
-  const row = (label, hint, control, cls = '') => h('div', { class: 'st-row ' + cls }, label ? h('div', { class: 'st-label' }, label) : null, control, hint ? h('div', { class: 'st-hint' }, hint) : null);
+  const row = labelled;
   const group = (title, sub, ...body) => h('details', { class: 'st-group', 'data-group': title.toLowerCase().replace(/[^a-z]+/g, '-') }, h('summary', {}, title, sub ? h('span', { class: 'st-sub' }, sub) : null), h('div', { class: 'st-body' }, ...body));
   const S = (path) => () => store.get(path);
   const T = (path) => (v) => store.set(path, v);
