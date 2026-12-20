@@ -30,6 +30,7 @@ import { makeJacket } from './cassette/jacket.js';
 import { mountShelf, shelfLadder } from './browse/shelf.js';  // the shared zoomed-out views: grid, small grid, list
 import { attachPinchLadder, ZoomCursor } from './vendor/zoom-ladder/index.js';
 import { Cassette } from './cassette/index.js';
+import { SPIN, spinTapeSeconds } from './cassette/reels-physics.js';   // spin a reel = wind by the angle turned
 import { openEditor, openBack, closeBack } from './cassette/editor.js';
 import { allowsGesture } from './devicemode/guard.js';
 import { trapFocus } from './ui/focus-trap.js';
@@ -694,6 +695,7 @@ export class MixtapeUI {
     pl.on('toggle', () => this._toggle()).on('stop', () => this._stop()).on('eject', () => this._eject())
       .on('next', () => this._step(1)).on('prev', () => this._step(-1)).on('skip', (s) => this._skip(s))
       .on('hold', (dir) => this._windStart(dir)).on('release', () => this._windEnd())
+      .on('spinStart', (dir) => this._spinStart(dir)).on('spin', (o) => this._spin(o)).on('spinEnd', () => this._windEnd())
       .on('auto', (on) => this._setAuto(on)).on('flip', () => this._flipKey())
       .on('tap', () => this._toggleList());
     const p = this.play;
@@ -973,6 +975,25 @@ export class MixtapeUI {
     this._buzz(14);
   }
   _windEnd() { const p = this.play; if (p) p.held = false; }
+  // ── Spin: a finger round either reel winds by the ANGLE turned (counter-clockwise = forward), the rate following the finger
+  // (reels-physics.js spinTapeSeconds, capped at the hold-wind's top speed). A hold that turns into a circle becomes a spin and keeps
+  // the tape position it reached. Release commits like a wind (no minimum: the finger decided how far).
+  _spinStart(dir) {
+    const p = this.play; if (!p || p.idx < 0 || p.loading || p.tp.phase === 'flip' || p.tp.phase === 'end' || !allowsGesture('wind-hold')) return;
+    if (!p.wind) this._windStart(dir);
+    const w = p.wind; if (!w) return;
+    w.spin = true; w.spinMul = 0; w.spinAt = performance.now(); p.held = true;
+  }
+  _spin({ dTheta, dt } = {}) {
+    const p = this.play, w = p && p.wind;
+    if (!w || !w.spin) return;
+    const side = p.tp.side, sec = spinTapeSeconds(dTheta, dt);
+    if (!sec) return;
+    const tapeSec = estimateTapeSeconds(p.sideDurs[side], this._nSide(side));
+    w.p = Math.max(0, Math.min(1, w.p + sec / tapeSec));
+    w.dir = sec > 0 ? 1 : -1;
+    w.spinMul = dt > 0 ? sec / dt : 0; w.spinAt = performance.now();   // the reels' drawn speed: tape seconds per second
+  }
   _windCancel(keepMute) {
     const p = this.play;
     if (!p || !p.wind) return;
@@ -1181,12 +1202,15 @@ export class MixtapeUI {
     const w = p.wind;
     if (w) {
       const held = now - w.t0, side = p.tp.side, n = this._nSide(side);
-      w.mul = WIND_SLOW + (WIND_FAST - WIND_SLOW) * Math.min(1, held / WIND_RAMP_MS);
-      const tapeSec = estimateTapeSeconds(p.sideDurs[side], n);
-      w.p = Math.max(0, Math.min(1, w.p + w.dir * w.mul * dt / tapeSec));
-      mul = w.dir * w.mul;
+      if (w.spin) mul = now - (w.spinAt || 0) > SPIN.IDLE_S * 1000 ? 0 : (w.spinMul || 0);   // the finger moves the tape (_spin): the reels show its rate
+      else {
+        w.mul = WIND_SLOW + (WIND_FAST - WIND_SLOW) * Math.min(1, held / WIND_RAMP_MS);
+        const tapeSec = estimateTapeSeconds(p.sideDurs[side], n);
+        w.p = Math.max(0, Math.min(1, w.p + w.dir * w.mul * dt / tapeSec));
+        mul = w.dir * w.mul;
+      }
       const edge = w.dir > 0 && w.p >= 1 ? 'end' : (w.dir < 0 && w.p <= 0 ? 'start' : null);
-      if (edge || (!p.held && held >= WIND_MIN_MS)) { this._windCommit(edge); mul = 0; }
+      if (edge || (!p.held && (w.spin || held >= WIND_MIN_MS))) { this._windCommit(edge); mul = 0; }
       else if (now - (w.lastLoc || 0) > 120) {            // track number / time readout, ~8x a second
         w.lastLoc = now;
         const loc = locateTape(w.p, n, p.sideDurs[side]);

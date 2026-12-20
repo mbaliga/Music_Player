@@ -51,6 +51,7 @@ import { describeLibrary, foundToast } from './device/summary.js';
 import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
 import { deviceLibrary, installDeviceLibrary, describeStatus } from './device/index.js';   // the phone's own audio library (Android app only; docs/DEVICE_LIBRARY.md)
 import { createStage } from './turntable/stage.js';
+import { DISC_SIZES } from './turntable/geometry.js';
 import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
 import { specForAlbum, paintCover } from './turntable/covers.js';
@@ -196,6 +197,7 @@ function installSettingsAndSearch() {
     if (path === 'haptics' || path === '*') applyHaptics();
     if (path === 'playback.audiophile' || path === '*') applyMode();
     if (path === 'playback.defaultRpm') setSpeed(RPM_ID(all.playback.defaultRpm));
+    if ((path === 'turntable.discSize' || path === '*') && stage) stage.setDiscSize(all.turntable.discSize);
     if (path === 'radio.aiStations' && radio && radio._aiOn() !== all.radio.aiStations) radio._setAi(all.radio.aiStations);
     if (path === 'playback.shuffle' || path === 'playback.repeat' || path === '*') onPlayModeChange();
   });
@@ -234,7 +236,7 @@ function settingsDeps(devLib) {
       reset: () => { clearStoredTheme(); clearThemeVars(); settings.customThemeChanged(); },
       subscribe: (fn) => settings.onCustomTheme(fn),
     },
-    layouts: [],   // the old compact / utilitarian / cinematic turntable layouts no longer exist (T1/T2's single stage): the row is hidden
+    discSizes: DISC_SIZES,   // Settings > Appearance > Disc size (the old compact / utilitarian / cinematic layouts are gone; this is the one layout choice)
     library: {
       prefs: libraryPrefs,
       deviceAvailable: () => !!(devLib && devLib.isAvailable()),
@@ -833,6 +835,7 @@ function installTurntable() {
   stage.setLibrary(tlib = mountTurntableLibrary(stage.libHost, { ...libraryDeps(), scanLabel: deviceLibrary.isAvailable() ? { long: 'Scan phone', short: 'Scan', hint: 'Scan your phone to play your own music' } : undefined }));
   wireLibrary();
   stage.setSpeedUI(state.speedBase);
+  try { stage.setDiscSize(settings.store.get('turntable.discSize')); } catch { /* default 12-inch */ }
   // rt test hooks (the prototype's window.__rt, plus the app handle for scripts/verify-turntable.py)
   window.__rt = Object.assign(stage.rt, {
     app: () => ({ shell: () => shell, settingsStore: settings.store, state, stage, tlib, albums, shelf, limits: DECODE_LIMITS, aiHost: () => makeAiHost(library), actions: () => searchActionsImpl(), library, intent: () => intent, radio: () => radio, songs: () => songsUI }),
@@ -1507,9 +1510,18 @@ function ensureAlbumShelf() {
 
 // load album `index` of the library list (decode ONE track: the engine decodes whole files, the queue keeps a single resident track).
 // `my` is the playback intent this load belongs to: a user action takes a fresh one, a silent adopt passes the current one, so any later action wins.
+// A DIFFERENT record going onto the platter (every path ends here: carousel settle, cover tap, grid / list pick, search, a track row) is a record
+// change on the stage (state.js 'changeRecord'): the arm parks, the old record lifts off and slides away, the new one is lowered onto the mat when
+// it is decoded, and a Play asked meanwhile waits for it. A load that fails or is superseded by a non-load action still ends the wait: the record
+// that is actually loaded (the old one, untouched by a failed load) is put back. A newer change makes an older ready stale (the stage ignores it).
 async function loadAlbum(index, trackIndex = 0, my = newIntent()) {
   const a = albums[index];
   if (!a) return false;
+  const change = stage && a.kind !== 'cd' && a.id !== state.albumId ? stage.changeRecord() : 0;
+  try { return await loadAlbumNow(a, index, trackIndex, my); }
+  finally { if (change) stage.recordReady(change); }
+}
+async function loadAlbumNow(a, index, trackIndex, my) {
   if (a.builtin) {
     stage.setDisplay({ loading: true });
     try {
