@@ -53,7 +53,10 @@ def make_tour_fixtures():
             md = ['-metadata', f'title={title}', '-metadata', f'artist={tartist or artist}', '-metadata', f'album={album}', '-metadata', f'genre={genre}', '-metadata', f'date={year}', '-metadata', f'track={i}']
             if aa: md += ['-metadata', f'album_artist={aa}']
             if disc: md += ['-metadata', f'disc={disc}']
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', f'sine=frequency={hz}:duration={sec}:sample_rate=44100', '-af', 'volume=0.4', '-ac', '2', *md, '-id3v2_version', '3', '-c:a', 'libmp3lame', '-b:a', '96k', out], check=True)
+            # real dynamics, not a steady tone: swells at a per-track rate, a beat, and a short near-silent gap every 3 s, so the disc's groove
+            # has loud and quiet passages to show (a steady tone draws an even line and would hide a broken waveform)
+            dyn = f"volume='0.4*(0.15+0.85*pow(abs(sin(PI*t*{0.25 + (hz % 7) * 0.05:.2f})),2))*(0.45+0.55*pow(abs(sin(PI*t*2)),4))*if(lt(mod(t,3),0.3),0.05,1)':eval=frame"
+            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', f'sine=frequency={hz}:duration={sec}:sample_rate=44100', '-af', dyn, '-ac', '2', *md, '-id3v2_version', '3', '-c:a', 'libmp3lame', '-b:a', '96k', out], check=True)
 
 # ── touch ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 class Touch:
@@ -254,6 +257,12 @@ def tour(b, w, h, tag, landscape=False):
         S = pstate(page)
         check(S['album'] != before and S['view'] == 'vinyl' and rms(page) > 0.005 or S['playing'], f'{tag}: a track from another album loads and plays (album {S["album"]}, playing {S["playing"]})')
         shot(page, 'library-track-picked')
+        # the groove shows the music: the playing band (and every other band with a real profile) spreads widely in thickness
+        page.wait_for_timeout(1500)
+        gs = page.evaluate(f'{APP}.stage.grooveSpread ? {APP}.stage.grooveSpread() : []')
+        real = [g for g in gs if g['p90'] - g['p10'] > 0.5]
+        check(len(real) >= 1, f'{tag}: the disc groove varies in thickness with the music (bands with a wide spread: {len(real)} of {len(gs)}; ' + ', '.join(f"{g['index']}:{g['p10']:.2f}-{g['p90']:.2f}" for g in gs[:8]) + ')')
+        shot(page, 'disc-dynamics')
         # a CD album opens the CD view (picking a track brought the player back: pinch out to the library again)
         zoom_to_library(page, T, w, h)
         ci = page.evaluate(f"{APP}.albums.findIndex(a => a.kind === 'cd')")
@@ -553,6 +562,8 @@ def tour(b, w, h, tag, landscape=False):
         if page.locator('.sg-rightnow').count():
             page.click('.sg-rightnow'); page.wait_for_timeout(2500)
             shot(page, 'right-now')
+            sn = page.evaluate("(() => { const s = document.querySelector('.rt-snack'); const a = document.getElementById('pageAlbums'); if (!s || !a || a.hidden || a.dataset.lib === '1') return null; return s.getBoundingClientRect().bottom; })()")
+            check(sn is None or sn < h * 0.4, f'{tag}: on the turntable a pop-up note sits under the header, clear of the deck keys (bottom {sn})')
         page.evaluate(f"{APP}.songs().setLayout('arc')"); page.wait_for_timeout(300)
         drawer_to(page, 'settings'); page.wait_for_timeout(800)
         for name, fn in (('Sources', 'settings-sources'), ('Right now', 'settings-right-now'), ('Radio', 'settings-radio')):

@@ -3,7 +3,7 @@
 // M = 14000 points along the spiral u in [0,1] (u = 0 outer groove ... 1 inner). Point i sits at radius rU[i] = rOf(u) and
 // angle thU[i] = thG(u) on the DISC; the disc is rotated by phi(s) = thS(s) - thG(s) so the groove point under the stylus is always
 // the one at the stylus (playhead stays put, even while scratching). Each point carries a peak pair envHi/envLo (-1..1); the drawn
-// ribbon is r + envHi*amp .. r + envLo*amp, amp = b + (G - b) * exp(-((u - s)/w)^2) * wv   (b .9, G 25, w .17/TURNS):
+// ribbon is r + envHi*amp .. r + envLo*amp, amp = b + (G - b) * exp(-((u - s)/w)^2) * wv   (b 2.4, G 25, w .17/TURNS; b was .9, which left the far turns as even hairlines):
 // the part near the playhead is magnified, the rest tiny.
 //
 // PEAKS (docs/TURNTABLE.md "Peaks vs the app envelope"): computePeaks needs min/max per bin of the REAL decoded samples. The app's
@@ -14,7 +14,7 @@ import { C, R_START, TURNS, rOf, thG } from './geometry.js';
 
 export const M = 14000;
 export { TURNS };
-export const AMP = Object.freeze({ base: 0.9, peak: 25, width: 0.17 / TURNS, widthHi: 2.6 });
+export const AMP = Object.freeze({ base: 2.4, peak: 25, width: 0.17 / TURNS, widthHi: 2.6 });
 export const BUMP_STEP = 48;
 export const MAX_PER_BIN = 512;       // highlight ribbon chunk (points)
 

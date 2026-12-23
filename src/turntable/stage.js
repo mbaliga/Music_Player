@@ -69,6 +69,7 @@ export function createStage(host, hooks = {}) {
   let ghost = null, drop = null, lib = null, lastLive = null, lastZ = -1, outline = false, libOpen = false, outlineAt = 0, outlineSig = '', pendingLabel, stats = { draws: 0, places: 0 };
   const anaBuf = new Uint8Array(32);
   let labelCv = null, labelTok = 0;
+  let lastBands = [];   // the record's bands as last set (grooveSpread)
   let outRec = null, swapSeq = 0;   // record change: the outgoing record's snapshot (grooves + label + playhead) and the change counter
 
   const dispatch = (a) => {
@@ -550,7 +551,7 @@ export function createStage(host, hooks = {}) {
           real++;
         } else fillPlaceholder(env, i0, i1, b.index + 1);
       }
-      stats.realBands = real; stats.bands = bands.length;
+      stats.realBands = real; stats.bands = bands.length; lastBands = bands.map((x) => ({ index: x.index, uA: x.uA, uB: x.uB }));
       dirty = true; kick();
     },
     /** like setRecord but from the app's RMS envelope for the current band (a windowed long track): a mirrored one-sided shape */
@@ -561,6 +562,22 @@ export function createStage(host, hooks = {}) {
     setOutline(on) { on = !!on; if (on === outline) return; outline = on; outlineSig = ''; if (!on && pendingLabel !== undefined) { const a = pendingLabel; pendingLabel = undefined; api.setLabelArt(a); } cv.dataset.outline = on ? '1' : ''; dirty = true; ghost = null; drop = null; if (visible) { placeArm(); draw(); } kick(); },
     get outline() { return outline; },
     get stats() { return stats; },
+    /**
+     * How the groove's thickness varies in each band (test hook): the peak-to-peak height (hi - lo, 0..2) of every bin, as
+     * { index, min, max, p10, p90 } per band. A real track's band spreads widely; a steady tone or the placeholder stays narrow.
+     */
+    grooveSpread() {
+      const env = painter.env, out = [];
+      for (const b of lastBands) {
+        const [i0, i1] = binRange(b.uA, b.uB); const v = [];
+        for (let i = i0; i <= i1; i += 2) v.push(env.hi[i] - env.lo[i]);
+        v.sort((x, y) => x - y);
+        if (!v.length) continue;
+        const q = (f) => v[Math.min(v.length - 1, Math.floor(f * (v.length - 1)))];
+        out.push({ index: b.index, min: v[0], max: v[v.length - 1], p10: q(0.1), p90: q(0.9) });
+      }
+      return out;
+    },
     /** true while the disc wears the album's own label (test hook) */
     get hasLabelArt() { return !!painter.labelArt; },
     layers: () => layers(P.z),
