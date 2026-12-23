@@ -59,7 +59,7 @@ export const el = (doc, tag, props = {}, ...kids) => {
  * Mount the card into `container` for `session` (a station-session.js session). Returns unmount().
  * `onStop` is called when the user taps Stop (the host UI stops the session and tidies its own state).
  */
-export function mountYouPanel(container, session, { onStop, doc = document, stationName = 'You' } = {}) {
+export function mountYouPanel(container, session, { onStop, doc = document, stationName = 'You Radio' } = {}) {
   ensureStyles(doc);
   container.replaceChildren();
   container.classList.remove('hidden');
