@@ -2348,6 +2348,7 @@ function makeAiHost(library) {
     getTracks: () => library.tracks,
     busParam: () => eng().musicBus.gain,
     audioNow: () => eng().ctx.currentTime,
+    audioContext: () => eng().ctx,               // a caller's clip (src/radio/call) is decoded and played on the app's own context
     owner: () => engineGate.token(),
     cancelPending: () => { engineGate.bump(); }, // halt(): a decode still in flight must not install its song afterwards
     async load(libTrack) {

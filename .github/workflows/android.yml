@@ -99,6 +99,12 @@ jobs:
       - name: Install Runout signals plugin (Right now)
         run: node scripts/apply-android-signals.mjs android
 
+      # Calling in to You / You City: the CallIn plugin (Android's on-device speech recogniser; whether the phone is in a call), RECORD_AUDIO
+      # and MODIFY_AUDIO_SETTINGS (asked only when the listener first taps "Start talking"), and the RecognitionService <queries> entry.
+      # Fails the build if an anchor moved.
+      - name: Install Runout call-in plugin and microphone permission
+        run: node scripts/apply-android-callin.mjs android
+
       # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
       - name: Compute version
         run: |

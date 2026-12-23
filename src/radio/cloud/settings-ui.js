@@ -6,7 +6,7 @@
 //
 // Keys and tokens are written straight to their own storage entries (settings-model.js) and the field is cleared: nothing on the page
 // keeps a key, nothing here logs one, and a test result shows the server's words with any key scrubbed out (providers.js).
-import { h, seg, labelled, tip } from '../../settings/controls.js';
+import { h, seg, sw, labelled, tip } from '../../settings/controls.js';
 import { loadStationSettings, saveStationSetting, readSecret, saveSecret, normalizeBaseUrl, LOCATION_STORE } from './settings-model.js';
 import { providerFromSettings, anthropicProvider, openAICompatibleProvider, asomProvider, pickHttp, describeError } from './providers.js';
 import { geocodeCity } from './weather.js';
@@ -213,10 +213,16 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     }
   } catch { /* no permissions API */ }
 
+  // ── getting a call (src/radio/call): off by default ──
+  const callMe = sw('The station may call me',
+    'Now and then, at most once an hour and never in the first ten minutes of a show, You or You City rings you inside the app with one short question. Answer and your words go on air; Decline and the music carries on. It never rings while Runout is in the background or while you are on a phone call, and it sends no notifications. Your recorded answer stays on this phone and is deleted once the show has played it.',
+    () => cfg.callMe, (v) => { saveStationSetting(storage, 'callMe', !!v); reload(); });
+  callMe.button.dataset.part = 'call-me';
+
   const panelHost = h('div', { class: 'st-row' });
   const el = h('div', { class: 'st-row st-stations', 'data-part': 'stations' },
     h('div', { class: 'st-label' }, 'You and You City'),
-    choiceRow, panelHost, cityRow);
+    choiceRow, panelHost, cityRow, callMe.el);
   let shown = null;
 
   function paint() {
@@ -229,6 +235,7 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
       shown = cfg.provider;
     }
     for (const x of Object.values(panels)) x.paint();
+    callMe.paint();
     cityLine.textContent = cfg.location ? (cfg.location.label ? `City: ${cfg.location.label}` : `Near ${cfg.location.lat}, ${cfg.location.lon} (from this phone)`) : 'No city yet.';
   }
   paint();

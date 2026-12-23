@@ -3,7 +3,11 @@
 // what the hosts say, skip / stop, the host-voice pickers, and plain-language notices (empty library, speech off).
 // Browser glue only; every decision lives in show-state.js / show-runner.js. Styles are injected here (one <style>)
 // so the shared index.html is untouched.
+// Calls (src/radio/call): when the session takes calls, a "Call in" key opens the call sheet, and a ring from the station shows the
+// incoming-call card here (never while the app is in the background: the card goes when the page is hidden).
 // ─────────────────────────────────────────────────────────────────────────────
+
+import { openCallSheet, mountRingCard } from '../call/sheet.js';
 
 const CSS = `
 .ai-card{display:flex;flex-direction:column;gap:10px;margin:10px 12px 8px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--border);color:var(--ink)}
@@ -55,7 +59,7 @@ export const el = (doc, tag, props = {}, ...kids) => {
  * Mount the card into `container` for `session` (a station-session.js session). Returns unmount().
  * `onStop` is called when the user taps Stop (the host UI stops the session and tidies its own state).
  */
-export function mountYouPanel(container, session, { onStop, doc = document } = {}) {
+export function mountYouPanel(container, session, { onStop, doc = document, stationName = 'You' } = {}) {
   ensureStyles(doc);
   container.replaceChildren();
   container.classList.remove('hidden');
@@ -72,7 +76,16 @@ export function mountYouPanel(container, session, { onStop, doc = document } = {
     el(doc, 'div', { class: 'ai-note', 'data-voice-note': '' }));
   const label = el(doc, 'div', { class: 'ai-label', role: 'note', 'data-ai-label': '' },
     el(doc, 'span', { class: 'ai-dot' }), 'Automated host', el(doc, 'small', {}, ' · lines written on your phone, read by its built-in voice'));
-  container.append(el(doc, 'div', { class: 'ai-card' }, label, el(doc, 'div', {}, title, sub), caps, note, el(doc, 'div', { class: 'ai-controls' }, skip, stop), voices));
+  // the call key: Hyle pill, its own row (the station takes calls only when its session offers them)
+  let sheet = null, ring = null;
+  const openSheet = (mode = 'in', question = '') => {
+    if (ring) { ring.remove(); ring = null; }
+    sheet = openCallSheet({ session, mode, question, stationName, doc, onClose: () => { sheet = null; try { callKey && callKey.focus({ preventScroll: true }); } catch { /* */ } } });
+  };
+  const callKey = session.call ? el(doc, 'button', { type: 'button', class: 'hy-btn primary call-in-key', 'data-act': 'call-in', 'aria-haspopup': 'dialog', onclick: () => openSheet('in') }, 'Call in') : null;
+  const callRow = callKey ? el(doc, 'div', { class: 'call-row' }, callKey, el(doc, 'span', { class: 'call-row-note', 'data-part': 'call-row-note' }, 'Talk to the show or ask for a song')) : null;
+  const card = el(doc, 'div', { class: 'ai-card' }, label, el(doc, 'div', {}, title, sub), caps, note, el(doc, 'div', { class: 'ai-controls' }, skip, stop), callRow, voices);
+  container.append(card);
 
   let lines = [];
   const renderCaps = () => {
@@ -104,6 +117,13 @@ export function mountYouPanel(container, session, { onStop, doc = document } = {
     else if (e.type === 'caption-clear') { lines = lines.map((l) => ({ ...l, live: false })); renderCaps(); }
     else if (e.type === 'caption-fade') { lines = lines.map((l) => ({ ...l, live: false, idle: true })); renderCaps(); }
     else if (e.type === 'notice') { note.textContent = e.text; note.classList.add('warn'); }
+    else if (e.type === 'ring' && session.call && !sheet && !doc.hidden) {
+      ring = mountRingCard(card, { question: e.question, stationName, onAnswer: () => { ring = null; openSheet('out', e.question); }, onDecline: () => { ring = null; } });
+    }
+    else if (e.type === 'call' && callRow) {
+      const n = callRow.querySelector('[data-part="call-row-note"]');
+      if (n) n.textContent = e.phase === 'queued' ? 'Your call is on air in the next break' : e.phase === 'airing' ? 'You are on air' : 'Talk to the show or ask for a song';
+    }
     else if (e.type === 'state') {
       if (e.phase === 'empty' && e.error) { note.textContent = e.error.message; note.classList.remove('warn'); title.textContent = 'Nothing to play yet'; skip.disabled = true; }
       else if (e.phase === 'error' && e.error) { note.textContent = e.error.message; note.classList.add('warn'); }
@@ -114,11 +134,13 @@ export function mountYouPanel(container, session, { onStop, doc = document } = {
   session.voice.init?.().then(fillVoices).catch(() => {});
   fillVoices();
 
-  const onVis = () => { try { session.setBackground(doc.hidden); } catch { /* */ } };
+  const onVis = () => { try { session.setBackground(doc.hidden); } catch { /* */ } if (doc.hidden && ring) { ring.remove(); ring = null; } };
   doc.addEventListener('visibilitychange', onVis);
 
   return function unmount() {
     off();
+    if (ring) { ring.remove(); ring = null; }
+    if (sheet) { sheet.close(); sheet = null; }
     doc.removeEventListener('visibilitychange', onVis);
     container.replaceChildren();
     container.classList.add('hidden');

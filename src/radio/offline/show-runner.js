@@ -19,6 +19,10 @@
 //             (ducking.js), so the music is back on every exit path.
 //   never dead air: music is always playing; a song that will not decode is replaced by the next pick; after 5 in a
 //             row the show stops with a plain message instead of idling silently.
+//   calls     a listener's call (src/radio/call) waits for the next break: a "we have a caller" line, the caller's own clip, the host's
+//             answer (the writer gets the transcript only, never the audio), then the song: a request that matched the library is
+//             queued as the next song. The clip is deleted once it has aired, or when the call is cancelled or the show stops. With
+//             `shouldRing`, a break may instead ring the listener with one short question (the UI shows the incoming-call card).
 // All time and I/O is injected (now, timers, player, voice, context...), so test/radio-offline drives it on a fake clock.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -36,19 +40,36 @@ import { createQueue, reduce as queueReduce } from '../../queue.js';
 import { reduceShow, initialShow, EMPTY_MESSAGE } from './show-state.js';
 import { makeTrackFact, localParts, daypartFor, energyFromGenre, DEFAULT_PERSONA } from './context.js';
 import { recordPlay, recordSession } from './play-history.js';
+import { createCallQueue } from '../call/schedule.js';
+import { callFacts, CALL_FACT_IDS } from '../call/facts.js';
+import { callIntroScript, callReplyScript, callQuestionScript, questionOf } from '../call/reply.js';
 
 const SNAPSHOT_MAX_AGE_MS = 20 * 60 * 1000;
 const OUTRO_MARGIN_SEC = 2;
 const MIN_TRIGGER_SEC = 12;
 const INTRO_MAX_WAIT_MS = 9000;
 const OUTRO_MAX_WAIT_MS = 20000;
+const CALL_MAX_WAIT_MS = 45000;
+const CALL_TALK_SEC = 18;          // the "we have a caller" line + the host's answer, about
+/** Seconds a call takes on air: the two spoken parts and the clip. */
+export const callAirSec = (call) => CALL_TALK_SEC + Math.min(20, (call && call.clip && Number.isFinite(call.clip.durationSec)) ? call.clip.durationSec : 0);
+/**
+ * Where in the playing song a waiting call goes on air (song seconds), or null to wait for the next song. Pure.
+ * It airs over the end of this song, like a break, ending OUTRO_MARGIN_SEC before the next one; an answered ring airs at once.
+ */
+export function callTriggerAt({ durSec, posSec, airSec, now = false }) {
+  if (now) return Math.max(0, posSec);
+  const at = Math.max(MIN_TRIGGER_SEC, durSec - airSec - OUTRO_MARGIN_SEC);
+  if (at >= posSec) return at;
+  return durSec - posSec >= airSec ? posSec + 0.5 : null;
+}
 const nameOf = (t) => ({ title: t && t.title, artist: t && t.artist, album: t && t.album });
 
 export function createShowRunner(deps) {
   const {
     now, timers, context, director, writer, voice, player, duck = null, getTrack, emit = () => {}, seed = 1,
     getHistory = () => null, setHistory = () => {}, getMemory = () => null, setMemory = () => {}, utcOffsetMin = null, tickMs = 250,
-    persona = DEFAULT_PERSONA, maxAired = 300, speechReady = null,
+    persona = DEFAULT_PERSONA, maxAired = 300, speechReady = null, calls = createCallQueue(), shouldRing = null,
   } = deps;
 
   let st = initialShow();
@@ -61,12 +82,16 @@ export function createShowRunner(deps) {
   let triggers = [];
   let timer = null, windowBusy = false, preloadBusy = false, advanceBusy = false, background = false;
   let laneBusy = false;
+  let forced = null;      // a caller's request: the next song selected is this track id
+  let callArmed = null;   // the trigger a waiting call is armed on (this song)
+  let ringing = false;    // a ring break is writing / speaking its question
   // speechEpoch: bumped by every cancel; a break in flight checks it after each await (a skip during the pause between lines
   // must not let the remaining lines speak over the next song). released/ownerTok: see abandon().
   let speechEpoch = 0, released = false, ownerTok = null;
   const lane = [];
   const work = new Map(); // slotId -> { cand, lib }
   const aired = [];
+  const aired_ = aired;
   const log = [];
   const diag = { dropped: [], canned: 0, regenerations: 0, decodeFailures: 0, skips: 0, joins: 0, colds: 0 };
   const offset = (ms) => (Number.isFinite(utcOffsetMin) ? utcOffsetMin : -new Date(ms).getTimezoneOffset());
@@ -97,7 +122,8 @@ export function createShowRunner(deps) {
     gen++; speechEpoch++;
     try { player.cancelPending && player.cancelPending(); } catch { /* a decode still in flight must not install its song */ }
     if (timer) { timers.clearInterval(timer); timer = null; }
-    lane.length = 0; triggers = [];
+    lane.length = 0; triggers = []; callArmed = null; forced = null;
+    try { calls.clear(); } catch { /* */ }   // the show stopped: a waiting clip is deleted, not kept for later
     try { voice.cancel(); } catch { /* */ }
     if (duck) duck.restoreNow();
     if (!released) Promise.resolve().then(() => player.halt()).catch(() => {});
@@ -158,6 +184,17 @@ export function createShowRunner(deps) {
   async function selectFor(entry) {
     const id = entry.slot.slotId;
     if (work.has(id) && work.get(id).cand) return work.get(id);
+    if (forced) {   // a caller's request comes next
+      const tid = forced; forced = null;
+      const lib = getTrack(tid);
+      if (lib) {
+        const cand = candidates().find((c) => c.trackId === tid) || { trackId: tid, durationSec: lib.durationSec || null, cues: null };
+        songState = { ...songState, playedIds: songState.playedIds.includes(tid) ? songState.playedIds : [...songState.playedIds, tid] };
+        const w = { cand, lib, requested: true };
+        work.set(id, w);
+        return w;
+      }
+    }
     for (let attempt = 0; attempt < 2; attempt++) {
       const { picks, state } = planSongs([entry.slot], candidates(), { state: songState, seed });
       const pick = picks.get(id);
@@ -329,6 +366,8 @@ export function createShowRunner(deps) {
     if (nx) { nextWork = { ...nx, handle: null }; }
     q = buildQueue();
     armOutros(entry, nx, g);
+    callArmed = null;
+    armCall();
   }
 
   function buildQueue() {
@@ -365,11 +404,182 @@ export function createShowRunner(deps) {
     }
     for (const e of after) {
       const entry = e;
-      const run = async () => airBreak(entry, cur && cur.lib, nx && nx.lib, g);
+      // the next song may change under a break (a caller's request): name the one that will really play
+      const nextLib = () => (nextWork && nextWork.lib) || (nx && nx.lib) || null;
+      const run = async () => { if (await maybeRing(entry, g)) return; return airBreak(entry, cur && cur.lib, nextLib(), g); };
       const est = Math.min(30, (entry.slot.talk && entry.slot.talk.budgetSec) || 20) * 0.8;
       const atT = Math.max(MIN_TRIGGER_SEC, cur.dur - est - OUTRO_MARGIN_SEC);
-      triggers.push({ atT, kind: 'outro', fired: false, fire: () => enqueueSpeech({ entry, maxWaitMs: OUTRO_MAX_WAIT_MS, run }) });
+      triggers.push({ atT, kind: 'outro', entry, fired: false, fire: () => enqueueSpeech({ entry, maxWaitMs: OUTRO_MAX_WAIT_MS, run }) });
     }
+  }
+
+  // ── calls ──────────────────────────────────────────────────────────────────
+  const posNow = () => { try { const p = player.position(); return p ? p.t : 0; } catch { return 0; } };
+
+  /** Arm the waiting call on this song (or leave it for the next song when this one has too little left). */
+  function armCall() {
+    const c = calls.peek();
+    if (!c || !cur || callArmed) return;
+    const g = gen;
+    const atT = callTriggerAt({ durSec: cur.dur, posSec: posNow(), airSec: callAirSec(c), now: !!c.airNow });
+    if (atT === null) return;   // startSong arms it on the next song
+    const tr = {
+      atT, kind: 'call', fired: false,
+      fire: () => {
+        callArmed = null;
+        if (background || !alive(g)) return;   // it waits: the next song arms it again
+        // the call takes this song's break: breaks still to come over this outro step aside
+        for (const t of triggers) if (t !== tr && !t.fired && t.kind === 'outro' && t.atT >= atT - 1) { t.fired = true; dropBreak(t.entry, 'caller'); }
+        lane.push({ entry: null, maxWaitMs: CALL_MAX_WAIT_MS, run: () => airCall(g), gen: g, queuedAt: now() });
+        pumpLane();
+      },
+    };
+    callArmed = tr;
+    triggers.push(tr);
+    // the request becomes the song right after the call: forced now that the call is set to air over THIS song's end
+    if (c.request && c.request.trackId && !c.requestForced) { c.requestForced = true; forceNext(c.request.trackId).catch(() => {}); }
+  }
+
+  /** speak one verified script with captions; -> whether every line was spoken */
+  async function speakScript(script, slotId, live) {
+    const parts = nowParts();
+    const resolve = templateResolver(parts);
+    let rendered;
+    try { rendered = await voice.render({ script, nowParts: parts }); } catch { rendered = null; }
+    if (!rendered || !rendered.utterances.length || !live()) return false;
+    emit({ type: 'speech', state: 'speaking', slotId });
+    let ok = true;
+    try {
+      for (let i = 0; i < rendered.utterances.length && ok; i++) {
+        if (!live()) { ok = false; break; }
+        const p = rendered.utterances[i];
+        const su = script.utterances.find((u) => u.id === p.id) || script.utterances[i];
+        const text = stripMarkup(su.text, { templates: resolve });
+        const res = await voice.speak(p, { onStart: () => emit({ type: 'caption', speaker: p.speaker, name: nameFor(p.speaker), text, slotId }) });
+        if (!live()) { ok = false; break; }
+        if (res.ok) dispatch({ type: 'speech-ok' });
+        else { if (res.reason !== 'cancelled') { dispatch({ type: 'speech-failed', reason: res.reason }); note('speech_failed', { reason: res.reason }); } ok = false; }
+        if (ok && i < rendered.utterances.length - 1) { await sleep(Math.min(900, p.pauseSec * 1000)); }
+      }
+    } finally { emit({ type: 'speech', state: 'idle', slotId }); }
+    return ok;
+  }
+
+  /** A script for a call break from the writer, verified; else the offline template; else a canned line. */
+  async function writeVerified(slot, extraFacts, fallback) {
+    if (!snap || now() - snapAt > SNAPSHOT_MAX_AGE_MS) await refreshSnapshot(true);
+    const asOf = new Date(now()).toISOString();
+    const s = { ...snap, takenAt: asOf, facts: [...snap.facts.map((f) => ({ ...f })), ...extraFacts] };
+    const facts = writerFacts(s, slot.talk.factIds, now());
+    const tm = trackMetaOf(s);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let script = null;
+      try { script = await writer.write({ slot, facts, persona: (s.memory && s.memory.persona) || persona, seed, brief: { daypart: s.time.daypart } }); } catch { script = null; }
+      if (script && validateScript(script).ok) {
+        const v = verifyScript(script, s, { atMs: now(), trackMeta: tm });
+        if (v.ok) return { script: v.script, snapshot: s, source: 'writer' };
+        diag.regenerations++;
+      }
+    }
+    const own = fallback({ slot, facts, seed });
+    const v = verifyScript(own, s, { atMs: now(), trackMeta: tm });
+    if (v.ok) return { script: v.script, snapshot: s, source: 'template' };
+    diag.canned++;
+    return { script: verifyScript(cannedScript(slot.slotId, seed), s, { atMs: now() }).script, snapshot: s, source: 'canned' };
+  }
+
+  /** On air: "we have a caller", the caller's own clip, the host's answer. The request (if any) is already the next song. */
+  async function airCall(g) {
+    const call = calls.begin();
+    if (!call) return;
+    const ep = speechEpoch;
+    const live = () => alive(g) && ep === speechEpoch;
+    const slotId = `call-${String(call.id).replace(/[^\w-]/g, '').slice(0, 24)}`;
+    emit({ type: 'call', phase: 'airing', callId: call.id });
+    const hold = duck ? duck.hold(`c:${slotId}`) : null;
+    const steps = [];
+    let aired = false;
+    try {
+      if (speechReady) { try { await speechReady(); } catch { /* */ } }
+      const talk = () => live() && st.speech !== 'off';
+      if (talk()) {
+        const intro = verifyScript(callIntroScript({ slotId, call, seed }), snap || { facts: [] }, { atMs: now() }).script;
+        steps.push('intro');
+        await speakScript(intro, slotId, live);
+      }
+      if (live() && call.clip && typeof call.clip.play === 'function') {
+        steps.push('clip');
+        emit({ type: 'caption', speaker: 'caller', name: 'You', text: call.transcript ? `“${String(call.transcript).slice(0, 200)}”` : '(your call)', slotId });
+        const ms = Math.max(1000, Math.round((Math.min(20, call.clip.durationSec || 20) + 3) * 1000));
+        await Promise.race([Promise.resolve().then(() => call.clip.play()).catch(() => false), sleep(ms)]);
+        try { call.clip.stop && call.clip.stop(); } catch { /* */ }
+      }
+      if (talk()) {
+        const track = call.request ? getTrack(call.request.trackId) : null;
+        const extra = callFacts(call, new Date(now()).toISOString(), { track });
+        // the call's own facts, plus what the station's context lets a host use in an answer (the cloud stations: weather, city)
+        const ctxIds = Array.isArray(context.callFactIds) ? context.callFactIds : [];
+        const slot = { slotId, kind: 'talk_break', targetSec: 20, talk: { budgetSec: 14, purpose: 'call', factIds: [...CALL_FACT_IDS.filter((id) => extra.some((f) => f.id === id)), ...ctxIds], mood: 'warm', mode: 'between_songs' } };
+        const made = await writeVerified(slot, extra, callReplyScript);
+        if (live()) {
+          steps.push('reply');
+          aired = await speakScript(made.script, slotId, live);
+          aired_.push({ slotId, kind: 'caller_open', script: made.script, snapshot: made.snapshot, airAtMs: now(), source: made.source, trackMeta: trackMetaOf(made.snapshot), callId: call.id, steps: [...steps] });
+          if (aired_.length > maxAired) aired_.shift();
+        }
+      }
+    } finally {
+      if (duck && hold) duck.release(hold);
+      calls.finish(call.id);   // the clip is deleted now that the show has used it
+      note('call_aired', { callId: call.id, steps });
+      emit({ type: 'call', phase: 'aired', callId: call.id, steps, spoken: aired });
+      timers.setTimeout(() => { if (!laneBusy || !lane.length) emit({ type: 'caption-fade' }); }, 3500);
+    }
+  }
+
+  /** A break may ring the listener instead: the station asks one short question and the UI shows the incoming-call card. */
+  async function maybeRing(entry, g) {
+    if (typeof shouldRing !== 'function' || ringing || calls.state !== 'idle' || background || st.speech === 'off') return false;
+    let ok = false;
+    try { ok = await shouldRing({ showMs: now() - startMs, nowMs: now(), speechOn: st.speech !== 'off', background }); } catch { ok = false; }
+    if (!ok || !alive(g) || background) return false;
+    ringing = true;
+    const ep = speechEpoch;
+    const live = () => alive(g) && ep === speechEpoch;
+    try {
+      const slot = { ...entry.slot, talk: { ...(entry.slot.talk || {}), purpose: 'call_question', factIds: [], budgetSec: 8, mood: 'playful' } };
+      const made = await writeVerified(slot, [], callQuestionScript);
+      if (!live()) return true;
+      show.begin(entry.slot.slotId, showSec());
+      const hold = duck ? duck.hold(`r:${entry.slot.slotId}`) : null;
+      try { await speakScript(made.script, entry.slot.slotId, live); } finally { if (duck && hold) duck.release(hold); }
+      if (show.get(entry.slot.slotId) && show.get(entry.slot.slotId).status === 'airing') show.complete(entry.slot.slotId, showSec());
+      if (live() && !background) {
+        const question = questionOf(made.script);
+        note('ring', { slotId: entry.slot.slotId });
+        emit({ type: 'ring', callId: `ring-${entry.slot.slotId}`, question });
+      }
+      return true;
+    } finally { ringing = false; }
+  }
+
+  /** Make `trackId` the next song (a caller's request). The next song already chosen, even preloaded, steps aside. */
+  async function forceNext(trackId) {
+    const g = gen;
+    if (!getTrack(trackId)) return false;
+    if (nextWork && nextWork.lib && String(nextWork.lib.id) === String(trackId)) return true;
+    forced = trackId;
+    if (!cur || !nextWork) return true;   // the next selection takes it
+    const entry = nextWork.entry;
+    const hadHandle = !!nextWork.handle;
+    nextWork = null;
+    if (hadHandle && !released) { try { player.dropNext(); } catch { /* */ } }
+    work.delete(entry.slot.slotId);
+    const w = await selectFor(entry);
+    if (!alive(g) || !cur) return false;
+    nextWork = w ? { entry, ...w, handle: null } : null;
+    q = buildQueue();
+    return true;
   }
 
   async function coldLoad(entry, w, how) {
@@ -536,6 +746,26 @@ export function createShowRunner(deps) {
     get state() { return st; },
     get phase() { return st.phase; },
     get current() { return cur ? { track: nameOf(cur.lib), slotId: cur.entry.slot.slotId, dur: cur.dur } : null; },
+    /**
+     * A listener's call. call = { id, transcript, clip|null, request|null ({ trackId }), asked?, direction: 'in'|'out', question? }.
+     * airNow: an answered ring goes on air at once; otherwise the call waits for the next break. A request becomes the song right
+     * after the break the call airs in.
+     * -> { ok, replaced }
+     */
+    takeCall(call, { airNow = false } = {}) {
+      if (!(st.phase === 'starting' || st.phase === 'playing')) { try { call && call.clip && call.clip.dispose && call.clip.dispose(); } catch { /* */ } return { ok: false, replaced: false }; }
+      const c = { ...call, airNow: !!airNow };
+      const r = calls.enqueue(c);
+      if (!r.ok) return r;
+      emit({ type: 'call', phase: 'queued', callId: c.id });
+      if (callArmed) { callArmed.fired = true; callArmed = null; }   // re-arm for this call (a replaced one may have been armed)
+      armCall();   // (and queues the request after it)
+      return r;
+    },
+    /** The listener cancelled the call before it aired: its clip is deleted. */
+    cancelCall(id) { const c = calls.peek(); const ok = calls.cancel(id); if (ok) { if (c && c.request && forced === c.request.trackId) forced = null; if (callArmed) { callArmed.fired = true; callArmed = null; } emit({ type: 'call', phase: 'cancelled', callId: id }); } return ok; },
+    get callState() { return calls.state; },
+    get pendingCall() { return calls.peek(); },
     aired, log, diag,
     get playedIds() { return songState.playedIds; },
     get clock() { return show; },

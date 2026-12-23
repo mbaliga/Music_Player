@@ -9,7 +9,7 @@ Tour (portrait 360x780 and 412x915, touch, DSF 2; then one landscape pass 915x41
   first run -> walkthrough -> Albums: play, stop / resume, speed, scratch, dimple seek, pinch to the library, scan, coverflow swipe, pick a
   track from another album, a CD album opens the CD view -> Search overlay (song / album / artist / station) -> Mixtapes: a tape from 3 albums
   through search, hit the 20-song cap, side B, style, save, search finds the tape, a short tape plays with AUTO on (flips to B) and off
-  (FLIP TAPE) -> Radio: a canned station plays and ducks the music; the tuner steps by arrow key and zooms out to its tiles -> Songs: the arc
+  (FLIP TAPE) -> Radio: a canned station plays and ducks the music; the tuner steps by arrow key and zooms out to its tiles; You Radio takes a typed call -> Songs: the arc
   (a dial on the bottom edge, left in landscape) spins by arrow key, a spoke picks Genre, a song plays, ctrl+wheel down shows the list, Back returns -> Booth: beat repeat engages -> Settings: theme + accent live, custom theme
   import preview -> lock (frozen / live) -> AOD -> wake -> unlock -> reload and persistence.
 Extra phases: a mocked native Android device library ("Scan phone", device tracks in search / picker / coverflow) and a 5,000-track library
@@ -450,6 +450,42 @@ def tour(b, w, h, tag, landscape=False):
         check(page.locator('#paneRadio .shelf:not([hidden])').count() == 0 and vt3.endswith(', ' + pick), f'{tag}: picking a tile closes the shelf and tunes the band to it ("{vt3}")')
         check(page.evaluate(f'!{APP}.radio() || !{APP}.radio().station'), f'{tag}: ...without starting it')
     step('radio tuner', s_radio_tuner)
+
+    # ── 6c. Calling in to You Radio, typed (the harness has no microphone, so the sheet's typed fallback is used): the playing station's
+    #       Call in key opens the Hyle sheet ("On air in the next break"), a typed request that names a song in the library is matched and
+    #       shown as next up, and the call waits for the next break. The station is stopped and the flag put back afterwards. ────────────
+    def s_radio_call():
+        drawer_to(page, 'radio'); page.wait_for_selector('#aiStationsToggle', timeout=10000)
+        was_on = page.get_attribute('#aiStationsToggle', 'aria-checked') == 'true'
+        if not was_on: page.click('#aiStationsToggle'); page.wait_for_timeout(300)
+        page.locator('.radio-ai-sec .rr-play[data-name="You Radio"]').first.click()
+        page.wait_for_selector('.ai-panel:not(.hidden) [data-act="call-in"]', timeout=15000)
+        page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=25000)
+        title = page.evaluate(f'(() => {{ const t = ({APP}).library.tracks.find((x) => x && x.file && !x.relink && /^[A-Za-z0-9 ]+$/.test(x.title || "")); return t ? t.title : null; }})()')
+        page.click('.ai-panel [data-act="call-in"]')
+        page.wait_for_selector('.call-sheet[role=dialog]', timeout=5000)
+        st = page.inner_text('.call-sheet [data-part="call-status"]')
+        check(st.startswith('On air in the next break') or 'type' in st.lower(), f'{tag}: the call sheet opens ("{st}")')
+        check(page.locator('.call-sheet .hy-info[data-part="call-privacy"]').count() == 1, f'{tag}: the privacy note is behind a Hyle info key')
+        shot(page, 'radio-call-sheet')
+        if page.get_attribute('.call-sheet', 'data-state') == 'ready': page.click('.call-sheet [data-act="alt"]')   # Type instead (no microphone here)
+        page.wait_for_selector('.call-sheet textarea:not([hidden])', timeout=3000)
+        page.fill('.call-sheet textarea', f'Hello! Could you play {title} please' if title else 'Hello from the tour')
+        page.click('.call-sheet [data-act="main"]')
+        page.wait_for_function('document.querySelector(".call-sheet") && document.querySelector(".call-sheet").dataset.state === "sent"', timeout=5000)
+        st2 = page.inner_text('.call-sheet [data-part="call-status"]')
+        check('On air in the next break' in st2, f'{tag}: a typed call is sent and waits for the next break ("{st2}")')
+        if title:
+            req = page.inner_text('.call-sheet [data-part="call-request"]')
+            check(title in req, f'{tag}: the typed request is matched in the library and shown as next up ("{req}")')
+        shot(page, 'radio-call-sent')
+        page.click('.call-sheet [data-act="main"]')   # Done
+        page.wait_for_function('!document.querySelector(".call-sheet")', timeout=3000)
+        note = page.inner_text('.ai-panel [data-part="call-row-note"]')
+        check('next break' in note, f'{tag}: the station card says the call is on air in the next break ("{note}")')
+        page.click('.ai-controls [data-act="stop"]'); page.wait_for_timeout(600)
+        if not was_on: page.click('#aiStationsToggle'); page.wait_for_timeout(300)
+    step('radio call', s_radio_call)
 
     # ── 6c. Songs: the arc, the section's bespoke view. A rotary dial hugging the bottom edge, spokes All / Genre / Artist / Year on its inner ring,
     #        the songs under its pointer listed above it; ctrl+wheel down (fingers together) zooms out to the full list, Back zooms back in ────────

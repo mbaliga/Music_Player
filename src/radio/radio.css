@@ -238,3 +238,35 @@ body:has(.ai-panel:not(.hidden) .ai-card) :is(.radio-row.on .rr-play.stop, .dial
 .tuner-tile.row .tuner-tile-f small { font-size: 9px; }
 .shelf[data-rung="grid-small"] .tuner-tile { padding: 8px; }
 .shelf[data-rung="grid-small"] .tuner-tile-n { display: none; }
+
+/* ── calls (src/radio/call/sheet.js): the Call in key, the call sheet, the incoming-call card. Hyle: micro-labels, pill keys, the info key ── */
+.call-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.call-row .call-in-key { flex: 0 0 auto; }
+.call-row-note { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-sheet { position: fixed; inset: 0; z-index: 620; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--bg, #000) 70%, transparent); }
+.call-card { width: 100%; max-width: 560px; max-height: 92%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--surface); color: var(--ink); box-shadow: 0 -12px 32px rgba(0, 0, 0, .45); }
+.call-head { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.call-head .hy-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-head .call-close { margin-left: auto; }
+.call-card > .hy-note { padding: 0 2px; margin: 0; }
+.call-q { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; }
+.call-status { margin: 0; font-size: 16px; line-height: 1.4; color: var(--ink); }
+.call-meter { display: flex; align-items: center; gap: 8px; font-family: var(--ui-mono); font-size: 15px; color: var(--ink2); }
+.call-meter[hidden], .call-heard[hidden], .call-req[hidden], .call-text[hidden] { display: none; }
+.call-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hy-err); box-shadow: 0 0 8px color-mix(in srgb, var(--hy-err) 70%, transparent); animation: call-pulse 1.2s ease-in-out infinite; }
+.call-time { color: var(--ink); }
+.call-heard { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink2); font-style: italic; }
+.call-req { align-self: flex-start; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-text { width: 100%; resize: none; color: var(--ink); font-size: 15px; }
+.call-keys { display: flex; gap: 10px; flex-wrap: wrap; }
+.call-keys .hy-btn { flex: 1 1 140px; }
+.call-keys .hy-btn[hidden] { display: none; }
+.call-sheet[data-state="recording"] .call-main { background: var(--hy-err); color: #fff; }
+.call-ring { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 24px; background: var(--hy-base); box-shadow: 0 0 0 2px var(--violet); }
+.call-ring .hy-label { display: flex; align-items: center; gap: 8px; }
+.call-ring .call-q { font-size: 17px; }
+.call-ring-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hy-ok); animation: call-pulse 1s ease-in-out infinite; }
+@keyframes call-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .call-rec-dot, .call-ring-dot { animation: none; } }
+@media (orientation: landscape) and (max-height: 500px) { .call-card { max-height: 100%; border-radius: 20px 20px 0 0; } .call-q { font-size: 17px; } }
