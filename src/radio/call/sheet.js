@@ -17,7 +17,7 @@ export const PRIVACY_NOTE = 'Your call stays on this phone. Runout records it he
 
 const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function openCallSheet({ session, mode = 'in', question = '', stationName = 'You', doc = document, win = typeof window !== 'undefined' ? window : {}, recorderFactory = createCallRecorder, timers, onClose } = {}) {
+export function openCallSheet({ session, mode = 'in', question = '', stationName = 'You Radio', doc = document, win = typeof window !== 'undefined' ? window : {}, recorderFactory = createCallRecorder, timers, onClose } = {}) {
   const prior = doc.querySelector && doc.querySelector('.call-sheet');
   if (prior) prior.remove();
   const api = session && session.call;
@@ -175,7 +175,7 @@ export function openCallSheet({ session, mode = 'in', question = '', stationName
 }
 
 /** The incoming-call card (the station rings the listener): the question, Answer and Decline. Unanswered, it goes after timeoutMs. */
-export function mountRingCard(host, { question, stationName = 'You', onAnswer, onDecline, timeoutMs = CALL_RULES.ringTimeoutMs, timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } } = {}) {
+export function mountRingCard(host, { question, stationName = 'You Radio', onAnswer, onDecline, timeoutMs = CALL_RULES.ringTimeoutMs, timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } } = {}) {
   const prev = host.querySelector && host.querySelector('.call-ring');
   if (prev) prev.remove();
   let gone = false, timer = null;
