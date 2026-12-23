@@ -19,7 +19,7 @@ export function recorderSupport(win = typeof window !== 'undefined' ? window : {
   return { canRecord, browserSpeech: typeof SR === 'function' ? SR : null };
 }
 
-export function createCallRecorder({ win = typeof window !== 'undefined' ? window : {}, plugin = null, maxMs = 20000, onPartial = () => {}, onTick = () => {}, timers = { setTimeout, clearTimeout, setInterval, clearInterval }, now = () => Date.now() } = {}) {
+export function createCallRecorder({ win = typeof window !== 'undefined' ? window : {}, plugin = null, maxMs = 20000, onPartial = () => {}, onTick = () => {}, timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t), setInterval: (f, ms) => setInterval(f, ms), clearInterval: (t) => clearInterval(t) }, now = () => Date.now() } = {}) {
   const sup = recorderSupport(win);
   let stream = null, rec = null, chunks = [], mime = '', startedAt = 0, tick = null, cap = null, words = '', heard = '', source = null;
   let native = null;     // Promise of the plugin's listen() result

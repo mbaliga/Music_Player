@@ -175,7 +175,7 @@ export function openCallSheet({ session, mode = 'in', question = '', stationName
 }
 
 /** The incoming-call card (the station rings the listener): the question, Answer and Decline. Unanswered, it goes after timeoutMs. */
-export function mountRingCard(host, { question, stationName = 'You', onAnswer, onDecline, timeoutMs = CALL_RULES.ringTimeoutMs, timers = { setTimeout, clearTimeout } } = {}) {
+export function mountRingCard(host, { question, stationName = 'You', onAnswer, onDecline, timeoutMs = CALL_RULES.ringTimeoutMs, timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } } = {}) {
   const prev = host.querySelector && host.querySelector('.call-ring');
   if (prev) prev.remove();
   let gone = false, timer = null;
