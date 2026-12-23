@@ -125,6 +125,37 @@ function id3Text(fd) {
   return parts.map((b) => clean(enc === 3 ? utf8(b) : latin1(b))).filter((s) => s !== '');
 }
 
+// USLT (unsynchronised lyrics): enc(1) lang(3) descriptor(term) text. SYLT (synchronised): enc(1) lang(3) stampFormat(1) contentType(1)
+// descriptor(term) then [text(term) stamp(u32be)]*; stampFormat 2 = milliseconds (1 = MPEG frames: not usable without the frame rate).
+function id3TermEnd(fd, at, enc) {
+  if (enc === 1 || enc === 2) { for (let i = at; i + 1 < fd.length; i += 2) if (fd[i] === 0 && fd[i + 1] === 0) return [i, i + 2]; return [fd.length, fd.length]; }
+  for (let i = at; i < fd.length; i++) if (fd[i] === 0) return [i, i + 1];
+  return [fd.length, fd.length];
+}
+function id3Decode(bytes, enc) { return enc === 1 || enc === 2 ? utf16(bytes, false) : enc === 3 ? utf8(bytes) : latin1(bytes); }
+function id3Lyrics(fd) {
+  if (fd.length < 5) return '';
+  const enc = fd[0];
+  const [, textAt] = id3TermEnd(fd, 4, enc);
+  return clean(id3Decode(fd.subarray(textAt), enc).replace(/\r\n?/g, '\n'));
+}
+function id3Sylt(fd) {
+  if (fd.length < 6) return null;
+  const enc = fd[0], fmt = fd[4];
+  if (fmt !== 2) return null;
+  let [, p] = id3TermEnd(fd, 6, enc);
+  const lines = [];
+  for (let guard = 0; guard < 20000 && p < fd.length; guard++) {
+    const [e, next] = id3TermEnd(fd, p, enc);
+    if (next + 4 > fd.length) break;
+    const text = id3Decode(fd.subarray(p, e), enc).replace(/^\n/, '');
+    const ms = u32be(fd, next);
+    lines.push({ t: ms / 1000, text: clean(text) });
+    p = next + 4;
+  }
+  return lines.length ? lines : null;
+}
+
 function id3Picture(fd, short) {
   try {
     const enc = fd[0];
@@ -246,6 +277,8 @@ async function parseId3(reader, opts = {}) {
         if (g) out.genre ??= genreFromId3(g).trim();
         break;
       }
+      case 'USLT': case 'ULT': { const l = id3Lyrics(fd); if (l) out.lyrics ??= l; break; }
+      case 'SYLT': case 'SLT': { const l = id3Sylt(fd); if (l) out.syncedLyrics ??= l; break; }
       case 'APIC': case 'PIC':
         if (!out.cover) { const c = id3Picture(fd, short); if (c) out.cover = c; }
         break;
@@ -294,6 +327,8 @@ function parseVorbisComment(d, start, end) {
         case 'DISCNUMBER': case 'DISC': setPair(out, 'discNo', 'discTotal', val); break;
         case 'DISCTOTAL': case 'TOTALDISCS': { const t = parseNumberPair(val); if (t) out.discTotal ??= t.n; break; }
         case 'DATE': case 'YEAR': { const y = /(\d{4})/.exec(val); if (y) out.year ??= parseInt(y[1], 10); break; }
+        case 'LYRICS': case 'UNSYNCEDLYRICS': case 'UNSYNCEDLYRIC': out.lyrics ??= val.replace(/\r\n?/g, '\n'); break;
+        case 'SYNCEDLYRICS': out.lrc ??= val.replace(/\r\n?/g, '\n'); break;
         default: break;
       }
     }
@@ -441,6 +476,7 @@ function parseIlst(d, s, e, out) {
         if (tot >= 1) out[tk] ??= tot;
         break;
       }
+      case '©lyr': out.lyrics ??= text().replace(/\r\n?/g, '\n'); break;
       case 'covr':
         if (!out.cover && da.bytes.length) out.cover = { mime: da.type === 14 ? 'image/png' : 'image/jpeg', data: da.bytes.slice() };
         break;
@@ -514,6 +550,7 @@ export async function readTags(reader, opts = {}) {
       const r = await fn(reader, opts);
       if (r) {
         for (const k of Object.keys(r)) if (r[k] === undefined) delete r[k];
+        if (!opts.lyrics) { delete r.lyrics; delete r.syncedLyrics; delete r.lrc; }   // lyrics are read on demand (src/lyrics), never kept in the library index
         return r;
       }
     } catch { /* try the next format */ }
@@ -523,4 +560,9 @@ export async function readTags(reader, opts = {}) {
 
 /** opts.duration === false skips the MP3 frame read (the device source gets exact durations from MediaStore and keeps native reads to a minimum) */
 export const readFileTags = (file, opts) => readTags(fileReader(file), opts);
-export const readBytesTags = (u8) => readTags(bytesReader(u8));
+export const readBytesTags = (u8, opts) => readTags(bytesReader(u8), opts);
+/** Only the lyrics of a file: { lyrics?, syncedLyrics?: [{ t, text }], lrc? } */
+export async function readFileLyrics(file) {
+  const r = await readTags(fileReader(file), { lyrics: true, duration: false });
+  return { lyrics: r.lyrics, syncedLyrics: r.syncedLyrics, lrc: r.lrc };
+}

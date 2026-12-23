@@ -191,12 +191,29 @@ export class LibraryManager {
     }
 
     if (!files?.length) return;
+    this._noteSidecars(files);
     await this._ingest(files.filter(f => AUDIO_RE.test(f.name)), onProgress, true);   // a folder scan: the same folder again adds nothing twice
   }
 
   // Add files directly (drag-drop or file input).
   async addFiles(fileList, onProgress) {
     await this._ingest(Array.from(fileList).filter(f => AUDIO_RE.test(f.name)), onProgress);
+  }
+
+  // Lyrics files next to the songs (song.mp3 + song.lrc): kept by path without extension, read on demand by src/lyrics (never persisted).
+  _noteSidecars(files) {
+    if (!this._lrc) this._lrc = new Map();
+    for (const f of files || []) {
+      if (!/\.lrc$/i.test(f.name)) continue;
+      const p = (f.runoutPath || f.webkitRelativePath || f.name).replace(/\.lrc$/i, '').toLowerCase();
+      this._lrc.set(p, f);
+    }
+  }
+  /** the .lrc File beside a folder track, or null */
+  lrcFor(track) {
+    if (!this._lrc || !track) return null;
+    const p = (track.path || (track.file && track.file.name) || '').replace(/\.[^./]+$/, '').toLowerCase();
+    return (p && this._lrc.get(p)) || null;
   }
 
   async _ingest(audioFiles, onProgress, rescan = false) {
@@ -259,6 +276,7 @@ export class LibraryManager {
           if (perm !== 'granted') perm = await handle.requestPermission({ mode: 'read' });
           if (perm !== 'granted') continue;
           const files = await collectFilesFromDir(handle, [], handle.name || name);
+          this._noteSidecars(files);
           await this._ingest(files.filter((f) => AUDIO_RE.test(f.name)), onProgress);
           any = true;
         } catch {}
