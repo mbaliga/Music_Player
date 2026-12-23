@@ -8,7 +8,7 @@ class El extends Node0 {
     this.dataset = new Proxy({}, { get: (_, k) => self.attrs['data-' + k], set: (_, k, v) => { self.attrs['data-' + k] = String(v); return true; } });
   }
   get className() { return this.attrs.class || ''; } set className(v) { this.attrs.class = String(v); }
-  get classList() { const self = this; return { contains: (c) => self.className.split(/\s+/).includes(c), add: (c) => { if (!this.contains(c)) self.className = `${self.className} ${c}`.trim(); } }; }
+  get classList() { const self = this; return { contains: (c) => self.className.split(/\s+/).includes(c), remove: (c) => { self.className = self.className.split(/\s+/).filter((x) => x && x !== c).join(' '); }, toggle: (c, on) => { const has = self.className.split(/\s+/).includes(c); const want = on === undefined ? !has : !!on; if (want && !has) self.className = `${self.className} ${c}`.trim(); else if (!want && has) self.className = self.className.split(/\s+/).filter((x) => x && x !== c).join(' '); return want; }, add: (c) => { if (!self.className.split(/\s+/).includes(c)) self.className = `${self.className} ${c}`.trim(); } }; }
   get hidden() { return 'hidden' in this.attrs; } set hidden(v) { if (v) this.attrs.hidden = ''; else delete this.attrs.hidden; }
   get id() { return this.attrs.id || ''; }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); } getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
