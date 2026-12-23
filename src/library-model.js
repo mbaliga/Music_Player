@@ -8,7 +8,8 @@
 //   mergeSources(extraLists, folder)    ONE array; a folder track that a device track already stands for is dropped
 //   deriveArtists(shelf)                [{ name, albumCount, trackCount, albums:[shelfId] }] from LibraryManager.albums()
 //   deriveGenres(tracks)                [{ name, trackCount, albumCount }]
-//   trackSource(t)                      'device' | 'folder'
+//   appendRemote(local, remote)         server songs after the local ones, minus any the phone or a folder already has
+//   trackSource(t)                      'device' | 'folder' | 'server'
 // See docs/DEVICE_LIBRARY.md for the full read-model contract.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -154,4 +155,16 @@ export function deriveGenres(tracks) {
   }
   return [...m.values()].map((e) => ({ name: e.name, trackCount: e.trackCount, albumCount: e.albums.size }))
     .sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+}
+
+/**
+ * Add a music server's songs (sources/server-source.js) after the local library. A server song the phone or a picked folder already has
+ * (same id, or the same title / artist / album / size) is left out: the local copy plays without a network. Order: local, then server.
+ */
+export function appendRemote(local, remote = []) {
+  if (!remote || !remote.length) return local;
+  const ids = new Set(), keys = new Set();
+  for (const t of local) { ids.add(t.id); if (t.size > 0) keys.add(contentKey(t)); }
+  const add = remote.filter((t) => t && t.id != null && !ids.has(t.id) && !(t.size > 0 && keys.has(contentKey(t))));
+  return add.length ? local.concat(add) : local;
 }

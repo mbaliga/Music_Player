@@ -222,8 +222,11 @@ export function albumsToCoverflow(shelfItems) {
         durationSec: Number.isFinite(t?.durationSec) && t.durationSec > 0 ? t.durationSec : null,
         ...(t && t.id != null ? { id: t.id } : null),
         ...(t && unsupportedReason(t) ? { unsupported: true } : null),   // the WebView cannot decode it (wma, ALAC, ...): the row is greyed and says so
+        ...(t && t.unavailable ? { unavailable: true } : null),          // on a music server that cannot be reached right now: greyed, says "offline"
       })),
     };
+    if (rawTracks.some((t) => t && t.source === 'server')) a.remote = true;                                  // from the music server (Settings > Sources)
+    if (rawTracks.length && rawTracks.every((t) => t && t.unavailable)) a.unavailable = true;
     if (coverUrl) a.coverUrl = coverUrl;
     out.push(a);
   }

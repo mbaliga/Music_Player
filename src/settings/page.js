@@ -7,6 +7,8 @@
 //     customTheme: { status(): string, open(), exportText(): string, reset(), subscribe?(fn) },
 //     discSizes: [{ id, label, sub }],                 the turntable's disc sizes (geometry.js DISC_SIZES; [] hides the row)
 //     library: { prefs: libraryPrefs (src/library-prefs.js), deviceAvailable?(), mountScanCard?(el), scanNow?(), clearCache?() },
+//     sources: the music server (src/sources/index.js serverSettings): { get(), checkUrl(u), save(f), test(f), sync(o), status(), subscribe(fn),
+//              transcode(), setTranscode(v), shown(), setShown(v), forget() }; omit to hide the group
 //     playback: { openDeckDetails?() },
 //     sleep: the sleep timer model (src/sleep.js: start, cancel, state, subscribe); omit to hide the row
 //     radio: { favouriteCount(), recentCount(), clearFavourites(), clearRecents(), resetVoices() },
@@ -27,6 +29,84 @@ function confirmBtn(label, armedLabel, run, { disabled = () => false } = {}) {
   } }, label);
   b.refresh = () => { b.disabled = !!disabled(); };
   return b;
+}
+
+const fmtWhen = (ms) => { try { return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+
+/** What the Sources group says about the server right now (one line). */
+export function serverStatusText(st) {
+  if (!st) return '';
+  if (st.phase === 'off') return 'No server added yet.';
+  if (st.phase === 'syncing') return 'Syncing with your server…';
+  if (st.phase === 'checking') return 'Checking your server…';
+  if ((st.phase === 'offline' || st.phase === 'error') && st.text) return st.text;
+  if (!st.songs) return 'Not synced yet. Tap Sync now to add the server’s music.';
+  return `${st.songs} ${st.songs === 1 ? 'song' : 'songs'} in ${st.albums} ${st.albums === 1 ? 'album' : 'albums'} from your server${st.lastSyncAt ? ` · synced ${fmtWhen(st.lastSyncAt)}` : ''}.`;
+}
+
+/** Settings > Sources: server address, user name, password, Test, Sync now, the transcode switch. Built from the Hyle helpers. */
+function sourcesGroup(sv, { group, row, reg, painters }) {
+  const cur = () => { try { return sv.get(); } catch { return { url: '', user: '', hasPassword: false }; } };
+  const field = (type, label, attrs) => h('input', { class: 'st-input', type, 'aria-label': label, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...attrs });
+  const urlIn = field('url', 'Server address', { inputmode: 'url', placeholder: 'https://music.example.com' });
+  const userIn = field('text', 'User name', { autocomplete: 'username', placeholder: 'User name' });
+  const passIn = field('password', 'Password', { autocomplete: 'current-password' });
+  const httpNote = h('div', { class: 'st-note', role: 'note', hidden: true }, 'The Android app only connects to other machines over https. Plain http works only for 127.0.0.1 or localhost (this phone itself).');
+  const result = h('div', { class: 'st-note', role: 'status', 'aria-live': 'polite', hidden: true });
+  const statusLine = h('div', { class: 'st-hint', role: 'status' });
+  const show = (r) => { if (!r || !r.text) { result.hidden = true; return; } result.hidden = false; result.dataset.tone = r.ok ? 'ok' : 'err'; result.textContent = r.text; };
+  const fill = () => {
+    const c = cur();
+    if (document.activeElement !== urlIn) urlIn.value = c.url || '';
+    if (document.activeElement !== userIn) userIn.value = c.user || '';
+    passIn.placeholder = c.hasPassword ? 'Saved on this phone' : 'Password';
+  };
+  const checkUrl = () => {
+    const v = urlIn.value.trim();
+    const chk = v ? sv.checkUrl(v) : { ok: true };
+    httpNote.hidden = !chk.plainHttp;
+    if (chk.ok) urlIn.removeAttribute('aria-invalid'); else urlIn.setAttribute('aria-invalid', 'true');
+    return chk;
+  };
+  urlIn.addEventListener('input', checkUrl);
+  const save = () => {
+    const r = sv.save({ url: urlIn.value, user: userIn.value, password: passIn.value });
+    if (r.ok) { passIn.value = ''; fill(); }
+    show(r.ok ? null : r);
+    return r;
+  };
+  for (const inp of [urlIn, userIn, passIn]) inp.addEventListener('change', () => { if (!checkUrl().ok && inp === urlIn) { show({ ok: false, text: sv.checkUrl(urlIn.value).error }); return; } save(); });
+  const busy = (b, label, run) => async () => {
+    if (b.disabled) return;
+    const was = b.textContent; b.disabled = true; b.textContent = label;
+    try { show(await run()); } catch { show({ ok: false, text: 'Something went wrong. Try again.' }); }
+    finally { b.disabled = false; b.textContent = was; paintStatus(); }
+  };
+  const testBtn = h('button', { type: 'button', class: 'st-btn' }, 'Test');
+  testBtn.addEventListener('click', busy(testBtn, 'Testing…', () => sv.test({ url: urlIn.value, user: userIn.value, password: passIn.value })));
+  const syncBtn = h('button', { type: 'button', class: 'st-btn primary' }, 'Sync now');
+  syncBtn.addEventListener('click', busy(syncBtn, 'Syncing…', async () => {
+    const r = save(); if (!r.ok) return r;
+    return sv.sync({ onProgress: (p) => { if (p && (p.songs || p.albumsRead)) syncBtn.textContent = `Syncing… ${p.songs || p.albumsRead}`; } });
+  }));
+  const forget = h('button', { type: 'button', class: 'st-btn danger', onclick: () => {
+    if (forget.dataset.armed !== 'true') { forget.dataset.armed = 'true'; forget.textContent = 'Tap again to forget'; setTimeout(() => { forget.dataset.armed = 'false'; forget.textContent = 'Forget this server'; }, 4000); return; }
+    forget.dataset.armed = 'false'; forget.textContent = 'Forget this server';
+    sv.forget(); urlIn.value = ''; userIn.value = ''; passIn.value = ''; show(null); checkUrl(); fill(); paintStatus();
+  } }, 'Forget this server');
+  const paintStatus = () => { try { statusLine.textContent = serverStatusText(sv.status()); } catch { statusLine.textContent = ''; } };
+  painters.push(fill, paintStatus); fill(); paintStatus();
+  if (sv.subscribe) { try { sv.subscribe(() => paintStatus()); } catch { /* */ } }
+  const transcode = reg(sw('Transcode to MP3 on weak networks', 'Your server sends a smaller MP3 (192 kbps) instead of the original file. Uses less data; applies from the next song.', () => sv.transcode(), (v) => sv.setTranscode(v)));
+  const shown = reg(sw('Show my server’s music', 'Off hides the server’s albums and songs without forgetting the server.', () => sv.shown(), (v) => sv.setShown(v)));
+  return group('Sources', 'music server',
+    h('div', { class: 'st-text' }, 'Play the music on your own Subsonic or Navidrome server next to the songs on this phone. The password stays on this phone.'),
+    row('Server address', 'The address you open your server at, starting with https://.', h('div', { class: 'st-grow' }, urlIn)), httpNote,
+    row('User name', null, userIn),
+    row('Password', 'Kept on this phone only. Runout sends the server a one-time code made from it, never the password itself.', passIn),
+    h('div', { class: 'st-btns' }, testBtn, syncBtn), result, statusLine,
+    transcode, shown,
+    h('div', { class: 'st-btns' }, forget));
 }
 
 export function mountSettings(host, deps) {
@@ -145,6 +225,9 @@ export function mountSettings(host, deps) {
   }
   const library = group('Library', null, ...libBody);
 
+  // ── Sources ── (a self-hosted Subsonic / Navidrome server; src/sources/. The password goes in, never comes back out: the field stays empty)
+  const sources = deps.sources ? sourcesGroup(deps.sources, { group, row, reg, painters }) : null;
+
   // ── Playback ──
   const rpm = reg(seg('Default speed', [{ value: 33.333, label: '33⅓' }, { value: 45, label: '45' }, { value: 78, label: '78' }], S('playback.defaultRpm'), T('playback.defaultRpm')));
   const audiophile = reg(sw('Audiophile mode', 'Adds fine-tuning dials for the record to Tracks and options.', S('playback.audiophile'), T('playback.audiophile')));
@@ -208,11 +291,11 @@ export function mountSettings(host, deps) {
   const privacy = group('Privacy & about', null,
     h('div', { class: 'st-brand' }, h('img', { src: './assets/icon-192.png', alt: '', width: '48', height: '48' }), h('div', { class: 'st-grow' }, h('div', { class: 'st-label' }, 'Runout'), h('div', { class: 'st-hint' }, 'Version ' + version))),
     h('div', { class: 'st-text' }, h('b', {}, 'Stays on this phone. '), 'Your library, mixtapes, favourites, searches and settings are saved here and never uploaded.'),
-    h('div', { class: 'st-text' }, h('b', {}, 'The internet is used only when you ask. '), 'To play a radio station, search the radio directory, or, when you choose an online writer for You and You City, to have it write the talk. Pre-written shows work offline.'),
+    h('div', { class: 'st-text' }, h('b', {}, 'The internet is used only when you ask. '), 'To play a radio station, search the radio directory, reach a music server you add under Sources, or, when you choose an online writer for You and You City, to have it write the talk. Pre-written shows work offline.'),
     remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),
     h('div', { class: 'st-text' }, h('b', {}, 'Licence. '), 'Free for personal, noncommercial use (PolyForm Noncommercial 1.0.0). A commercial licence is available separately.'));
 
-  const page = h('div', { class: 'st-page', role: 'region', 'aria-label': 'Settings' }, appearance, library, playback, radio, booth, device, privacy);
+  const page = h('div', { class: 'st-page', role: 'region', 'aria-label': 'Settings' }, appearance, library, sources, playback, radio, booth, device, privacy);
   appearance.open = true;
   host.append(page);
 

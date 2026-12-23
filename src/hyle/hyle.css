@@ -147,6 +147,10 @@ button, input, textarea, select { font-family: inherit; }
 .st-hex[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--hy-err); border-color: transparent; }
 .st-hexrow { gap: 12px; }
 .st-area { border: 0; border-radius: 20px; background: var(--hy-base); padding: 14px 18px; font-size: 14px; }
+.st-input { min-height: var(--hy-h); padding: 0 20px; border: 0; border-radius: 999px; background: var(--hy-base); font-size: 15px; }
+.st-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--hy-err); }
+.st-note[data-tone="ok"] { box-shadow: inset 3px 0 0 var(--hy-ok); }
+.st-note[data-tone="err"] { box-shadow: inset 3px 0 0 var(--hy-err); }
 .st-pre { border: 0; border-radius: 16px; background: var(--hy-base); }
 .st-note, .st-numbers { border: 0; border-radius: 16px; background: var(--hy-base); padding: 12px 16px; }
 .st-preview { border: 0; background: var(--hy-base); border-radius: 20px; }
