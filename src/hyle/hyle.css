@@ -294,4 +294,5 @@ button, input, textarea, select { font-family: inherit; }
 
 /* On the full turntable the bottom of the screen is the deck (speed keys, Stop, the arm): a pop-up note there would sit on the controls,
    so it shows under the header instead, over the record. Everywhere else it stays above the mini player. */
-body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(env(safe-area-inset-top, 0px) + 64px); bottom: auto; }
+body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack,
+body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) #rtToast { top: calc(env(safe-area-inset-top, 0px) + 64px) !important; bottom: auto !important; }   /* #rtToast sets its place inline */

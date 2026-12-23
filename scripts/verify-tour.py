@@ -563,7 +563,7 @@ def tour(b, w, h, tag, landscape=False):
         if page.locator('.sg-rightnow').count():
             page.click('.sg-rightnow'); page.wait_for_timeout(2500)
             shot(page, 'right-now')
-            sn = page.evaluate("(() => { const s = document.querySelector('.rt-snack'); const a = document.getElementById('pageAlbums'); if (!s || !a || a.hidden || a.dataset.lib === '1') return null; return s.getBoundingClientRect().bottom; })()")
+            sn = page.evaluate("(() => { const s = [...document.querySelectorAll('.rt-snack, #rtToast')].find((e) => e.offsetParent !== null || getComputedStyle(e).display !== 'none'); const a = document.getElementById('pageAlbums'); if (!s || !a || a.hidden || a.dataset.lib === '1') return null; return s.getBoundingClientRect().bottom; })()")
             check(sn is None or sn < h * 0.4, f'{tag}: on the turntable a pop-up note sits under the header, clear of the deck keys (bottom {sn})')
         page.evaluate(f"{APP}.songs().setLayout('arc')"); page.wait_for_timeout(300)
         drawer_to(page, 'settings'); page.wait_for_timeout(800)
