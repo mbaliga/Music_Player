@@ -100,10 +100,21 @@ def boot(b, w, h, tag, wt_done=True, init='', dsf=2, library=False):
     ctx = b.new_context(bypass_csp=True, viewport={'width': w, 'height': h}, device_scale_factor=dsf, has_touch=True, is_mobile=True)
     i = 'window.showDirectoryPicker = undefined; try { ' + ('localStorage.setItem("runout.wtDone", "1");' if wt_done else '') + ' } catch (e) {}'
     ctx.add_init_script(i + init); ctx.add_init_script(BUS_HOOK); ctx.add_init_script(FAKE_SPEECH)
-    page = ctx.new_page(); watch(page, tag)
+    page = ctx.new_page(); watch(page, tag); stub_lrclib(page)
     t0 = time.time(); page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent) && window.__rt && window.runoutDeviceMode')
     return ctx, page, time.time() - t0
+
+
+# LRCLIB (the online lyrics lookup) is stood in for: the tour never depends on the internet, and every song gets the same short synced lyric,
+# so the Lyrics sheet and Karaoke have something to show. /api/search answers empty, /api/get answers one hit.
+LRC_DEMO = '[00:00.00] Turn the record over\n[00:02.00] Let the needle find the groove\n[00:04.00] Every line a little louder\n[00:06.00] Every turn a little true\n[00:08.00] '
+def stub_lrclib(page):
+    def handle(route):
+        url = route.request.url
+        if '/api/search' in url: return route.fulfill(status=200, content_type='application/json', body='[]')
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps({ 'id': 1, 'trackName': 'demo', 'artistName': 'demo', 'albumName': 'demo', 'duration': 9, 'instrumental': False, 'plainLyrics': '', 'syncedLyrics': LRC_DEMO }))
+    page.route('https://lrclib.net/**', handle)
 
 def drawer_to(page, sec):
     if page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
@@ -811,7 +822,7 @@ def phase_native(b):
 def measure_ttI(b):
     ctx = b.new_context(bypass_csp=True, viewport={'width': 412, 'height': 915}, device_scale_factor=2, has_touch=True, is_mobile=True)
     ctx.add_init_script('window.showDirectoryPicker = undefined; try { localStorage.setItem("runout.wtDone", "1"); } catch (e) {}'); ctx.add_init_script(BUS_HOOK)
-    page = ctx.new_page(); watch(page, 'tti'); T = Touch(page)
+    page = ctx.new_page(); watch(page, 'tti'); stub_lrclib(page); T = Touch(page)
     t0 = time.time(); page.goto(URL, wait_until='commit')
     page.wait_for_function('window.__rt && window.__rt.app && window.__rt.app().state && window.__rt.app().state.engine', timeout=30000); t_ready = time.time() - t0
     page.wait_for_selector('#tt-playBtn'); x, y, _, _ = center(page, '#tt-playBtn'); T.tap(x, y)
