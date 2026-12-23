@@ -53,9 +53,10 @@ def make_tour_fixtures():
             md = ['-metadata', f'title={title}', '-metadata', f'artist={tartist or artist}', '-metadata', f'album={album}', '-metadata', f'genre={genre}', '-metadata', f'date={year}', '-metadata', f'track={i}']
             if aa: md += ['-metadata', f'album_artist={aa}']
             if disc: md += ['-metadata', f'disc={disc}']
-            # real dynamics, not a steady tone: swells at a per-track rate, a beat, and a short near-silent gap every 3 s, so the disc's groove
-            # has loud and quiet passages to show (a steady tone draws an even line and would hide a broken waveform)
-            dyn = f"volume='0.4*(0.15+0.85*pow(abs(sin(PI*t*{0.25 + (hz % 7) * 0.05:.2f})),2))*(0.45+0.55*pow(abs(sin(PI*t*2)),4))*if(lt(mod(t,3),0.3),0.05,1)':eval=frame"
+            # real dynamics, not a steady tone: swells at a per-track rate, a beat, and one short near-silent dip at 5 s, so the disc's groove
+            # has loud and quiet passages to show (a steady tone draws an even line and would hide a broken waveform). Each track starts
+            # loud and never drops below a third of its level except in the dip, so the tour's "which tone is playing" reads stay clear.
+            dyn = f"volume='0.4*(0.35+0.65*pow(cos(PI*t*{0.25 + (hz % 7) * 0.05:.2f}),2))*(0.45+0.55*pow(abs(cos(PI*t*2)),4))*if(between(t,5,5.3),0.05,1)':eval=frame"
             subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', f'sine=frequency={hz}:duration={sec}:sample_rate=44100', '-af', dyn, '-ac', '2', *md, '-id3v2_version', '3', '-c:a', 'libmp3lame', '-b:a', '96k', out], check=True)
 
 # ── touch ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
