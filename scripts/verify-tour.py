@@ -492,6 +492,30 @@ def tour(b, w, h, tag, landscape=False):
         check(page.evaluate(f"{APP}.songs().layout") == 'arc' and page.evaluate(f"{APP}.shell().current") == 'songs', f'{tag}: Back from the list zooms back in to the arc')
     step('songs arc', s_songs_arc)
 
+    # ── 6b. Lyrics, karaoke, Right now and the newer Settings groups ─────────────────────────────────────────────────────────────────────
+    def s_lyrics_rightnow():
+        page.click('.page:not([hidden]) .ly-key'); page.wait_for_selector('.ly-ov:not([hidden])', timeout=8000); page.wait_for_timeout(1500)
+        check(page.evaluate("!document.querySelector('.ly-ov').hidden"), f'{tag}: the lyrics key opens the lyrics sheet')
+        shot(page, 'lyrics')
+        page.click('.ly-ov .ly-kbtn'); page.wait_for_timeout(800)
+        check(page.evaluate("document.querySelector('.ly-ov').classList.contains('karaoke')"), f'{tag}: Karaoke switches the sheet to the karaoke view')
+        shot(page, 'karaoke')
+        page.click('.ly-ov .ly-close'); page.wait_for_timeout(500)
+        check(page.evaluate("document.querySelector('.ly-ov').hidden"), f'{tag}: the lyrics sheet closes')
+        page.evaluate(f"{APP}.songs().setLayout('list')"); page.wait_for_selector('.sg:not([hidden]) .sg-item', timeout=4000)
+        if page.locator('.sg-rightnow').count():
+            page.click('.sg-rightnow'); page.wait_for_timeout(2500)
+            shot(page, 'right-now')
+        page.evaluate(f"{APP}.songs().setLayout('arc')"); page.wait_for_timeout(300)
+        drawer_to(page, 'settings'); page.wait_for_timeout(800)
+        for name, fn in (('Sources', 'settings-sources'), ('Right now', 'settings-right-now'), ('Radio', 'settings-radio')):
+            ok = page.evaluate("""(n) => { const d = [...document.querySelectorAll('.st-page details')].find((x) => (x.querySelector('summary') || {}).textContent?.trim().toLowerCase().startsWith(n.toLowerCase()));
+                if (!d) return false; d.open = true; d.scrollIntoView({ block: 'start' }); return true; }""", name)
+            page.wait_for_timeout(400)
+            if ok: shot(page, fn)
+            check(ok, f'{tag}: Settings has a {name} group')
+    step('lyrics and right now', s_lyrics_rightnow)
+
     # ── 7. Booth ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def s_booth():
         drawer_to(page, 'albums'); page.wait_for_timeout(500)

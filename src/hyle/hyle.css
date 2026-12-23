@@ -276,3 +276,18 @@ button, input, textarea, select { font-family: inherit; }
 .sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .sg-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .sg-search { border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--ui-font); }
+
+/* Lyrics key in every page header: a plain round icon key like the menu key, never a filled tile */
+.page-head .page-actions > button.ly-key { background: transparent; border: 0; box-shadow: none; color: var(--ink); border-radius: 50%; }
+.page-head .page-actions > button.ly-key:active { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+
+/* Songs: the search capsule gets its own line, so its placeholder never cuts off; Right now, Select and Arc sit under it */
+.sg-row1 { flex-wrap: wrap; }
+.sg-row1 > .sg-search { flex: 1 1 100%; min-width: 0; }
+
+/* Lyrics sheet on Hyle: its keys are chips (hairline, transparent; pressed = inverse), the vocal levels cell buttons' cousins */
+.ly-ov { font-family: var(--ui-font); }
+.ly-ov .ly-head button, .ly-ov .ly-vocals button { background: transparent; border: 1px solid var(--border); color: var(--ink); border-radius: 999px; font: 500 13px/1 var(--ui-font); }
+.ly-ov .ly-head .ly-close { border: 0; }
+.ly-ov .ly-kbtn[aria-pressed="true"], .ly-ov .ly-vocals button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.ly-ov .ly-vlabel, .ly-ov .ly-src { font-family: var(--ui-mono); letter-spacing: .04em; }
