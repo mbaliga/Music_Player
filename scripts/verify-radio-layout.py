@@ -78,7 +78,9 @@ with sync_playwright() as p:
         # tap targets
         targets(page, '#paneRadio .tuner-play', 'the Play key', tag)
         targets(page, '#paneRadio .set-preset', 'the preset keys', tag)
-        targets(page, '#paneRadio .tuner-all', 'the All key', tag)
+        targets(page, '#pageRadio .vswitch-rung', 'the view switch keys (tuner | grid | small grid | list, R2-09)', tag)
+        rg = page.eval_on_selector_all('#pageRadio .vswitch-rung', 'els => els.map(e => e.dataset.rung)')
+        check(rg[:1] == ['bespoke'] and 'grid' in rg and 'list' in rg, f'{tag}: the tuner is the first rung; the tiles (grid) and the list are rungs of the one switch ({rg})')
         targets(page, '#paneRadio .tuner-read .set-star', 'the favourite star', tag, need_one=False)
         check(page.locator('#paneRadio [role=button] button, #paneRadio [role=button] a').count() == 0, f'{tag}: no role=button container holds a button')
         # favourites of shows: the band names them from the stations index; a show that is gone is not on the band
@@ -154,8 +156,8 @@ with sync_playwright() as p:
         page.screenshot(path=f'{SHOTS}/{tag}-1-internet-tuning.png')
         page.click('.radio-stop'); time.sleep(0.5)
         check(page.evaluate(f'!{RADIO}.station'), f'{tag}: ...and Stop stops it')
-        # All: the tiles (Escape, or Back, closes them)
-        page.click('#paneRadio .tuner-all'); page.wait_for_selector('#paneRadio .shelf:not([hidden])', timeout=4000); time.sleep(0.4)
+        # the grid rung: the station tiles (Escape, or Back, closes them)
+        page.click('#pageRadio .vswitch-rung[data-rung="grid"]'); page.wait_for_selector('#paneRadio .shelf:not([hidden])', timeout=4000); time.sleep(0.4)
         targets(page, '#paneRadio .shelf .shelf-tile, #paneRadio .shelf .shelf-row', 'the station tiles', tag)
         page.screenshot(path=f'{SHOTS}/{tag}-2-tiles.png')
         page.keyboard.press('Escape'); time.sleep(0.4)

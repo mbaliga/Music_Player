@@ -526,7 +526,7 @@ def _run():
         scan_albums(pg, os.path.join(FIX, 'lib'))
         pg.evaluate('window.__rt.setZ(1)'); time.sleep(0.8)
         pg.evaluate("(() => { const a = window.__rt.app(); a.tlib.focus(a.albums.findIndex(x => x.kind === 'cd'), {animate: false}); })()"); time.sleep(0.5)
-        pg.locator('.tl-trk').first.click()
+        vc.open_sleeve(pg).first.click()      # the tracklist is printed on the sleeve's back: turn it over, then tap the first track
         time.sleep(2.5)
         R['L_view'] = pg.evaluate("document.getElementById('pageAlbums').dataset.view")
         if R['L_view'] == 'cd':

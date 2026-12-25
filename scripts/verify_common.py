@@ -111,3 +111,32 @@ def css_rgb(v):
         enc = lambda x: (1.055 * x ** (1 / 2.4) - 0.055) if x > 0.0031308 else 12.92 * x
         return tuple(max(0.0, min(255.0, enc(max(0.0, x)) * 255)) for x in lin)
     return None
+
+
+HIT_EXTENT_JS = """(s) => { const e = document.querySelector(s); if (!e) return [0, 0]; const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const on = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t)); };
+  let h = 0; for (let y = Math.floor(r.top) - 16; y <= Math.ceil(r.bottom) + 16; y++) if (on(cx, y + 0.5)) h++;
+  let w = 0; for (let x = Math.floor(r.left) - 16; x <= Math.ceil(r.right) + 16; x++) if (on(x + 0.5, cy)) w++;
+  return [w, h]; }"""
+
+
+def hit_extent(page, sel):
+    """the TAPPABLE size of a control in css px, measured with elementFromPoint across its centre lines (so a ::after or padding hit area
+    that reaches past the drawn box counts, and anything drawn over it does not)"""
+    return page.evaluate(HIT_EXTENT_JS, sel)
+
+
+# Songs (src/songs/songs-view.js): the filter field and the sort choice live behind ONE key, "Sort and filter" (.sg-toolkey, aria-expanded),
+# in the .sg-tools panel; the sort is a Hyle choice capsule of .sg-sort[data-sort] radios (R2-09)
+def songs_tools(pg):
+    """open the Songs page's Sort and filter panel (idempotent)"""
+    if pg.evaluate("(() => { const t = document.querySelector('.sg-tools'); return !t || t.hidden; })()"):
+        pg.click('.sg-toolkey'); pg.wait_for_function("!document.querySelector('.sg-tools').hidden", timeout=3000)
+
+
+def songs_filter(pg, text):
+    songs_tools(pg); pg.fill('.sg-tools .sg-search', text)
+
+
+def songs_sort(pg, key):
+    songs_tools(pg); pg.click(f'.sg-sort[data-sort="{key}"]')
