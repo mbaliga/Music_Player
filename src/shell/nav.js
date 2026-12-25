@@ -10,6 +10,7 @@ import {
 import { drawerMayStart } from './arbitration.js';
 import { SECTIONS, HOME_SECTION, loadSection, saveSection, resolveSection, stepMenu, isBrowse } from './sections.js';
 import { toastScreenChanged } from '../ui/toast.js';
+import { dismissConfirm } from '../ui/confirm.js';
 import { logoSvg } from './logo.js';
 import { pickNowPlaying, miniBarVisible } from './nowplaying.js';
 import { allowsGesture } from '../devicemode/guard.js';
@@ -269,6 +270,7 @@ export function createShell(opts = {}) {
       if (!reduced()) { pg.classList.remove('enter'); void pg.offsetWidth; pg.classList.add('enter'); setTimeout(() => pg.classList.remove('enter'), PAGE_MS + 40); }
       paintMenu(); show(cur);
       toastScreenChanged();   // a note belongs to the screen it was shown on
+      dismissConfirm();       // so does a question: leaving the screen answers it "Take me back"
       opts.onSection && opts.onSection(cur);
       updateMini();
     }

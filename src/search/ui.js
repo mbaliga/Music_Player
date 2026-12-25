@@ -109,7 +109,7 @@ export function createSearchOverlay(deps) {
       } else { builder = null; index = buildIndex({ tracks: data.tracks, albums: data.albums, artists: data.artists }); }
     }
     replaceType(index, 'mixtapes', adaptMixtapes(src.mixtapes));
-    replaceType(index, 'stations', adaptStations({ radioModel: src.radioModel, cannedIndex: cannedIndex || [], aiOn: !!src.aiOn }));
+    replaceType(index, 'stations', adaptStations({ radioModel: src.radioModel, cannedIndex: cannedIndex || [], aiOn: src.aiOn !== false }));
   }
   function loadCanned() {
     if (cannedIndex || !deps.getCannedIndex) return;

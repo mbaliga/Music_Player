@@ -33,11 +33,11 @@ export const FIELDS = Object.freeze({
   'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it
   'playback.shuffle':      { type: 'bool', default: false },
   'playback.repeat':       { type: 'enum', values: ['off', 'all', 'one'], default: 'off' },
+  'playback.tapeClicks':   { type: 'bool', default: false },   // a soft click on the cassette deck's keys (mirrored to runout.cassette.clicks, which MixtapeUI reads)
   'lyrics.online':         { type: 'bool', default: true },    // look lyrics up on LRCLIB when a song carries none (title, artist, album and length are sent)
   'context.activity':      { type: 'bool', default: false },   // Right now: live walking pace from the step sensor (asks for Physical activity)
   'context.health':        { type: 'bool', default: false },   // Right now: heart rate + steps from Health Connect (asks Health Connect)
   'context.learn':         { type: 'bool', default: true },    // Right now: measure songs' tempo / energy while the phone charges
-  'radio.aiStations':      { type: 'bool', default: false },
   'privacy.rememberSearches': { type: 'bool', default: true },
 });
 export const PATHS = Object.freeze(Object.keys(FIELDS));
@@ -72,14 +72,13 @@ export function validate(raw) {
 
 // ── the four keys other modules still read ──────────────────────────────────────────────────────────────────────────────
 // read(raw, current) -> value | undefined (undefined = nothing to import); write(value) -> string | null (null = remove the key)
-// authoritative: the old key is the truth whenever it is present or absent (the radio panel's toggle writes it directly).
 const modeOf = (t) => (t === 'light' ? 'light' : 'dark');
 export const LEGACY = Object.freeze([
   { path: 'appearance.theme', key: 'runout.theme',
     read: (raw, cur, ctx) => (raw === 'light' ? 'light' : raw === 'dark' ? (ctx && ctx.hadBlob && modeOf(cur) === 'dark' ? cur : 'oled') : undefined),   // an old 'dark' was the OLED black palette (kept for people who chose it before the soft Dark default)
     write: (v) => modeOf(v) },
   { path: 'haptics', key: 'runout.cassette.haptics', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
-  { path: 'radio.aiStations', key: 'runout.flag.radio.ai', authoritative: true, read: (raw) => raw === '1', write: (v) => (v ? '1' : null) },
+  { path: 'playback.tapeClicks', key: 'runout.cassette.clicks', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
 ]);
 
 const safeGet = (st, k) => { try { return st ? st.getItem(k) : null; } catch { return null; } };

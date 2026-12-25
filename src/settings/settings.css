@@ -7,8 +7,7 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 78%, #fff) 0%, var(--violet) 100%);
   color: var(--on-accent, #111);
 }
-.tb-btn.active, .cd-ctl button.cd-play, .wt-next { color: var(--on-accent, #111) !important; }
-.sort-chip.active, .lib-scan { color: var(--on-secondary, var(--on-accent, #111)); }
+.tb-btn.active, .wt-next { color: var(--on-accent, #111) !important; }   /* (the CD's Play key: turntable.css .cd-key-play) */
 
 /* reduce motion override (matchMedia is answered in apply.js for scripts; this covers the CSS) */
 :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {

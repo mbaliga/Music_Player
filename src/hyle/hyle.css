@@ -217,37 +217,15 @@ button, input, textarea, select { font-family: inherit; }
  * primary pills (.lib-scan): the accent fill, no glow; round icon keys (.tb-btn): flat on the surface */
 .sort-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2);
   font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease), border-color 120ms var(--ease); }
-.sort-chip.active, .sort-chip[aria-pressed="true"], .radio-chips .sort-chip.active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.radio-chips .sort-chip.active::before { content: none; }
+.sort-chip.active, .sort-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .sort-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 .lib-scan { border-radius: 999px; background: var(--violet); color: var(--on-accent); box-shadow: none; font-weight: 600; letter-spacing: .01em; }
 .tb-btn { background: var(--surface2); border: 0; box-shadow: none; }
 .tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
 [data-theme="light"] .tb-btn { box-shadow: none; }
 
-/* ── Radio on Hyle (the tuner, src/radio/tuner.js, heads the tab; the dial cards follow it) ──
- * cards lose their outlines; chosen = the violet ring (Hyle's selected shape); the search field is a capsule; Play is the primary pill */
-#paneRadio .radio-input { height: var(--hy-h); padding: 0 48px 0 22px; border: 0; border-radius: 999px; background: var(--hy-base); color: var(--ink); }
-#paneRadio .radio-input:focus { box-shadow: 0 0 0 2px var(--hy-accent-ink); }
-.radio-go { border-radius: 999px; }
-.radio-sec-head { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); color: var(--ink2); }
-.radio-sec-head .hy-info { margin-left: 2px; }
+/* ── Radio on Hyle: the tab is one radio set (src/radio/tuner.js, radio.css); only its note and the floating pill need Hyle here ── */
 .dial-sub.hy-note { padding: 0 2px; margin: 0 0 12px; }
-.dial-cards, .radio-list { gap: 12px; }
-.dial-card, .radio-row, .radio-resume, .radio-setting { border: 0; border-radius: 24px; background: var(--hy-base); }
-.dial-play::after { border-radius: 24px; }
-.dial-card { padding: 16px 18px; }
-.dial-card.on, .radio-row.on { box-shadow: 0 0 0 2px var(--violet); border-color: transparent; }
-.dial-num { border: 0; padding: 0; font-family: var(--ui-mono); font-weight: 500; color: var(--ink2); }
-.dial-name { font-weight: 600; letter-spacing: .005em; }
-.dial-chip { border: 0; background: var(--surface2); }
-.dial-info { border-top: 0; }
-.dial-host, .dial-host button { border: 0; border-radius: 16px; }
-.rr-name { font-weight: 600; }
-.rr-play, .dial-card .dial-play[data-play] { border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
-.rr-play.stop, .dial-card .dial-play[data-play].stop { background: var(--surface2); color: var(--ink); }
-.radio-back { border: 0; border-radius: 999px; background: var(--surface2); }
-.radio-now { border-top: 0; background: var(--surface); }
 .radio-pill { border: 0; border-radius: 999px; }
 
 /* ── the menu and the mini player on Hyle ── */
@@ -265,32 +243,17 @@ button, input, textarea, select { font-family: inherit; }
   box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
 .minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
 
-/* ── the cassette deck's keys and chips: Hyle pills (the deck itself keeps its machined look) ── */
-.tp .tp-back, .tp-chip, .tp-songs-btn { border: 1px solid var(--hy-deck-line); border-radius: 999px; background: transparent; font-weight: 500; }
-.tp-chip { padding: 0 14px; }
-.tp-chip[aria-pressed="true"] { background: var(--hy-deck-ink); color: var(--hy-deck-ground); border-color: var(--hy-deck-ink); font-weight: 600; }
-.mt-sug-chip { border: 0; border-radius: 20px; background: var(--hy-base); }
-.mt-sug-create { border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
-.mt-view { border: 0; border-radius: 999px; background: var(--surface2); }
-.mt-menu { background: var(--surface); border-radius: 28px 28px 0 0; }
-.mt-menu-item { border-radius: 16px; }
+/* (the cassette deck's keys, the suggestion line and the tape menu are styled in src/cassette/cassette.css, on Hyle tokens) */
 
 /* specificity guards: rules injected at runtime (the You Radio panel) and settings.css's older segment fill must not win over Hyle */
 .hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; }
 .hy-cells > .hy-cell[aria-checked="false"], .hy-cells > .hy-cell[aria-pressed="false"] { background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2); }
+.hy-cells > .hy-cell[aria-checked="false"]:active, .hy-cells > .hy-cell[aria-pressed="false"]:active { background: var(--hy-pressed); }   /* the guard above must not swallow the press */
 .hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); }
 #paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
 #paneRadio .ai-panel { border-top: 0; }
 #paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
 
-/* the mixtapes view switch (Stack / Spines) as a two-tile choice capsule, the same as .hy-cells */
-.mt-view { display: inline-flex; border: 0; border-radius: 999px; background: var(--hy-ground); overflow: visible; box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 55%, transparent); }
-.mt-view-btn { border: 0; background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2); font-weight: 500;
-  padding: 0 calc(var(--hy-lean) + 12px) 0 16px; border-radius: 999px 0 0 999px; text-decoration: none;
-  clip-path: polygon(0 0, calc(100% - 5.5px) 0, calc(100% - 2px) 42%, calc(100% - 2.5px) 100%, 0 100%); }
-.mt-view-btn + .mt-view-btn { margin-left: calc(var(--hy-gap) - var(--hy-lean)); padding: 0 16px 0 calc(var(--hy-lean) + 12px); border-radius: 0 999px 999px 0;
-  clip-path: polygon(calc(var(--hy-lean) - 5.5px) 0, 100% 0, 100% 100%, calc(var(--hy-lean) - 2.5px) 100%, calc(var(--hy-lean) - 2px) 42%); }
-.mt-view-btn.active, .mt-view-btn[aria-pressed="true"], .mt-view-btn[aria-checked="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; text-decoration: none; }
 .st-swatches { gap: 4px; }
 
 /* ── Booth: the tactile kit's faceplates (Hyle control tokens), no hairline boxes; the tip is a quiet note with a pill ── */
@@ -307,42 +270,19 @@ button, input, textarea, select { font-family: inherit; }
 .so-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .minibar { z-index: 400; }   /* above the zoomed-out shelf (z 300), so the mini player stays in reach */
 
-/* Search is always a round key in the bottom-right corner (the owner's spec), on every page except the full turntable, where the
-   corner belongs to the deck: there it stays in the header. When the mini player shows, it shortens so the two sit side by side. */
-.page:not(#pageAlbums) .page-search, #pageAlbums[data-lib="1"] .page-search {
-  position: fixed; right: 12px; bottom: calc(10px + var(--safe-bottom, 0px)); z-index: 410;
-  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--surface2); color: var(--ink); border: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
-}
-.page:not(#pageAlbums) .page-search svg, #pageAlbums[data-lib="1"] .page-search svg { width: 22px; height: 22px; }
-.card[data-mini="true"]:not(:has(#pageAlbums:not([hidden]):not([data-lib="1"]))) .minibar { right: 76px; }
-.card:not([data-mini="true"]) .page:not(#pageAlbums) { padding-bottom: calc(76px + var(--safe-bottom, 0px)); }   /* the last row scrolls clear of the round key */
+/* (the round search key, the mini player's fit beside it and the pages' clearance under it: src/shell/last.css) */
 
-/* Songs: its sort and select keys are Hyle chips (hairline, transparent; the chosen one inverse), its search field a capsule */
-.sg-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); }
-.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.sg-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
-.sg-search { border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--ui-font); }
+/* (Songs' chips, search capsule and its own line: src/songs/songs.css) */
 
 /* Lyrics key in every page header: a plain round icon key like the menu key, never a filled tile */
 .page-head .page-actions > button.ly-key { background: transparent; border: 0; box-shadow: none; color: var(--ink); border-radius: 50%; }
 .page-head .page-actions > button.ly-key:active { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 
-/* Songs: the search capsule gets its own line, so its placeholder never cuts off; Right now, Select and Arc sit under it */
-.sg-row1 { flex-wrap: wrap; }
-.sg-row1 > .sg-search { flex: 1 1 100%; min-width: 0; }
+/* (the lyrics sheet, its Karaoke key and its vocals choice capsule: src/lyrics/lyrics.css; the capsule itself is .hy-cells above) */
 
-/* Lyrics sheet on Hyle: its keys are chips (hairline, transparent; pressed = inverse), the vocal levels cell buttons' cousins */
-.ly-ov { font-family: var(--ui-font); }
-.ly-ov .ly-head button, .ly-ov .ly-vocals button { background: transparent; border: 1px solid var(--border); color: var(--ink); border-radius: 999px; font: 500 13px/1 var(--ui-font); }
-.ly-ov .ly-head .ly-close { border: 0; }
-.ly-ov .ly-kbtn[aria-pressed="true"], .ly-ov .ly-vocals button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.ly-ov .ly-vlabel, .ly-ov .ly-src { font-family: var(--ui-mono); letter-spacing: .04em; }
-
-/* On the full turntable the bottom of the screen is the deck (speed keys, Stop, the arm): a pop-up note there would sit on the controls,
-   so it shows under the header instead, over the record. Everywhere else it stays above the mini player. */
-body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack,
-body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) #rtToast { top: calc(env(safe-area-inset-top, 0px) + 64px) !important; bottom: auto !important; }   /* #rtToast sets its place inline */
+/* On the full turntable the bottom of the screen is the deck (speed keys, Stop, the arm): an action snackbar there would sit on the controls,
+   so it shows under the header instead, over the record. (The toast, #rtToast, places itself: src/ui/toast.js.) */
+body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(env(safe-area-inset-top, 0px) + 64px) !important; bottom: auto !important; }
 
 /* ── the capsule text field (src/settings/controls.js capField; Hyle capsule.ts) ──
  * full pill on the field colour, the status badge at the left (dot at rest, tick when valid or when a secret is saved, "!" when wrong, the

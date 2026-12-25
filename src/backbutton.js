@@ -9,6 +9,7 @@
 //
 //   order  layer
 //    100   Device mode lock: Back never unlocks. It shows the unlock hint and is swallowed.
+//     95   a confirmation pop-up                (.hy-sheet, src/ui/confirm.js: Back answers "Take me back")
 //     90   Device mode settings sheet           (.dm-sheet)
 //     85   tape menu / mixtape dialogs          (.mt-dialog, includes .mt-menu-ov)
 //     80   back-of-the-case card                (.bk-ov)
@@ -49,6 +50,7 @@ export function domLayers(doc) {
   });
   const click = (el, sel) => { const b = el && el.querySelector(sel); if (b && b.click) { b.click(); return true; } return false; };
   return [
+    byEscape('confirm', 95, '.hy-sheet', (el) => click(el, '.hy-sheet-back')),
     byEscape('device-sheet', 90, '.dm-sheet', (el) => click(el, '.dm-done')),
     byEscape('mixtape-dialog', 85, '.mt-dialog'),
     byEscape('case-back', 80, '.bk-ov', (el) => click(el, '.chip.ghost')),

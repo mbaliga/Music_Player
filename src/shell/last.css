@@ -23,6 +23,7 @@
 #shell .page .page-search:focus-visible, .rt-search-float:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
 .rt-search-float { display: none; z-index: 130; background: var(--hy-control-surface-raised, #212128); color: var(--hy-color-text-primary, #ece8e4); }   /* above the deck (z 120) and the lyrics (60), under search (150) and every dialog */
 body[data-search-float="1"] .rt-search-float { display: grid; }
+body[data-search-float="1"] #shell .page .page-search { visibility: hidden; }   /* one key on screen: under the deck or the lyrics the page's own key steps aside */
 /* the full turntable in portrait: the deck's own keys fill the bottom; the key is a size smaller and tucked into the corner, clear of the arm's slot */
 @media (orientation: portrait) {
   #shell #pageAlbums:not([data-browse="1"]) .page-search { --rt-key: 48px; right: max(6px, env(safe-area-inset-right, 0px)); bottom: calc(8px + var(--safe-bottom, 0px)); }

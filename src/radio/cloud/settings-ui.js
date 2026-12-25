@@ -186,7 +186,7 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     const modelsHost = h('div', { class: 'st-row' });
     const token = capField({ label: 'ASOM pairing token', type: 'password', placeholder: 'Pairing token', saved: () => !!readSecret(storage, 'asom') });
     const note = resultNote();
-    const make = () => asomProvider({ getToken: () => readSecret(storage, 'asom'), model: cfg.asom.model, http });
+    const make = () => asomProvider({ getToken: () => readSecret(storage, 'asom'), model: cfg.asom.model, http, port: cfg.asom.port });
     const saveToken = () => { const v = token.input.value.trim(); if (!v) return; saveSecret(storage, 'asom', v); token.clear(); reload(); paint(); refresh(); };
     token.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveToken(); });
 

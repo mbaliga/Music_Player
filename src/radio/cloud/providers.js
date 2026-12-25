@@ -20,7 +20,7 @@
 //            from ASOM's pairing. Its catalogue's downloadable models are listed as the "bouquet"; ASOM, not Runout, downloads them, from
 //            its own Models tab. Runout never fetches a model file and has no download URL.
 
-import { ASOM_BASE } from './settings-model.js';
+import { ASOM_BASE, asomBase } from './settings-model.js';
 
 export const ANTHROPIC_MODEL = 'claude-opus-5-5';
 export const TIMEOUT_MS = 15000;
@@ -321,10 +321,12 @@ export function bouquetFrom(adminCatalogue, installedIds = []) {
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 }
 
-/** ASOM as a provider: OpenAI-compatible on 127.0.0.1:11435 with its pairing token, plus its catalogue for the bouquet. */
-export function asomProvider({ getToken = () => '', model, http, timeoutMs = 30000 } = {}) {
+/** ASOM as a provider: OpenAI-compatible on 127.0.0.1 at the port ASOM reported (11435 by default) with its pairing token, plus its catalogue for the bouquet. */
+export function asomProvider({ getToken = () => '', model, http, timeoutMs = 30000, port } = {}) {
   // A local model on a phone is slower than a cloud API: give it twice the time before the show falls back to its own words.
-  const p = openAICompatibleProvider({ id: 'asom', label: 'ASOM (on this phone)', baseUrl: ASOM_BASE, getKey: getToken, model, http, timeoutMs, requireKey: true });
+  const base = asomBase(port);
+  const admin = base.replace(/\/v1$/, '/admin');
+  const p = openAICompatibleProvider({ id: 'asom', label: 'ASOM (on this phone)', baseUrl: base, getKey: getToken, model, http, timeoutMs, requireKey: true });
   return {
     ...p,
     /** -> { running, models: [{ id, ownedBy, local }], bouquet, error? } — never throws; "not running" is an answer, not an error. */
@@ -336,7 +338,7 @@ export function asomProvider({ getToken = () => '', model, http, timeoutMs = 300
       let bouquet = [];
       try {
         const t = String((getToken && getToken()) || '').trim();
-        const r = await http({ url: `${ASOM_ADMIN}/catalogue`, method: 'GET', headers: { Accept: 'application/json', Authorization: `Bearer ${t}` }, timeoutMs: 10000 });
+        const r = await http({ url: `${admin}/catalogue`, method: 'GET', headers: { Accept: 'application/json', Authorization: `Bearer ${t}` }, timeoutMs: 10000 });
         if (r.status >= 200 && r.status < 300) bouquet = bouquetFrom(r.data, local);
       } catch { /* the models still list */ }
       return { running: true, models: models.map((m) => ({ ...m, local: m.ownedBy === 'asom-local' })), bouquet };
@@ -353,7 +355,7 @@ export function providerFromSettings(settings, { readSecret = () => '', http = p
     case 'anthropic': return settings.anthropic.hasKey ? anthropicProvider({ getKey: () => readSecret('anthropic'), loadSdk, timeoutMs }) : null;
     case 'openai': return settings.openai.baseUrl && settings.openai.model
       ? openAICompatibleProvider({ baseUrl: settings.openai.baseUrl, getKey: () => readSecret('openai'), model: settings.openai.model, http, timeoutMs }) : null;
-    case 'asom': return settings.asom.model ? asomProvider({ getToken: () => readSecret('asom'), model: settings.asom.model, http }) : null;
+    case 'asom': return settings.asom.model ? asomProvider({ getToken: () => readSecret('asom'), model: settings.asom.model, http, port: settings.asom.port }) : null;
     default: return null;
   }
 }

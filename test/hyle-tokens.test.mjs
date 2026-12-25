@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { collectTokens, resolveTokens, cssValue, cssName, buildCss } from '../scripts/sync-hyle-tokens.mjs';
+import { collectTokens, resolveTokens, cssValue, cssName, buildCss, keptTail } from '../scripts/sync-hyle-tokens.mjs';
 
 test('collects tokens, inherits $type, resolves references', () => {
   const tree = { color: { $type: 'color', a: { $value: '#111' }, b: { $value: '{color.a}' }, c: { $value: '0 0 1px {color.b}' } }, spacing: { 4: { $value: '16', $type: 'dimension' } } };
@@ -36,4 +36,14 @@ test('committed tokens.css carries Hyle\'s accent and type, and index.html loads
   assert.ok(iTok > iStyleEnd && iHyle > iTok, 'tokens.css then hyle.css, after the inline styles');
   const hy = readFileSync(new URL('../src/hyle/hyle.css', import.meta.url), 'utf8');
   for (const f of ['Archivo.woff2', 'JetBrainsMono.woff2']) assert.ok(hy.includes(f) && readFileSync(new URL('../src/fonts/' + f, import.meta.url)).length > 10000, f);
+});
+
+test('a sync keeps the hand-kept theme roles of tokens.css, from their marker line down', () => {
+  const css = readFileSync(new URL('../src/hyle/tokens.css', import.meta.url), 'utf8');
+  const tail = keptTail(css);
+  assert.ok(tail.startsWith('/* ── THEME ROLES (hand-kept'), 'the tail starts at the marker comment line');
+  assert.ok(css.endsWith(tail));
+  const out = buildCss([{ json: { x: { $value: '1', $type: 'number' } } }], 'abc1234', tail);
+  assert.ok(out.includes('--hy-x: 1;') && out.endsWith(tail.endsWith('\n') ? tail : tail + '\n'));
+  assert.equal(keptTail(':root {}'), '');
 });

@@ -52,6 +52,31 @@ export function rectOf(M) {
   return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
 }
 
+/** The strip (css px) kept free under the stage for the seek bar, by orientation (stage.js). */
+export const STAGE_RESERVE = Object.freeze({ port: 8, land: 4 });
+/** The now-playing band in stage units [x0, y0, x1, y1]: a stage-space rectangle mapped through the camera, so it follows the rotation and the
+ *  letterboxing and never meets the disc or the arm (stage.js placeHud). */
+export const HUD_BAND = Object.freeze({ port: [1386, 127, 1463, 536], land: [950, 490, 1452, 542] });
+/** The round search key's corner, css px (src/shell/last.css --rt-key-zone: a 56 px key, 12 px from the edges, 8 px of air). */
+export const KEY_ZONE = 76;
+/** A stage-space rect -> its screen box under matrix M ({ left, top, right, bottom }, css px). */
+export function mapRect(M, x0, y0, x1, y1) {
+  const px = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]);
+  const xs = px.map((q) => q[0]), ys = px.map((q) => q[1]);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+/**
+ * The now-playing band (title, time, seek bar) on screen: the stage-space band mapped through M, run down by `reserve` px into the strip the
+ * camera keeps free, and stopped short of the search key's corner when it reaches down into it (a landscape phone). W x H: the stage's box.
+ * -> { left, top, width, height } css px
+ */
+export function hudBox(M, band, W, H, reserve = 0, keyZone = KEY_ZONE) {
+  const r = mapRect(M, ...band);
+  const height = Math.max(0, r.bottom - r.top) + reserve;
+  const right = r.top + height > H - keyZone ? Math.min(r.right, W - keyZone) : r.right;
+  return { left: r.left, top: r.top, width: Math.max(0, right - r.left), height };
+}
+
 /** SVG viewBox string so SVG layers and the canvas agree: the viewport shows W/s x H/s stage units centred on (vcx, vcy). */
 export function viewBoxFor(cam, W, H) {
   const vw = W / cam.s, vh = H / cam.s;

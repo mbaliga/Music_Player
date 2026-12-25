@@ -149,6 +149,17 @@ const view = { kind: 'all', sort: 'artist' };
 const settings = initSettings({ onWriteError: () => toast('Could not save that setting: this phone\u2019s storage is full or blocked. It works until you close the app, then it resets.', 8000, { tone: 'warn' }) });
 settings.onFirstLight(() => toast('Light changes menus only; players stay dark', 6500));   // the players are dark objects in every theme (src/shell/chrome.css)
 const lsOk = () => { try { return window.localStorage; } catch { return null; } };
+/** Settings, scrolled to one group and opened (the page mounts lazily, so the group is waited for). */
+function openSettingsGroup(name) {
+  try { shell.go('settings', { close: true }); } catch { return; }
+  let tries = 0;
+  const find = () => {
+    const g = document.querySelector(`#settingsHost .st-group[data-group="${name}"]`);
+    if (g) { g.open = true; try { g.scrollIntoView({ block: 'start' }); g.querySelector('summary')?.focus({ preventScroll: true }); } catch { /* */ } return; }
+    if (++tries < 30) setTimeout(find, 100);
+  };
+  setTimeout(find, 60);
+}
 // the radio-side reads (saved stations, the flag, the canned index) and fx/persist.js are fetched on demand: the boot path stays free of
 // radio and FX code (test/radio-core/boot-path, test/fx-ship). The bridge module is the single door for everything radio Search/Settings read.
 let radioStoreMod = null, fxPersistMod = null;
@@ -175,7 +186,7 @@ async function boot() {
   const bb = installBackButton({ deviceMode, home: 'library', getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
   bb.registry.register('lyrics', { order: 88, isOpen: () => !!(lyricsPanel && lyricsPanel.isOpen), close: () => lyricsPanel.close() });   // Back closes the lyrics sheet first
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
-  bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout === 'list' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the full list zooms back in to the arc
+  bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout !== 'arc' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the grid or the list zooms back in, a rung at a time, to the arc
   updateLatencyReadout();
   showBuildId();
 }
@@ -213,7 +224,6 @@ function installSettingsAndSearch() {
     if (path === 'playback.audiophile' || path === '*') applyMode();
     if (path === 'playback.defaultRpm') setSpeed(RPM_ID(all.playback.defaultRpm));
     if ((path === 'turntable.discSize' || path === '*') && stage) stage.setDiscSize(all.turntable.discSize);
-    if (path === 'radio.aiStations' && radio && radio._aiOn() !== all.radio.aiStations) radio._setAi(all.radio.aiStations);
     if (path === 'playback.shuffle' || path === 'playback.repeat' || path === '*') onPlayModeChange();
   });
   el('btnTheme').addEventListener('click', () => settings.cycleTheme());
@@ -226,7 +236,7 @@ function installSettingsAndSearch() {
       library,
       mixtapes: state.mixtapes ? state.mixtapes.list : [],
       radioModel: radio ? radio.store : (radioStoreMod ? radioStoreMod.loadModel(lsOk()) : null),
-      aiOn: (settings.store.refresh(), !!settings.store.get('radio.aiStations')),
+      aiOn: true,   // You and You City are always on the dial (main.js imports no radio code: the boot path stays radio-free)
     }),
     getCannedIndex: async () => (await loadRadioStore()).loadCannedIndex(document.baseURI),
     prepare: () => loadRadioStore().catch(() => {}),
@@ -359,7 +369,7 @@ async function playRightNow() {
     const picks = R.pickQueue(tracks, F.featuresOf(rightNow.store), target, { n: 8, exclude: new Set(rightNow.played.slice(-40)) });
     if (!picks.length) { toast('No playable songs found for Right now.'); return false; }
     const ok = await playOrdered(picks, { section: 'albums' });
-    if (ok) { rightNow.q = state.queue; rightNow.target = target; toast(`Right now: ${target.label}`); }
+    if (ok) { rightNow.q = state.queue; rightNow.target = target; toast(R.startNote(target, R.learnedCount(tracks, rightNow.store))); }   // says when early picks lean on genre
     return ok;
   } finally { rightNow.busy = false; }
 }
@@ -1579,7 +1589,7 @@ function syncEmpty() {
   stage.setEmpty({
     show, title: 'Demo record',
     body: native ? (library.hidden.total ? `${libraryNumbers().hiddenText.replace('Hidden by your Settings: ', '')} are hidden. Change that in Settings > Library, or scan your phone again.` : 'Scan your phone to play your own music.') : 'Scan a music folder to play your own music.',
-    button: native ? 'Scan phone' : 'Choose music folder',
+    button: native ? 'Scan phone' : 'Choose folder',   // short: the empty card's key sits beside the deck's own keys
   });
 }
 let scanBusy = false, scanWasEmpty = false;
@@ -1932,6 +1942,7 @@ function installLibrary() {
             onActive: (on) => { state.radioOn = on; state.engine.setPlaying(!on); if (on) { newIntent(); parkTapeUnderStation(); } },   // a station and a tape never share the engine
             libraryEmpty: () => !!libLoaded && !libHasAlbums(),   // offline shows need songs: say so on the card instead of starting an empty session
             openAlbums: () => { try { shell.go('albums', { close: true }); } catch { /* */ } },
+            openRadioSettings: () => openSettingsGroup('radio'),   // "Set up a writer" / "Add your city": Settings > Radio, opened
             aiHost: makeAiHost(library), // You Radio (src/radio/offline) plays your library through this engine
             buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the tuner settling on a station: a light tick
           });

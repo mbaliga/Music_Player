@@ -28,16 +28,17 @@ export const DEFAULT_FACES = Object.freeze({
     notes: 'The song list is locked.',
   },
   mixtapes: {
-    // Cassette player: transport keys (SVG role=button), wind keys (hold), the labelled Flip and Auto-flip buttons (.tp-flip, .tp-auto), eject stay live. Frozen: the shelf / stack, the editor and
-    // importer, the Look / Click sounds / Vibration chips, Back and Songs, and the tap-the-tape song-list reveal (a reveal, not a key: decided frozen).
-    buttons: ['.tp [role=button]', '.tp [data-key]', '.tp .tp-flip', '.tp .tp-auto'],
+    // Cassette player: transport keys (SVG role=button), wind keys (hold), the AUTO and FLIP keys (data-key="auto" / "flip"), eject stay live. Frozen: the
+    // shelf / stack, the editor and importer, the Look key, Back and Songs, and the tap-the-tape song-list reveal (a reveal, not a key: decided frozen).
+    buttons: ['.tp [role=button]', '.tp [data-key]'],
     aodText: ['.tp-title', '.tp .cass-title'],
     notes: 'Open a tape before locking to use its keys.',
   },
   radio: {
-    // Stop / skip / mini-bar controls. The dial and the lists are not usable while locked.
-    buttons: ['.radio-pill-stop', '.radio-now .theme-btn', '.radio-skip', '[data-radio-key]'],
-    aodText: ['.radio-now .alb-name', '.radio-pill-name'],
+    // The radio set's Stop and Skip (they carry data-radio-key, src/radio/tuner.js and the show panels) and the floating pill's Stop. The dial,
+    // the presets and the station tiles are not usable while locked.
+    buttons: ['.radio-pill-stop', '.radio-stop', '.radio-skip', '[data-radio-key]'],
+    aodText: ['.tuner-name', '.radio-pill-name'],
     notes: 'Stop and Skip work. The dial is locked.',
   },
   booth: {

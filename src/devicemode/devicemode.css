@@ -18,7 +18,7 @@
 :root[data-theme="light"] .dm-housing { background: #cfd0d6; box-shadow: inset 0 2px 4px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.8); }
 .dm-thumb { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; color: #b9b9c3; background: linear-gradient(180deg, #3a3a44, #1c1c22); box-shadow: 0 1px 2px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.18); transition: transform .16s var(--ease, ease), color .16s; }
 :root[data-theme="light"] .dm-thumb { background: linear-gradient(180deg, #fff, #cfd0d6); color: #44444c; }
-.dm-key[aria-pressed="true"] .dm-thumb { transform: translateX(12px); color: var(--violet, #8E7BFF); }
+.dm-key[aria-pressed="true"] .dm-thumb { transform: translateX(12px); color: var(--hy-accent-ink, #8E7BFF); }
 .dm-key[aria-pressed="true"] .dm-thumb[style] { transition: none; }
 .dm-led { position: absolute; right: 3px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #2a2a30; box-shadow: inset 0 1px 1px rgba(0,0,0,.8); }
 .dm-key[aria-pressed="true"] .dm-led { background: var(--violet, #8E7BFF); box-shadow: 0 0 6px var(--violet, #8E7BFF); }
@@ -79,7 +79,7 @@ body[data-devicemode~="aod"] *, body[data-devicemode~="aod"] *::before, body[dat
   border-color: var(--dm-line) !important; caret-color: transparent;
   color: transparent !important; -webkit-text-fill-color: transparent !important;
 }
-body[data-devicemode~="aod"] :is(.page, .stage, .nowline, .shelf, .minibar, .tp-host, .fx-pad, .fx-row, .fx-tog, .fx-knob, .fx-fader, .fx-perf, .radio-now, .dial-card, .alb-card):not(.hidden) { outline: 1px solid var(--dm-line); outline-offset: -1px; }
+body[data-devicemode~="aod"] :is(.page, .stage, .nowline, .shelf, .minibar, .tp-host, .fx-pad, .fx-row, .fx-tog, .fx-knob, .fx-fader, .fx-perf, .tuner-glass, .alb-card):not(.hidden) { outline: 1px solid var(--dm-line); outline-offset: -1px; }
 body[data-devicemode~="aod"] :is(canvas, img, video, picture, svg image, svg foreignObject) { visibility: hidden !important; }
 /* (the Albums stage still subscribes to the outline hook, but its circles are not shown: they cut through the clock, review R1-36) */
 body[data-devicemode~="aod"] :is(.tt-bot, .tt-libbg, .tt-lib, #tt-dispHit) { visibility: hidden !important; }

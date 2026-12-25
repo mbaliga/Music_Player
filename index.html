@@ -109,8 +109,7 @@
   .cd-sub:empty { display: none; }
   .cd-ctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
   .cd-ctl-main { display: flex; justify-content: center; gap: 12px; }
-  .cd-ctl-main button { background: var(--surface2); color: var(--ink); border: 1px solid var(--border); border-radius: 50%; width: 48px; height: 48px; font-size: 16px; cursor: pointer; }
-  .cd-ctl-main button.cd-play { background: var(--violet); color: var(--on-accent, #111); border-color: transparent; }
+  /* the CD's keys are the turntable's (src/cd-view.js dressKeys, styled in src/turntable/turntable.css under .cd-view) */
   .cd-list { list-style: none; margin: 0; padding: 0; max-height: 18svh; overflow-y: auto; font-size: 13px; }
   .cd-list li { padding: 7px 10px; border-radius: 6px; color: var(--ink2); cursor: pointer; counter-increment: cdt; }
   .cd-list li::before { content: counter(cdt, decimal-leading-zero) "  "; font-variant-numeric: tabular-nums; opacity: .6; }
@@ -137,7 +136,7 @@
   /* ── Stats ──────────────────────────────────────────────────────────────────── */
   .stat { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
   .stat .lbl { font-size: 12px; color: var(--ink2); }
-  .stat .val { font-size: 12px; color: var(--violet); font-weight: 500; }
+  .stat .val { font-size: 12px; color: var(--hy-accent-ink); font-weight: 500; }
 
   /* ── Feel knobs ─────────────────────────────────────────────────────────────── */
   .knob { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
@@ -272,7 +271,7 @@
   }
   /* Divider + entry point for the custom-theme flow inside the settings popover. */
   .sp-sep { height: 1px; background: var(--border); margin: 4px 0; }
-  .sp-opt-d.theme-current { color: var(--violet); font-weight: 600; }
+  .sp-opt-d.theme-current { color: var(--hy-accent-ink); font-weight: 600; }
 
   /* ══════════════════════════════════════════════════════════════════════════════
      Custom theme overlay — paste JSON → verbatim plain-text preview → Apply.
@@ -440,9 +439,9 @@
                 <div class="cd-ctl">
                   <button class="cd-libbtn" id="cdLibBtn" type="button">Records</button>
                   <div class="cd-ctl-main">
-                    <button id="cdPrev" type="button" aria-label="Previous track">⏮</button>
-                    <button id="cdPlay" class="cd-play" type="button" aria-label="Play / pause">❚❚</button>
-                    <button id="cdNext" type="button" aria-label="Next track">⏭</button>
+                    <button id="cdPrev" type="button" aria-label="Previous track"></button>
+                    <button id="cdPlay" class="cd-play" type="button" aria-label="Play"></button>
+                    <button id="cdNext" type="button" aria-label="Next track"></button>
                   </div>
                   <span class="cd-ctl-gap" aria-hidden="true"></span>
                 </div>

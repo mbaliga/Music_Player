@@ -81,9 +81,10 @@ test('adaptStations: You Radio + AI style cards only when the flag is on; style 
   assert.equal(adaptStations({ cannedIndex: idx, aiOn: false }).filter((s) => s.source === 'style' || s.source === 'you').length, 0);
 });
 test('adaptStations tolerates absence and garbage', () => {
-  assert.deepEqual(adaptStations(), []); assert.deepEqual(adaptStations({ radioModel: 5, cannedIndex: 'not json' }), []);
-  assert.deepEqual(adaptStations({ radioModel: { favs: [null, { k: 'x|y', snap: null }], recents: 'x', last: 4 } }).length, 0);
-  assert.equal(adaptStations({ cannedIndex: JSON.stringify(INDEX) }).length, 2);
+  assert.deepEqual(adaptStations({ aiOn: false }), []); assert.deepEqual(adaptStations({ radioModel: 5, cannedIndex: 'not json', aiOn: false }), []);
+  assert.deepEqual(adaptStations({ radioModel: { favs: [null, { k: 'x|y', snap: null }], recents: 'x', last: 4 }, aiOn: false }).length, 0);
+  assert.equal(adaptStations({ cannedIndex: JSON.stringify(INDEX), aiOn: false }).length, 2);
+  assert.ok(adaptStations().some((s) => s.source === 'you'), 'You Radio is in search by default: it is always on the dial');
 });
 test('radio rows are found by name, dial, tag and host', () => {
   const ix = buildIndex({ stations: adaptStations({ cannedIndex: parseStationsIndex(INDEX) }) });
@@ -93,6 +94,6 @@ test('buildSearchData wires every part and the data JSON-serialises (no File han
   const { data, lookup } = buildSearchData({ library: lib, mixtapes: [createMixtape({ id: 'm', name: 'Tape' })], radioModel: emptyModel(), cannedIndex: parseStationsIndex(INDEX), aiOn: false });
   assert.deepEqual(Object.keys(data).sort(), ['albums', 'artists', 'mixtapes', 'stations', 'tracks']);
   assert.ok(JSON.stringify(data).length > 100); assert.ok(lookup.track('t1'));
-  const empty = buildSearchData();
+  const empty = buildSearchData({ aiOn: false });
   assert.deepEqual(Object.values(empty.data).map((a) => a.length), [0, 0, 0, 0, 0]);
 });

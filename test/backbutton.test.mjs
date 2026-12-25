@@ -50,11 +50,13 @@ test('DOM layers: each overlay is closed the way its own Escape / close button d
   const { doc, mk } = fakeDom();
   const dlg = mk('mt-dialog', { onEscape: (e) => { e.isConnected = false; } });
   const sheet = mk('dm-sheet', { onEscape: (e) => { e.isConnected = false; } });
+  const ask = mk('hy-sheet', { onEscape: (e) => { e.isConnected = false; } });
   const wt = mk('wt-overlay'); const wtx = mk(''); wt.querySelector = (s) => (s === '.wt-x' ? wtx : null); wtx.onClick = () => wt.classes.add('hidden');
   const deck = mk('', { id: 'deckSheet' }); const deckX = mk(''); deck.querySelector = (s) => (s === '.tt-sheet-close' ? deckX : null); deckX.onClick = () => { deck.hidden = true; };
   const tp = mk('tp'); const tpb = mk(''); tp.querySelector = (s) => (s === '.tp-back' ? tpb : null); tpb.onClick = () => tp.classes.add('hidden');
   const r = createBackRegistry();
   for (const l of domLayers(doc)) r.register(l.id, l);
+  assert.equal(r.closeTopmost(), 'confirm'); assert.equal(ask.esc, 1); assert.equal(sheet.esc, 0);   // a question over a sheet: Back answers it first
   assert.equal(r.closeTopmost(), 'device-sheet'); assert.equal(sheet.esc, 1); assert.equal(dlg.esc, 0);
   assert.equal(r.closeTopmost(), 'mixtape-dialog'); assert.equal(dlg.esc, 1);
   assert.equal(r.closeTopmost(), 'walkthrough'); assert.equal(wtx.clicks, 1);

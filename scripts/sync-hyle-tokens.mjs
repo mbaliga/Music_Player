@@ -44,6 +44,18 @@ export function resolveTokens(tokens) {
   return tokens.map((t) => ({ ...t, value: resolveValue(t.value, t.path.join('.')) }));
 }
 
+/** The hand-kept tail of tokens.css (the theme roles) starts at this marker; a sync keeps it, word for word, after the generated block. */
+export const KEEP_MARKER = 'THEME ROLES (hand-kept';
+
+/** The existing tokens.css text -> its hand-kept tail from the marker's comment line down ('' when there is none). */
+export function keptTail(existing) {
+  const s = String(existing || '');
+  const at = s.indexOf(KEEP_MARKER);
+  if (at < 0) return '';
+  const lineStart = s.lastIndexOf('\n', at) + 1;
+  return s.slice(lineStart);
+}
+
 const PX_TYPES = new Set(['dimension']);
 /** One token -> a CSS value. Dimensions are unitless px in Hyle's JSON; durations are unitless ms. */
 export function cssValue({ value, type }) {
@@ -56,7 +68,7 @@ export function cssValue({ value, type }) {
 export const cssName = (path) => '--hy-' + path.join('-').replace(/[^a-zA-Z0-9-]/g, '-');
 
 /** Build the whole tokens.css text from parsed token files ({ name, json }[]) and the source commit. */
-export function buildCss(files, commit = 'unknown') {
+export function buildCss(files, commit = 'unknown', tail = '') {
   const all = resolveTokens(files.flatMap((f) => collectTokens(f.json)));
   const lines = all.map((t) => `  ${cssName(t.path)}: ${cssValue(t)};`);
   return [
@@ -66,7 +78,7 @@ export function buildCss(files, commit = 'unknown') {
     ...lines,
     '}',
     '',
-  ].join('\n');
+  ].join('\n') + (tail ? `\n${tail.endsWith('\n') ? tail : `${tail}\n`}` : '');
 }
 
 async function main() {
@@ -77,7 +89,9 @@ async function main() {
   const files = await Promise.all(names.map(async (name) => ({ name, json: JSON.parse(await readFile(join(dir, name), 'utf8')) })));
   let commit = 'unknown';
   try { commit = execFileSync('git', ['-C', resolve(src), 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a git checkout */ }
-  const css = buildCss(files, commit);
+  let existing = '';
+  try { existing = await readFile(OUT, 'utf8'); } catch { /* first sync */ }
+  const css = buildCss(files, commit, keptTail(existing));
   await writeFile(OUT, css);
   console.log(`wrote ${OUT} (${css.split('\n').length} lines, Hyle ${commit})`);
 }

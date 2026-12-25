@@ -22,12 +22,12 @@
 //
 // Never throws. No result, message or error here ever carries the token: it goes from the plugin straight into storage.
 
-import { readSecret, saveSecret } from './settings-model.js';
+import { readSecret, saveSecret, saveStationSetting, ASOM_DEFAULT_PORT } from './settings-model.js';
 import { pickHttp, bouquetFrom, scrub, ProviderError } from './providers.js';
 
 export const ASOM_PLUGIN = 'AsomPair';
 export const ASOM_HOST = '127.0.0.1';
-export const ASOM_DEFAULT_PORT = 11435;
+export { ASOM_DEFAULT_PORT };
 export const ASOM_STATES = Object.freeze(['unsupported', 'not_installed', 'not_paired', 'pending', 'paired', 'revoked', 'error']);
 
 const MESSAGES = Object.freeze({
@@ -92,10 +92,12 @@ function described(d) {
 }
 
 /** discover() -> null when ASOM can be paired with, else the result to give back. */
-async function discoverOrStop(plugin) {
+async function discoverOrStop(plugin, storage) {
   let d;
   try { d = await plugin.discover(); } catch { return { stop: result('error') }; }
   if (!d || !d.installed) return { stop: result('not_installed') };
+  // The port ASOM serves on goes into the (secret-free) station settings, so providers.js asomProvider talks to that port.
+  if (storage) saveStationSetting(storage, 'asom.port', okPort(d.port));
   if (!d.pairing) return { stop: result('error', { ...described(d), reason: 'no_pairing_service' }) };
   return { d };
 }
@@ -116,7 +118,7 @@ async function sync(plugin, storage, state, nativeHasToken) {
 export async function asomStatus({ win, storage = defaultStorage() } = {}) {
   const plugin = getAsomPlugin(win);
   if (!plugin) return result('unsupported');
-  const { d, stop } = await discoverOrStop(plugin);
+  const { d, stop } = await discoverOrStop(plugin, storage);
   if (stop) return stop;
   let s;
   try { s = await plugin.status(); } catch { return result('error', described(d)); }
@@ -130,7 +132,7 @@ export async function asomStatus({ win, storage = defaultStorage() } = {}) {
 export async function pairWithAsom({ win, storage = defaultStorage() } = {}) {
   const plugin = getAsomPlugin(win);
   if (!plugin) return result('unsupported');
-  const { d, stop } = await discoverOrStop(plugin);
+  const { d, stop } = await discoverOrStop(plugin, storage);
   if (stop) return stop;
   if (d.consent === false) return result('error', { ...described(d), reason: 'no_consent' });
   let r;
@@ -175,7 +177,7 @@ export async function asomModels({ win, storage = defaultStorage(), http } = {})
   let port = ASOM_DEFAULT_PORT;
   let info = {};
   if (plugin) {
-    const { d, stop } = await discoverOrStop(plugin);
+    const { d, stop } = await discoverOrStop(plugin, storage);
     if (stop) return { ok: false, models: [], bouquet: [], ...stop };
     info = described(d);
     port = info.port;

@@ -5,14 +5,14 @@
 // WHERE THINGS LIVE. Everything stays on this phone. Runout has no secure-storage plugin (no Keystore bridge among the Capacitor
 // plugins), so secrets go in localStorage, each under its own key and never inside the settings blob, so the blob can be shown, copied
 // or logged without carrying a secret. Nothing in this file logs, and nothing here ever puts a secret into a message or an error.
-//   runout.radio.stations.v1     { provider, openai: { baseUrl, model }, asom: { model }, callMe }   (no secrets; callMe: "The station
+//   runout.radio.stations.v1     { provider, openai: { baseUrl, model }, asom: { model, port }, callMe }   (no secrets; callMe: "The station
 //                                may call me", off by default)
 //   runout.radio.claudeKey.v1    the listener's Anthropic API key                               (secret; kept from the first build)
 //   runout.radio.openaiKey.v1    the key for the OpenAI-compatible server, if it needs one       (secret)
 //   runout.radio.asomToken.v1    ASOM's pairing token, if one was given here                     (secret)
 //   runout.radio.offline.location.v1   the city (src/radio/offline/station-session.js owns it; city level, rounded to 0.1 degree)
 //
-//   loadStationSettings(storage) -> { provider, anthropic: { hasKey }, openai: { baseUrl, model, hasKey }, asom: { model, hasToken }, location, callMe }
+//   loadStationSettings(storage) -> { provider, anthropic: { hasKey }, openai: { baseUrl, model, hasKey }, asom: { model, port, hasToken }, location, callMe }
 //   readSecret(storage, name) / saveSecret(storage, name, value) / saveStationSetting(storage, path, value)
 //   providerReady(settings) -> { ok, why }   youCityReady(settings) -> { ok, why }   normalizeBaseUrl(url) -> string | null
 
@@ -24,7 +24,12 @@ export const SECRET_STORES = Object.freeze({
 });
 export const LOCATION_STORE = 'runout.radio.offline.location.v1';
 export const PROVIDER_IDS = Object.freeze(['off', 'anthropic', 'openai', 'asom']);
-export const ASOM_BASE = 'http://127.0.0.1:11435/v1';
+export const ASOM_DEFAULT_PORT = 11435;
+export const ASOM_BASE = `http://127.0.0.1:${ASOM_DEFAULT_PORT}/v1`;
+/** A port ASOM reported (asom-pair.js) -> a usable one; anything else -> the default. */
+export const asomPort = (p) => (Number.isInteger(p) && p > 0 && p < 65536 ? p : ASOM_DEFAULT_PORT);
+/** ASOM's OpenAI-compatible base on this phone, at the port it reported. */
+export const asomBase = (port) => `http://127.0.0.1:${asomPort(port)}/v1`;
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -111,13 +116,13 @@ export function loadStationSettings(storage) {
     provider,
     anthropic: { hasKey: hasClaude },
     openai: { baseUrl: normalizeBaseUrl(o.baseUrl) || '', model: str(o.model, 120), hasKey: !!readSecret(storage, 'openai') },
-    asom: { model: str(a.model, 120), hasToken: !!readSecret(storage, 'asom') },
+    asom: { model: str(a.model, 120), port: asomPort(a.port), hasToken: !!readSecret(storage, 'asom') },
     location: readLocation(storage),
     callMe: b.callMe === true,
   };
 }
 
-/** Change one non-secret setting: 'provider' | 'openai.baseUrl' | 'openai.model' | 'asom.model' | 'callMe'. Returns false when the value is refused. */
+/** Change one non-secret setting: 'provider' | 'openai.baseUrl' | 'openai.model' | 'asom.model' | 'asom.port' | 'callMe'. Returns false when the value is refused. */
 export function saveStationSetting(storage, path, value) {
   const b = readBlob(storage) || {};
   const next = { provider: b.provider, openai: { ...(b.openai || {}) }, asom: { ...(b.asom || {}) }, ...(b.callMe === true ? { callMe: true } : {}) };
@@ -125,6 +130,7 @@ export function saveStationSetting(storage, path, value) {
   else if (path === 'openai.baseUrl') { const v = str(value, 300); if (v && !normalizeBaseUrl(v)) return false; next.openai.baseUrl = v ? normalizeBaseUrl(v) : ''; }
   else if (path === 'openai.model') next.openai.model = str(value, 120);
   else if (path === 'asom.model') next.asom.model = str(value, 120);
+  else if (path === 'asom.port') { if (asomPort(value) !== value) return false; if (value === ASOM_DEFAULT_PORT) delete next.asom.port; else next.asom.port = value; }
   else if (path === 'callMe') { if (typeof value !== 'boolean') return false; if (value) next.callMe = true; else delete next.callMe; }
   else return false;
   if (!PROVIDER_IDS.includes(next.provider)) next.provider = loadStationSettings(storage).provider;

@@ -23,6 +23,7 @@ import { h, seg, sw, labelled, tip, capField, themeSwitch } from './controls.js'
 import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { LEARNING_NOTE } from '../context/rules.js';   // how Right now learns, said once in its group (R1-39)
 
 /** A destructive key that asks first, with the Hyle confirmation pop-up (src/ui/confirm.js): the question, the answer, then run(). */
 function confirmBtn(label, question, answer, run, { disabled = () => false, confirm = confirmDialog } = {}) {
@@ -175,7 +176,7 @@ export function mountSettings(host, deps) {
   // the turntable's record size: 12" LP (default), 10", 7" single, 4" pocket (deps.discSizes = geometry.js DISC_SIZES; [] hides the row)
   const sizes = Array.isArray(deps.discSizes) ? deps.discSizes : [];
   const layoutRow = sizes.length ? row('Disc size', 'The record on the Albums turntable. Smaller records sit further in; the tonearm follows.', reg(seg('Disc size', sizes.map((d) => ({ value: d.id, label: d.label, sub: d.sub })), S('turntable.discSize'), T('turntable.discSize')))) : null;
-  const haptics = reg(sw('Haptics', 'A short buzz on record gaps and cassette keys.', S('haptics'), T('haptics')));
+  const haptics = reg(sw('Haptics', 'A short buzz on record gaps, the tuner, the songs dial and the tape keys.', S('haptics'), T('haptics')));
 
   const appearance = group('Appearance', null,
     row('Light or dark', 'Tap the capsule to switch. Auto, the clock beside it, follows your phone’s own setting. Applies to menus and settings. Player surfaces stay dark: the turntable, library, CD view and cassette player look the same in every theme.', theme),
@@ -247,11 +248,12 @@ export function mountSettings(host, deps) {
   const coverTap = reg(seg('When I tap an album cover', [{ value: 'play', label: 'Play it' }, { value: 'open', label: 'Open it' }], S('playback.coverTap'), T('playback.coverTap')));
   const shuffleSw = reg(sw('Shuffle', 'Play an album, or Play all, in a random order.', S('playback.shuffle'), T('playback.shuffle')));
   const repeatSeg = reg(seg('Repeat', [{ value: 'off', label: 'Off' }, { value: 'all', label: 'All' }, { value: 'one', label: 'One' }], S('playback.repeat'), T('playback.repeat')));
+  const tapeClicks = reg(sw('Click sounds on tape keys', 'A soft click when you press AUTO or FLIP on the cassette deck.', S('playback.tapeClicks'), T('playback.tapeClicks')));
   const lyricsSw = reg(sw('Find lyrics online', "When a song carries no lyrics of its own, look them up on LRCLIB, a free lyrics database. Only the song's title, artist, album and length are sent.", S('lyrics.online'), T('lyrics.online')));
   const sleepHost = h('div', { class: 'st-grow' });
   if (deps.sleep) mountSleep(sleepHost, deps.sleep);
   const sleepRow = deps.sleep ? row('Sleep timer', 'Fades the music out over the last 10 seconds, then stops it. Works with the screen off.', sleepHost) : null;
-  const playback = group('Playback', null, row('Default speed', 'The speed the turntable starts at.', rpm), audiophile, row('When I tap an album cover', 'Play it starts the album at once. Open it loads the album on the platter and leaves it paused.', coverTap), shuffleSw, row('Repeat', 'All plays the album again when it ends; One repeats the track.', repeatSeg), sleepRow, lyricsSw,
+  const playback = group('Playback', null, row('Default speed', 'The speed the turntable starts at.', rpm), audiophile, row('When I tap an album cover', 'Play it starts the album at once. Open it loads the album on the platter and leaves it paused.', coverTap), shuffleSw, row('Repeat', 'All plays the album again when it ends; One repeats the track.', repeatSeg), sleepRow, tapeClicks, lyricsSw,
     row('More controls', 'Fine speed, position and extra record details.',
       h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.playback && deps.playback.openDeckDetails && deps.playback.openDeckDetails() }, 'Open Tracks and options'))));
 
@@ -276,6 +278,7 @@ export function mountSettings(host, deps) {
     const health = permSw('context.health', 'Use heart rate and steps from Health Connect', 'Reads your latest heart rate and today\u2019s steps (a watch syncs them every few minutes). Read only; nothing leaves the phone.', 'health', 'Health Connect did not give Runout access. You can change that in Health Connect.');
     const learn = reg(sw('Learn my music while charging', 'Measures the tempo and energy of songs you have not played yet, one at a time, only while the phone charges with Runout open.', S('context.learn'), T('context.learn')));
     rightNowGroup = group('Right now', 'songs for this moment', h('div', { class: 'st-text' }, 'Right now picks songs for the time of day, your battery, headphones or speaker, and, if you allow it, your walking pace and heart rate. Start it from Songs.'),
+      h('div', { class: 'st-hint', 'data-part': 'right-now-learning' }, LEARNING_NOTE),
       pace, health, learn, note,
       h('div', { class: 'st-btns' },
         h('button', { type: 'button', class: 'st-btn primary', onclick: () => rn.play() }, 'Play Right now'),
@@ -285,7 +288,6 @@ export function mountSettings(host, deps) {
   // ── Radio ──
   // You and You City come first and are always there (who writes the talk, the Claude key, the city, the models); the rest follows.
   const rd = deps.radio || {};
-  const ai = reg(sw('Show You and You City on the Radio tab', 'They play your own songs with hosts talking in between. What the hosts say comes from the writer chosen above; with Off, pre-written lines filled in with your song names, not generated by AI.', S('radio.aiStations'), T('radio.aiStations')));
   const clearFav = confirmBtn('Clear favourites', 'Clear all your favourite stations?', 'Clear favourites', () => { rd.clearFavourites && rd.clearFavourites(); refreshRadio(); }, { disabled: () => !(rd.favouriteCount && rd.favouriteCount() > 0), confirm });
   const clearRec = confirmBtn('Clear recents', 'Clear the stations you played recently?', 'Clear recents', () => { rd.clearRecents && rd.clearRecents(); refreshRadio(); }, { disabled: () => !(rd.recentCount && rd.recentCount() > 0), confirm });
   const resetVoices = confirmBtn('Reset host voices', 'Give every show its first host voices back?', 'Reset voices', () => { rd.resetVoices && rd.resetVoices(); }, { confirm });
@@ -293,7 +295,7 @@ export function mountSettings(host, deps) {
   const refreshRadio = () => { clearFav.refresh(); clearRec.refresh(); try { radioMsg.textContent = `${rd.favouriteCount ? rd.favouriteCount() : 0} favourites, ${rd.recentCount ? rd.recentCount() : 0} recents saved on this phone.`; } catch { radioMsg.textContent = ''; } };
   painters.push(refreshRadio); refreshRadio();
   // You and You City (who writes the talk, the city, the models): its own module, fetched the first time this group is opened, so neither
-  // the providers nor the settings model load with Settings. Shown whatever the switch says.
+  // the providers nor the settings model load with Settings.
   const stationsHost = h('div', { class: 'st-row', 'data-part': 'stations-host' }, h('div', { class: 'st-hint' }, 'Loading You and You City…'));
   let stationsUi = null, stationsLoading = false;
   const loadStations = () => {
@@ -304,7 +306,8 @@ export function mountSettings(host, deps) {
       .catch(() => { stationsHost.textContent = 'The You and You City settings could not load. Close Settings and open it again.'; })
       .finally(() => { stationsLoading = false; });
   };
-  const radio = group('Radio', 'You and You City', stationsHost, ai,
+  const radio = group('Radio', 'You and You City', stationsHost,
+    h('div', { class: 'st-text' }, h('b', {}, 'You and You City'), ' play your own songs with hosts talking in between, always on the dial. What the hosts say comes from the writer chosen above; with Off, pre-written lines filled in with your song names, not generated by AI.'),
     h('div', { class: 'st-text' }, h('b', {}, 'Pre-written shows'), ' always work, even with no internet.'),
     h('div', { class: 'st-text' }, h('b', {}, 'Host voices'), ' are chosen on each show’s own card.'),
     h('div', { class: 'st-btns' }, clearFav, clearRec, resetVoices), radioMsg);
