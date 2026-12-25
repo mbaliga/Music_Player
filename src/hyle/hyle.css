@@ -396,8 +396,8 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 #pageBooth .fx-panel { border: 0; border-radius: 24px; background: linear-gradient(158deg, var(--hy-control-surface-raised), var(--hy-control-surface));
   box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft), 0 4px 14px rgba(0, 0, 0, .32); }
 #pageBooth .fx-tip { border: 0; border-radius: 24px; background: var(--hy-base); }
-#pageBooth .fx-tip-ok { border-radius: 999px; }
-#pageBooth .fx-btn { border: 0; border-radius: 999px; }
+#pageBooth .fx-tip-ok { border-radius: 2.4px 999px 999px 2.4px; }   /* an action key of the Hyle family (R2-10): "Got it" sends the tip away by its round end */
+#pageBooth .fx-btn { border: 0; border-radius: 2.4px; }   /* hard squares, as every action key (R2-10) */
 
 /* ── Search: the field is a capsule with the focus wash; scope chips are Hyle chips ── */
 .so-field { height: var(--hy-h); border: 0; border-radius: 999px; background: var(--hy-base); padding: 0 6px 0 18px; }
