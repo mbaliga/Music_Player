@@ -179,6 +179,7 @@
 #paneRadio .radio-set .set-keys .set-key.primary { flex-basis: 100%; border-radius: 6px 24px 24px 6px; background: var(--violet); color: var(--on-accent); }
 #paneRadio .radio-set .set-keys .radio-stop { flex-basis: 100%; }
 #paneRadio .radio-set .set-keys .set-key[hidden] { display: none; }
+.radio-set:has(.tuner-read.live) .tuner-play { visibility: hidden; }   /* mid-turn: Play belongs to the station the band settles on */
 #paneRadio .radio-set .set-keys .set-key:disabled { opacity: .45; cursor: default; }
 
 /* presets: six numbered keys; the tuned one holds a disc inside its square (Hyle's "keep": shape, not only colour) */
