@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Replay the desktop-Chromium verification of the station picker ("the dial") and the canned (pre-written) stations.
+"""Replay the desktop-Chromium verification of the Radio tab's tuner and the canned (pre-written) stations. Prints a JSON report.
 
 Needs: ffmpeg (libmp3lame, libopus), Playwright for Python, and the dev server:  python3 serve.py 8123
 Usage:  python3 scripts/verify-canned-radio.py [outdir]
 Set CHROME=/path/to/chrome when Playwright's own browser revision is not installed (e.g. /opt/pw-browsers/chromium-1243/chrome-linux64/chrome).
 
-What it checks (it injects a FAKE window.speechSynthesis because headless Chromium has no voices; REAL SPEECH IS NEVER HEARD):
-  A  Radio tab: the dial lists the six pre-written stations (names from the pack JSON), each labelled "Pre-written show"; with the
-     radio.ai flag off there are no AI style cards and no You Radio row
-  B  start a station: "Pre-written show" label, captions with the speaking person's name, the music bus ducks while speech runs and
-     returns to unity, several distinct voices, skip, favourites persist across a reload, Resume
+What it reports (it injects a FAKE window.speechSynthesis because headless Chromium has no voices; REAL SPEECH IS NEVER HEARD):
+  A  Radio tab: the tuner's band marks the six pre-written stations (names from the pack JSON); You and You City are always on it
+  B  tune to a show and press Play: "Works offline" label, captions with the speaking person's name, the music bus ducks while speech
+     runs and returns to unity, several distinct voices, Skip (in the set's keys), the favourite star beside the frequency
   C  offline (context.set_offline): the show keeps going and a station already loaded restarts with ZERO new requests
-  D  Stop signs off, then stops
-  E  flag on: five greyed AI style cards "Needs internet — coming soon", You Radio row, tapping a style shows info, the audition reads
-     the ten lines in the host's pace/pitch, nothing starts
+  D  Stop signs off ("Stop now"), then stops
+  E  after a reload the band is back on the last station with its star; Play before a re-scan says the library is empty, after it plays
   F  audio pack (stub manifest + generated Opus served through request interception): recordings play through <audio>, the .m4a alt
      is offered when the Opus is refused, and a recording that fails to decode is spoken by TTS instead
-It generates six tagged MP3s, scans them through the folder-input fallback and prints a JSON report; screenshots go to outdir.
+The AI style cards and their audition went with the old dial (review round 1: the Radio tab is one tuner); nothing checks them here.
+It generates six tagged MP3s, scans them through the folder-input fallback; screenshots go to outdir.
 NOT a substitute for the on-device checks (voices on the RedMagic, Opus decode in the Android WebView, ducking feel, audio focus, screen off).
 """
 import json, os, subprocess, sys, tempfile, time
@@ -99,12 +98,15 @@ BUS_HOOK = """
 
 def local(u): return u.startswith(ORIGIN) or u.startswith('data:') or u.startswith('blob:')
 
+RADIO = 'window.__rt.app().radio()'
+OFFLINE_READY = 'window.__rt && window.__rt.app().radio() && window.__rt.app().radio().tuner && document.querySelectorAll(\'.tuner .tn-st[data-kind="offline"]\').length >= 6'
+
 def open_radio(page):
     page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
     time.sleep(0.4)
     to_section(page, 'radio')
-    page.wait_for_selector('.dial-card', timeout=10000)
+    page.wait_for_function(OFFLINE_READY, timeout=10000)
 
 def scan_via_settings(page):
     """The folder-picker scan, started from Settings > Library > Scan now (the old #libScan button went away with the new Albums library)."""
@@ -119,7 +121,21 @@ def scan_via_settings(page):
 def scan(page):
     scan_via_settings(page)
     to_section(page, 'radio')
-    page.wait_for_selector('.dial-card')
+    page.wait_for_function(OFFLINE_READY, timeout=10000)
+
+# The Radio tab is one tuner (src/radio/tuner.js): the band carries the pre-written shows (data-kind="offline"), You and You City, favourites,
+# recents and a few internet stations; one Play key (.tuner-play) under the needle plays what is tuned; Stop (.radio-stop) shows while a
+# show is on air (a pre-written show signs off at the first press, stops at the second); the session's own keys (Skip, Call in) sit in
+# .set-keys; the show's card is mounted in .ai-panel. A station is tuned through the tuner itself here (the drag and the knob are the
+# tour's business), by its key 'canned|<id>'.
+def tune(page, key):
+    return page.evaluate(f"(k) => {RADIO}.tuner.tuneTo(k, {{ animate: false }})", key)
+
+def play_tuned(page):
+    page.click('.tuner-play')
+    page.wait_for_function('document.querySelector(".ai-now-title") && !/^(Tuning in…|Nothing to play yet)$/.test(document.querySelector(".ai-now-title").textContent)', timeout=20000)
+
+def panel_hidden(page): return page.evaluate('document.querySelector(".ai-panel").classList.contains("hidden")')
 
 def launch(p):
     kw = {'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {}
@@ -143,32 +159,33 @@ def run():
         page.on('pageerror', lambda e: errs.append(str(e)))
         page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' else None)
 
-        # ---- A: the dial, flag off
+        # ---- A: the band: six pre-written shows (names from the pack JSON); You and You City are always on it too
         open_radio(page)
-        out['A_cards'] = page.locator('.dial-card[data-station]').count()
-        out['A_card_names'] = page.eval_on_selector_all('.dial-card[data-station] .dial-name', 'els => els.map(e => e.textContent)')
-        out['A_card_dials'] = page.eval_on_selector_all('.dial-card[data-station] .dial-num', 'els => els.map(e => e.textContent)')
-        out['A_names_match_pack_json'] = sorted(out['A_card_names']) == sorted(v[0] for v in pack_names.values())
-        out['A_labels'] = page.eval_on_selector_all('.dial-card[data-station] .dial-badge', 'els => [...new Set(els.map(e => e.textContent))]')
-        out['A_first_card_text'] = page.inner_text('.dial-card[data-station]')
-        out['A_style_cards_flag_off'] = page.locator('.dial-card[data-style]').count()
-        out['A_you_radio_rows_flag_off'] = page.locator('.radio-ai-sec .radio-row').count()
-        out['A_internet_radio_heading'] = page.inner_text('.radio-net-head')
+        band = page.evaluate(f'{RADIO}.tuner.stations.map(s => ({{ key: s.key, kind: s.kind, name: s.name, short: s.short }}))')
+        offline = [x for x in band if x['kind'] == 'offline']
+        out['A_offline_marks'] = len(offline)
+        out['A_offline_names'] = [x['name'] for x in offline]
+        out['A_names_match_pack_json'] = sorted(out['A_offline_names']) == sorted(v[0] for v in pack_names.values())
+        out['A_kinds_on_band'] = sorted({x['kind'] for x in band})
+        out['A_you_on_band'] = any(x['kind'] == 'you' for x in band)
+        out['A_you_city_on_band'] = any(x['kind'] == 'you-city' for x in band)
+        out['A_tuned_valuetext'] = page.get_attribute('.tuner-glass', 'aria-valuetext')
         out['A_hour'] = page.evaluate('new Date().getHours()')
-        out['A_order'] = [c.get_attribute('data-station') for c in page.locator('.dial-card[data-station]').all()]
-        page.screenshot(path=SHOTS + '/01-dial-flag-off.png')
+        out['A_order'] = [x['key'] for x in offline]
+        page.screenshot(path=SHOTS + '/01-tuner.png')
         scan(page)
 
         # ---- B: start a canned station
-        card = page.locator('.dial-card[data-station="meridian-91-5"]')
         reqs_before = len(reqs)
-        card.click()
+        out['B_tuned'] = tune(page, 'canned|meridian-91-5')
+        time.sleep(0.3)
+        page.click('.tuner-play')
         page.wait_for_selector('.pw-label', state='visible', timeout=10000)
         out['B_label'] = page.inner_text('.pw-label')
-        out['B_station_line'] = page.inner_text('[data-pw-station]')
         page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=20000)
         out['B_now_title'] = page.inner_text('.ai-now-title')
-        out['B_radio_now'] = page.inner_text('.radio-now')
+        out['B_tuner_read'] = page.inner_text('.tuner-read')
+        out['B_on_air_lamp'] = page.inner_text('.tuner [data-part="on-air"]')
         out['B_requests_for_start'] = [u.replace(ORIGIN, '') for u in reqs[reqs_before:] if not u.startswith('data:') and not u.startswith('blob:')]
         samples = []; caps_seen = []; shot = False; t1 = time.time()
         page.evaluate('''() => { window.__fast = []; const ctx = window.__bus.context; setInterval(() => window.__fast.push([ctx.currentTime, window.__bus.gain.value]), 5); }''')
@@ -198,26 +215,25 @@ def run():
         out['B_spoken_sample'] = spoken[:8]
         out['B_speaker_names_in_captions'] = [c.split(':')[0] for c in caps_seen]
         page.screenshot(path=SHOTS + '/04-canned-playing.png')
-        # open the voices section for a screenshot
+        # the cast and voices: in the set's foot (or the card)
         page.click('.ai-voices summary'); time.sleep(0.3)
         out['B_voice_rows'] = page.locator('.pw-voice-row').count()
         page.screenshot(path=SHOTS + '/05-canned-cast-and-voices.png')
         page.click('.ai-voices summary')
-        # skip
-        t_before = page.inner_text('.ai-now-title'); c0 = page.evaluate('window.__speech.cancels')
-        page.click('.ai-controls [data-act="skip"]')
+        # skip: the session's key in the set
+        t_before = page.inner_text('.ai-now-title')
+        page.click('.set-keys [data-act="skip"]')
         page.wait_for_function('(t) => document.querySelector(".ai-now-title").textContent !== t', arg=t_before, timeout=10000)
         out['B_skip_title_before_after'] = [t_before, page.inner_text('.ai-now-title')]
         time.sleep(1.0)
         out['B_gain_after_skip'] = page.evaluate('window.__bus.gain.value')
-        # favourite via the card star, recents, store
-        page.click('.dial-card[data-station="meridian-91-5"] .dial-star')
+        # favourite: the star beside the frequency, for the tuned station
+        page.click('.tuner-read .set-star')
         time.sleep(0.2)
-        out['B_fav_pressed'] = page.get_attribute('.dial-card[data-station="meridian-91-5"] .dial-star', 'aria-pressed')
-        out['B_store'] = json.loads(page.evaluate('localStorage.getItem("runout.radio.v1")'))
-        out['B_store_keys'] = {'favs': [e['k'] for e in out['B_store']['favs']], 'recents': [e['k'] for e in out['B_store']['recents']], 'last': out['B_store']['last']['k']}
-        out['B_saved_sections'] = page.eval_on_selector_all('.radio-saved .radio-sec-head span', 'els => els.map(e => e.textContent)')
-        del out['B_store']
+        out['B_fav_pressed'] = page.get_attribute('.tuner-read .set-star', 'aria-pressed')
+        store = json.loads(page.evaluate('localStorage.getItem("runout.radio.v1")'))
+        out['B_store_keys'] = {'favs': [e['k'] for e in store['favs']], 'recents': [e['k'] for e in store['recents']], 'last': (store.get('last') or {}).get('k')}
+        out['B_kind_after_fav'] = page.evaluate(f"{RADIO}.tuner.stations.filter(s => s.key === 'canned|meridian-91-5').map(s => s.kind)")
 
         # ---- C: offline mid-show, then restart while offline
         ctx.set_offline(True)
@@ -233,25 +249,22 @@ def run():
         out['C_spoke_more_while_offline'] = len(page.evaluate('window.__speech.spoken')) > caps_before
         out['C_new_requests_mid_show'] = [u for u in reqs[n:] if not u.startswith('data:') and not u.startswith('blob:')]
         page.screenshot(path=SHOTS + '/06-offline-still-playing.png')
-        # stop at once (the pill) then start the same station again, still offline
-        page.click('.ai-panel button:has-text("Stop")')
-        time.sleep(0.8)
-        out['C_stopped_phase_hidden'] = page.evaluate('document.querySelector(".ai-panel").classList.contains("hidden")')
+        # Stop twice (the first press signs off and reads "Stop now", the second ends it at once), then Play the same station, still offline
+        page.click('.radio-stop'); time.sleep(0.4)
+        out['C_stop_label_during_signoff'] = page.inner_text('.radio-stop')
+        page.click('.radio-stop'); time.sleep(0.8)
+        out['C_stopped_phase_hidden'] = panel_hidden(page)
         n2 = len(reqs)
-        if page.locator('.dial-card.on').count():   # one Stop while a show plays: the card's own Stop is hidden, the panel's reads "Stop now" while it signs off and ends it at once
-            out['C_card_label_during_signoff'] = page.inner_text('.ai-controls [data-act="stop"]')
-            page.click('.ai-controls [data-act="stop"]'); time.sleep(0.8)
-        page.click('.dial-card[data-station="meridian-91-5"]')
-        page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=20000)
+        play_tuned(page)
         time.sleep(3)
         out['C_restart_offline_title'] = page.inner_text('.ai-now-title')
         out['C_restart_offline_new_requests'] = [u for u in reqs[n2:] if not u.startswith('data:') and not u.startswith('blob:')]
         ctx.set_offline(False)
 
         # ---- D: Stop signs off then stops
-        page.click('.ai-controls [data-act="stop"]')
+        page.click('.radio-stop')
         time.sleep(0.6)
-        out['D_stop_label_while_signing_off'] = page.inner_text('.ai-controls [data-act="stop"]')
+        out['D_stop_label_while_signing_off'] = page.inner_text('.radio-stop')
         out['D_note'] = page.inner_text('.ai-card .ai-note')
         try:
             page.wait_for_function('document.querySelector(".ai-panel").classList.contains("hidden")', timeout=60000)
@@ -260,49 +273,24 @@ def run():
             out['D_stopped_after_sign_off'] = 'TIMEOUT'
         out['D_gain_after'] = page.evaluate('window.__bus.gain.value')
 
-        # ---- persistence across reload, rescan, Resume
+        # ---- E: persistence across a reload (the band comes back on the last station, the star still on), Play with no re-scan, then re-scan
         page.reload()
         page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
-        time.sleep(0.4); to_section(page, 'radio'); page.wait_for_selector('.dial-card')
-        out['E0_fav_after_reload'] = page.get_attribute('.dial-card[data-station="meridian-91-5"] .dial-star', 'aria-pressed')
-        out['E0_saved_sections'] = page.eval_on_selector_all('.radio-saved .radio-sec-head span', 'els => els.map(e => e.textContent)')
-        out['E0_resume_text'] = page.inner_text('.radio-resume')
-        page.click('.radio-resume')  # library not re-scanned yet: friendly empty message
+        time.sleep(0.4); to_section(page, 'radio'); page.wait_for_function(OFFLINE_READY, timeout=10000); time.sleep(0.4)
+        out['E0_tuned_after_reload'] = page.get_attribute('.tuner-glass', 'aria-valuetext')
+        out['E0_fav_after_reload'] = page.get_attribute('.tuner-read .set-star', 'aria-pressed')
+        out['E0_play_label'] = page.inner_text('.tuner-play')
+        page.click('.tuner-play')  # library not re-scanned yet: friendly empty message
         page.wait_for_function('document.querySelector(".ai-note") && document.querySelector(".ai-note").textContent.length > 0', timeout=10000)
         out['E0_empty_library_note'] = page.inner_text('.ai-card .ai-note')
         page.screenshot(path=SHOTS + '/07-empty-library.png')
-        page.click('.ai-panel button:has-text("Stop")')
+        for _ in range(2):
+            if page.locator('.radio-stop:visible').count(): page.click('.radio-stop'); time.sleep(0.5)
         scan(page)
-        page.click('.radio-resume')
-        page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…" && document.querySelector(".ai-now-title").textContent !== "Nothing to play yet"', timeout=20000)
-        out['E0_resume_plays'] = page.inner_text('.ai-now-title')
-        page.click('.ai-panel button:has-text("Stop")'); time.sleep(0.5)
-
-        # ---- E: flag on: AI style cards, You Radio row, audition
-        page.check('#aiStationsToggle')
-        page.wait_for_selector('.dial-card[data-style]')
-        out['F_style_cards'] = page.eval_on_selector_all('.dial-card[data-style] .dial-name', 'els => els.map(e => e.textContent)')
-        out['F_style_status'] = page.eval_on_selector_all('.dial-card[data-style] .dial-badge', 'els => [...new Set(els.map(e => e.textContent))]')
-        out['F_style_data_startable'] = page.eval_on_selector_all('.dial-card[data-style]', 'els => [...new Set(els.map(e => e.getAttribute("data-startable")))]')
-        out['F_style_cards_greyed'] = page.eval_on_selector_all('.dial-card[data-style]', 'els => els.every(e => e.classList.contains("grey"))')
-        out['F_you_radio_row'] = page.locator('.radio-ai-sec .radio-row').count()
-        out['F_canned_cards_still'] = page.locator('.dial-card[data-station]').count()
-        page.locator('.dial-card[data-style="signal-pirate"]').scroll_into_view_if_needed()
-        page.screenshot(path=SHOTS + '/02-dial-flag-on-ai-styles.png')
-        page.click('.dial-card[data-style="signal-pirate"]')
-        time.sleep(0.3)
-        out['F_info_visible'] = page.locator('.dial-card[data-style="signal-pirate"] .dial-info').is_visible()
-        out['F_info_text'] = page.inner_text('.dial-card[data-style="signal-pirate"] .dial-info')[:400]
-        out['F_started_anything'] = page.evaluate('!document.querySelector(".radio-now").classList.contains("hidden")')
-        page.screenshot(path=SHOTS + '/08-ai-style-info.png')
-        before = len(page.evaluate('window.__speech.spoken'))
-        page.click('.dial-card[data-style="signal-pirate"] [data-audition="odile"]')
-        time.sleep(2.5)
-        # let it read through (10 lines)
-        page.wait_for_function('window.__speech.spoken.length >= %d' % (before + 10), timeout=90000)
-        aud = page.evaluate('window.__speech.spoken.slice(%d).map(s => ({text: s.text, rate: +s.rate.toFixed(2), pitch: +s.pitch.toFixed(2)}))' % before)
-        out['F_audition_lines'] = len(aud); out['F_audition_first'] = aud[0]; out['F_audition_last'] = aud[-1]
-        out['F_audition_rate_pitch_set'] = sorted({(a['rate'], a['pitch']) for a in aud})
+        play_tuned(page)
+        out['E0_play_after_rescan'] = page.inner_text('.ai-now-title')
+        for _ in range(2):
+            if page.locator('.radio-stop:visible').count(): page.click('.radio-stop'); time.sleep(0.5)
 
         ext = [u for u in reqs if not local(u)]
         out['external_requests'] = ext
@@ -346,8 +334,7 @@ def run():
         open_radio(pg); scan(pg)
         pg.evaluate('''() => { window.__can = {}; const a = document.createElement('audio'); window.__can.opus = a.canPlayType('audio/ogg; codecs="opus"'); window.__can.m4a = a.canPlayType('audio/mp4; codecs="mp4a.40.2"'); }''')
         out['G_canPlayType'] = pg.evaluate('window.__can')
-        pg.click('.dial-card[data-station="tape-hiss-fm"]')
-        pg.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=20000)
+        tune(pg, 'canned|tape-hiss-fm'); time.sleep(0.3); play_tuned(pg)
         t0 = time.time(); caps2 = []
         while time.time() - t0 < 150:
             caps = pg.locator('.ai-cap').all_inner_texts()
