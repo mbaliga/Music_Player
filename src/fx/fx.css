@@ -106,24 +106,30 @@
 .fx-row:focus-visible, .fx-tog:focus-visible, .fx-perf:focus-visible, .fx-knob:focus-visible, .fx-fader:focus-visible, .fx-pad:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 
 /* ── XY plate ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-.fx-plate::before { content: ''; display: block; padding-top: 100%; }
-.fx-plate { position: relative; width: var(--plate); border-radius: 18px; background: var(--fx-glass); box-shadow: 0 0 0 3px var(--surface2), 0 0 0 4px var(--border), 0 6px 18px var(--fx-shade); overflow: hidden; color: var(--fx-glass-ink); transition: box-shadow .12s; }
+/* the plate is three stacked parts on one glass: the words above, the square touch face, the words below. No word is placed over the face
+   (R3-16), so none can cross a zone ring, the light ring or the knob; each band keeps its height whatever the effect, so changing effect
+   never moves the controls under the plate. */
+.fx-plate { position: relative; display: flex; flex-direction: column; width: var(--plate); border-radius: 18px; background: var(--fx-glass); box-shadow: 0 0 0 3px var(--surface2), 0 0 0 4px var(--border), 0 6px 18px var(--fx-shade); overflow: hidden; color: var(--fx-glass-ink); transition: box-shadow .12s; }
 .fx-plate.live { box-shadow: 0 0 0 3px var(--surface2), 0 0 0 4px var(--c), 0 0 28px -4px var(--c); }
-.fx-pad { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; background: transparent; border-radius: 18px; }
-.fx-plate-top { position: absolute; left: 12px; right: 10px; top: 9px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; pointer-events: none; }
-.fx-readout { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.fx-plate-head { flex: none; display: flex; flex-direction: column; gap: 3px; min-height: 56px; padding: 9px 10px 4px 12px; pointer-events: none; }
+.fx-face { position: relative; flex: none; width: 100%; aspect-ratio: 1 / 1; }
+.fx-pad { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; background: transparent; border-radius: 12px; }
+.fx-plate-top { display: flex; align-items: center; gap: 4px 8px; height: 32px; }
+.fx-readout { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-div { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--fx-lit); text-shadow: 0 0 14px var(--c); }
-.fx-div.sm { font-size: 14px; letter-spacing: .04em; font-weight: 700; text-transform: uppercase; text-shadow: none; color: var(--fx-glass-ink); }
+.fx-div.sm { font-size: 14px; line-height: 30px; letter-spacing: .04em; font-weight: 700; text-transform: uppercase; text-shadow: none; color: var(--fx-glass-ink); }
 .fx-pct { font-size: 17px; font-weight: 700; color: var(--c); }
 .fx-live { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--on-accent); background: var(--c); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 .fx-live.off { background: var(--fx-hair); color: var(--fx-glass-ink2); }
-.fx-psub { position: absolute; left: 12px; top: 46px; font-size: 12px; color: var(--fx-glass-ink2); pointer-events: none; font-variant-numeric: tabular-nums; }
-.fx-ax { position: absolute; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--fx-glass-ink2); pointer-events: none; white-space: nowrap; }
-.fx-ax-x { left: 0; right: 0; bottom: 8px; text-align: center; white-space: normal; padding: 0 12px; line-height: 1.5; }
-.fx-plate:not(.xy) .fx-ax-x { letter-spacing: .04em; font-weight: 600; font-size: 12px; }
-.fx-ax-y { left: 6px; top: 50%; writing-mode: vertical-rl; transform: rotate(180deg) translateY(50%); }
-.fx-foot-note { position: absolute; left: 10px; right: 10px; bottom: 30px; padding: 6px 10px; border-radius: 9px; background: color-mix(in srgb, var(--fx-void) 82%, transparent); color: var(--fx-lit); font-size: 12px; line-height: 1.4; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 2; }
+.fx-psub { display: block; min-height: 16px; font-size: 12px; line-height: 16px; color: var(--fx-glass-ink2); font-variant-numeric: tabular-nums; }
+/* below the face: the hint (what the finger does), or the two axes of an XY effect; two lines at most on the narrowest plate */
+.fx-plate-foot { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 0; height: 46px; padding: 4px 10px 8px; text-align: center; pointer-events: none; }
+.fx-plate-foot [hidden] { display: none; }
+.fx-hint { font-size: 12px; font-weight: 600; letter-spacing: .02em; line-height: 1.35; color: var(--fx-glass-ink2); }
+.fx-ax { font-size: 12px; font-weight: 800; letter-spacing: .06em; line-height: 1.35; color: var(--fx-glass-ink2); }
+.fx-foot-note { position: absolute; left: 8px; right: 8px; bottom: 6px; padding: 6px 10px; border-radius: 9px; background: var(--fx-glass); box-shadow: 0 0 0 1px var(--fx-hair); color: var(--fx-lit); font-size: 12px; line-height: 1.4; text-align: center; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; z-index: 2; }
 .fx-foot-note.on { opacity: 1; transform: none; }
+.fx-plate:has(.fx-foot-note.on) .fx-plate-foot { visibility: hidden; }   /* the note stands in for the hint below the face while it shows */
 .fx-idle { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px; text-align: center; background: color-mix(in srgb, var(--hy-control-groove) 90%, transparent); }
 .fx-idle-ic { flex: none; width: 54px; height: 54px; border-radius: 50%; background: repeating-radial-gradient(circle, var(--hy-control-surface-raised) 0 1.5px, var(--hy-control-surface) 1.5px 3px); box-shadow: 0 0 0 1px var(--fx-hair); position: relative; opacity: .8; }
 .fx-idle-ic i { position: absolute; inset: 20px; border-radius: 50%; background: var(--violet); }
@@ -132,7 +138,7 @@
 .fx-btn { min-height: 48px; min-width: 48px; }   /* the look is Hyle's primary key (.hy-btn.primary) */
 .fx-go { margin-top: 4px; }
 .fx-screen.is-idle .fx-pads, .fx-screen.is-idle .fx-pad { pointer-events: none; }
-.fx-screen.is-idle .fx-ax, .fx-screen.is-idle .fx-plate-top, .fx-screen.is-idle .fx-psub { opacity: 0; }
+.fx-screen.is-idle .fx-plate-head, .fx-screen.is-idle .fx-plate-foot { opacity: 0; }
 /* idle (nothing playing): the controls go grey and their drawn parts step back; the words stay readable */
 .fx-screen.is-idle .fx-pads, .fx-screen.is-idle .fx-knobs, .fx-screen.is-idle .fx-side, .fx-screen.is-idle .fx-switches, .fx-screen.is-idle .fx-rack { filter: grayscale(1); }
 .fx-screen.is-idle .fx-k-svg, .fx-screen.is-idle .fx-f-track, .fx-screen.is-idle .fx-f-cap, .fx-screen.is-idle .fx-meter { opacity: .5; }
@@ -214,14 +220,14 @@
 /* ── landscape phones: plate on the left, everything else beside it ──────────────────────────────────────────────────────── */
 @media (orientation: landscape) and (max-height: 640px) {
   .fx-screen {
-    --gap: 6px; --plate: clamp(170px, min(calc(100vh - var(--head-h, 56px) - 28px), calc(min(100vw, 560px) - 376px)), 330px);   /* 376 = padding 20 + side 60 + gaps 12 + a rack of six >= 48 px chips (6 x 48 + 5 x 2 + 6 = 304) */
+    --gap: 6px; --plate: clamp(170px, min(calc(100vh - var(--head-h, 56px) - 28px - 92px - 76px), calc(min(100vw, 560px) - 376px)), 330px);   /* 92 = the bands of words above and below the face (52 + 40), 76 = the mini bar under the Booth; 376 = padding 20 + side 60 + gaps 12 + a rack of six >= 48 px chips (6 x 48 + 5 x 2 + 6 = 304) */
     padding: 8px 10px calc(8px + var(--safe-bottom, 0px));
     grid-template-columns: var(--plate) 60px minmax(0, 1fr);
     grid-template-areas: "plate side deck" "plate side rack" "plate side knobs" "sw sw pads";
     grid-template-rows: max-content max-content max-content minmax(max-content, 1fr); align-content: stretch;
   }
   .fx-plate { width: var(--plate); align-self: start; }
-  .fx-side { height: var(--plate); align-self: start; padding: 6px 2px; }
+  .fx-side { align-self: stretch; padding: 6px 2px; }
   .fx-deck { padding: 6px 8px; gap: 4px; }
   .fx-wave { height: 16px; }
   .fx-disc { width: 28px; height: 28px; } .fx-disc i { inset: 9px; }
@@ -239,7 +245,11 @@
   .fx-switches { align-self: start; }
   .fx-pads { max-height: none; padding: 5px; gap: 5px; grid-auto-rows: minmax(48px, 1fr); }
   .fx-perf { min-height: 48px; border-radius: 9px; } .fx-perf-v { font-size: 14px; } .fx-perf-l { font-size: 12px; letter-spacing: .02em; }
-  .fx-div { font-size: 24px; } .fx-psub { top: 38px; }
+  /* the narrow landscape plate: the rate (or the stutter's gate) takes the second line, under the division, so the division and LIVE always
+     fit; the tempo is on the deck strip's display beside it, so the tempo / loop line is left out and the whole plate fits above the mini bar */
+  .fx-plate-head { min-height: 52px; padding: 7px 8px 3px 10px; gap: 0; } .fx-psub { display: none; } .fx-plate-top { height: 42px; align-items: flex-start; } .fx-div { font-size: 24px; } .fx-div.sm { font-size: 12px; line-height: 24px; letter-spacing: 0; }
+  .fx-readout { flex-wrap: wrap; row-gap: 0; } .fx-pct { flex-basis: 100%; font-size: 14px; line-height: 18px; min-height: 18px; }
+  .fx-live { letter-spacing: .08em; padding: 3px 6px; } .fx-plate-foot { height: 42px; padding: 3px 8px 5px; } .fx-ax { letter-spacing: .02em; }
   .fx-idle { gap: 5px; padding: 10px; } .fx-idle-ic { display: none; } .fx-idle-t { font-size: 14px; } .fx-idle-s { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-row.live .fx-ic, .fx-disc.spin { animation: none; }
