@@ -205,7 +205,7 @@
 .radio-set:has(.tuner-read.live) .tuner-play { visibility: hidden; }   /* mid-turn: Play belongs to the station the band settles on */
 #paneRadio .radio-set .set-keys .set-key:disabled { opacity: .45; cursor: default; }
 
-/* presets: six numbered keys; the tuned one holds a disc inside its square (Hyle's "keep": shape, not only colour) */
+/* presets: six numbered keys; the tuned one in the chosen look, the one on air holds a disc inside its square (Hyle's "keep": shape, not only colour) */
 .set-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .set-preset { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 2px; min-height: 48px; padding: 6px 10px 7px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
   background: var(--hy-control-surface-raised); color: var(--set-ink); box-shadow: inset 0 1px 0 var(--hy-control-rim-soft), 0 2px 0 var(--hy-control-groove); }
@@ -214,11 +214,13 @@
 .set-preset-n { font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: 12px; font-weight: 600; color: var(--set-dim); }
 .set-preset-name { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: none; }   /* the glass's short names fit whole; a long saved name wraps as a last resort */
 .set-preset-held { position: absolute; right: 9px; top: 9px; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-faint); }
-.set-preset[aria-pressed="true"] { background: var(--hy-control-surface-high); box-shadow: inset 0 0 0 2px var(--violet), 0 2px 0 var(--hy-control-groove); }
-.set-preset[aria-pressed="true"] .set-preset-n { color: var(--set-ink); }
-.set-preset[aria-pressed="true"] .set-preset-held { border: 0; background: var(--violet); box-shadow: 0 0 8px var(--set-lit); }
-/* the preset that is on air carries a second mark: a small bar under its number */
-.set-preset.air .set-preset-n { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+/* the tuned preset wears the app's one chosen look (hyle.css, R2-10): the accent-ink fill, its words in the contrast ink and heavier; no ring */
+.set-preset[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); box-shadow: 0 2px 0 var(--hy-control-groove); }
+.set-preset[aria-pressed="true"] :is(.set-preset-n, .set-preset-name) { color: var(--hy-on-accent-ink); font-weight: 800; }
+.set-preset[aria-pressed="true"] .set-preset-held { border-color: var(--hy-on-accent-ink); }
+/* the preset that is on air holds its disc (Hyle's "keep": a shape, so it reads without colour), not an underline */
+.set-preset.air .set-preset-held { border: 0; background: var(--set-ink); }
+.set-preset.air[aria-pressed="true"] .set-preset-held { background: var(--hy-on-accent-ink); }
 
 /* the show's voices: a round key on the display, beside the star (a little microphone), and the list as a pop-over on the set.
    The key is filled while the list is open (a shape change, not only a colour). */

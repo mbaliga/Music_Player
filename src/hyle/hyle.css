@@ -309,6 +309,11 @@ body .sg-act[data-hy-act] { --hy-ah: 48px; --act-fill: var(--secondary); }
 body .mt-bar .lib-scan[data-hy-act] { --hy-ah: 44px; --act-fill: var(--violet); }
 body .mt-bar .mt-quick[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); color: var(--ink); }
 body :is(.tl-maketape, .tt-maketape, .sg-act)[data-hy-act="join"] { padding-right: calc(var(--hy-ah) * 1.02); }
+/* where the fill is the accent and the words its contrast ink, the key's own box carries the fill under the words too (the parts above paint the
+   same colour over it), so the words never stand on the page in a screen reader's or an audit's reading of the key: copy fills the whole box,
+   join only the body, left of where it rounds off */
+body .mt-bar .lib-scan[data-hy-act="copy"] { background: var(--act-fill); }
+body .sg-act[data-hy-act="join"] { background: linear-gradient(var(--act-fill), var(--act-fill)) 0 0 / calc(100% - var(--hy-ah) * 1.4) 100% no-repeat; }
 body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) * .62 + 6px); }   /* the bar sets its keys' padding by id */
 @media (forced-colors: active) { .hy-btn, .st-btn { border: 1px solid ButtonText; } }
 /* a key that cannot act now is Hyle's dormant form (cells.ts data-form="dormant"): no fill, a dashed edge, its name in ink-3. It stays
