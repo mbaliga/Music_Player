@@ -589,6 +589,16 @@ AUDIT_JS = r'''(opts) => {
     }
   }
 
+  // 1b. a field's placeholder (the hint a person reads before typing) cut off by the field
+  { const cv = document.createElement('canvas').getContext('2d');
+    for (const f of all('input[placeholder], textarea[placeholder]')) {
+      if (f.value || !f.placeholder || !shown(f)) continue;
+      const v = vrect(f); if (!v || occluded(f, v.cx, v.cy)) continue;
+      const s = cs(f); cv.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const room = f.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
+      const need = cv.measureText(f.placeholder).width + (parseFloat(s.letterSpacing) || 0) * f.placeholder.length;
+      if (f.tagName === 'INPUT' && room > 4 && need > room + 1) issues.overflow.push(`"${clip(f.placeholder, 40)}" placeholder of ${desc(f)}: cut off (needs ${Math.ceil(need)} px, has ${Math.floor(room)} px)`);
+    } }
   // 2. toasts over controls, and over each other
   const controls = [...document.querySelectorAll(CTRL)].filter((c) => shown(c) && !c.closest('[inert]'));
   const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;

@@ -65,6 +65,16 @@ export function makeJacket(item, opts = {}) {
   const fit = Math.max(0.6, Math.min(1, (look.pen.upper ? 18 : 22) / Math.max(1, [...title].length)));   // capitals run wider
   if (fit < 1) name.style.fontSize = `max(12px, calc(6.6cqw * ${fit.toFixed(3)}))`;   // ... but never under 12 px: past that the spine cuts it with an ellipsis
   spine.append(name);
+  // a name still too long for the spine at 12 px is written in its short form (the part before " / ", usually the album without the artist), never cut
+  const short = title.split(' / ')[0].trim();
+  if (short && short !== title && typeof ResizeObserver === 'function') {
+    const shortText = look.pen.upper ? short.toUpperCase() : short, fullText = name.textContent;
+    new ResizeObserver(() => {
+      if (!name.clientWidth) return;
+      if (name.textContent !== fullText) { name.textContent = fullText; }
+      if (name.scrollWidth > name.clientWidth + 1) name.textContent = shortText;
+    }).observe(name);
+  }
   if (item.length) { const len = d.createElement('span'); len.className = 'cj-len'; len.textContent = String(item.length); spine.append(len); }
   const tape = d.createElement('div'); tape.className = 'cj-tape';
   if (opts.tape !== false) { try { Cassette.mount(tape, Object.assign({}, cfg, { static: true })); } catch { /* the case still reads without its tape */ } }

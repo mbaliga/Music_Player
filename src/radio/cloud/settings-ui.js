@@ -234,7 +234,7 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
   }
 
   // ── the city (You City; You uses it for the weather too) ──
-  const cityField = capField({ label: 'Your city', placeholder: 'City name, like Lisbon' });
+  const cityField = capField({ label: 'Your city', placeholder: 'Like Lisbon' });
   const cityLine = h('div', { class: 'st-hint' });
   const cityNote = resultNote();
   const saveLoc = (loc) => { try { if (!loc) storage.removeItem(LOCATION_STORE); else storage.setItem(LOCATION_STORE, JSON.stringify({ lat: loc.lat, lon: loc.lon, label: loc.label || '' })); } catch { /* */ } reload(); paint(); };
