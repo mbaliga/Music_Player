@@ -159,7 +159,9 @@ export class MixtapeUI {
   }
 
   /** Vibration on the deck keys (Settings; on unless switched off). Read at each press, so a change in Settings counts at once. */
-  get haptics() { return ls.get(KEY_HAPTICS) !== '0'; }
+  // Settings > Haptics (app-wide) sets this through main.js; until it does, the stored tape key decides
+  get haptics() { return this._hapticsOn !== undefined ? this._hapticsOn : ls.get(KEY_HAPTICS) !== '0'; }
+  set haptics(v) { this._hapticsOn = !!v; }
   /** A soft click on AUTO / FLIP (Settings; off by default). */
   get clicks() { return ls.get(KEY_CLICKS) === '1'; }
 
