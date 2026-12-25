@@ -602,9 +602,12 @@ export class MixtapeUI {
     this.listBody = h('ol', { class: 'tp-songs' });
     this.listPanel = h('div', { class: 'tp-list hidden' }, this.listHead, this.listBody);
     this.msg = h('div', { class: 'tp-msg hidden' });
-    // top controls: Back and the player's look. AUTO and FLIP are the deck's own keys; click sounds and vibration live in Settings.
-    this.backBtn = h('button', { class: 'btn-close tp-back', type: 'button', 'aria-label': 'Back to the shelf. The tape stays loaded and keeps playing', title: 'Back to the shelf: the tape stays loaded (the mini bar controls it)', onclick: () => this._closePlayer() }, ico(IC.back), h('span', {}, 'Back'));
-    this.skinBtn = h('button', { class: 'tp-chip tp-look', type: 'button', title: 'Change the look of the player', onclick: () => this._setSkin(SKIN_IDS[(SKIN_IDS.indexOf(this.skin) + 1) % SKIN_IDS.length]) });
+    // the app's standard header (R2-24): Back in the menu key's place, the section's name, then the header's keys. The player's look is
+    // one of them; main.js adds the lyrics key and the lock key to every .page-head .page-actions at start-up (this header included), so
+    // the deck keeps the same keys in the same places as every other screen. AUTO and FLIP are the deck's own keys; click sounds and
+    // vibration live in Settings.
+    this.backBtn = h('button', { class: 'btn-close tp-back', type: 'button', 'aria-label': 'Back to the shelf. The tape stays loaded and keeps playing', title: 'Back to the shelf: the tape stays loaded (the mini bar controls it)', onclick: () => this._closePlayer() }, ico(IC.back, 24));
+    this.skinBtn = h('button', { class: 'tp-chip tp-look', type: 'button', onclick: () => this._nextLook() });
     // the now-playing block: the tape's NAME only (the owner's rule). A tap on the cassette, or Songs, reveals the song list.
     // The song under the head is still said to a screen reader (.tp-np-song is visually hidden, polite, throttled to song changes).
     this.npTape = h('div', { class: 'tp-np-tape' });
@@ -614,8 +617,8 @@ export class MixtapeUI {
     this.np = h('div', { class: 'tp-np' },
       h('div', { class: 'tp-np-main' }, h('div', { class: 'tp-np-text' }, this.npTape, this.npSide, this.npSong), this.songsBtn),
       this.msg);
-    this.top = h('div', { class: 'tp-top' },
-      h('div', { class: 'tp-row' }, this.backBtn, h('span', { class: 'sp' }), this.skinBtn));
+    this.top = h('header', { class: 'page-head tp-head tp-top' },
+      this.backBtn, h('h2', { class: 'page-title tp-title' }, 'Mixtapes'), h('div', { class: 'page-actions' }, this.skinBtn));
     this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player', 'data-skin': this.skin }, this.top, this.host, this.np, this.listPanel);
     this._syncToggles();
     document.body.append(this.root);
@@ -631,8 +634,9 @@ export class MixtapeUI {
   }
   _syncSongsBtn() { this.songsBtn.setAttribute('aria-expanded', String(!this.listPanel.classList.contains('hidden'))); }
   _syncToggles() {
-    this.skinBtn.replaceChildren(ico(IC.look), h('span', {}, 'Look: ' + SKINS[this.skin].name));
+    this.skinBtn.replaceChildren(ico(IC.look, 22));
     this.skinBtn.setAttribute('aria-label', `Player look: ${SKINS[this.skin].name}. Tap for the next look`);
+    this.skinBtn.title = `Look: ${SKINS[this.skin].name} (tap for the next look)`;
     this.root && this.root.setAttribute('data-skin', this.skin);
   }
 
@@ -672,6 +676,12 @@ export class MixtapeUI {
       f.type = 'bandpass'; f.frequency.value = 1800; g.gain.value = 0.22;
       src.buffer = buf; src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
     } catch { /* no audio */ }
+  }
+
+  /** The header's look key: the next look, named in a passing note (the key itself is an icon, like the header's other keys). */
+  _nextLook() {
+    this._setSkin(SKIN_IDS[(SKIN_IDS.indexOf(this.skin) + 1) % SKIN_IDS.length]);
+    try { this.d.toast && this.d.toast(`Look: ${SKINS[this.skin].name}`); } catch { /* no note */ }
   }
 
   _setSkin(id) {

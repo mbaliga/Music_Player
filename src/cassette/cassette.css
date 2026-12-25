@@ -78,11 +78,22 @@
 .mt-empty{padding:40px 24px;text-align:center;color:var(--ink2);line-height:1.6}
 
 /* ── now playing: the player, the tape's name, Songs. Only the name shows while a tape plays; a tap on the cassette (or Songs) lists the songs ── */
-.tp{position:fixed;inset:0;z-index:120;background:radial-gradient(circle at 50% 40%,var(--cs-surface2),var(--hy-color-palette-field-void) 70%);color:var(--cs-ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom));overflow:hidden;touch-action:manipulation;--tp-chrome:176px}
+.tp{position:fixed;inset:0;z-index:120;background:radial-gradient(circle at 50% 40%,var(--cs-surface2),var(--hy-color-palette-field-void) 70%);color:var(--cs-ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:0 12px max(8px,env(safe-area-inset-bottom));overflow:hidden;touch-action:manipulation;--tp-chrome:188px}
 .tp.hidden{display:none}
 .tp-host{flex:none;width:min(100%,calc((100dvh - var(--tp-chrome)) * var(--ar,.667)));max-width:640px}
-.tp-top{width:100%;max-width:640px;display:grid;gap:6px}
-.tp-row{display:flex;align-items:center;gap:8px}.tp-row .sp{flex:1}
+/* the app's standard header (R2-24): the same height, places and keys as every section's .page-head (src/shell/shell.css): Back where the
+   menu key sits, the section's name, then the look key, the lyrics key and the lock key (main.js and devicemode mount the last two) */
+.tp > .tp-head{align-self:stretch;width:auto;max-width:none;margin:0 0 0 -6px;padding:var(--safe-top,env(safe-area-inset-top,0px)) 0 0 0;gap:2px}
+.tp .tp-head .tp-title{flex:1 1 auto;min-width:0;color:var(--cs-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp .tp-head .tp-back,.tp .tp-head .tp-look{width:48px;height:48px;min-width:48px;min-height:48px;padding:0;justify-content:center;background:none;border-radius:12px;color:var(--cs-ink)}
+.tp .tp-head .tp-back:active,.tp .tp-head .tp-look:active{transform:scale(.92)}
+.tp > .tp-head .page-actions > button.ly-key{color:var(--cs-ink)}
+/* the lock key sits in this header, so the floating one (devicemode) stays away while the deck is up, unless the lyrics sheet covers it */
+body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{display:none}
+/* the lock key's housing on the dark deck in the light theme (as on the turntable's page, src/shell/chrome.css) */
+:root[data-theme="light"] .tp .dm-housing{background:var(--hy-control-groove);border-color:var(--cs-hair2)}
+:root[data-theme="light"] .tp .dm-thumb{background:linear-gradient(180deg,var(--hy-control-surface-raised),var(--hy-control-surface));color:var(--cs-ink2)}
+:root[data-theme="light"] .tp .dm-key[aria-pressed="true"] .dm-thumb{color:var(--hy-deck-accent-ink,var(--cs-accent))}
 .tp .tp-back,.tp .tp-chip,.tp .tp-songs-btn{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:44px;min-width:44px;margin:0;border:0;border-radius:999px;background:var(--cs-surface2);color:var(--cs-ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .tp .tp-back{width:auto;height:auto;padding:0 16px 0 10px;border:0}   /* .btn-close is a 32 px circle: this one is a pill that holds its word */
 .tp .tp-chip{padding:0 16px 0 12px}
@@ -90,6 +101,7 @@
 .tp .tp-songs-btn[aria-expanded="true"]{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
 .tp-ico{flex:none}
 .tp-back:focus-visible,.tp-chip:focus-visible,.tp-songs-btn:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
+.tp .tp-head .tp-back:focus-visible,.tp .tp-head .tp-look:focus-visible{outline-offset:-2px}
 .tp-np{width:100%;max-width:640px;display:grid;gap:4px;color:var(--cs-ink);min-width:0;padding-right:60px}   /* the lock key floats at the bottom right: keep clear of it */
 /* a tall portrait phone: the lock key sits well below this row, so Songs lines up with the deck's right edge */
 @media (orientation:portrait) and (min-height:700px){.tp-np{padding-right:0}
@@ -101,9 +113,10 @@
 .tp-np-side{font:500 12px/1.3 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.14em;text-transform:uppercase;color:var(--cs-ink2)}
 .tp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (orientation:landscape) and (max-height:600px){
-  .tp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:20px;row-gap:10px;align-items:start;justify-items:stretch;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
-  .tp-host{grid-column:1;grid-row:1 / span 2;width:calc((100dvh - 16px) * var(--ar,.667));align-self:center}
-  .tp-top{grid-column:2;grid-row:1;max-width:none}
+  .tp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:20px;row-gap:4px;align-items:start;justify-items:stretch;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  /* the header runs across the top, as on every other screen; the deck and its name share the rest */
+  .tp > .tp-head{grid-column:1 / -1;grid-row:1;margin-left:-8px}
+  .tp-host{grid-column:1;grid-row:2;width:calc((100dvh - var(--head-h,56px) - var(--safe-top,0px) - 16px) * var(--ar,.667));align-self:center}
   .tp-np{grid-column:2;grid-row:2;max-width:none;align-self:start;gap:6px;padding-right:0}   /* the lock key is at the bottom: Songs lines up with the Look chip above it */
   .tp-np-tape{font-size:26px}
 }

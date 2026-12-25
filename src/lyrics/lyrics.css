@@ -10,6 +10,8 @@
   color: var(--ink); font-family: var(--hy-font-family-sans);
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
 }
+/* opened from the cassette deck's header (R2-24): the sheet goes over the deck (z-index 120), not under it */
+body:has(> .tp:not(.hidden)) .ly-ov { z-index: 125; }
 .ly-ov[hidden] { display: none; }
 @media (orientation: landscape) and (max-height: 640px) {
   .ly-ov { left: 50%; border-left: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 88%, transparent);
