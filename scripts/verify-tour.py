@@ -997,6 +997,18 @@ def tour(b, w, h, tag, landscape=False):
         check(snapped and z_at == 0, f'{tag}: a record change is screenshotted on the player, mid-change (phases {seen}, z {z_at})')
         page.wait_for_timeout(1500)
         check(pstate(page)['album'] and to_album in str(pstate(page)['album']).lower(), f'{tag}: ... and the new record ({to_album}) is on the mat (album {pstate(page)["album"]})')
+        # the portrait turntable with a scanned record playing: the arm down on the record and tracking it (never parked), the disc turning
+        # and the music audible; the screenshot is taken a moment into the song, so the groove under the stylus is the music's own
+        arm = f'(() => {{ const p = {APP}.stage.player; return {{ playing: p.playing, dep: p.dep, armS: p.armS, z: p.z }}; }})()'
+        for _ in range(60):
+            A = page.evaluate(arm)
+            if A['playing'] and A['dep'] >= 0.99 and A['z'] == 0: break
+            page.wait_for_timeout(100)
+        page.wait_for_timeout(1200)
+        A0 = page.evaluate(arm); page.wait_for_timeout(600); A1 = page.evaluate(arm)
+        check(A1['playing'] and A1['dep'] >= 0.99 and A1['z'] == 0 and A1['armS'] > A0['armS'] > 0.001 and rms(page) > 0.005,
+              f'{tag}: the turntable plays the record with the arm down on it, tracking inward (dep {A1["dep"]:.2f}, arm {A0["armS"]:.3f} -> {A1["armS"]:.3f}, rms {rms(page):.3f})')
+        shot(page, 'turntable-playing', vs='record-change')
         # a CD album opens the CD view (picking a track brought the player back: pinch out to the library again)
         zoom_to_library(page, T, w, h)
         ci = page.evaluate(f"{APP}.albums.findIndex(a => a.kind === 'cd')")

@@ -563,15 +563,25 @@ export class MixtapeUI {
 
   importDialog() {
     if (!allowsGesture('editor')) return;
+    // ONE way back, as Settings' custom-theme sheet (R4-19): on a phone the header's Back is it ("← Back" closes on the paste step, "← Edit"
+    // returns from the preview), so the foot carries only the act; on a tablet or desktop the card has no header, and the foot keeps Cancel
+    // on the paste step and "← Back to edit" (Hyle's back key) on the preview, never both with a second Cancel. Escape / Android Back go
+    // the header's way. The layout is index.html's (.mt-imp-* in its mixtape-dialog rules).
     this._dialog('Import mixtape', (body, done) => {
       const ta = h('textarea', { class: 'mt-textarea', spellcheck: 'false', placeholder: '{ "version": 4, "name": "…", "cfg": { … }, "tape": { "length": "C60" }, "sides": { "A": [ … ], "B": [ … ] } }' });
       const step1 = h('div', { class: 'theme-step' }, ta,
         h('div', { class: 'theme-foot' }, h('span'), h('div', { class: 'theme-foot-right' },
-          h('button', { class: 'theme-btn', type: 'button', onclick: done }, 'Cancel'),
+          h('button', { class: 'theme-btn mt-imp-cancel', type: 'button', onclick: done }, 'Cancel'),
           h('button', { class: 'theme-btn primary', type: 'button', onclick: preview }, 'Preview →'))));
       const step2 = h('div', { class: 'theme-step hidden' });
       body.append(h('div', { class: 'theme-hint' }, 'Paste a mixtape JSON document (any Runout version), or the data from the standalone Mixtape Deck (its “mixtape-deck:v1” blob). You will see it back exactly as pasted before anything is added.'), step1, step2);
-      const ui = this;
+      const ui = this, headBack = body.querySelector('.theme-head .theme-x'), headTitle = body.querySelector('.theme-head .theme-title'), deskTitle = body.querySelector('.theme-title-desk');
+      const setHead = (onPreview) => {
+        if (headBack) headBack.replaceChildren(h('span', { 'aria-hidden': 'true' }, '\u2190'), onPreview ? ' Edit' : ' Back');
+        if (headBack) headBack.setAttribute('aria-label', onPreview ? 'Back to edit' : 'Back');
+        for (const t of [headTitle, deskTitle]) if (t) t.textContent = onPreview ? 'Check mixtape' : 'Import mixtape';
+      };
+      const toEdit = () => { step2.classList.add('hidden'); step1.classList.remove('hidden'); setHead(false); try { ta.focus({ preventScroll: true }); } catch { /* */ } };
       function preview() {
         const raw = ta.value; // shown byte-for-byte via textContent, never reformatted
         let n = 0;
@@ -587,27 +597,31 @@ export class MixtapeUI {
           r.ok ? h('div', { class: 'theme-ok' }, `Looks good — ${r.mixtapes.length} mixtape${r.mixtapes.length === 1 ? '' : 's'}: ${r.mixtapes.slice(0, 3).map((m) => '“' + m.name + '”').join(', ')}${r.mixtapes.length > 3 ? '…' : ''}.${note}`)
                : h('div', { class: 'theme-error' }, r.error),
           h('div', { class: 'theme-foot' },
-            h('button', { class: 'theme-btn', type: 'button', onclick: () => { step2.classList.add('hidden'); step1.classList.remove('hidden'); } }, '← Back to edit'),
-            h('div', { class: 'theme-foot-right' }, h('button', { class: 'theme-btn', type: 'button', onclick: done }, 'Cancel'), add)));
-        step1.classList.add('hidden'); step2.classList.remove('hidden');
+            h('button', { class: 'theme-btn mt-imp-back', type: 'button', onclick: toEdit }, '← Back to edit'),
+            h('div', { class: 'theme-foot-right' }, add)));
+        step1.classList.add('hidden'); step2.classList.remove('hidden'); setHead(true);
       }
+      // the header's Back (and Escape / Android Back): from the preview, back to the pasted text; from the paste step, out
+      return () => { if (!step2.classList.contains('hidden')) { toEdit(); return true; } return false; };
     });
   }
 
   _dialog(title, build) {
     if (this._dlg && this._dlg.isConnected) return;   // one dialog at a time: three quick taps on Import / Export must not stack three
     const ov = h('div', { class: 'theme-overlay mt-dialog' });
-    let release = () => {};
+    let release = () => {}, stepBack = null;
     const done = () => { ov.remove(); release(); if (this._dlg === ov) this._dlg = null; };
+    const back = () => { if (!(stepBack && stepBack())) done(); };   // a dialog with steps goes back a step first (build may return that step)
     this._dlg = ov;
     const card = h('div', { class: 'theme-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-      h('div', { class: 'theme-head' }, h('button', { class: 'theme-x', type: 'button', onclick: () => done() }, h('span', { 'aria-hidden': 'true' }, '\u2190'), ' Back'), h('div', { class: 'theme-title' }, title)),
+      h('div', { class: 'theme-head' }, h('button', { class: 'theme-x', type: 'button', onclick: () => back() }, h('span', { 'aria-hidden': 'true' }, '\u2190'), ' Back'), h('div', { class: 'theme-title' }, title)),
       h('div', { class: 'theme-title theme-title-desk' }, title));
     ov.append(card);
     ov.addEventListener('click', (e) => { if (e.target === ov) done(); });
-    build(card, done);
+    const r = build(card, done);
+    if (typeof r === 'function') stepBack = r;
     document.body.append(ov);
-    release = trapFocus(card, { onEscape: done });
+    release = trapFocus(card, { onEscape: back });
   }
 
   // ── Player ────────────────────────────────────────────────────────────────

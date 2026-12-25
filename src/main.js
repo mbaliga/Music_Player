@@ -2036,8 +2036,9 @@ function installLibrary() {
             tapeArt: (t) => makeJacket({ cfg: t.cfg, name: t.name }),
             songCount: () => (library && library.tracks ? library.tracks.length : 0),
             songs: () => (library && library.tracks ? library.tracks.slice(0, 3) : []),
-            // the Songs stack's top card: what is playing now, or the last song played (R3-11)
-            playing: () => { const s = lyricsSong(); return s && s.track && s.track.title ? { track: s.track, now: !!(stage && stage.player && stage.player.playing) || !!(state.mixtapes && state.mixtapes.play && engineOwner() === 'mixtape') } : null; },
+            // the Songs stack's top card: what is playing now, or the last song played (R3-11). Now: a record, a CD or a tape that is sounding
+            // (sleepIsPlaying: a CD plays without the platter turning); a station is not this song
+            playing: () => { const s = lyricsSong(); return s && s.track && s.track.title ? { track: s.track, now: !(radio && radio.station) && sleepIsPlaying() } : null; },
             // Records opens the records carousel (the browse screen), not the bare player; the others open their section
             go: (id) => { if (id === 'albums') { shell.go('albums'); if (stage && stage.zoom < 0.5) openLibrary(); } else shell.go(id); },
             // the one action of an empty Library: find the music (the same scan as the turntable's empty card)

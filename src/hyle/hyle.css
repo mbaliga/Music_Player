@@ -193,7 +193,8 @@ button, input, textarea, select { font-family: inherit; }
   #shell .page > .vswitch-row { position: absolute; z-index: 306; top: var(--safe-top, 0px); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 360px));
     height: var(--head-h, 56px); padding: 0; background: none; }
   #shell #pageAlbums > .vswitch-row { top: var(--safe-top, 0px); left: max(60px, env(safe-area-inset-left, 0px)); transform: none; width: min(400px, calc(100% - 340px)); height: var(--albums-head-h, 48px); background: none; }
-  #shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 0; }
+  /* as specific as the portrait rule above (and later), so the band's own rule wins here whatever the bar's hidden state */
+  #shell #pageAlbums:has(> .vswitch-row:not([hidden])) .tt-lib, #shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 0; }
   #shell #pageAlbums[data-browse="1"]:has(> .vswitch-row) { --vswitch-h: 8px; }   /* the shelf keeps a strip under the band, so a note fits there */
 }
 .vswitch { --cell-h: 44px; flex: 1 1 auto; width: 100%; max-width: 460px; }
@@ -231,7 +232,8 @@ button, input, textarea, select { font-family: inherit; }
  *   reduce  the right end runs down to a small round end   much becomes little (quick mix)
  *   find    a disc and a bar                 a lens and its handle (find, test)
  *   remove  a disc bitten out of the square  it is let go (forget, delete, clear)
- *   (data-form="more") one round outlet for each way out   the outlets become the choices (a key that opens choices)
+ *   (data-form="more") one round outlet for each way out   the outlets become the choices (a key that opens choices): three round ports
+ *           standing clear of the square's right edge
  * Primary is filled with the accent and set in its contrast colour; the rest sit on the surface. The parts are drawn by the key's own
  * ::before / ::after (no markup), so a key's words can change freely. --hy-ah is the key's height, which every part is measured from. */
 .hy-btn, .st-btn { --hy-ah: 48px; --hy-hard: calc(var(--hy-ah) * .05); --act-fill: var(--surface2); --act-ink: var(--ink); --act-mark: var(--hy-ink-3);
@@ -277,15 +279,20 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
 /* a key that cannot act now: the drawing steps aside for the dormant form below */
 :disabled > .hy-actsvg { display: none; }
-/* more: the key opens choices, so its right end is one round outlet for each way out (three) */
+/* more: the key opens choices (Hyle's share: one round outlet for each way out, the outlets become the choices). Round 4 drew the outlets as
+ * three half-discs fused to the key's right edge: at a key's size that read as a ragged, scalloped edge, a drawing fault. Now the square stays
+ * whole (hard corners all round, "the square is the thing") and its three outlets stand clear of it as three round ports in a column, one
+ * small even gap from its right edge: plainly drawn on purpose, and read at a glance as "this opens more". --more-d is a port's size,
+ * --more-g the gap; both scale with the key's height. */
 :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); }
-:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { padding-right: calc(var(--hy-ah, 48px) * .4); }
-:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before, .tl-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) / 6) 0 0; z-index: -1;
-  border-radius: var(--hy-hard, 2.4px) 0 0 var(--hy-hard, 2.4px); background: var(--act-fill); pointer-events: none; }
-:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after, .tl-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--hy-ah, 48px) / 3); z-index: -1; pointer-events: none;
-  background: radial-gradient(circle at 50% 16.67%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)),
-    radial-gradient(circle at 50% 50%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)),
-    radial-gradient(circle at 50% 83.33%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)); }
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { --more-d: calc(var(--hy-ah, 48px) * .2); --more-g: calc(var(--hy-ah, 48px) * .08);
+  padding-right: calc(var(--more-d) + var(--more-g) + 16px); }
+:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before, .tl-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--more-d) + var(--more-g)) 0 0; z-index: -1;
+  border-radius: var(--hy-hard, 2.4px); background: var(--act-fill); pointer-events: none; }
+:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after, .tl-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: var(--more-d); z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 50% 22%, var(--act-fill) calc(var(--more-d) / 2 - .5px), transparent calc(var(--more-d) / 2)),
+    radial-gradient(circle at 50% 50%, var(--act-fill) calc(var(--more-d) / 2 - .5px), transparent calc(var(--more-d) / 2)),
+    radial-gradient(circle at 50% 78%, var(--act-fill) calc(var(--more-d) / 2 - .5px), transparent calc(var(--more-d) / 2)); }
 :is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"], .sg-toolkey[aria-expanded="true"] { --act-fill: var(--hy-pressed, var(--surface2)); }
 /* the acts on keys that are not built from .hy-btn / .st-btn: Make a tape joins (the Records sleeve, Tracks and options, Songs' selection),
    + New keeps (a new tape is added to the shelf), Quick mix reduces, Import comes back. Each sets its height and colours; acts.js draws them */
@@ -334,6 +341,14 @@ body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 9
   #themeOverlay #themeStepPreview .theme-foot-left, #themeOverlay #themeCancel1 { display: none; }
   #themeOverlay .theme-foot { justify-content: flex-end; }
   #themeOverlay #themeStepEdit .theme-foot { justify-content: space-between; }
+}
+/* the mixtape import sheet (src/mixtape-ui.js importDialog) the same way: one way back. The preview's "← Back to edit" is Hyle's back key on a
+ * tablet or desktop (no header there); on a phone the header's Back ("← Back", then "← Edit") is the way back, so the foot's Cancel and
+ * Back to edit step aside and the foot holds only the act */
+.mt-dialog .mt-imp-back { min-height: 48px; padding: 0 18px 0 22px; border-radius: 999px var(--hy-hard, 2.4px) var(--hy-hard, 2.4px) 999px; border: 0; background: var(--surface2); }
+@media (max-width: 700px), (max-height: 520px) {
+  .mt-dialog :is(.mt-imp-back, .mt-imp-cancel) { display: none; }
+  .mt-dialog .theme-foot { justify-content: flex-end; }
 }
 
 /* micro-labels: Hyle's uppercase tracked labels */
