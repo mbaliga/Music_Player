@@ -374,7 +374,7 @@
 .mt-sug-line .mt-sug-chip{flex:none;scroll-snap-align:start;border:0;border-radius:999px;background:none}
 .mt-sug-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 10px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 13.5px/1 var(--ui-font,Archivo,system-ui,sans-serif);white-space:nowrap;cursor:pointer}
 .mt-sug-open b{font-weight:500}
-.mt-sug-open svg{flex:none;color:var(--violet)}
+.mt-sug-open svg{flex:none;color:var(--hy-accent-ink)}
 .mt-sug-hide{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
 .mt-sug-open:focus-visible,.mt-sug-hide:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
 

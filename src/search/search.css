@@ -31,12 +31,12 @@
 .so-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 8px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .so-sec { display: flex; align-items: center; gap: 8px; padding: 14px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
 .so-sec-n { font-variant-numeric: tabular-nums; opacity: .8; }
-.so-more { margin-left: auto; min-height: 44px; padding: 0 10px; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--violet); cursor: pointer; }
+.so-more { margin-left: auto; min-height: 44px; padding: 0 10px; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--hy-accent-ink); cursor: pointer; }
 .so-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; border-radius: 14px; cursor: pointer; color: var(--ink); }
 .so-row.on { background: var(--surface2); box-shadow: inset 0 0 0 1px var(--border); }
 .so-row:active { background: var(--surface2); }
 .so-row.off { opacity: .55; cursor: default; }
-.so-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--violet); border: 1px solid var(--border); }
+.so-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--hy-accent-ink); border: 1px solid var(--border); }
 .so-row[data-type="artist"] .so-ico { border-radius: 50%; }
 .so-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .so-t { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -45,7 +45,7 @@
 .so-t mark, .so-s mark, .so-d mark { background: var(--violet-glow); color: inherit; border-radius: 3px; padding: 0 1px; font-weight: 800; text-decoration: underline; text-decoration-color: var(--violet); text-underline-offset: 2px; }
 .so-tags { display: flex; gap: 4px; flex: none; }
 .so-tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--border); color: var(--ink2); }
-.so-tag.fav { color: var(--violet); }
+.so-tag.fav { color: var(--hy-accent-ink); }
 .so-empty { padding: 44px 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.7; }
 .so-empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 6px; }
 .so-tip { padding: 12px 12px 0; font-size: 12px; color: var(--ink2); line-height: 1.6; }

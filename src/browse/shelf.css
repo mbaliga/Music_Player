@@ -25,7 +25,7 @@
 .shelf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .shelf-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 6px 4px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .shelf-row .shelf-art { flex: none; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: var(--surface2); }
-.shelf-row[data-mark="current"] .shelf-name { color: var(--violet); }
+.shelf-row[data-mark="current"] .shelf-name { color: var(--hy-accent-ink); }
 .shelf-row[data-mark="current"] .shelf-art { box-shadow: 0 0 0 2px var(--violet); }
 .shelf-tile:focus-visible .shelf-art, .shelf-row:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
 .shelf-empty { color: var(--ink2); padding: 32px 4px; text-align: center; }
