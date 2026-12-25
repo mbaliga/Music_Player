@@ -24,6 +24,18 @@ spec = importlib.util.spec_from_file_location('mk', os.path.join(ROOT, 'scripts/
 SEG = mk.SEG
 check = Checker()
 FIX = mk.main(os.environ.get('RT_LONG_DIR', '/tmp/rt-long'))
+_DUR = {'long90.flac': 5406, 'long60.mp3': 3604, 'long40v.mp3': 2414, 'long25.wav': 1513}
+def _probe(path):
+    import subprocess
+    try: return float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], capture_output=True, text=True, timeout=60).stdout.strip())
+    except Exception: return -1.0
+# the fixtures are shared between runs (make-long-fixtures.py keeps a file that exists): one cut short by an interrupted run would make the APP look
+# wrong about its length, so a fixture whose own duration is off is rebuilt in a private folder (the shared one is left as it is)
+_bad = [n for n, d in _DUR.items() if abs(_probe(os.path.join(FIX, n)) - d) >= 6]
+if _bad:
+    import tempfile
+    print(f'note: shared fixtures {_bad} in {FIX} are not the length they should be (an interrupted build?): rebuilding them privately', flush=True)
+    FIX = mk.main(tempfile.mkdtemp(prefix='rt-long-'))
 fake_src = open(os.path.join(ROOT, 'test/support/fake-device-native.mjs')).read().replace('export function', 'function')
 FILES = [('long90.flac', 'Flac 90', 'audio/flac'), ('long60.mp3', 'Mp3 60', 'audio/mpeg'), ('long40v.mp3', 'Mp3 40 vbr', 'audio/mpeg'), ('long25.wav', 'Wav 25', 'audio/wav')]
 EXTRA = 'tone1500.wav'
