@@ -242,10 +242,14 @@ def run_orientation(b, w, h, tag):
         n = 60; ang = [lo + (hi - lo) * i / n for i in range(n + 1)]
         if sign < 0: ang.reverse()
         pts = [(c[0] + R * math.cos(a), c[1] + R * math.sin(a)) for a in ang]
-        T.down(pts[0]); samples = []
+        # every animation frame is logged in the page (a rAF logger registered after the app's loop runs after it in the same frame), so the
+        # check sees EVERY frame the finger moved in, not a few sampled ones (a frame with no new touch event has finger omega 0 by design)
+        page.evaluate(f'''() => {{ window.__scr = []; window.__scrOn = true; const a = {APP}; const f = () => {{ if (!window.__scrOn) return;
+          window.__scr.push([a.state.fingerOmega, a.state.engine._rate, a.state.platter.omega]); requestAnimationFrame(f); }}; requestAnimationFrame(f); }}''')
+        T.down(pts[0])
         for p_ in pts[1:]:
             T.move(p_); time.sleep(0.016)
-            s = page.evaluate(f'(() => {{ const a = {APP}; return [a.state.fingerOmega, a.state.engine._rate, a.state.platter.omega]; }})()'); samples.append(s)
+        page.evaluate('window.__scrOn = false'); samples = page.evaluate('window.__scr')
         T.up()
         good = [s for s in samples[6:] if abs(s[0]) > 0.3]
         ratios = [s[1] / (s[2] / REF_OMEGA) for s in good if abs(s[2]) > 0.1]
@@ -328,8 +332,8 @@ def run_library(b, w, h, tag):
     # tap a track of the focused vinyl album -> zoom back in and play that track
     vin = page.evaluate(f'{APP}.albums.findIndex(a => a.title === "Side One")')
     page.evaluate(f'{APP}.tlib.focus({vin}, {{animate: false}})'); page.wait_for_timeout(500)
-    rows = page.locator('.tl-trk'); n_rows = rows.count()
-    check(n_rows >= 2, f'{tag}: the track list shows the focused album ({n_rows} rows)')
+    rows = vc.open_sleeve(page); n_rows = rows.count()      # the tracklist is printed on the sleeve's back: turn it over with its key
+    check(n_rows >= 2, f'{tag}: the sleeve\'s back lists the focused album ({n_rows} rows)')
     rows.nth(1).click(); page.wait_for_timeout(3500)
     S = st(page)
     check(S['z'] == 0 and S['playing'] and S['idx'] == 1 and S['n'] >= 2 and S['view'] == 'vinyl', f'{tag}: tapping track 2 zooms in and plays it (z {S["z"]}, playing {S["playing"]}, track {S["idx"] + 1}/{S["n"]})')
@@ -410,7 +414,7 @@ def run_library(b, w, h, tag):
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(700)
     cdi = page.evaluate(f'{APP}.albums.findIndex(a => a.kind === "cd")')
     page.evaluate(f'{APP}.tlib.focus({cdi}, {{animate: false}})'); page.wait_for_timeout(500)
-    page.locator('.tl-trk').first.click(); page.wait_for_timeout(3500)
+    vc.open_sleeve(page).first.click(); page.wait_for_timeout(3500)   # turn the sleeve over, then tap its first track
     check(not page.evaluate('document.getElementById("cdView").classList.contains("hidden")') and st(page)['view'] == 'cd', f'{tag}: a CD track opens the CD view')
     shot(page, 'cd-view')
     ct = page.inner_text('#cdTitle').strip(); cs_ = page.inner_text('#cdSub').strip()
@@ -423,7 +427,7 @@ def run_library(b, w, h, tag):
     check(st(page)['z'] == 1 and page.evaluate('document.getElementById("pageAlbums").dataset.lib') == '1', f'{tag}: from the CD view the library is one tap away')
     vin2 = page.evaluate(f'{APP}.albums.findIndex(a => a.title === "Side Two")')
     page.evaluate(f'{APP}.tlib.focus({vin2}, {{animate: false}})'); page.wait_for_timeout(500)
-    page.locator('.tl-trk').first.click(); page.wait_for_timeout(3500)
+    vc.open_sleeve(page).first.click(); page.wait_for_timeout(3500)   # turn the sleeve over, then tap its first track
     S = st(page); check(S['view'] == 'vinyl' and page.evaluate('document.getElementById("cdView").classList.contains("hidden")') and S['playing'], f'{tag}: a vinyl album brings the player back and plays')
     check(not errs, f'{tag}: no page errors {errs}')
     ctx.close()
