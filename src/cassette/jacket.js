@@ -7,6 +7,31 @@ import { JACKET_ASPECT } from './crate-layout.js';
 
 export { JACKET_ASPECT };
 
+const rgbOf = (c) => { const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(String(c || '').trim()); if (!m) return null; let x = m[1]; if (x.length === 3) x = x.split('').map((ch) => ch + ch).join(''); return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)); };
+const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+const relLum = (rgb) => 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+const toHex = (rgb) => '#' + rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+
+/** WCAG contrast ratio of two hex colours (1..21); 1 when either is not a hex colour. */
+export function contrastRatio(a, b) {
+  const A = rgbOf(a), B = rgbOf(b); if (!A || !B) return 1;
+  const x = relLum(A), y = relLum(B);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** The spine's ink, pushed darker (or lighter, on a dark paper) until it reads at `min`:1 on the paper: printed text a listener reads. */
+export function readableInk(ink, paper, min = 4.5) {
+  const I = rgbOf(ink), P = rgbOf(paper);
+  if (!I || !P) return ink;
+  if (contrastRatio(ink, paper) >= min) return toHex(I);
+  const to = relLum(P) > 0.18 ? [0, 0, 0] : [255, 255, 255];
+  for (let t = 0.1; t <= 1.0001; t += 0.1) {
+    const c = toHex(I.map((v, i) => v + (to[i] - v) * t));
+    if (contrastRatio(c, paper) >= min) return c;
+  }
+  return toHex(to);
+}
+
 /** The J-card's colours and pen from a cassette cfg (mixtape.js:cassetteCfg): the card takes the tape's label colour, the spine its paper and ink. */
 export function jacketLook(cfg) {
   const st = Cassette.style(cfg && cfg.style) || {}, H = Cassette.helpers;
@@ -14,7 +39,7 @@ export function jacketLook(cfg) {
   let card = st.clear ? H.mix(S.body, S.panel, 0.55) : S.panel;
   if (st.clear && H.lum(card) > 0.8) card = H.mix(card, '#8E949B', 0.3);
   const pen = Cassette.PENS[cfg && cfg.pen] || Cassette.PENS.marker;
-  return { card, accent: S.accent, paper: S.paper, ink: S.ink, pen };
+  return { card, accent: S.accent, paper: S.paper, ink: readableInk(S.ink, S.paper), pen };
 }
 
 /**

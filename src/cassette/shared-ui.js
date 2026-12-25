@@ -1,6 +1,7 @@
 // shared-ui.js — the cassette screens' door to the app's shared note and confirmation pop-up.
 //
 //   note(message, { tone, ms, assertive })   the app's one toast (src/ui/toast.js, #rtToast): queued, in its reserved zone
+//   noteScreenChanged()                       the editor / player closed: the note on screen ends with it
 //   noteUndo(message, onUndo, { ms })        a note with an Undo key (src/ui/snackbar.js: the shared bar that carries actions)
 //   ask({ message, confirm, cancel, danger }) -> Promise<boolean>   the Hyle confirmation pop-up (src/ui/confirm.js)
 //
@@ -19,6 +20,12 @@ export function note(message, { tone = 'info', ms, assertive = false } = {}) {
     if (m && typeof m.toast === 'function') { m.toast(text, { tone, ms, assertive }); return; }
     showSnackbar(text, { ms: ms || (tone === 'info' ? 3600 : 5200) });
   }).catch(() => {});
+}
+
+/** The screen the person looks at changed (the editor or the player closed): the note on it has done its job and must not stay
+ *  behind over the screen underneath (where it would sit on that screen's keys). */
+export function noteScreenChanged() {
+  return load('../ui/toast.js', toastSlot).then((m) => { if (m && typeof m.toastScreenChanged === 'function') m.toastScreenChanged(); }).catch(() => {});
 }
 
 /** A note that can be taken back (a removed song). The shared snackbar carries the Undo key. */

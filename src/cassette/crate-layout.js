@@ -14,12 +14,13 @@ export const INFO_H = { portrait: 124, landscape: 64 };
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
- * Where everything sits in a stage of w × h CSS px.
+ * Where everything sits in a stage of w × h CSS px holding `count` tapes (default: many).
  * -> { w, h, landscape, caseW, caseH, cx, cy, back, front, step, lean, frontLean, lift, info: { x, y, w } }
  *    back / front: the offset of ONE step behind / in front, in case widths. step: px of finger travel per tape.
  */
-export function crateGeometry(w, h) {
+export function crateGeometry(w, h, count = Infinity) {
   const W = Math.max(1, +w || 0), H = Math.max(1, +h || 0);
+  const alone = Number.isFinite(+count) && +count <= 1;   // one tape: nothing recedes behind it, so it sits centred (no empty band above)
   const landscape = W > H * 1.15;
   const info = landscape ? INFO_H.landscape : INFO_H.portrait;
   let caseW = landscape
@@ -29,14 +30,15 @@ export function crateGeometry(w, h) {
   const caseH = caseW * JACKET_ASPECT;
   const back = landscape ? { x: -0.4, y: -0.03 } : { x: -0.3, y: -0.27 };
   const front = landscape ? { x: 0.66, y: 0.02 } : { x: 0.62, y: 0.03 };
-  const cx = W * (landscape ? 0.52 : 0.56);
-  const lo = caseH / 2 + (landscape ? 16 : 0.62 * caseW), hi = H - info - 20 - caseH / 2;
-  const cy = Math.max(caseH / 2 + 8, Math.min(hi, Math.max(lo, landscape ? (H - info) / 2 : H * 0.45)));
+  const cx = W * (alone ? 0.5 : landscape ? 0.52 : 0.56);
+  const lo = caseH / 2 + (landscape || alone ? 16 : 0.62 * caseW), hi = H - info - 20 - caseH / 2;
+  const cy = Math.max(caseH / 2 + 8, Math.min(hi, Math.max(lo, landscape || alone ? (H - info) / 2 : H * 0.45)));
   const step = Math.hypot(back.x, back.y) * caseW;
   return {
     w: W, h: H, landscape, caseW, caseH, cx, cy, back, front, step,
     lean: landscape ? 5 : 11, frontLean: landscape ? 6 : 9, lift: caseH * 0.05,
-    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: caseW },
+    // landscape: the name and the keys share one row under the case, so the row is wider than a small case (never past the stage's edge)
+    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: landscape ? Math.max(caseW, Math.min(420, W - (cx - caseW / 2) - 12)) : caseW },
   };
 }
 

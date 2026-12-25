@@ -142,10 +142,10 @@ export function walkmanSkin(X) {
       autoLamp = sv('circle', { cx: k.x + 40, cy: k.y + 40, r: 13, fill: '#55565c', stroke: '#2a2a2f', 'stroke-width': 3, class: 'wm-lamp', 'data-on': 'false' }, cap);
       sv('text', { x: cx, y: cy + 18, 'text-anchor': 'middle', 'font-family': UI, 'font-weight': 800, 'font-size': 52, 'letter-spacing': 6, fill: ink }, ic).textContent = 'AUTO';
     } else if (k.id === 'flip') {
-      const f = sv('g', { fill: 'none', stroke: ink, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: 'translate(' + (cx - 80) + ' ' + cy + ') scale(.62)' }, ic);
+      const f = sv('g', { fill: 'none', stroke: ink, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: 'translate(' + (cx - 84) + ' ' + cy + ') scale(.5)' }, ic);   // the arrows and the word keep a clear gap
       sv('path', { d: 'M-62 -6A62 62 0 0 1 36 -50M62 6A62 62 0 0 1 -36 50' }, f);
       sv('path', { d: 'M20 -70L40 -48L14 -34M-20 70L-40 48L-14 34' }, f);
-      sv('text', { x: cx + 40, y: cy + 17, 'text-anchor': 'middle', 'font-family': UI, 'font-weight': 800, 'font-size': 48, 'letter-spacing': 6, fill: ink }, ic).textContent = 'FLIP';
+      sv('text', { x: cx + 44, y: cy + 16, 'text-anchor': 'middle', 'font-family': UI, 'font-weight': 800, 'font-size': 46, 'letter-spacing': 5, fill: ink }, ic).textContent = 'FLIP';
     }
     sv('rect', { class: 'ring', x: k.x + 5, y: k.y + 5, width: k.w - 10, height: k.h - 10, rx: 16 }, cap);
     keyEls[k.id] = g;

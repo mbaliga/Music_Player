@@ -76,6 +76,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   const playAlb = el('button', 'tl-playalb', meta); playAlb.setAttribute('type', 'button');
   playAlb.textContent = 'Play album';   // the play triangle is CSS (::before): no markup but text from this module
   const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.textContent = 'Make a tape';   // one tap: this album becomes a mixtape
+  scroll.insertBefore(hint, null);   // after the title and its keys: in portrait it flows there as its own line (library.css)
   const list = el('ol', 'tl-tracks', scroll);
   list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Tracks'); list.setAttribute('data-lock-surface', '');
   const foot = el('div', 'tl-foot', scroll);                         // "50 songs · last scan 3 min ago" (setScanInfo)
@@ -224,7 +225,7 @@ export function mountTurntableLibrary(container, deps = {}) {
       if (nd.idx !== k) bind(nd, k);
       coverPose(k - focusPos, cs, pose);
       if (!pose.opacity) { if (nd.lv) { nd.el.style.visibility = 'hidden'; nd.lv = false; } continue; }
-      if (!nd.lv) { nd.el.style.visibility = 'visible'; nd.lv = true; }
+      if (!nd.lv) { nd.el.style.visibility = ''; nd.lv = true; }   // inherit: a hidden library hides its covers too ('visible' would override it)
       const tr = 'translateX(' + pose.x.toFixed(1) + 'px) perspective(' + K.perspectivePx + 'px) rotateY(' + pose.rot.toFixed(1) + 'deg) scale(' + pose.scale.toFixed(3) + ')';
       if (tr !== nd.lt) { nd.lt = tr; nd.el.style.transform = tr; }
       if (pose.z !== nd.lz) { nd.lz = pose.z; nd.el.style.zIndex = String(pose.z); }

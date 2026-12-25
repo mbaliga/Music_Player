@@ -24,7 +24,7 @@ function ico(d, size = 20) {
 const PEN = 'M4 20l4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20zM14.5 6.5l3 3';
 const DOTS = 'M5 12h.01M12 12h.01M19 12h.01';
 const CACHE = 24;   // built jackets kept off-document for a quick swipe back
-const MIN_STAGE_H = 200;   // below this the page scrolls instead of squeezing the cases (a landscape phone with the soft keyboard up)
+const MIN_STAGE_H = 180;   // below this the page scrolls instead of squeezing the cases (a landscape phone with the soft keyboard up)
 
 export function mountCrate(host, items, opts = {}) {
   const d = document;
@@ -89,15 +89,20 @@ export function mountCrate(host, items, opts = {}) {
     const padB = parseFloat(getComputedStyle(body).paddingBottom) || 0;
     // what is left between the crate's top and the end of the page body, less anything that follows the crate (the one-line suggestions):
     // the crate fills the screen and nothing of it ever sits under the mini player (the page's own bottom padding keeps clear of it)
+    // rects are read in layout px: while the page slides or scales in, the screen rects are transformed (k = screen px per layout px)
+    const k = body.offsetHeight > 0 && br.height > 0 ? br.height / body.offsetHeight : 1;
     let tail = 0;
+    const hostTop = host.getBoundingClientRect().top;
     for (let s = host.nextElementSibling; s; s = s.nextElementSibling) {
+      const r = s.getBoundingClientRect();
+      if (r.top < hostTop + 4 * k) continue;   // beside the crate (a short landscape puts the suggestions in a column), not under it
       const cs = getComputedStyle(s);
-      tail += s.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      tail += r.height / k + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
     }
-    const avail = Math.floor(br.bottom - padB - (sr.top + body.scrollTop) - tail - 1);
+    const avail = Math.floor((br.bottom - sr.top) / k - padB - body.scrollTop - tail - 1);
     const h = Math.max(MIN_STAGE_H, avail);
     if (stage.style.height !== h + 'px') stage.style.height = h + 'px';
-    g = crateGeometry(stage.clientWidth || br.width, h);
+    g = crateGeometry(stage.clientWidth || br.width, h, n());
     stage.classList.toggle('tc-wide', g.landscape);
     return true;
   }
@@ -215,7 +220,8 @@ export function mountCrate(host, items, opts = {}) {
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => layout()) : null;
   if (ro) { ro.observe(stage); const body = host.closest('.mt-body'); if (body) ro.observe(body); for (let s = host.nextElementSibling; s; s = s.nextElementSibling) ro.observe(s); }
   layout();
-  if (!g) requestAnimationFrame(layout);
+  let dead = false;
+  requestAnimationFrame(() => { if (!dead && stage.isConnected) layout(); });   // once more after the page has settled (the bar and the side column move the stage without resizing it)
 
   const api = {
     el: stage,
@@ -224,7 +230,7 @@ export function mountCrate(host, items, opts = {}) {
     focus(target, { animate = true } = {}) { const i = typeof target === 'number' ? target : idxOf(target); if (i >= 0) go(i, animate); return api; },
     layout,
     destroy() {
-      detachPinch(); if (ro) ro.disconnect();
+      dead = true; detachPinch(); if (ro) ro.disconnect();
       win.removeEventListener('pointerup', release); win.removeEventListener('pointercancel', release);
       built.clear();
     },
