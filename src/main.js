@@ -1963,9 +1963,10 @@ function boothDeps() {
   };
 }
 
+const radioPhase = () => { try { return radio && radio.session && radio.session.state ? radio.session.state.phase : null; } catch { return null; } };
 // Which radio / mixtape session owns the engine right now, or null.
 function engineOwner() {
-  if (radio && radio.station) return 'radio';
+  if (radio && radio.station && radioPhase() !== 'error') return 'radio';   // a station that failed owns nothing (Booth, albums and tapes work again)
   const p = state.mixtapes && state.mixtapes.play;
   if (p && !p.ended) return 'mixtape';
   return null;
@@ -2038,7 +2039,7 @@ function refreshNowPlaying() {
   const src = {};
   if (radio && radio.station) {
     const ph = radio.session?.state?.phase;
-    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · error' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
+    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
   }
   const p = state.mixtapes && state.mixtapes.play;
   if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · track ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };
