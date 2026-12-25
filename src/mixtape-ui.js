@@ -34,7 +34,10 @@ import { openEditor, openBack, closeBack } from './cassette/editor.js';
 import { allowsGesture } from './devicemode/guard.js';
 import { trapFocus } from './ui/focus-trap.js';
 import { showSnackbar } from './ui/snackbar.js';
-import { noteName } from './ui/toast.js';                  // a name in a note: whole, or shortened by words (R3-21)
+/** An action card ("Tape made"  Play  Edit  Undo) that belongs to the screen that made it: above the bottom bar, clear of every control,
+ *  gone when the person leaves that screen (src/ui/toast.js pinCard, R5-05). */
+function cardNote(text, opts) { const s = showSnackbar(text, opts); try { pinCard(lastCard(), s); } catch { /* the bar still shows */ } return s; }
+import { noteName, pinCard, lastCard } from './ui/toast.js';   // a name in a note: whole, or shortened by words (R3-21); a card kept on its screen (R5-05)
 import { onAodOutlineMode } from './devicemode/aodhooks.js';
 import { ask, noteScreenChanged } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)
 
@@ -415,8 +418,8 @@ export class MixtapeUI {
     const first = made.tapes[0], many = made.tapes.length > 1;
     const nm = noteName(first.name);   // whole, or shortened by words: the snackbar wraps it to a second line, never cuts it
     const left = made.leftOff ? ` ${made.leftOff} song${made.leftOff === 1 ? '' : 's'} did not fit.` : '';
-    showSnackbar(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
-      ms: 12000,
+    cardNote(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
+      ms: 10000,
       actions: [
         { label: 'Play', onAction: () => { this._go(); this.startPlayback(first); } },
         { label: 'Edit', onAction: () => { this._go(); this.edit(first); } },
@@ -443,7 +446,7 @@ export class MixtapeUI {
     const nm = noteName(m.name);
     const dup = r.duplicates ? ` ${r.duplicates} already on it.` : '', over = r.skipped.length ? ` ${r.skipped.length} did not fit.` : '';
     const msg = r.added ? `Added ${r.added} song${r.added === 1 ? '' : 's'} to ${nm}.${dup}${over}` : `Nothing added to ${nm}.${dup}${over}`;
-    showSnackbar(msg, {
+    cardNote(msg, {
       ms: 9000,
       actions: r.added ? [
         { label: 'Open', onAction: () => { this._go(); this.back(this.byId(id)); } },
@@ -537,7 +540,7 @@ export class MixtapeUI {
     if (i < 0) return false;
     const gone = this.list[i], wasSel = this.sel === id;
     this.list = this.list.filter((x) => x.id !== id); if (wasSel) this.sel = null; save(this.list); this.render();
-    showSnackbar(`Deleted “${short}”.`, {
+    cardNote(`Deleted “${short}”.`, {
       action: 'Undo', ms: 9000,
       onAction: () => {
         if (this.list.some((x) => x.id === gone.id)) return;
