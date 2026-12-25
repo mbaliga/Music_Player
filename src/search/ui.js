@@ -16,6 +16,7 @@ import { loadRecents, saveRecents, addRecent, removeRecent, clearRecents } from 
 import { stepActive, debounceMs, librarySignature, segments, CHIPS, limitsFor } from './view.js';
 import { OFFLINE_NOTE, clean } from './directory.js';
 import { trapFocus } from '../ui/focus-trap.js';
+import { toast, toastScreenChanged } from '../ui/toast.js';
 import { shortCountry } from '../radio.js';
 
 const ICONS = {   // static markup only
@@ -285,7 +286,8 @@ function directoryBlock(text) {
 
   // ── activation ──
   function rememberQuery() { try { if (remember()) { recents = addRecent(recents, input.value); saveRecents(storage(), recents); } } catch { /* */ } }
-  function note(text) { noteText = text; liveEl.textContent = text; const n = h('div', { class: 'so-toast', role: 'status' }, text); bodyEl.prepend(n); setTimeout(() => n.remove(), 3500); }
+  // a passing note ("That station could not be started"): the app's one toast (src/ui/toast.js), placed clear of the chips and rows; it reads itself out
+  function note(text) { noteText = text; toast(text, { tone: 'warn' }); }
   function done(ok) { if (ok) close(); else note('That could not be played here. If the song needs re-linking, open Albums and choose Re-link.'); }
   async function activate(res) {
     if (!res || res.disabled) { if (res && res.disabled) note(`${res.title}: ${res.note || 'coming soon'}.`); return; }
@@ -363,6 +365,7 @@ function directoryBlock(text) {
     if (builder && builder.progress() < 1) { /* keep building in the background: the next open is instant */ }
     if (deps.directory && deps.directory.cancel) deps.directory.cancel();
     root.classList.add('hidden');
+    toastScreenChanged();   // a note from the search screen does not follow the user back to the page
     if (historyPushed && !fromPop) { historyPushed = false; try { history.back(); } catch { /* */ } }
     historyPushed = false;
     try { deps.onClose && deps.onClose(); } catch { /* */ }

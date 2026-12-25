@@ -2,7 +2,8 @@
 // (the album carousel, the cassette stack, the radio tuner). One pinch model everywhere, from Shared-Libraries-asoc's zoom ladder
 // (src/vendor/zoom-ladder): fingers together zoom OUT (bespoke view, then grid, then small grid, then list), fingers apart zoom IN
 // (back towards the bespoke view; past it, the page's own detail view). The ladder's rungs also show as Hyle cell buttons in the
-// shelf's head, so the views can be reached without a pinch (keyboard, TalkBack, one hand).
+// shelf's head, so the views can be reached without a pinch (keyboard, TalkBack, one hand). Each rung is drawn as an icon (its name is the
+// button's accessible name and tooltip), so "Carousel" or "Small grid" never has to be cut to fit a phone-width capsule (review R1-03).
 //
 //   const shelf = mountShelf(pageEl, { id: 'albums', title: 'Albums', bespokeLabel: 'Carousel', items: () => [...], art, onPick, onLeave });
 //   shelf.open('grid')   shelf.close()   shelf.refresh()   shelf.isOpen   shelf.rung
@@ -25,6 +26,21 @@ export function rememberedRung(ladder, key) {
   return i < 1 ? 1 : i;
 }
 
+// static icon markup (no user text); 22 px, stroked in currentColor so the chosen cell's contrast text colour carries over
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+export const RUNG_ICONS = Object.freeze({
+  // the page's own view: covers fanned in depth (albums), a stack of tapes (mixtapes), a tuning dial (radio)
+  albums: svg('<rect x="8" y="5" width="8" height="14" rx="1.2"/><path d="M5.5 7v10M3 8.5v7M18.5 7v10M21 8.5v7"/>'),
+  mixtapes: svg('<rect x="3.5" y="13" width="17" height="6.5" rx="1.2"/><rect x="4.5" y="8.5" width="15" height="4.5" rx="1"/><path d="M6 6.5V4.5h12v2"/>'),
+  radio: svg('<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 4l9 3"/><path d="M7 11v4M10 11v4M13 11v4"/><circle cx="17" cy="13" r="1.8"/>'),
+  bespoke: svg('<rect x="4" y="5" width="16" height="14" rx="2"/>'),
+  grid: svg('<rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/>'),
+  'grid-small': svg('<rect x="3.5" y="3.5" width="4.5" height="4.5" rx=".8"/><rect x="9.75" y="3.5" width="4.5" height="4.5" rx=".8"/><rect x="16" y="3.5" width="4.5" height="4.5" rx=".8"/><rect x="3.5" y="9.75" width="4.5" height="4.5" rx=".8"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx=".8"/><rect x="16" y="9.75" width="4.5" height="4.5" rx=".8"/><rect x="3.5" y="16" width="4.5" height="4.5" rx=".8"/><rect x="9.75" y="16" width="4.5" height="4.5" rx=".8"/><rect x="16" y="16" width="4.5" height="4.5" rx=".8"/>'),
+  list: svg('<path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11"/>'),
+});
+/** The icon for rung `key` of the shelf `id` (the bespoke rung takes the page's own icon). */
+export const rungIcon = (id, key) => (key === 'bespoke' ? RUNG_ICONS[id] || RUNG_ICONS.bespoke : RUNG_ICONS[key] || RUNG_ICONS.bespoke);
+
 const store = {
   get(id) { try { return localStorage.getItem('runout.shelf.' + id); } catch { return null; } },
   set(id, v) { try { localStorage.setItem('runout.shelf.' + id, v); } catch { /* private mode */ } },
@@ -40,7 +56,9 @@ export function mountShelf(page, opts) {
   const root = el('div', 'shelf'); root.hidden = true; root.setAttribute('role', 'region'); root.setAttribute('aria-label', title + ', zoomed out');
   const cells = el('div', 'hy-cells shelf-rungs'); cells.setAttribute('role', 'radiogroup'); cells.setAttribute('aria-label', 'View');
   const rungBtns = ladder.rungs.map((r, i) => {
-    const b = el('button', 'hy-cell', el('span', 'hy-cell-l', r.label)); b.type = 'button'; b.setAttribute('role', 'radio');
+    const b = el('button', 'hy-cell shelf-rung'); b.type = 'button'; b.setAttribute('role', 'radio');
+    b.dataset.rung = r.key; b.setAttribute('aria-label', r.label); b.title = r.label;
+    const ic = el('span', 'hy-cell-l shelf-rung-ic'); ic.innerHTML = rungIcon(id, r.key); b.append(ic);
     b.addEventListener('click', () => go(i)); return b;
   });
   cells.append(...rungBtns);

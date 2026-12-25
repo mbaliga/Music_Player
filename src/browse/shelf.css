@@ -32,3 +32,6 @@
 @media (orientation: landscape) and (max-height: 520px) { .shelf-head { flex-direction: row; align-items: center; } .shelf-rungs { flex: 0 1 420px; margin-left: auto; } }
 /* Albums: the shelf sits under the page's header band (menu, Library, search stay), above the stage */
 #pageAlbums { --shelf-top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); }
+/* the rung cells carry an icon (their name is the accessible name and tooltip): never cut to "Carou…" at phone width (R1-03) */
+.shelf-rung-ic { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.shelf-rung-ic svg { display: block; flex: none; }

@@ -2,15 +2,36 @@
 // all songs; a back button always returns to the stacks"). Records are the top few album covers in a loose pile, Mixtapes the top few tapes
 // in their jackets, Songs a short fan of song cards. Tap a stack to open it. Back from Albums, Songs or Mixtapes comes here.
 //
+// Every stack is drawn as its object even when it is empty (review R1-14): blank record sleeves with a disc peeking out, an unwritten
+// cassette jacket that reads "Make your first tape", and song cards with no words on them yet. With no music at all the home has ONE
+// action under the stacks: find the music.
+//
 //   const home = mountStacks(host, { records: () => albums, recordArt(album) -> Node, tapes: () => [{ cfg, name }], tapeArt(tape) -> Node,
-//                                    songCount: () => n, songs: () => [{ title, artist }], go(sectionId) })
+//                                    songCount: () => n, songs: () => [{ title, artist }], go(sectionId), scan?(), scanLabel? })
 //   home.refresh()
 import { pileOffsets } from './stacks-layout.js';
+
+export const EMPTY_TAPE_NAME = 'Make your first tape';
+export const SONG_CARDS = 3;
+
+/** What each stack shows, from the counts alone (pure: the copy and the number of placeholder cards). */
+export function stackPlan({ albums = 0, tapes = 0, songs = 0, shownSongs = 0 } = {}) {
+  const plural = (k, one, many) => `${k.toLocaleString('en-US')} ${k === 1 ? one : many}`;
+  return {
+    records: { sub: albums ? plural(albums, 'album', 'albums') : 'No albums yet', blanks: albums ? 0 : 3 },
+    tapes: { sub: tapes ? plural(tapes, 'tape', 'tapes') : 'No tapes yet', emptyJacket: !tapes },
+    songs: { sub: songs ? plural(songs, 'song', 'songs') : 'No songs yet', blanks: Math.max(0, SONG_CARDS - Math.min(SONG_CARDS, shownSongs)) },
+    action: songs ? null : 'scan',
+  };
+}
 
 export function mountStacks(host, deps) {
   const d = host.ownerDocument;
   const el = (tag, cls, ...kids) => { const e = d.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
-  const root = el('div', 'stk-home'); root.setAttribute('role', 'list');
+  const root = el('div', 'stk-home');
+  const list = el('div', 'stk-list'); list.setAttribute('role', 'list');
+  const cta = el('div', 'stk-cta'); cta.hidden = true;
+  root.append(list, cta);
   host.append(root);
 
   function stack(id, title, sub, cards, section) {
@@ -23,7 +44,6 @@ export function mountStacks(host, deps) {
       card.style.zIndex = String(10 + i);
       pile.append(card);
     });
-    if (!cards.length) pile.append(el('span', 'stk-card stk-empty'));
     const b = el('button', 'stk', pile, el('span', 'stk-text', el('span', 'stk-title', title), el('span', 'stk-sub', sub)));
     b.type = 'button'; b.dataset.section = section; b.setAttribute('aria-label', `${title}, ${sub}`);
     b.addEventListener('click', () => deps.go(section));
@@ -31,20 +51,39 @@ export function mountStacks(host, deps) {
     return li;
   }
 
-  function songCard(s) {
-    return el('span', 'stk-song', el('b', null, s.title || 'Untitled'), el('small', null, s.artist || ''));
-  }
+  // the empty objects: a blank sleeve (with the record peeking out of the top one), a song card with rule lines for words
+  const sleeve = (top) => el('span', 'stk-sleeve', top ? el('i', 'stk-disc') : null, el('i', 'stk-face'));   // the disc first: the sleeve's face is drawn over it
+  const songCard = (s) => el('span', 'stk-song', el('i', 'stk-note'), el('b', null, s.title || 'Untitled'), el('small', null, s.artist || ''));
+  const blankSong = () => el('span', 'stk-song stk-song-blank', el('i', 'stk-note'), el('i', 'stk-rule'), el('i', 'stk-rule stk-rule-short'));
 
   function refresh() {
     const recs = (deps.records() || []).filter((a) => !a.builtin);
     const tapes = deps.tapes() || [];
     const n = deps.songCount();
-    const plural = (k, one, many) => `${k.toLocaleString()} ${k === 1 ? one : many}`;
-    root.replaceChildren(
-      stack('records', 'Records', recs.length ? plural(recs.length, 'album', 'albums') : 'No albums yet', recs.slice(0, 4).reverse().map((a) => deps.recordArt(a)), 'albums'),
-      stack('tapes', 'Mixtapes', tapes.length ? plural(tapes.length, 'tape', 'tapes') : 'Make your first tape', tapes.slice(0, 3).reverse().map((t) => deps.tapeArt(t)), 'mixtapes'),
-      stack('songs', 'Songs', n ? plural(n, 'song', 'songs') : 'No songs yet', (deps.songs() || []).slice(0, 3).reverse().map(songCard), 'songs'),
+    const songs = (deps.songs() || []).slice(0, SONG_CARDS);
+    const plan = stackPlan({ albums: recs.length, tapes: tapes.length, songs: n, shownSongs: songs.length });
+
+    const recCards = recs.length ? recs.slice(0, 4).reverse().map((a) => deps.recordArt(a)) : Array.from({ length: plan.records.blanks }, (_, i, a) => sleeve(i === a.length - 1));
+    let tapeCards = tapes.slice(0, 3).reverse().map((t) => deps.tapeArt(t));
+    if (plan.tapes.emptyJacket) { let j = null; try { j = deps.tapeArt({ cfg: {}, name: EMPTY_TAPE_NAME }); } catch { j = null; } tapeCards = [j || el('span', 'stk-jacket-blank', EMPTY_TAPE_NAME)]; }
+    const songCards = [...Array.from({ length: plan.songs.blanks }, blankSong), ...songs.slice().reverse().map(songCard)];
+
+    list.replaceChildren(
+      stack('records', 'Records', plan.records.sub, recCards, 'albums'),
+      stack('tapes', 'Mixtapes', plan.tapes.sub, tapeCards, 'mixtapes'),
+      stack('songs', 'Songs', plan.songs.sub, songCards, 'songs'),
     );
+    root.dataset.empty = plan.action ? '1' : '0';
+    root.querySelector('.stk-tapes')?.classList.toggle('stk-unwritten', plan.tapes.emptyJacket);
+    root.querySelector('.stk-records')?.classList.toggle('stk-blank', !recs.length);
+    // one clear action when there is nothing to stack yet
+    const want = plan.action === 'scan' && typeof deps.scan === 'function';
+    cta.hidden = !want;
+    if (want && !cta.firstChild) {
+      const b = el('button', 'stk-scan', deps.scanLabel || 'Find my music'); b.type = 'button';
+      b.addEventListener('click', () => deps.scan());
+      cta.append(b, el('p', 'stk-cta-note', 'Your albums, tapes and songs stack up here.'));
+    }
   }
   refresh();
   return { refresh, el: root };

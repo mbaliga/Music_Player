@@ -1,0 +1,94 @@
+// Round-1 review fixes in the shell (R1-03, R1-07, R1-08, R1-14, R1-30, R1-36, R1-37): the pure parts, plus source checks for the wiring
+// that only a browser can run (the CI tour drives the rest).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stackPlan, EMPTY_TAPE_NAME, SONG_CARDS } from '../src/browse/stacks.js';
+import { placeCard, STEPS, TARGETS } from '../src/walkthrough.js';
+import { rungIcon, RUNG_ICONS, shelfLadder } from '../src/browse/shelf.js';
+import { isBrowse, HOME_SECTION } from '../src/shell/sections.js';
+import { logoSvg } from '../src/shell/logo.js';
+import { ALWAYS_FROZEN } from '../src/devicemode/faces.js';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+
+test('R1-14: an empty Library still draws every stack as its object, with one action', () => {
+  const p = stackPlan({});
+  assert.equal(p.records.blanks, 3);
+  assert.equal(p.tapes.emptyJacket, true);
+  assert.equal(p.songs.blanks, SONG_CARDS);
+  assert.equal(p.action, 'scan');
+  assert.equal(EMPTY_TAPE_NAME, 'Make your first tape');
+  const full = stackPlan({ albums: 7, tapes: 1, songs: 36, shownSongs: 1 });
+  assert.equal(full.records.sub, '7 albums'); assert.equal(full.tapes.sub, '1 tape'); assert.equal(full.songs.sub, '36 songs');
+  assert.equal(full.records.blanks, 0); assert.equal(full.tapes.emptyJacket, false);
+  assert.equal(full.songs.blanks, 2, 'a short library still shows a pile of three song cards');
+  assert.equal(full.action, null);
+});
+
+test('R1-37: the walkthrough is five short coach marks that point at real controls', () => {
+  assert.equal(STEPS.length, 5);
+  for (const s of STEPS) assert.ok(s.body.length <= 80, 'short: ' + s.body);
+  for (const s of STEPS.filter((x) => x.target)) assert.ok(TARGETS[s.target] && TARGETS[s.target].length, s.target);
+  const view = { w: 360, h: 780 };
+  const menu = { left: 6, right: 54, top: 4, bottom: 52 };
+  const a = placeCard(menu, { w: 340, h: 180 }, view);
+  assert.equal(a.place, 'below'); assert.ok(a.top >= menu.bottom); assert.ok(a.left >= 16 && a.left + 328 <= 360 - 16 + 1);
+  assert.ok(a.arrowX >= 22 && a.arrowX <= 328 - 22);
+  const key = { left: 292, right: 348, top: 714, bottom: 770 };
+  const b = placeCard(key, { w: 340, h: 180 }, view);
+  assert.equal(b.place, 'above'); assert.ok(b.top + 180 <= key.top);
+  assert.equal(placeCard(null, { w: 340, h: 180 }, view).place, 'centre');
+});
+
+test('R1-37: the logo is drawn in the Hyle palette, not the orange-red PNG', () => {
+  const svg = logoSvg(44);
+  assert.match(svg, /--hy-color-palette-provenance-native/);
+  assert.match(svg, /--hy-color-palette-accent-violet/);
+  assert.doesNotMatch(svg, /#fe5031/i);
+  assert.doesNotMatch(read('index.html'), /class="drawer-mark" src=/);
+});
+
+test('R1-03: view switchers are icons with names, never words cut to fit', () => {
+  const L = shelfLadder('Carousel');
+  for (const r of L.rungs) assert.match(rungIcon('albums', r.key), /^<svg /);
+  assert.equal(rungIcon('radio', 'bespoke'), RUNG_ICONS.radio);
+  assert.equal(rungIcon('nope', 'bespoke'), RUNG_ICONS.bespoke);
+  const src = read('src/browse/shelf.js');
+  assert.match(src, /setAttribute\('aria-label', r\.label\)/);
+});
+
+test('R1-08: browse screens put Back to the stacks in the top-left spot; Records is not called Library', () => {
+  assert.equal(HOME_SECTION, 'library');
+  for (const id of ['songs', 'mixtapes', 'radio']) assert.ok(isBrowse(id), id);
+  for (const id of ['library', 'albums', 'settings', 'booth']) assert.ok(!isBrowse(id), id);
+  const nav = read('src/shell/nav.js');
+  assert.match(nav, /class="page-back"[^`]*aria-label="Back to Library"/);
+  assert.match(nav, /addEventListener\('click', \(\) => go\(HOME_SECTION\)\)/);
+  const main = read('src/main.js');
+  assert.match(main, /lbl\.textContent = open \? 'Player' : 'Records'/);
+  assert.match(main, /shell\.setBrowsing\('albums', !!open\)/);
+  assert.match(main, /shell\.go\('library'\)/, 'a first scan lands on the stacks');
+  assert.ok(ALWAYS_FROZEN.includes('.page-back'), 'Back is frozen while the screen is locked');
+});
+
+test('R1-07: one round search key per page and over the deck and the lyrics; the radio key opens on stations', () => {
+  const nav = read('src/shell/nav.js');
+  assert.match(nav, /page-search rt-search-key/);
+  assert.match(nav, /page\.append\(sb\)/, 'the key is the page\'s, not a header magnifier');
+  assert.doesNotMatch(nav, /head\.querySelector\('\.page-actions'\)\.append\(sb\)/);
+  assert.match(nav, /id = 'searchKeyFloat'/);
+  assert.match(read('src/main.js'), /where === 'radio' \? \{ chip: 'stations' \}/);
+  const css = read('src/shell/last.css');
+  assert.match(css, /#shell \.page \.page-search, \.rt-search-float \{\s*position: fixed; right:/);
+  const idx = read('index.html');
+  assert.ok(idx.indexOf('src/shell/last.css') > idx.indexOf('src/hyle/hyle.css'), 'last.css is loaded after hyle.css');
+});
+
+test('R1-30 / R1-36: the edge tab only shows in use; AOD lights only the clock, the title and a thin arc', () => {
+  assert.match(read('src/shell/nav.js'), /handle\.style\.opacity = String\(handleShown\(\)/);
+  const dm = read('src/devicemode/devicemode.css');
+  assert.match(dm, /body\[data-devicemode~="aod"\] :is\(#shell, \.tp, \.ly-ov, \.rt-toast, \.rt-snack\) \{ visibility: hidden !important; \}/);
+  assert.doesNotMatch(dm, /canvas\.tt-disc\[data-outline="1"\] \{ visibility: visible/);
+  assert.match(read('src/devicemode/index.js'), /'dm-arc'/);
+});
