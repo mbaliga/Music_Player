@@ -30,9 +30,20 @@ Until now the engine decoded a WHOLE file to Float32 and refused anything over 2
 | FLAC (with STREAMINFO total samples) | yes | frames located by sync + CRC-8 + STREAMINFO checks; byte position estimated from the seek table / average bitrate, then corrected from the frame's own sample number; "fLaC" + STREAMINFO prepended |
 | MP3 layer III, CBR | yes | frame arithmetic, then resync; 8 lead-in frames are decoded and dropped (bit reservoir) |
 | MP3 layer III, VBR (Xing / VBRI) | yes | a background scan of the whole file builds an exact frame index; a seek far beyond the scanned part waits for it |
-| M4A / AAC, Ogg Vorbis / Opus, anything else | **no** | still refused above 250 MB decoded ("too long to load (only WAV, FLAC and MP3 can be longer than about 10 minutes)") |
+| M4A / MP4 (AAC) | yes (R6-03) | the sample table (stsz / stco / stsc / stts) gives every frame's bytes and time; a window is a NEW small MP4: the file's own `stsd` plus tables for the window's frames; 4 lead-in frames; the edit list's priming is taken off |
+| AAC in ADTS (.aac) | yes (R6-03) | one scan of the frame headers at open (12 bytes a frame, ~500 KB an hour); a window is the frames back to back |
+| Ogg Vorbis / Opus / FLAC | yes (R6-03) | pages located by bisection on the granule position (CRC-checked); a window is the header pages plus whole audio pages that start on a fresh packet and end on a closed one; 0.25 s lead |
+| WebM, ALAC, fragmented MP4, chained Ogg, anything else | **no** | refused above 250 MB decoded with "this kind of file cannot play past about 10 minutes" |
 
-Everything else is unchanged: a track that decodes under 250 MB is decoded whole exactly as before. Callers that do not opt in
+MP4, ADTS and Ogg windows are **end-aligned**: a decoder primes or drops some samples at a stream's start (AAC priming, Opus pre-skip, Vorbis's
+first packet), but plays every frame through to the end, so the output's last sample is the window's known end and its start is read from the
+decoded length. Two ends need care and are handled: an MP4's last frame is written whole (Chromium honours a shortened last `stts` entry, ffmpeg
+does not); Ogg's last page may trim (Chromium trims Opus but not Vorbis), so the last window is placed by a short ANCHOR decode from the same first
+page to an inner page whose end is exact. Checked sample-exact against ffmpeg (test/windowed-containers.test.mjs) and against Chromium's own
+whole-file decodeAudioData at 44.1 and 48 kHz. A file whose length the tags do not give is probed before anything is decoded (track.js).
+
+Everything else is unchanged: a track that decodes under 250 MB is decoded whole exactly as before. A listener's tap on a song that cannot play
+at all says so and starts nothing else (main.js jumpTo, R6-03). Callers that do not opt in
 (`loadFile(..., { allowWindowed: true })`: the platter, album play, play-all, the tape player) still get the old refusal: the
 gapless pre-decode of the NEXT track (it would need a second window set) and You Radio's own loads. The pre-decode already skips tracks
 that big, so the boundary into the next track is a cold load.
