@@ -101,7 +101,7 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 #pageAlbums .er-box { box-sizing: border-box; max-width: 380px; margin: 4px auto 0; padding: 0 20px calc(var(--rt-key-zone) + env(safe-area-inset-bottom, 0px)); text-align: center;
   color: var(--tl-ink, #ece8e4); font-family: var(--hy-font-family-sans, Archivo, system-ui, sans-serif); }
 #pageAlbums .er-box[hidden] { display: none; }
-#pageAlbums .tl-lib.tl-empty .er-box { order: 3; align-self: stretch; width: 100%; }   /* under the demo's cover and its title, in the empty column's flex order */
+#pageAlbums .tl-lib.tl-portrait.tl-empty .er-box { order: 3; align-self: stretch; width: 100%; }   /* under the demo's cover and its title, in the empty column's flex order */
 #pageAlbums .er-title { margin: 6px 0 6px; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; }
 #pageAlbums .er-body { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: var(--tl-ink-2, rgba(236, 232, 228, .68)); text-wrap: pretty; }
 #pageAlbums .er-box .hy-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0 0 10px; }
@@ -112,6 +112,7 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
   left: calc(50% + var(--cs, 160px) / 2 + 28px); right: max(calc(var(--rt-key-zone) + 12px), env(safe-area-inset-right, 0px)); max-width: 360px;
 }
 #pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-body { margin-bottom: 12px; font-size: 14px; }
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .tl-meta { display: none; }   /* its column is the card's: the cover names the demo, and the card's second key offers it */
 #pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box .hy-btn { min-height: 44px; margin-bottom: 8px; }
 
 /* ── Tracks and options (R2-18): the sheet's last rows scroll clear of the round search key, and every heading in it is the same micro-label
