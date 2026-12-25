@@ -2,6 +2,7 @@
   "appId": "com.runout.app",
   "appName": "Runout",
   "webDir": "www",
+  "loggingBehavior": "none",
   "android": {
     "allowMixedContent": false
   },

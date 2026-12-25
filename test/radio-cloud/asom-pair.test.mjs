@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { asomStatus, pairWithAsom, asomModels, forgetAsomPairing, asomMessage, getAsomPlugin, ASOM_STATES, ASOM_DEFAULT_PORT } from '../../src/radio/cloud/asom-pair.js';
-import { SECRET_STORES } from '../../src/radio/cloud/settings-model.js';
-import { ProviderError } from '../../src/radio/cloud/providers.js';
+import { SECRET_STORES, loadStationSettings } from '../../src/radio/cloud/settings-model.js';
+import { ProviderError, providerFromSettings, fetchHttp } from '../../src/radio/cloud/providers.js';
 import { memStorage } from './helpers.mjs';
 
 const STARTER = JSON.parse(readFileSync(new URL('./fixtures/asom-catalogue.json', import.meta.url), 'utf8'));
@@ -128,6 +128,19 @@ test('paired: the JS slot is filled from the plugin only when empty; a full slot
 test('the discovered port is used; a bad one falls back to 11435', async () => {
   const p = stubPlugin({ discover: () => ({ installed: true, pairing: true, consent: true, port: 70000 }) });
   assert.equal((await asomStatus({ win: phone(p), storage: memStorage() })).port, 11435);
+});
+
+test('the port ASOM reports reaches the provider: the station writer talks to that port', async () => {
+  const storage = memStorage();
+  const p = stubPlugin({ discover: () => ({ installed: true, pairing: true, consent: true, port: 11500 }), status: () => ({ state: 'not_paired' }) });
+  await asomStatus({ win: phone(p), storage });
+  const cfg = loadStationSettings(storage);
+  assert.equal(cfg.asom.port, 11500);
+  const urls = [];
+  const http = fetchHttp(async (url) => { urls.push(url); return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ data: [] }), text: async () => '{"data":[]}' }; });
+  const prov = providerFromSettings({ ...cfg, provider: 'asom', asom: { ...cfg.asom, model: 'm' } }, { readSecret: () => 't', http });
+  await prov.status();
+  assert.ok(urls.length && urls.every((u) => u.startsWith('http://127.0.0.1:11500/')), urls.join(' '));
 });
 
 test('models: GET /v1/models and /admin/catalogue on 127.0.0.1 with the token as a bearer; the bouquet comes from the catalogue', async () => {

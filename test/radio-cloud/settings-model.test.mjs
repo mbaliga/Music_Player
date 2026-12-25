@@ -12,7 +12,7 @@ test('defaults: no writer, nothing saved, no city; never throws on a broken or m
   const s = loadStationSettings(memStorage());
   assert.equal(s.provider, 'off');
   assert.deepEqual(s.openai, { baseUrl: '', model: '', hasKey: false });
-  assert.deepEqual(s.asom, { model: '', hasToken: false });
+  assert.deepEqual(s.asom, { model: '', port: 11435, hasToken: false });
   assert.equal(s.location, null);
   assert.equal(loadStationSettings(null).provider, 'off');
   const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
