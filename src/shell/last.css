@@ -116,5 +116,9 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 
 /* ── Tracks and options (R2-18): the sheet's last rows scroll clear of the round search key, and every heading in it is the same micro-label
    ("Repeat" was set as a sentence-case row label between PLAY ORDER and SLEEP TIMER) ── */
+/* Tracks and options opens over whatever the Albums page shows, the records library included: above its covers (z <= 100), its toolbar and
+   shelf (300) and the view switch (305); under the mini bar (400) and the round search key (410), as every page is */
+#pageAlbums #deckSheet { z-index: 350; }
+#shell:has(#pageAlbums:not([hidden]) #deckSheet:not([hidden])) .minibar { visibility: hidden; }   /* the sheet is the playing record's own page: the bar would only cover its last rows */
 #deckSheet > .panel { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
 #deckSheet #ttPlayModeHost > .st-row > .st-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
