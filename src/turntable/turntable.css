@@ -109,7 +109,10 @@
 .tt-now[data-tight="1"] { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; grid-template-rows: auto 18px; grid-template-areas: "title sub time" "seek seek seek"; }
 .tt-now[data-tight="1"] .tt-now-sub { padding-left: 2px; line-height: 1.6; }
 .tt-now[data-tight="1"] .tt-now-title { font-size: 14px; }
-.tt-now[data-mode="pick"] .tt-now-title { color: var(--tt-accent-rim); font-style: italic; }   /* a picked-but-not-playing track: tinted and slanted (not hue alone) */
+.tt-now[data-mode="pick"] .tt-now-title { color: var(--tt-accent-rim); font-style: italic; padding-right: .2em; }   /* a picked-but-not-playing track: tinted and slanted (not hue alone) */
+/* asking for an album (R3-12): the one line on what to do is never cut; in the short band it wraps beside the title */
+.tt-now[data-mode="pick"] .tt-now-sub { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; }
+.tt-now[data-tight="1"][data-mode="pick"] .tt-now-sub { line-height: 1.25; align-self: center; }
 /* the first-run prompt (R2-07): it lives in the now-playing band, never over the instrument. Its key takes the time's place at the band's end
    (the demo's time means nothing before it plays) and the seek line steps aside; the band's title names the demo once, the prompt's own title
    and line are for a screen reader. It steps aside while a hand is on the arm or the record and while the record plays (the time and seek

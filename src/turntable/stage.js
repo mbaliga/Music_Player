@@ -76,13 +76,43 @@ export function createStage(host, hooks = {}) {
   let labelCv = null, labelTok = 0;
   let lastBands = [];   // the record's bands as last set (grooveSpread)
   let outRec = null, swapSeq = 0;   // record change: the outgoing record's snapshot (grooves + label + playhead) and the change counter
+  // R3-12: a bare platter (the mat only, the dot display dark) while the player asks for an album: the built-in record the app holds behind it
+  // is not the user's record and is not shown. A record change from a bare platter has no outgoing record to lift off (outBare).
+  let bare = false, outBare = false;
 
+  // R3-13: while a record change is under way, what names the record (the now-playing line, its time and the dot display's title and number)
+  // keeps naming the record that is leaving; the new record's words are held here and shown when it lands on the mat (the swap ends). The
+  // display's LOADING note may show once the mat is bare ('wait'), never while the old record is still lifting off.
+  let hold = null;   // null, or { now, time, disp: {} } (now / time undefined = nothing new to show)
+  const HELD_DISP = ['name', 'msg', 'trackCount', 'trackIndex', 'loading'];
+  /** The readable now-playing line: { title, sub, show, mode }. All strings are untrusted and go through textContent. */
+  function applyNow(o) {
+    const show = o.show !== false && !!(o.title || o.sub);
+    if (nowEl.hidden === show) nowEl.hidden = !show;
+    if (nowTitle.textContent !== (o.title || '')) nowTitle.textContent = o.title || '';
+    if (nowSub.textContent !== (o.sub || '')) nowSub.textContent = o.sub || '';
+    nowEl.dataset.mode = o.mode || '';
+    placeHud();
+  }
+  function applyNowTime(text) { if (nowTime.textContent !== text) nowTime.textContent = text; }
+  function releaseHold(all) {
+    if (!hold) return;
+    if (!all) {   // the mat is bare: the loading note may show
+      if ('loading' in hold.disp) { view.loading = hold.disp.loading; delete hold.disp.loading; dirty = true; }
+      return;
+    }
+    const h = hold; hold = null;
+    Object.assign(view, h.disp); dirty = true;
+    if (h.now !== undefined) applyNow(h.now);
+    if (h.time !== undefined) applyNowTime(h.time);
+  }
   const dispatch = (a) => {
     const r = reduce(P, a); P = r.state;
     for (const e of r.effects) {
       if (e === 'beginAudio') { P = reduce(P, { type: 'audioBegan' }).state; if (hooks.beginAudio) hooks.beginAudio(); }
       else if (hooks.effect) hooks.effect(e);
     }
+    if (hold) { if (!P.swap) releaseHold(true); else if (P.swap.ph === 'wait') releaseHold(false); }
     return r;
   };
 
@@ -226,7 +256,7 @@ export function createStage(host, hooks = {}) {
   // ── the tonearm dimple: the drag handle ───────────────────────────────────────────────────────────────────────────────
   let arm = null;   // { id, grabDX, trail:[] }
   grabG.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;
+    if (!e.isPrimary || bare || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;   // a bare mat has no groove to set the arm in
     e.preventDefault(); e.stopPropagation();
     const before = P.dragging;
     dispatch({ type: 'dragStart', s: view.posS });
@@ -256,7 +286,7 @@ export function createStage(host, hooks = {}) {
   };
   grabG.addEventListener('pointerup', endArm); grabG.addEventListener('pointercancel', endArm);
   grabG.addEventListener('keydown', (e) => {   // keyboard: left/right nudge the playhead a little (inner groove = left)
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || bare || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;
     e.preventDefault();
     if (hooks.armNudge) hooks.armNudge(e.key === 'ArrowLeft' ? 1 : -1);
   });
@@ -264,7 +294,7 @@ export function createStage(host, hooks = {}) {
   // ── the platter: scratch on the groove annulus, palm brake on the label ───────────────────────────────────────────────
   let scratch = null;   // { id, mode: 'scratch'|'brake', angle }
   top.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || scratch || arm || isCtl(e.target) || P.swap) return;   // no scratching a record that is being changed
+    if (!e.isPrimary || scratch || arm || isCtl(e.target) || P.swap || bare) return;   // no scratching a record that is being changed, or a bare mat
     const p = stagePt(e), d = discDist(p);   // disc-frame units: the same thresholds for every disc size
     if (d > RDISC) return;
     const mode = d <= BRAKE_R ? 'brake' : 'scratch';
@@ -373,17 +403,18 @@ export function createStage(host, hooks = {}) {
         if (view.ana && P.playing) { view.ana.getByteFrequencyData(anaBuf); vals = eqFromBytes(anaBuf, painter.eqVals); }
         else vals = eqFake(view.level, scrollT, painter.eqVals);
       }
+      const dark = bare && !P.swap && !view.loading && !view.msg && !preview;   // a bare platter: nothing to number (a short message still shows)
       painter.drawDisplay(ctx, {
-        portrait, active: preview ? preview.lit : view.lit, mode: view.dispMode,
-        name: view.loading ? 'LOADING...' : view.name, msg: view.msg, trackCount: view.trackCount, trackIndex: view.trackIndex, now: scrollT * 1000, vals,
+        portrait, active: dark ? false : preview ? preview.lit : view.lit, mode: view.dispMode,
+        name: view.loading ? 'LOADING...' : dark ? '' : view.name, msg: view.msg, trackCount: dark ? 0 : view.trackCount, trackIndex: view.trackIndex, now: scrollT * 1000, vals,
       });
       ctx.globalAlpha = 1;
     }
     const place = P.z > 0.002 ? discPlacement(P.z, MX, slotRect(), { x: DISC.cx, y: DISC.cy }, DISC.r) : null;
     const base = mul(place ? place.M : MX, DISC.frame);   // the record is drawn in its own frame (geometry.js disc sizes)
     const look = recordLook(P.swap);
-    if (look.out && outRec) drawRecord(base, outRec.s, look.out.h, look.out.slide, outRec);
-    if (look.inn) drawRecord(base, s, look.inn.h, look.inn.drop * APPROACH, null);
+    if (look.out && outRec && !outBare) drawRecord(base, outRec.s, look.out.h, look.out.slide, outRec);
+    if (look.inn && !bare) drawRecord(base, s, look.inn.h, look.inn.drop * APPROACH, null);
     if (!place && !P.swap && (ghost || drop)) { setM(mul(MX, DISC.frame)); painter.drawGhost(ctx, ghost, drop, portrait, DISC.k); }
   }
   // A record change (state.js recordLook): the record is LIFTED (scale + a growing, offset shadow) and SLID, never faded. The slide runs away from the
@@ -467,17 +498,18 @@ export function createStage(host, hooks = {}) {
     },
     /** The readable now-playing line: { title, sub, show }. All strings are untrusted and go through textContent. */
     setNow(o = {}) {
-      const show = o.show !== false && !!(o.title || o.sub);
-      if (nowEl.hidden === show) nowEl.hidden = !show;
-      if (nowTitle.textContent !== (o.title || '')) nowTitle.textContent = o.title || '';
-      if (nowSub.textContent !== (o.sub || '')) nowSub.textContent = o.sub || '';
-      nowEl.dataset.mode = o.mode || '';
-      placeHud();
+      if (hold) { hold.now = { ...o }; return; }   // a record change is under way: shown when the new record lands (R3-13)
+      applyNow(o);
     },
     /** elapsed / total of what is playing, "0:42 / 3:21"; '' hides it */
+    setNowTime(text) { if (hold) { hold.time = text; return; } applyNowTime(text); },
+    /** R3-12: true = the platter is bare (mat only, the display dark) while the player asks for an album; false = the record on it is shown */
+    setBare(v) { const b = !!v; if (b === bare) return; bare = b; dirty = true; kick(); },
+    get bare() { return bare; },
+    /** the stage holds the now line and the display's title while a record change is under way (R3-13) */
+    get holdingNow() { return !!hold; },
     /** a tape / station owns the engine: true = it is playing (key says Stop), false = paused (Play), null = the platter's own state */
     setPlayOverride(v) { const n = v == null ? null : !!v; if (n === playOvr) return; playOvr = n; lastLive = null; setLiveUI(!!(P.playing || P.starting)); },
-    setNowTime(text) { if (nowTime.textContent !== text) nowTime.textContent = text; },
     /** the seek bar under the now-playing text: paint the playhead (seconds) or hide / dim it (a tape, a station or nothing loaded owns the engine) */
     setSeek(o = {}) {
       if (o.enabled !== undefined) { seek.setEnabled(!!o.enabled); nowEl.dataset.seek = o.enabled ? '1' : '0'; grabG.setAttribute('aria-disabled', String(!o.enabled)); }
@@ -510,8 +542,15 @@ export function createStage(host, hooks = {}) {
         im.src = album.coverUrl;
       }
     },
-    /** what the dot display shows */
-    setDisplay(o) { Object.assign(view, o); dirty = true; },
+    /** what the dot display shows (its title and number wait for the new record to land during a record change: R3-13) */
+    setDisplay(o) {
+      if (hold && o) {
+        const now = {};
+        for (const k in o) { if (HELD_DISP.includes(k) && !(k === 'loading' && P.swap && P.swap.ph === 'wait')) hold.disp[k] = o[k]; else now[k] = o[k]; }
+        o = now;
+      }
+      Object.assign(view, o); dirty = true;
+    },
     setSpeedUI(id) {
       for (const k of ['b78', 'b33', 'b45']) { const on = k === 'b' + id; ctl[k].classList.toggle('on', on); ctl[k].setAttribute('aria-pressed', String(on)); }
       dirty = true;
@@ -528,7 +567,8 @@ export function createStage(host, hooks = {}) {
       const id = ++swapSeq;
       const sNow = preview ? preview.s : playheadS(P, view.posS);
       const r = dispatch({ type: 'changeRecord', id, instant: reducedFn() || !visible || !W || outline });
-      if (r.effects.includes('recordOut')) { outRec = painter.snapshot(outRec); outRec.s = sNow; }
+      if (r.effects.includes('recordOut')) { outRec = painter.snapshot(outRec); outRec.s = sNow; outBare = bare; }   // from a bare mat nothing lifts off
+      if (P.swap && !hold) hold = { now: undefined, time: undefined, disp: {} };   // the old record's words stay until the new one lands
       ghost = null; drop = null; kick();
       return id;
     },

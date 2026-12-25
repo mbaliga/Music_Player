@@ -4,6 +4,7 @@
 //
 //   libraryLayout()      the prototype's layout formulas (--cs --ct --fh --mh --f1 --f2 --pad --rh)
 //   coverPose()          coverflow geometry for a cover at offset o from the focus
+//   fanShift()           the sideways shift that keeps the fan balanced at the ends of the library
 //   visibleRange()       which album indices get a DOM node (virtualisation)
 //   dragFocus / flingTarget / easeStep / wheelStep / keyStep   motion maths
 //   albumsToCoverflow()  src/albums.js shelf items -> the album objects the component takes
@@ -16,19 +17,22 @@ import { unsupportedReason } from '../formats.js';
 
 // ── tunables ─────────────────────────────────────────────────────────────────
 export const LIB_KNOBS = Object.freeze({
-  // The owner's carousel reference (refs/disc-coverflow-reference.jpg): the centre cover flat with its title on or just under it, three covers
-  // on each side turned into depth and overlapping like records in a rack, the whole fan inside the dark tray (R1-13).
-  stepRatio: 0.48,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
-  farRatio: 0.16,        // spacing between covers further out: each shows a strip of about a sixth of a cover
-  rotateDeg: 64,         // neighbour rotateY
-  scaleDrop: 0.12,       // neighbour scale = 1 - scaleDrop
-  shadeMax: 0.45,        // neighbour darkening (an overlay), a little more for each cover further out
-  shadeStep: 0.07,
+  // The owner's carousel reference (refs/disc-coverflow-reference.jpg): the centre cover flat with its title on it, the covers on each side
+  // turned into depth and overlapping like records in a rack, each still showing a readable slice of its art, the whole fan inside the dark
+  // tray (R1-13, R3-04). Round 3: two neighbours a side each show about a third of their art (a fifth of a cover's width on screen, turned
+  // 50 degrees), the third peeks out behind them, and the centre cover is about half the width: the balance the reference strikes.
+  stepRatio: 0.40,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
+  farRatio: 0.20,        // spacing from the first neighbour to the second: the second shows a fifth of a cover (a third of its art)
+  farLast: 0.07,         // spacing from the second to the third and beyond: the third only peeks out at the end of the rack
+  rotateDeg: 50,         // neighbour rotateY
+  scaleDrop: 0.10,       // neighbour scale = 1 - scaleDrop
+  shadeMax: 0.32,        // neighbour darkening (an overlay), a little more for each cover further out
+  shadeStep: 0.12,
   perspectivePx: 700,
-  sideCovers: 3,         // covers fully shown on each side
+  sideCovers: 3,         // covers shown on each side
   fadeAt: 3.6,           // covers fade out between |offset| sideCovers and fadeAt (no DOM node beyond)
   trayInset: 8,          // px between the tray and the screen / column edge
-  trayPad: 8,            // px between the outermost cover and the tray's inner edge
+  trayPad: 4,            // px between the outermost cover and the tray's inner edge
   rowMin: 44,            // minimum track-row height (touch target); the prototype's own is 34..48
   dragSlopPx: 6,         // movement before a press becomes a swipe
   easeRate: 11,          // focus eases to its target at 1 - exp-ish: min(1, dt * easeRate)
@@ -42,13 +46,14 @@ export const LIB_KNOBS = Object.freeze({
 });
 
 // ── layout (the prototype's layoutLib, as a pure function) ───────────────────
-// R2-08: the carousel dominates its screen. Portrait: the centre cover is about two thirds of the width (three covers a side still stand in
-// the tray, on a tighter fan: PORTRAIT_FAN), and the tray, title and keys sit as one block in the middle of the room between the toolbar and
-// the search key, so no band of empty screen is left under them. Landscape: the tray takes the left FLOW_COL of the width at the full height, the
-// toolbar, title and keys stand in the column beside it.
-export const PORTRAIT_FAN = Object.freeze({ stepRatio: 0.36, farRatio: 0.08 });
+// R3-04: the carousel is the reference's rack, at the size the width allows: the centre cover about half the width, with two neighbours a side
+// that each show a readable slice and a third peeking out. Portrait: the tray sits just under the toolbar (no band of empty screen between them),
+// the title and keys right under the tray. Landscape: the tray takes the left FLOW_COL of the width at the full height, the toolbar, title and keys
+// stand in the column beside it. One fan for both (the reference's): PORTRAIT_FAN is kept as its name for callers.
+export const PORTRAIT_FAN = LIB_KNOBS;
 export const FLOW_COL = 0.6;        // landscape: the tray's share of the width
 const BOTTOM_KEEP = 72;             // px kept clear at the foot for the round search key (bottom right)
+const TRAY_GAP = 16;                // portrait: px between the toolbar and the tray's top edge
 /**
  * libraryLayout({width, height, portrait}) -> the CSS variable values.
  *   cs  cover size            ct  cover top (the toolbar sits above it in portrait; the tray is centred in landscape)
@@ -61,24 +66,18 @@ const BOTTOM_KEEP = 72;             // px kept clear at the foot for the round s
 export function libraryLayout({ width, height, portrait } = {}) {
   const pw = Math.max(1, +width || 1), ph = Math.max(1, +height || 1);
   const port = portrait == null ? pw < ph : !!portrait;
-  const fan = port ? PORTRAIT_FAN : LIB_KNOBS;
+  const fan = LIB_KNOBS;
   const tbRows = 1;
   const tbH = tbRows * 44;
   const f1 = Math.max(11, Math.min(16, pw / (port ? 26 : 70)));
   const mh = Math.round(f1 * 4.4), metaH = mh + 58 + 34;       // title + sub, the keys row, and the line under them
-  // the cover: as large as the tray holds three covers a side, and as the height leaves room for (portrait: toolbar, tray, title and keys)
+  // the cover: as large as the tray holds its fan, and as the height leaves room for (portrait: toolbar, tray, title and keys)
   const want = Math.round(port ? pw * 0.7 : ph * 0.64);
   const room = (port ? pw : pw * FLOW_COL) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
-  const tall = port ? (ph - tbH - 12 - metaH - BOTTOM_KEEP) / 1.16 : (ph - 24) / 1.16;
+  const tall = port ? (ph - tbH - TRAY_GAP - metaH - BOTTOM_KEEP) / 1.16 : (ph - 24) / 1.16;
   const cs = fitCover(Math.max(1, Math.min(want, Math.floor(tall))), room, fan);
-  let ct;
-  if (port) {
-    // the tray's top just under the toolbar, plus some of the spare height: the block stands in the middle of the room between the toolbar and the search key
-    const top = tbH + 12 + Math.round(cs * 0.08), spare = Math.max(0, ph - top - cs * 1.08 - metaH - BOTTOM_KEEP);
-    ct = top + Math.round(spare * 0.5);
-  } else {
-    ct = Math.max(Math.round(cs * 0.08) + 8, Math.round((ph - cs) / 2));
-  }
+  // portrait: the tray's top edge (ct - 0.08 cs) a small gap under the toolbar; landscape: centred in the height
+  const ct = port ? tbH + TRAY_GAP + Math.round(cs * 0.08) : Math.max(Math.round(cs * 0.08) + 8, Math.round((ph - cs) / 2));
   const fh = ct + cs + Math.round(cs * 0.07);
   const rhProto = Math.round(Math.max(34, Math.min(48, f1 * 3.1)));
   return {
@@ -97,8 +96,10 @@ export function fitCover(want, room, fan = LIB_KNOBS) {
   let cs = Math.max(1, Math.round(want));
   if (!(room > 0)) return cs;
   const r = flowHalfWidth(cs, fan) / cs;             // nearly constant (the perspective is in px): estimate, then step down to be exact
+  const top = cs;
   cs = Math.min(cs, Math.max(1, Math.floor(room / r)));
   while (cs > 1 && flowHalfWidth(cs, fan) > room) cs--;
+  while (cs < top && flowHalfWidth(cs + 1, fan) <= room) cs++;      // the estimate errs small (the perspective grows with the size): step back up
   return cs;
 }
 
@@ -111,14 +112,34 @@ export function fitCover(want, room, fan = LIB_KNOBS) {
  */
 export function coverPose(o, cs, out, fan = LIB_KNOBS) {
   const K = LIB_KNOBS, ao = Math.abs(o), sg = o < 0 ? -1 : 1, m = Math.min(1, ao);
-  out.x = ao < 1 ? o * cs * fan.stepRatio : sg * (cs * fan.stepRatio + (ao - 1) * cs * fan.farRatio);
-  out.rot = -sg * m * K.rotateDeg;
-  out.scale = 1 - K.scaleDrop * m;
+  const step = fan.stepRatio, far = fan.farRatio, last = fan.farLast ?? far;
+  out.x = ao < 1 ? o * cs * step : ao < 2 ? sg * cs * (step + (ao - 1) * far) : sg * cs * (step + far + (ao - 2) * last);
+  out.rot = -sg * m * (fan.rotateDeg ?? K.rotateDeg);
+  out.scale = 1 - (fan.scaleDrop ?? K.scaleDrop) * m;
   out.z = 100 - Math.round(ao * 10);
   out.shade = K.shadeMax * m + K.shadeStep * Math.max(0, Math.min(K.sideCovers, ao) - 1);
   // fully there out to sideCovers, then a fade (a swipe brings the next cover in softly instead of popping it)
   out.opacity = ao <= K.sideCovers ? 1 : ao >= K.fadeAt ? 0 : (K.fadeAt - ao) / (K.fadeAt - K.sideCovers);
   return out;
+}
+
+/**
+ * How far the fan reaches on one side when only `count` covers stand on that side (count may be fractional while the fan moves): the outer
+ * edge of the outermost of them, px from the centre cover's centre; cs / 2 with none. Used to keep the fan balanced in its tray at the ends
+ * of the library (the first album has no covers on its left).
+ */
+export function sideReach(count, cs, fan = LIB_KNOBS) {
+  const c = Math.max(0, Math.min(LIB_KNOBS.sideCovers, +count || 0));
+  return c <= 0 ? cs / 2 : Math.max(cs / 2, coverExtent(c, cs, undefined, fan).right);
+}
+/**
+ * The px to shift the whole fan sideways so it stands balanced in its tray: at the first album its covers all lie to the right, so the fan
+ * moves left by half the missing side (and the other way round at the last). 0 in the middle of the library and with one album.
+ */
+export function fanShift(focus, n, cs, fan = LIB_KNOBS) {
+  if (!(n > 1) || !(cs > 0)) return 0;
+  const f = Math.max(0, Math.min(n - 1, +focus || 0));
+  return (sideReach(f, cs, fan) - sideReach(n - 1 - f, cs, fan)) / 2;
 }
 
 /**
@@ -144,6 +165,13 @@ export function visibleRange(focus, n, N = LIB_KNOBS.coverWindow) {
 
 /** Pool slots needed so that indices in any visibleRange map to distinct slots (k % P). */
 export const POOL_SIZE = 2 * (LIB_KNOBS.coverWindow + 1) + 1;
+
+/** R3-15: the sleeve's back prints its tracks in two columns (Side A beside Side B; a CD's programme down two columns) once there are enough
+ *  to fill them: a vinyl with sides (4 tracks or more, the same rule that prints Side A / Side B), a CD from 6 tracks. */
+export function sleeveColumns(kind, count) {
+  const c = +count || 0;
+  return kind === KIND_CD ? c >= 6 : c >= 4;
+}
 
 // ── motion maths ─────────────────────────────────────────────────────────────
 export const clampIndex = (i, n) => (n > 0 ? Math.max(0, Math.min(n - 1, i)) : 0);
