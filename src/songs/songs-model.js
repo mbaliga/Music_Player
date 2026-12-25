@@ -6,6 +6,9 @@
 //   const view = buildView(entries, { sort: 'title', reverse: false, query: '' });
 //   view.rows[i].t           the library track            view.letters  [{ letter, index }] for the A-Z rail ([] when the sort has no letters)
 //   view.total / view.shown  all songs / songs after the search
+import { hashSeed, coverSpec } from '../turntable/covers.js';
+import { stripDiscLabel } from '../albums.js';
+
 export const SORTS = Object.freeze([
   Object.freeze({ id: 'title', label: 'Title', letters: true }),
   Object.freeze({ id: 'artist', label: 'Artist', letters: true }),
@@ -102,4 +105,36 @@ export const QUEUE_CAP = 300;
 export function queueFrom(rows, index, cap = QUEUE_CAP) {
   const from = Math.max(0, Math.min(rows.length - 1, index | 0));
   return { tracks: rows.slice(from, from + cap).map((e) => e.t), start: 0, truncated: rows.length - from > cap };
+}
+
+// ── a grid tile's record wears its album's art (review R3-10) ──
+/** The album a track belongs to, as the Records shelf groups it (album artist, album title without its disc label); '' for none. */
+export function albumKeyOf(t) {
+  const album = String((t && t.album) || '').trim();
+  if (!album) return '';
+  const artist = (t.albumArtist && String(t.albumArtist).trim()) || String(t.artist || '').trim() || 'Unknown Artist';
+  return `${artist}\u0000${stripDiscLabel(album) || album}`;
+}
+/**
+ * Every album's art for the tiles: { url } when any of its tracks carries embedded artwork, and always the album's own label colours
+ * ({ hue: [h0, h1] }, the same pair the record label on the turntable is painted with, src/turntable/label-art.js), so two songs of one
+ * album wear the same record. -> Map(albumKey -> { url: string|null, hue: [h0, h1] }). Pure; O(tracks).
+ */
+export function albumArtMap(tracks) {
+  const m = new Map();
+  for (const t of tracks || []) {
+    const k = albumKeyOf(t);
+    if (!k) continue;
+    let a = m.get(k);
+    if (!a) { a = { url: null, hue: coverSpec(hashSeed(k)).hue }; m.set(k, a); }
+    if (!a.url && typeof t.coverUrl === 'string' && t.coverUrl) a.url = t.coverUrl;
+  }
+  return m;
+}
+/** The CSS background of a tile's label: the artwork, or the album's label gradient (as label-art.js paints it); '' for no album. */
+export function tileArtCss(art) {
+  if (!art) return '';
+  if (art.url) return `center / cover no-repeat url(${JSON.stringify(String(art.url))})`;
+  const [h0, h1] = art.hue;
+  return `repeating-radial-gradient(circle, transparent 0 9px, rgba(255,255,255,.16) 9px 10px, transparent 10px 14px), linear-gradient(135deg, hsl(${h0} 62% 52%), hsl(${h1} 66% 30%))`;
 }

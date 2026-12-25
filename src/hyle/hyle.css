@@ -246,49 +246,37 @@ button, input, textarea, select { font-family: inherit; }
 body :is(.lib-scan, .theme-btn, .sg-act, .tl-playalb, .tl-maketape, .tc-pill, .mt-quick, .tt-maketape, .tt-filebtn, .tt-sheet-close) { --hy-hard: 2.4px; border-radius: var(--hy-hard); }
 body :is([data-hy-act="send"], .tl-playalb, .sg-rightnow) { border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); padding-right: 22px; }
 body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--hy-hard, 2.4px) var(--hy-hard, 2.4px) 999px; padding-left: 22px; }
-/* keep: a disc held inside, at the right */
+/* the drawn acts (copy, join, reduce, find, keep, remove): src/hyle/acts.js puts one <svg class="hy-actsvg"> in each key, sized to it, and
+ * marks the key data-hy-drawn. The parts take the key's colours here. The key's own background is its fill too, but only inside its padding
+ * (content-box), which every act keeps inside its body: so the words always stand on the key's colour (for a screen reader's or an audit's
+ * reading as much as the eye's), and before the drawing arrives the key is still a plain hard square */
+:is([data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="reduce"], [data-hy-act="find"], [data-hy-act="keep"], [data-hy-act="remove"]) { position: relative; isolation: isolate; }
+[data-hy-act][data-hy-drawn] { border: 0; border-radius: var(--hy-hard, 2.4px); box-shadow: none; background: var(--act-fill, var(--surface2)) content-box; }
+.hy-actsvg { position: absolute; left: 0; top: 0; z-index: -1; display: block; overflow: visible; pointer-events: none; }
+.hy-actsvg path { fill: var(--act-fill, var(--surface2)); stroke: none; }
+/* copy: the second square behind, on the pane, with its edge */
+.hy-actsvg path.twin { fill: var(--hy-pane); stroke: color-mix(in srgb, var(--hy-edge) 80%, transparent); stroke-width: 1; }
+/* join: the part is the same key, its hollow holding the body's round end across a hairline seam */
+.hy-actsvg path.part { fill: var(--act-fill, var(--surface2)); }
+/* find: the glass is lighter than the key (a lens, never a hole), with a glint */
+.hy-actsvg path.glass { fill: color-mix(in srgb, var(--act-fill, var(--surface2)) 62%, var(--act-ink, var(--ink))); stroke: color-mix(in srgb, var(--act-ink, var(--ink)) 35%, transparent); stroke-width: 1; }
+.hy-actsvg path.glint { fill: none; stroke: var(--act-ink, var(--ink)); stroke-opacity: .55; stroke-width: 1.75; stroke-linecap: round; }
+/* keep: a record held in its seat (a ring), with its centre hole: never Hyle's plain toggle disc */
+.hy-actsvg path.seat { fill: none; stroke: var(--act-mark, var(--hy-ink-3)); stroke-width: 1.25; stroke-opacity: .6; }
+.hy-actsvg path.held { fill: var(--act-mark, var(--hy-ink-3)); }
+.hy-actsvg path.hole { fill: var(--act-fill, var(--surface2)); }
+/* remove: the loose disc in the signal ink */
+.hy-actsvg path.loose { fill: none; stroke: var(--hy-signal-ink); stroke-width: 1.5; }
+/* room for each act's round part, so the words never stand on it */
 [data-hy-act="keep"] { padding-right: calc(var(--hy-ah, 48px) * .84); }
-[data-hy-act="keep"]::after { content: ''; position: absolute; top: 50%; right: calc(var(--hy-ah, 48px) * .18); width: calc(var(--hy-ah, 48px) * .48); height: calc(var(--hy-ah, 48px) * .48);
-  margin-top: calc(var(--hy-ah, 48px) * -.24); border-radius: 50%; background: var(--act-mark, var(--hy-ink-3)); pointer-events: none; }
-/* copy: a second square steps out from behind, down and right, its leaving corner round */
 [data-hy-act="copy"] { margin: 0 calc(var(--hy-ah, 48px) * .11) calc(var(--hy-ah, 48px) * .11) 0; }
-[data-hy-act="copy"]::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: translate(calc(var(--hy-ah, 48px) * .11), calc(var(--hy-ah, 48px) * .11));
-  border-radius: var(--hy-hard) var(--hy-hard) calc(var(--hy-ah, 48px) * .42) var(--hy-hard); background: var(--hy-pane); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); pointer-events: none; }
-[data-hy-act="copy"]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--act-fill); pointer-events: none; }
-[data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="remove"], [data-hy-act="find"], [data-hy-act="reduce"], :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
-/* join: the body ends round, and that round end sits in the round hollow of a second, smaller part */
 [data-hy-act="join"] { padding-right: calc(var(--hy-ah, 48px) * 1.02); }
-[data-hy-act="join"]::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) * .86) 0 0; z-index: -1; border-radius: var(--hy-hard) 999px 999px var(--hy-hard); background: var(--act-fill); pointer-events: none; }
-[data-hy-act="join"]::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--hy-ah, 48px) * .86 - 3px); z-index: -1; border-radius: 0 var(--hy-hard) var(--hy-hard) 0; background: var(--act-fill); opacity: .62; pointer-events: none;
-  -webkit-mask: radial-gradient(circle at calc(var(--hy-ah, 48px) * -.5 - 3px) 50%, transparent calc(var(--hy-ah, 48px) * .5 + 3px), #000 calc(var(--hy-ah, 48px) * .5 + 3.5px));
-  mask: radial-gradient(circle at calc(var(--hy-ah, 48px) * -.5 - 3px) 50%, transparent calc(var(--hy-ah, 48px) * .5 + 3px), #000 calc(var(--hy-ah, 48px) * .5 + 3.5px)); }
-/* remove: a disc bitten out of the square's right end, the loose disc beside it in the signal ink */
 [data-hy-act="remove"] { padding-right: calc(var(--hy-ah, 48px) * .84); }
-[data-hy-act="remove"]::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) * .34) 0 0; z-index: -1; border-radius: var(--hy-hard) 0 0 var(--hy-hard); background: var(--act-fill); pointer-events: none;
-  -webkit-mask: radial-gradient(circle at 100% 50%, transparent calc(var(--hy-ah, 48px) * .35), #000 calc(var(--hy-ah, 48px) * .35 + .5px));
-  mask: radial-gradient(circle at 100% 50%, transparent calc(var(--hy-ah, 48px) * .35), #000 calc(var(--hy-ah, 48px) * .35 + .5px)); }
-[data-hy-act="remove"]::after { content: ''; position: absolute; top: 50%; right: 0; box-sizing: border-box; width: calc(var(--hy-ah, 48px) * .58); height: calc(var(--hy-ah, 48px) * .58);
-  margin-top: calc(var(--hy-ah, 48px) * -.29); border-radius: 50%; border: 1.5px solid var(--hy-signal-ink); pointer-events: none; }
-/* find: a lens (a disc with its glass) and the bar of its handle */
-[data-hy-act="find"] { padding-left: calc(var(--hy-ah, 48px) * 1.08); }
-[data-hy-act="find"]::before { content: ''; position: absolute; top: calc(var(--hy-ah, 48px) * .17); bottom: calc(var(--hy-ah, 48px) * .17); left: calc(var(--hy-ah, 48px) * .5); right: 0; z-index: -1;
-  border-radius: 0 var(--hy-hard) var(--hy-hard) 0; background: var(--act-fill); pointer-events: none; }
-[data-hy-act="find"]::after { content: ''; position: absolute; top: 50%; left: 0; width: var(--hy-ah, 48px); height: var(--hy-ah, 48px); margin-top: calc(var(--hy-ah, 48px) * -.5); z-index: -1; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, var(--hy-ground) calc(var(--hy-ah, 48px) * .31), var(--act-fill) calc(var(--hy-ah, 48px) * .31 + .5px)); }
-/* reduce: the full height runs down two quarter circles into a small round end */
+[data-hy-act="find"] { padding-left: calc(var(--hy-ah, 48px) * 1.08); padding-top: calc(var(--hy-ah, 48px) * .17); padding-bottom: calc(var(--hy-ah, 48px) * .17); }
 [data-hy-act="reduce"] { padding-right: calc(var(--hy-ah, 48px) * .62); }
-[data-hy-act="reduce"]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--hy-hard) 0 0 var(--hy-hard); background: var(--act-fill); pointer-events: none;
-  --q: calc(var(--hy-ah, 48px) * .33); --r: calc(var(--hy-ah, 48px) * .17);
-  /* four layers, unioned (no mask-composite needed): the full-height body up to where it starts to run down; the top and the bottom quarter
-     circles cut out of the strip between the body and the small end (each a q-wide tile with its circle at the outer corner); the small round end */
-  -webkit-mask: linear-gradient(90deg, #000 calc(100% - var(--r) - var(--q)), transparent 0) 0 0 / 100% 100% no-repeat,
-    radial-gradient(circle at 100% 0, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) top 0 / var(--q) 50% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) bottom 0 / var(--q) 50% no-repeat,
-    radial-gradient(circle at calc(100% - var(--r)) 50%, #000 var(--r), transparent calc(var(--r) + .5px)) 0 0 / 100% 100% no-repeat;
-  mask: linear-gradient(90deg, #000 calc(100% - var(--r) - var(--q)), transparent 0) 0 0 / 100% 100% no-repeat,
-    radial-gradient(circle at 100% 0, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) top 0 / var(--q) 50% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) bottom 0 / var(--q) 50% no-repeat,
-    radial-gradient(circle at calc(100% - var(--r)) 50%, #000 var(--r), transparent calc(var(--r) + .5px)) 0 0 / 100% 100% no-repeat; }
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
+/* a key that cannot act now: the drawing steps aside for the dormant form below */
+:disabled > .hy-actsvg { display: none; }
 /* more: the key opens choices, so its right end is one round outlet for each way out (three) */
 :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); }
 :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { padding-right: calc(var(--hy-ah, 48px) * .4); }
@@ -300,21 +288,22 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
     radial-gradient(circle at 50% 83.33%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)); }
 :is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"], .sg-toolkey[aria-expanded="true"] { --act-fill: var(--hy-pressed, var(--surface2)); }
 /* the acts on keys that are not built from .hy-btn / .st-btn: Make a tape joins (the Records sleeve, Tracks and options, Songs' selection),
-   + New copies, Quick mix reduces. Their parts are the pseudo-elements above, drawn in --act-fill, so the key's own box and border step aside */
-body :is(.tl-maketape, .tt-maketape, .sg-act, .mt-bar .lib-scan, .mt-bar .mt-quick)[data-hy-act] { position: relative; isolation: isolate; --hy-hard: 2.4px; border: 0;
-  border-radius: var(--hy-hard); background: transparent; box-shadow: none; }
-body .tl-maketape[data-hy-act] { --hy-ah: 48px; padding-left: 12px; margin-left: 4px; vertical-align: top; --act-fill: color-mix(in srgb, var(--tl-ink, #ece8e4) 14%, var(--tl-face, #16141a)); }
-body .tt-maketape[data-hy-act] { --hy-ah: 48px; --act-fill: var(--surface2); }
-body .sg-act[data-hy-act] { --hy-ah: 48px; --act-fill: var(--secondary); }
-body .mt-bar .lib-scan[data-hy-act] { --hy-ah: 44px; --act-fill: var(--violet); }
-body .mt-bar .mt-quick[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); color: var(--ink); }
+   + New keeps (a new tape is added to the shelf), Quick mix reduces, Import comes back. Each sets its height and colours; acts.js draws them */
+body :is(.tl-maketape, .tt-maketape, .sg-act, .mt-bar .lib-scan, .mt-bar .mt-quick, .mt-bar #mtImport)[data-hy-act] { position: relative; isolation: isolate; --hy-hard: 2.4px; border: 0;
+  border-radius: var(--hy-hard); box-shadow: none; }
+body .tl-maketape[data-hy-act] { --hy-ah: 48px; padding-left: 12px; margin-left: 4px; vertical-align: top; --act-fill: color-mix(in srgb, var(--tl-ink, #ece8e4) 14%, var(--tl-face, #16141a));
+  --act-ink: var(--tl-ink, #ece8e4); --act-mark: var(--tl-ink, #ece8e4); }
+body .tt-maketape[data-hy-act] { --hy-ah: 48px; --act-fill: var(--surface2); --act-ink: var(--ink); }
+body .sg-act[data-hy-act] { --hy-ah: 48px; --act-fill: var(--surface); --act-ink: var(--ink); }
+body .sg-act.sg-act-main[data-hy-act] { --act-fill: var(--secondary); --act-ink: var(--on-accent); --act-mark: var(--on-accent); }
+body .mt-bar .lib-scan[data-hy-act] { --hy-ah: 44px; --act-fill: var(--violet); --act-ink: var(--on-accent); --act-mark: var(--on-accent); }
+body .mt-bar .mt-quick[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); --act-ink: var(--ink); color: var(--ink); }
+body .mt-bar #mtImport[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); --act-ink: var(--ink); background: var(--act-fill); color: var(--ink); }
 body :is(.tl-maketape, .tt-maketape, .sg-act)[data-hy-act="join"] { padding-right: calc(var(--hy-ah) * 1.02); }
-/* where the fill is the accent and the words its contrast ink, the key's own box carries the fill under the words too (the parts above paint the
-   same colour over it), so the words never stand on the page in a screen reader's or an audit's reading of the key: copy fills the whole box,
-   join only the body, left of where it rounds off */
-body .mt-bar .lib-scan[data-hy-act="copy"] { background: var(--act-fill); }
-body .sg-act[data-hy-act="join"] { background: linear-gradient(var(--act-fill), var(--act-fill)) 0 0 / calc(100% - var(--hy-ah) * 1.4) 100% no-repeat; }
-body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) * .62 + 6px); }   /* the bar sets its keys' padding by id */
+/* the bar sets its keys' padding by id (cassette.css #mtBar), so the round parts' room is set by id too */
+body #mtBar .lib-scan[data-hy-act="keep"] { padding-right: calc(var(--hy-ah) * .84 + 2px); }
+body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) * .62 + 6px); }
+body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 999px var(--hy-hard) var(--hy-hard) 999px; margin-left: 6px; }   /* clear of Quick mix's round end, so the two never read as one joined key */
 @media (forced-colors: active) { .hy-btn, .st-btn { border: 1px solid ButtonText; } }
 /* a key that cannot act now is Hyle's dormant form (cells.ts data-form="dormant"): no fill, a dashed edge, its name in ink-3. It stays
  * readable (4.5:1) and reads as asleep by its outline, not by fading, so a danger key's name loses its carnelian too */
@@ -431,10 +420,9 @@ body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) *
 #pageBooth .fx-tip-ok { border-radius: 2.4px 999px 999px 2.4px; }   /* an action key of the Hyle family (R2-10): "Got it" sends the tip away by its round end */
 #pageBooth .fx-btn { border: 0; border-radius: 2.4px; }   /* hard squares, as every action key (R2-10) */
 
-/* ── Search: the field is a capsule with the focus wash; scope chips are Hyle chips ── */
+/* ── Search: the field is a capsule with the focus wash; the scope filters are one choice capsule (.hy-cells, src/search) ── */
 .so-field { height: var(--hy-h); border: 0; border-radius: 999px; background: var(--hy-base); padding: 0 6px 0 18px; }
 .so-field:focus-within { box-shadow: none; background: radial-gradient(circle at calc(var(--hy-h) / 2) 50%, var(--hy-w-focus) 0, transparent calc(var(--hy-h) * 1.8)), var(--hy-base); }
-.so-chip { border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font-weight: 500; }
 .minibar { z-index: 400; }   /* above the zoomed-out shelf (z 300), so the mini player stays in reach */
 
 /* (the round search key, the mini player's fit beside it and the pages' clearance under it: src/shell/last.css) */
@@ -491,8 +479,11 @@ body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(en
 .hy-theme > button { position: relative; height: 44px; border: 0; margin: 0; padding: 0; background: var(--hy-field); color: var(--hy-ink); font: inherit; font-size: 15px; font-weight: 600;
   cursor: pointer; border-radius: 999px; outline: 0; -webkit-tap-highlight-color: transparent; }
 .hy-theme-sky { width: 112px; padding-left: 46px !important; text-align: left; overflow: hidden; isolation: isolate; }
-.hy-theme-wheel { position: absolute; left: 22px; top: 52px; width: 0; height: 0; transform: rotate(var(--a, 0deg)); transition: transform 900ms cubic-bezier(.45, .05, .3, 1); }
-.hy-theme-wheel i { position: absolute; left: -9px; top: -39px; width: 18px; height: 18px; transform-origin: 9px 39px; }
+/* the glyphs' own slot: a 36 px disc at the capsule's left end that clips the wheel, so a glyph turning in or out never crosses the word
+   (the word starts at 46 px; the slot ends at 40) (R3-19) */
+.hy-theme-slot { position: absolute; left: 4px; top: 4px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.hy-theme-wheel { position: absolute; left: 18px; top: 44px; width: 0; height: 0; transform: rotate(var(--a, 0deg)); transition: transform 900ms cubic-bezier(.45, .05, .3, 1); }
+.hy-theme-wheel i { position: absolute; left: -9px; top: -35px; width: 18px; height: 18px; transform-origin: 9px 35px; }
 .hy-glyph { display: block; width: 18px; height: 18px; overflow: visible; }
 .hy-theme-wheel .sun .core { fill: var(--hy-color-palette-provenance-native); stroke: var(--hy-ink); stroke-width: 1.6; }
 .hy-theme-wheel .sun .rays { fill: none; stroke: var(--hy-ink); stroke-width: 2.2; stroke-linecap: square; }

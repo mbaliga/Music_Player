@@ -69,8 +69,10 @@ export function createSearchOverlay(deps) {
     backBtn = h('button', { type: 'button', class: 'so-back', 'aria-label': 'Close search', onclick: () => back() });
     backBtn.innerHTML = ICONS.back;
     headTitle = h('div', { class: 'so-drill-title', hidden: true });
-    chipsEl = h('div', { class: 'so-chips', role: 'radiogroup', 'aria-label': 'Search in' });
-    for (const c of CHIPS) chipsEl.append(h('button', { type: 'button', class: 'so-chip', role: 'radio', 'data-chip': c.id, onclick: () => setChip(c.id) }, c.label, h('span', { class: 'so-n' })));
+    // the filters are one Hyle choice capsule (24 Dec ruling, review R3-14): tiles with seams on one row, scrolling inside the capsule when
+    // the phone is too narrow for all six; the chosen tile is filled with the accent ink and its name set heavier in the contrast colour
+    chipsEl = h('div', { class: 'so-chips hy-cells dense', role: 'radiogroup', 'aria-label': 'Search in' });
+    for (const c of CHIPS) chipsEl.append(h('button', { type: 'button', class: 'so-chip hy-cell', role: 'radio', 'data-chip': c.id, onclick: () => setChip(c.id) }, h('span', { class: 'hy-cell-l' }, c.label), h('span', { class: 'so-n' })));
     chipsEl.addEventListener('keydown', (e) => {
       const bs = [...chipsEl.children]; const i = bs.indexOf(doc.activeElement);
       const st = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -126,10 +128,13 @@ export function createSearchOverlay(deps) {
     paintChips(); render();
   }
   function setChip(id) { chip = CHIPS.some((c) => c.id === id) ? id : 'all'; run(); input.focus(); }
+  let shownChip = null;
   function paintChips() {
     for (const b of chipsEl.children) {
       const id = b.dataset.chip, on = id === chip;
       b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); b.tabIndex = on ? 0 : -1;
+      // a newly chosen tile the capsule has scrolled past comes into view (only the row scrolls, never the page)
+      if (on && shownChip !== id) { shownChip = id; const r = chipsEl; if (r.scrollWidth > r.clientWidth + 1) { const x = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; r.scrollLeft = Math.max(0, x); } }
       const n = b.querySelector('.so-n'); const c = CHIPS.find((x) => x.id === id);
       const cnt = result && !result.empty ? (id === 'all' ? result.counts.total : result.counts[c.types[0]]) : 0;
       n.textContent = cnt ? String(cnt > 999 ? '999+' : cnt) : '';

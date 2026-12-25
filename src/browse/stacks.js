@@ -7,9 +7,15 @@
 // action under the stacks: find the music.
 //
 //   const home = mountStacks(host, { records: () => albums, recordArt(album) -> Node, tapes: () => [{ cfg, name }], tapeArt(tape) -> Node,
-//                                    songCount: () => n, songs: () => [{ title, artist }], go(sectionId), scan?(), scanLabel? })
+//                                    songCount: () => n, songs: () => [{ title, artist }], go(sectionId), scan?(), scanLabel?,
+//                                    playing?() -> { track: { title, artist, album, albumArtist, coverUrl? }, now: bool } | null })
 //   home.refresh()
+//
+// The Songs stack's top card is the song that is playing, or the one that played last (`playing`), named with its album's art: the
+// embedded cover, else the album's own label colours (the same art the Songs grid and the record label wear). Every song card wears its
+// album's art the same way (review R3-11). Without `playing` the top card is the first song.
 import { pileOffsets } from './stacks-layout.js';
+import { albumKeyOf, albumArtMap, tileArtCss } from '../songs/songs-model.js';
 
 export const EMPTY_TAPE_NAME = 'Make your first tape';
 export const SONG_CARDS = 3;
@@ -53,26 +59,42 @@ export function mountStacks(host, deps) {
 
   // the empty objects: a blank sleeve (with the record peeking out of the top one), a song card with rule lines for words
   const sleeve = (top) => el('span', 'stk-sleeve', top ? el('i', 'stk-disc') : null, el('i', 'stk-face'));   // the disc first: the sleeve's face is drawn over it
-  const songCard = (s) => el('span', 'stk-song', el('i', 'stk-note'), el('b', null, s.title || 'Untitled'), el('small', null, s.artist || ''));
+  const songCard = (s, arts, when = '', recs = []) => {
+    // the song's album as the Records stack draws it (its cover, the same object), else its embedded art or the album's label colours
+    const album = s && s.id != null ? recs.find((a) => Array.isArray(a.tracks) && a.tracks.some((t) => t && t.id === s.id)) : null;
+    let cover = null; if (album) { try { cover = deps.recordArt(album); } catch { cover = null; } }
+    const k = albumKeyOf(s), bg = cover ? '' : tileArtCss(k ? arts.get(k) : null);
+    const art = el('i', 'stk-song-art' + (cover || bg ? '' : ' stk-note'), cover);
+    if (bg && art.style) art.style.background = bg;
+    const head = el('span', 'stk-song-head', art, when ? el('em', 'stk-song-when', when) : null);
+    return el('span', 'stk-song' + (when ? ' stk-song-now' : ''), head, el('b', null, s.title || 'Untitled'), el('small', null, s.artist || ''));
+  };
   const blankSong = () => el('span', 'stk-song stk-song-blank', el('i', 'stk-note'), el('i', 'stk-rule'), el('i', 'stk-rule stk-rule-short'));
 
   function refresh() {
     const recs = (deps.records() || []).filter((a) => !a.builtin);
     const tapes = deps.tapes() || [];
     const n = deps.songCount();
-    const songs = (deps.songs() || []).slice(0, SONG_CARDS);
+    // the top song card is what is playing (or played last), then the library's first songs under it, never the same song twice
+    let np = null; try { np = typeof deps.playing === 'function' ? deps.playing() : null; } catch { np = null; }
+    const top = np && np.track && np.track.title ? np.track : null;
+    const same = (a, b) => !!a && !!b && (a.id != null && b.id != null ? a.id === b.id : a.title === b.title && a.artist === b.artist);
+    const songs = [...(top ? [top] : []), ...(deps.songs() || []).filter((t) => !same(t, top))].slice(0, SONG_CARDS);
+    const arts = albumArtMap(songs);
     const plan = stackPlan({ albums: recs.length, tapes: tapes.length, songs: n, shownSongs: songs.length });
 
     const recCards = recs.length ? recs.slice(0, 4).reverse().map((a) => deps.recordArt(a)) : Array.from({ length: plan.records.blanks }, (_, i) => sleeve(i === plan.records.blanks - 1));
     let tapeCards = tapes.slice(0, 3).reverse().map((t) => deps.tapeArt(t));
     if (plan.tapes.emptyJacket) { let j = null; try { j = deps.tapeArt({ cfg: {}, name: EMPTY_TAPE_NAME }); } catch { j = null; } tapeCards = [j || el('span', 'stk-jacket-blank', EMPTY_TAPE_NAME)]; }
-    const songCards = [...Array.from({ length: plan.songs.blanks }, blankSong), ...songs.slice().reverse().map(songCard)];
+    const songCards = [...Array.from({ length: plan.songs.blanks }, blankSong),
+      ...songs.slice().reverse().map((t) => songCard(t, arts, t === top ? (np.now ? 'Playing' : 'Last played') : '', recs))];
 
     list.replaceChildren(
       stack('records', 'Records', plan.records.sub, recCards, 'albums'),
       stack('tapes', 'Mixtapes', plan.tapes.sub, tapeCards, 'mixtapes'),
       stack('songs', 'Songs', plan.songs.sub, songCards, 'songs'),
     );
+    if (top) { const sb = root.querySelector('.stk-songs')?.closest?.('.stk'); if (sb) sb.setAttribute('aria-label', `Songs, ${plan.songs.sub}. ${np.now ? 'Playing' : 'Last played'}: ${top.title}${top.artist ? ' by ' + top.artist : ''}`); }
     root.dataset.empty = plan.action ? '1' : '0';
     root.querySelector('.stk-tapes')?.classList.toggle('stk-unwritten', plan.tapes.emptyJacket);
     root.querySelector('.stk-records')?.classList.toggle('stk-blank', !recs.length);
