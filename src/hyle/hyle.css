@@ -185,6 +185,16 @@ button, input, textarea, select { font-family: inherit; }
 #shell #pageAlbums > .vswitch-row { position: absolute; left: 0; right: 0; top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); background: #000; }
 #shell #pageAlbums:not([data-browse="1"]) > .vswitch-row { display: none; }
 #shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 56px; }
+/* a landscape phone has about 410 px of height: the bar moves up into the header band (between the title or Back and the header's keys) on
+ * every page, so it still stands in one place on every rung and costs no height */
+@media (orientation: landscape) and (max-height: 520px) {
+  #shell .page:has(> .vswitch-row) { --vswitch-h: 0px; }
+  #shell .page > .vswitch-row { position: absolute; z-index: 306; top: var(--safe-top, 0px); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 360px));
+    height: var(--head-h, 56px); padding: 0; background: none; }
+  #shell #pageAlbums > .vswitch-row { top: var(--safe-top, 0px); left: max(60px, env(safe-area-inset-left, 0px)); transform: none; width: min(400px, calc(100% - 340px)); height: var(--albums-head-h, 48px); background: none; }
+  #shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 0; }
+  #shell #pageAlbums[data-browse="1"]:has(> .vswitch-row) { --vswitch-h: 8px; }   /* the shelf keeps a strip under the band, so a note fits there */
+}
 .vswitch { --cell-h: 44px; flex: 1 1 auto; width: 100%; max-width: 460px; }
 .hy-cells.vswitch > .hy-cell { padding-top: 0; padding-bottom: 0; }
 .vswitch-ic { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
