@@ -52,7 +52,7 @@ const h = (tag, props = {}, ...kids) => {
 /** Small stroked icons (static path data only; nothing untrusted ever reaches an attribute here). */
 const IC = {
   back: 'M15 5l-7 7 7 7', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-  look: 'M4 7h16v10H4zM8 11h8', close: 'M6 6l12 12M18 6L6 18', more: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14',
+  look: 'M3 6h18v12H3zM6.5 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M14.5 11.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M7 18l1.5-3h7l1.5 3', close: 'M6 6l12 12M18 6L6 18', more: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14',
 };
 function ico(d, size = 20) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
