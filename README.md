@@ -37,21 +37,38 @@ from the lyrics key in each header — [`docs/LYRICS.md`](docs/LYRICS.md); the *
 [`docs/DEVICE_MODE.md`](docs/DEVICE_MODE.md). The Android app scans the phone's own audio (MediaStore); the web build keeps the folder picker —
 [`docs/DEVICE_LIBRARY.md`](docs/DEVICE_LIBRARY.md).
 
-## Built, not built, known gaps (beta, 25 Dec 2026)
+## Built, not built, waiting on the owner (beta, 25 Dec 2026, review round 3)
 
 - **Built:** everything in the table above, in the browser; the Android plugins (phone library, device display, step sensor and Health Connect,
   call-in recording, secure storage, the playback service) are built by the CI workflow (`.github/workflows/android.yml`); none has run on a phone.
-- **Not built:** downloading and running a model inside Runout (the model list exists; a GGUF model runs through llama.cpp / Ollama on your
-  network, or through ASOM) (review R2-02); an expressive radio voice (the jockey speaks with the phone's own text-to-speech) (R2-13); Right now's
-  learning in the background with the screen off.
-- **Known gaps:** beta builds are signed with a throwaway key until the release-key secrets are found, so an update needs an uninstall (R2-01);
-  nothing has been run on a phone (the on-device list is `HANDOFF.md` §6).
+- **Not built:**
+  - downloading and running a model inside Runout: the model list exists; a GGUF model runs through llama.cpp / Ollama on your network, or
+    through ASOM (R2-02, R3-07);
+  - an expressive radio voice: the jockey speaks with the phone's own text-to-speech (R2-13, R3-06);
+  - Right now learning in the background with the screen off (an Android WorkManager job while charging): today it learns only while Runout is
+    open and the phone charges, and songs it has not measured yet are judged by their genre (R3-18);
+  - **traffic on You City** (the spec names it among the city services, R3-17): no traffic source covers the listener's city without an
+    account, a key or payment. TomTom, HERE, Google and Azure Maps all need a registered key; the open government feeds (Finland's Digitraffic,
+    the Netherlands' NDW, the German autobahn data and the like) each cover one country or region, mostly need a registration, and none covers
+    India. So nothing is invented: the writer is told never to mention traffic, and the grounding check rejects traffic talk that has no traffic
+    fact behind it. A key-based service would need the owner's own account.
+- **Waiting on the owner:**
+  - **signing:** test builds are signed with a throwaway key because the build finds no release-key secrets under any name it reads, so every
+    update needs an uninstall, which wipes tapes, settings and keys (R2-01, R3-02). Needed: the names (never the values) of the secrets saved in
+    `Music_Player`, and whether they are repository or environment secrets;
+  - **the expressive voice:** whether to ship an on-phone voice (for example Kokoro, about 80 MB; one of its parts is GPL, to be checked against
+    Runout's PolyForm Noncommercial licence) (R3-06);
+  - **models inside Runout or through ASOM:** downloadable models run inside Runout, or stay in ASOM with a how-to in the model list (R3-07);
+  - **background learning:** whether Right now may learn while the phone charges with Runout closed (R3-18);
+  - **Booth:** whether it stays, and its name (it is a working name);
+  - **a real phone test:** nothing has been run on a phone yet: touch feel and scrub latency on the shipped audio path, lock-screen controls,
+    background playback, the phone scan, Health Connect, TalkBack and battery are unproven (R3-01; the on-device list is `HANDOFF.md` §6).
 
 ## Run it
 
 ```bash
 python3 serve.py            # http://localhost:8000  (sets COOP/COEP so SharedArrayBuffer works)
-npm test                    # node:test, no dependencies: 1,682 tests on 25 Dec 2026 (1,681 pass, 1 skipped)
+npm test                    # node:test, no dependencies: 1,707 tests on 25 Dec 2026, review round 3 (1,706 pass, 1 skipped)
 npm run build:web           # stages index.html + src + assets + content/stations into www/ (what the APK ships)
 ```
 
