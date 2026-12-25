@@ -92,3 +92,25 @@ test('R1-30 / R1-36: the edge tab only shows in use; AOD lights only the clock, 
   assert.doesNotMatch(dm, /canvas\.tt-disc\[data-outline="1"\] \{ visibility: visible/);
   assert.match(read('src/devicemode/index.js'), /'dm-arc'/);
 });
+
+// wave 2: the empty Library (no records scanned yet) used to throw in mount ("reading 'length'": Array.from's map gets no third
+// argument), which the tour saw as a console error in landscape. The blank sleeves now count themselves.
+test('the stacks mount with no records, no tapes and no songs (blank sleeves, the Scan action)', async () => {
+  const { mountStacks } = await import('../src/browse/stacks.js');
+  const mk = (tag) => {
+    const e = { tagName: tag.toUpperCase(), children: [], className: '', dataset: {}, style: {}, attrs: {}, hidden: false,
+      get firstChild() { return this.children[0] || null; },
+      append(...k) { this.children.push(...k.map((x) => (typeof x === 'string' ? { text: x } : x))); },
+      replaceChildren(...k) { this.children = []; this.append(...k); },
+      setAttribute(k, v) { this.attrs[k] = String(v); }, addEventListener() {},
+      classList: { toggle() {} }, querySelector() { return null; } };
+    return e;
+  };
+  const host = mk('div'); host.ownerDocument = { createElement: mk };
+  const deps = { records: () => [{ builtin: true }], tapes: () => [], songCount: () => 0, songs: () => [], recordArt: () => mk('i'), tapeArt: () => null, go() {}, scan() {} };
+  const s = mountStacks(host, deps);
+  const list = s.el.children[0];
+  assert.equal(list.children.length, 3);
+  assert.equal(s.el.dataset.empty, '1');
+  assert.doesNotThrow(() => s.refresh());
+});

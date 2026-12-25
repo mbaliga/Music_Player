@@ -63,7 +63,7 @@ export function mountStacks(host, deps) {
     const songs = (deps.songs() || []).slice(0, SONG_CARDS);
     const plan = stackPlan({ albums: recs.length, tapes: tapes.length, songs: n, shownSongs: songs.length });
 
-    const recCards = recs.length ? recs.slice(0, 4).reverse().map((a) => deps.recordArt(a)) : Array.from({ length: plan.records.blanks }, (_, i, a) => sleeve(i === a.length - 1));
+    const recCards = recs.length ? recs.slice(0, 4).reverse().map((a) => deps.recordArt(a)) : Array.from({ length: plan.records.blanks }, (_, i) => sleeve(i === plan.records.blanks - 1));
     let tapeCards = tapes.slice(0, 3).reverse().map((t) => deps.tapeArt(t));
     if (plan.tapes.emptyJacket) { let j = null; try { j = deps.tapeArt({ cfg: {}, name: EMPTY_TAPE_NAME }); } catch { j = null; } tapeCards = [j || el('span', 'stk-jacket-blank', EMPTY_TAPE_NAME)]; }
     const songCards = [...Array.from({ length: plan.songs.blanks }, blankSong), ...songs.slice().reverse().map(songCard)];

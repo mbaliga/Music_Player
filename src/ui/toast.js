@@ -9,8 +9,11 @@
 //
 // The rules (review R1-06):
 //   * one note at a time: later notes queue behind the one showing (and behind an action snackbar, src/ui/snackbar.js).
-//   * never over controls: the note goes in a reserved zone, just under the active screen's header or just above its bottom bar (mini
-//     player and search key), whichever covers fewer interactive elements on that screen. It never takes touches (pointer-events: none).
+//   * never over controls (wave 2 ruling): the note goes in a band clear of every control on screen, as near as it can to just under the
+//     active screen's header or just above its bottom bar (mini player and search key). Where the screen has no such band at full width it
+//     wraps narrower into a clear gap; where even that fails it takes the place of the header's non-interactive part (the page title),
+//     and only as a last resort the zone covering the least. While it shows it is checked again a few times a second, so a screen that
+//     changes under it (a sheet closes, a page slides in) moves it clear. It never takes touches (pointer-events: none).
 //   * polite by default; `assertive` only for something that must interrupt.
 //   * no repeats: a note that is showing or queued is not added again, and a routine note that has been shown is not shown again for a
 //     while, so it does not follow the user from screen to screen. A note ends when the screen changes.
@@ -75,10 +78,41 @@ export function pickZone(zones, box, obstacles = []) {
   return best;
 }
 
-// ── DOM ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const S = { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0 };
+/**
+ * Where the note goes, clear of every control (wave 2). W, H: the viewport. sizes: [{ w, h }] the note at its natural width first, then
+ * narrower (taller) wraps. obstacles: rects of the visible controls. top: the header's bottom edge; bottom: the top of the bottom bar.
+ * -> { left, top, w, h, size, overlap: 0, where: 'body' | 'header' } of the best clear spot (near the header, then near the bottom bar, wide,
+ * centred), or null when no spot is clear. A spot in the header band (over the page title) costs more than one in the body.
+ */
+export function findSpot({ W, H, sizes, obstacles = [], top = 64, bottom, pad = 8, gap = GAP, step = 4, margin = 3 }) {
+  const bot = Number.isFinite(bottom) ? bottom : H - 12;
+  const obs = obstacles.map((o) => ({ left: o.left - margin, right: o.right + margin, top: o.top - margin, bottom: o.bottom + margin }));
+  let best = null;
+  (sizes || []).forEach((s, si) => {
+    const w = Math.min(s.w, W - 2 * pad), h = s.h;
+    if (!(w > 0 && h > 0)) return;
+    for (let y = pad; y + h <= H - pad; y += step) {
+      const band = obs.filter((o) => o.bottom > y && o.top < y + h);
+      const lefts = new Set([(W - w) / 2, pad, W - pad - w]);
+      for (const o of band) { lefts.add(o.right + 1); lefts.add(o.left - 1 - w); }
+      for (const x of lefts) {
+        if (x < pad - 0.5 || x + w > W - pad + 0.5) continue;
+        if (band.some((o) => o.right > x && o.left < x + w)) continue;
+        const inHeader = y < top;
+        const dv = Math.min(Math.abs(y - (top + gap)), Math.abs(y + h - (bot - gap)));
+        const score = dv + (inHeader ? 160 : 0) + si * 40 + Math.abs(x + w / 2 - W / 2) * 0.5;
+        if (!best || score < best.score) best = { left: x, top: y, w, h, size: si, overlap: 0, where: inHeader ? 'header' : 'body', score };
+      }
+    }
+  });
+  return best;
+}
 
-const INTERACTIVE = 'button, a[href], input, select, textarea, [role="button"], [role="slider"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"], [role="option"], [tabindex]:not([tabindex="-1"])';
+// ── DOM ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const S = { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0, watchT: 0, spot: null };
+
+// every control a finger can hit (the CI tour's own list): a note may not sit on any of them
+const INTERACTIVE = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option], [role=slider], [role=spinbutton], [role=combobox], [role=searchbox], [tabindex]:not([tabindex="-1"])';
 
 const shown = (el) => {
   if (!el || !el.isConnected || el.hidden || (el.classList && el.classList.contains('hidden'))) return false;
@@ -95,34 +129,70 @@ function activeLayer(doc) {
   return { root: doc.getElementById('shell') || doc.body, kind: 'shell' };
 }
 
-function zonesFor(doc, layer) {
+/** The header's bottom edge and the bottom bar's top edge on the active screen. */
+function anchorsFor(doc, layer) {
   const win = doc.defaultView || globalThis;
   const H = win.innerHeight || 800;
   const firstBottom = (sels) => { for (const s of sels) { const e = layer.root.querySelector(s); if (shown(e)) return e.getBoundingClientRect().bottom; } return NaN; };
   let top = firstBottom(['.so-chips', '.so-head', '.ed-tabs', '.ly-head', '.tp-top', ':scope > .page-head', '.page:not([hidden]) > .page-head']);
-  if (!Number.isFinite(top)) top = 64;
-  // the bottom bar: the mini player and the round search key (page or floating), whichever starts highest
+  if (!Number.isFinite(top) || top > H * 0.5) top = 64;
   const tops = [];
   const bars = layer.kind === 'shell'
     ? [layer.root.querySelector('.minibar:not([hidden])'), layer.root.querySelector('.page:not([hidden]) .page-search')]
     : [doc.getElementById('searchKeyFloat')];
   for (const b of bars) if (shown(b)) { const r = b.getBoundingClientRect(); if (r.top > H * 0.5) tops.push(r.top); }
-  const bottom = tops.length ? Math.min(...tops) : H - 12;
-  return [{ edge: 'top', y: top + GAP }, { edge: 'bottom', y: bottom - GAP }];
+  return { top, bottom: tops.length ? Math.min(...tops) : H - 12 };
 }
 
-function obstaclesFor(doc, layer) {
-  const out = [];
-  const scope = layer.kind === 'shell' ? [layer.root.querySelector('.page:not([hidden])'), layer.root.querySelector('.minibar:not([hidden])')] : [layer.root];
-  for (const s of scope) {
-    if (!s) continue;
-    const list = s.querySelectorAll(INTERACTIVE);
-    for (let i = 0; i < list.length && out.length < 500; i++) {
-      const e = list[i];
-      if (e.id === TOAST_ID || e.disabled) continue;
-      const r = e.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) out.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+/** The part of el's box that can be seen: cut by the viewport and by every ancestor that clips (scrollers, overflow: hidden). */
+function visibleRect(win, el) {
+  const W = win.innerWidth || 400, H = win.innerHeight || 800;
+  const r = el.getBoundingClientRect();
+  let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(W, r.right), y1 = Math.min(H, r.bottom);
+  for (let p = el.parentElement; p && p.tagName !== 'BODY' && p.tagName !== 'HTML' && x1 > x0 && y1 > y0; p = p.parentElement) {
+    const cs = win.getComputedStyle(p);
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      const q = p.getBoundingClientRect();
+      if (cs.overflowX !== 'visible') { x0 = Math.max(x0, q.left); x1 = Math.min(x1, q.right); }
+      if (cs.overflowY !== 'visible') { y0 = Math.max(y0, q.top); y1 = Math.min(y1, q.bottom); }
     }
+    if (cs.position === 'fixed') break;
+  }
+  return x1 - x0 >= 2 && y1 - y0 >= 2 ? { left: x0, top: y0, right: x1, bottom: y1 } : null;
+}
+
+/** Something else is drawn over the control (an open sheet or overlay): a finger cannot reach it, so the note may cover it. */
+function covered(doc, win, e, v) {
+  if (typeof doc.elementsFromPoint !== 'function') return false;
+  let A = e;
+  while (A && A.parentElement && win.getComputedStyle(A).pointerEvents === 'none') A = A.parentElement;
+  const x = (v.left + v.right) / 2, y = (v.top + v.bottom) / 2;
+  let hit = null;
+  try { hit = doc.elementsFromPoint(x, y).find((s) => s !== S.el && !(S.el && S.el.contains(s))); } catch { return false; }
+  if (!hit || hit === A || A.contains(hit) || hit.contains(A)) return false;
+  for (let p = hit; p && p.tagName !== 'BODY' && p.tagName !== 'HTML'; p = p.parentElement) {
+    if (p.contains(A)) return false;
+    if (win.getComputedStyle(p).position === 'fixed') return true;   // a layer drawn over it that does not hold it
+  }
+  return false;
+}
+
+/** Rects of every control that can be seen and reached on screen now. */
+function obstaclesFor(doc) {
+  const win = doc.defaultView || globalThis;
+  const out = [];
+  const list = doc.querySelectorAll(INTERACTIVE);
+  for (let i = 0; i < list.length && out.length < 600; i++) {
+    const e = list[i];
+    if (e === S.el || (S.el && S.el.contains(e))) continue;
+    if (e.closest && e.closest('[inert]')) continue;
+    const r = e.getBoundingClientRect();
+    if (!(r.width >= 2 && r.height >= 2)) continue;
+    if (e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const v = typeof win.getComputedStyle === 'function' ? visibleRect(win, e) : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    if (!v) continue;
+    if (typeof win.getComputedStyle === 'function' && covered(doc, win, e, v)) continue;
+    out.push(v);
   }
   return out;
 }
@@ -141,18 +211,60 @@ function ensureEl(doc) {
   return el;
 }
 
+const setStyle = (el, k, v) => el.style.setProperty(k, v, 'important');
+
+/** The note at its natural width, then wrapped narrower: [{ w, h }]. */
+function measureSizes(el, W) {
+  setStyle(el, 'width', 'max-content'); setStyle(el, 'max-width', Math.min(420, W - 32) + 'px');
+  const r0 = el.getBoundingClientRect();
+  const sizes = [{ w: r0.width || 300, h: r0.height || 44 }];
+  const min = Math.min(r0.width, 150);
+  for (const f of [0.78, 0.6, 0.45]) {
+    const w = Math.round(r0.width * f);
+    if (w < min || w < 120) break;
+    setStyle(el, 'width', w + 'px');
+    const r = el.getBoundingClientRect();
+    sizes.push({ w, h: r.height || sizes[0].h });
+  }
+  return sizes;
+}
+
 function place(doc) {
   const el = S.el, win = doc.defaultView || globalThis;
-  el.style.removeProperty('top'); el.style.removeProperty('bottom');
+  const W = win.innerWidth || 400, H = win.innerHeight || 800;
   el.style.visibility = 'hidden'; el.hidden = false;
-  const r = el.getBoundingClientRect();
+  setStyle(el, 'transform', 'none'); setStyle(el, 'bottom', 'auto');
   const layer = activeLayer(doc);
-  const z = pickZone(zonesFor(doc, layer), { width: r.width || 300, height: r.height || 44, centerX: (win.innerWidth || 400) / 2 }, obstaclesFor(doc, layer));
-  const H = win.innerHeight || 800;
-  if (z && z.edge === 'bottom') { el.style.setProperty('bottom', Math.max(0, H - z.y) + 'px', 'important'); el.style.setProperty('top', 'auto', 'important'); }
-  else { el.style.setProperty('top', ((z && z.y) || 64) + 'px', 'important'); el.style.setProperty('bottom', 'auto', 'important'); }
-  el.dataset.zone = z ? z.edge : 'top';
+  const { top, bottom } = anchorsFor(doc, layer);
+  const sizes = measureSizes(el, W);
+  const obstacles = obstaclesFor(doc);
+  let spot = findSpot({ W, H, sizes, obstacles, top, bottom });
+  if (!spot) {   // no clear spot anywhere: the zone covering the least, at full width
+    const s0 = sizes[0];
+    const z = pickZone([{ edge: 'top', y: top + GAP }, { edge: 'bottom', y: bottom - GAP }], { width: s0.w, height: s0.h, centerX: W / 2 }, obstacles);
+    const y = z && z.edge === 'bottom' ? z.y - s0.h : (z ? z.y : 64);
+    spot = { left: (W - s0.w) / 2, top: y, w: s0.w, h: s0.h, size: 0, overlap: z ? z.overlap : 0, where: 'least' };
+  }
+  setStyle(el, 'width', spot.size ? spot.w + 'px' : 'max-content');
+  setStyle(el, 'left', Math.round(spot.left) + 'px');
+  setStyle(el, 'top', Math.round(spot.top) + 'px');
+  el.dataset.zone = spot.where === 'header' ? 'header' : spot.top + spot.h / 2 < H / 2 ? 'top' : 'bottom';
   el.style.visibility = '';
+  S.spot = spot;
+}
+
+/** While a note shows: if the screen moved under it (a sheet closed, a page slid in, a list scrolled), move it clear again. */
+function watch(doc) {
+  clearTimeout(S.watchT);
+  S.watchT = setTimeout(() => {
+    if (!S.current || !S.el || S.el.hidden) return;
+    try {
+      const r = S.el.getBoundingClientRect();
+      const hit = obstaclesFor(doc).some((o) => Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1);
+      if (hit) place(doc);
+    } catch { /* placement is best effort */ }
+    watch(doc);
+  }, 200);
 }
 
 function showNext() {
@@ -168,13 +280,14 @@ function showNext() {
   el.setAttribute('aria-live', n.assertive ? 'assertive' : 'polite');
   S.badgeEl.textContent = n.tone === 'info' ? '' : '!';
   S.msgEl.textContent = n.text;
-  try { place(doc); } catch { el.hidden = false; }
+  try { place(doc); } catch { el.hidden = false; el.style.visibility = ''; }
+  watch(doc);
   S.recent.set(n.text, Date.now());
   S.timer = setTimeout(endCurrent, n.ms);
 }
 
 function endCurrent() {
-  clearTimeout(S.timer);
+  clearTimeout(S.timer); clearTimeout(S.watchT);
   if (S.current) S.recent.set(S.current.text, Date.now());
   S.current = null;
   if (S.el) { S.el.hidden = true; if (S.msgEl) S.msgEl.textContent = ''; }
@@ -203,5 +316,5 @@ export function toast(message, opts = {}) {
 export function toastScreenChanged() { if (S.current) endCurrent(); }
 
 /** Tests only. */
-export function _resetToast() { clearTimeout(S.timer); clearTimeout(S.waitT); Object.assign(S, { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0 }); }
+export function _resetToast() { clearTimeout(S.timer); clearTimeout(S.waitT); clearTimeout(S.watchT); Object.assign(S, { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0, watchT: 0, spot: null }); }
 export const _toastState = () => S;

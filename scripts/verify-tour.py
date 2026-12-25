@@ -107,7 +107,7 @@ def boot(b, w, h, tag, wt_done=True, init='', dsf=2, library=False):
     ctx = b.new_context(bypass_csp=True, viewport={'width': w, 'height': h}, device_scale_factor=dsf, has_touch=True, is_mobile=True)
     i = 'window.showDirectoryPicker = undefined; try { ' + ('localStorage.setItem("runout.wtDone", "1");' if wt_done else '') + ' } catch (e) {}'
     ctx.add_init_script(i + init); ctx.add_init_script(BUS_HOOK); ctx.add_init_script(FAKE_SPEECH)
-    page = ctx.new_page(); watch(page, tag); stub_lrclib(page); stub_radio_browser(page)
+    page = ctx.new_page(); watch(page, tag); stub_lrclib(page); stub_radio_browser(page); LAST_PAGE[:] = [page]
     t0 = time.time(); page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent) && window.__rt && window.runoutDeviceMode')
     return ctx, page, time.time() - t0
@@ -233,11 +233,17 @@ def radio_stop(page):
         if page.evaluate(f'!{APP}.radio() || !{APP}.radio().station') or page.locator('.radio-stop:visible').count() == 0: break
         page.click('.radio-stop'); page.wait_for_timeout(600)
 
+LAST_PAGE = []      # the page of the phase that is running (boot sets it): a failed step leaves it on a clean screen for the next one
 def step(name, fn):
     try: fn()
     except Exception as e:
-        msg = f'STEP "{name}" raised {type(e).__name__}: {str(e)[:300]}'
+        msg = f'STEP "{name}" raised {type(e).__name__}: {str(e)[:700]}'
         check(False, msg)
+        # one failure must not fail every later step too: close whatever the failed step left open (search, a sheet, an editor)
+        if LAST_PAGE:
+            try:
+                for _ in range(3): LAST_PAGE[-1].keyboard.press('Escape'); LAST_PAGE[-1].wait_for_timeout(250)
+            except Exception: pass
 
 METRICS = {}
 
@@ -864,7 +870,11 @@ def tour(b, w, h, tag, landscape=False):
         shot(page, 'disc-dynamics', vs=None)
         # the record change seen on the player: search for a song on another vinyl album; the arm parks, the record on the mat lifts off and
         # slides away, the new one is lowered on. The screenshot is taken mid-change, with the player in view.
-        open_search(page); page.fill('.so-input', 'harbor light 2'); page.wait_for_timeout(500)
+        # (the song must be on ANOTHER vinyl album than the one on the mat, or there is no record to change: the swipe above may land on
+        # Night Shift, so the target follows what is playing)
+        cur_album = str(pstate(page)['album']).lower()
+        to_q, to_album = ('orchard song 2', 'orchard hum') if 'night shift' in cur_album else ('harbor light 2', 'night shift')
+        open_search(page); page.fill('.so-input', to_q); page.wait_for_timeout(500)
         page.locator('.so-row[data-type="song"]').first.click()
         seen, snapped, z_at = [], False, None
         for _ in range(150):
@@ -875,7 +885,7 @@ def tour(b, w, h, tag, landscape=False):
             page.wait_for_timeout(30)
         check(snapped and z_at == 0, f'{tag}: a record change is screenshotted on the player, mid-change (phases {seen}, z {z_at})')
         page.wait_for_timeout(1500)
-        check(pstate(page)['album'] and 'night shift' in str(pstate(page)['album']).lower(), f'{tag}: ... and the new record is on the mat (album {pstate(page)["album"]})')
+        check(pstate(page)['album'] and to_album in str(pstate(page)['album']).lower(), f'{tag}: ... and the new record ({to_album}) is on the mat (album {pstate(page)["album"]})')
         # a CD album opens the CD view (picking a track brought the player back: pinch out to the library again)
         zoom_to_library(page, T, w, h)
         ci = page.evaluate(f"{APP}.albums.findIndex(a => a.kind === 'cd')")
@@ -1616,6 +1626,11 @@ def phase_journey(b, w=412, h=915):
         drawer_to(page, 'radio'); page.wait_for_timeout(600)
         # the station search is the search overlay (opened from the Radio tab's search key, it starts on its Radio filter)
         open_search(page); page.fill('.so-input', 'jazz'); rows_sel = '.so-row[data-type="station"]'
+        chip_on = page.evaluate('(document.querySelector(\'.so-chip[aria-checked="true"]\') || {}).dataset || {}')
+        check(chip_on.get('chip') == 'stations', f"{tag}: the Radio tab's search key opens search on its Radio filter ({chip_on.get('chip')})")
+        # the internet directory is searched only when the user asks (the app never goes to the network by itself): tap its button
+        if not page.locator(rows_sel).count():
+            page.wait_for_selector('.so-dirbtn', timeout=5000); page.click('.so-dirbtn')
         page.wait_for_selector(rows_sel, timeout=8000); page.wait_for_timeout(500)
         res = page.evaluate(PLAY_KEYS_JS, rows_sel)
         check(res['rows'] >= 1, f'{tag}: a station search shows results first ({res["rows"]} rows)')

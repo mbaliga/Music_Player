@@ -14,7 +14,7 @@
 .so-input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
 .so-input::-webkit-search-cancel-button { display: none; }
 .so-input::placeholder { color: var(--ink2); }
-.so-clear { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--ink2); font-size: 22px; line-height: 1; cursor: pointer; }
+.so-clear { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
 .so-clear[hidden], .so-more[hidden] { display: none; }
 .so-back:focus-visible, .so-clear:focus-visible, .so-chip:focus-visible, .so-more:focus-visible, .so-act:focus-visible, .so-dirbtn:focus-visible, .so-rec-go:focus-visible, .so-rec-x:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 
