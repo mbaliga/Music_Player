@@ -595,7 +595,7 @@ AUDIT_JS = r'''(opts) => {
       if (f.value || !f.placeholder || !shown(f)) continue;
       const v = vrect(f); if (!v || occluded(f, v.cx, v.cy)) continue;
       const s = cs(f); cv.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-      const room = f.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
+      const room = f.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + (parseFloat(s[k]) || 0), 0);   // the box as drawn (clientWidth of an input differs between Chromium versions)
       const need = cv.measureText(f.placeholder).width + (parseFloat(s.letterSpacing) || 0) * f.placeholder.length;
       if (f.tagName === 'INPUT' && room > 4 && need > room + 1) issues.overflow.push(`"${clip(f.placeholder, 40)}" placeholder of ${desc(f)}: cut off (needs ${Math.ceil(need)} px, has ${Math.floor(room)} px)`);
     } }
