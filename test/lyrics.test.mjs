@@ -197,3 +197,21 @@ test('vocal cut re-routes deckBus -> musicBus only while engaged, and restores i
   assert.equal(vc.active, false);
   assert.deepEqual([...edges], [`${bus.id}>${out.id}`]);
 });
+
+test('karaoke pieces: timed words as given, else words with their trailing space; each filled as far as the line is sung (R1-38)', async () => {
+  const { karaokeSegments, segmentFills } = await import('../src/lyrics/lrc.js');
+  assert.deepEqual(karaokeSegments({ text: 'Let the needle  find', words: null }), ['Let ', 'the ', 'needle  ', 'find']);
+  assert.deepEqual(karaokeSegments({ text: 'beautiful', words: [{ t: 1, text: 'beau' }, { t: 1.2, text: 'ti' }, { t: 1.4, text: 'ful' }] }), ['beau', 'ti', 'ful'], 'syllables stay pieces of one word');
+  assert.deepEqual(karaokeSegments({ text: '', words: null }), []);
+  assert.deepEqual(karaokeSegments(null), []);
+  const segs = ['ab ', 'cd ', 'ef'];   // 8 characters
+  assert.deepEqual(segmentFills(segs, 0), [0, 0, 0]);
+  assert.deepEqual(segmentFills(segs, 1), [1, 1, 1]);
+  const half = segmentFills(segs, 0.5);   // 4 of 8: the first word sung, the second a third in
+  assert.equal(half[0], 1); assert.ok(Math.abs(half[1] - 1 / 3) < 1e-9); assert.equal(half[2], 0);
+  assert.deepEqual(segmentFills([], 0.5), []);
+  // the fill agrees with progressAt on a word-timed line
+  const l = parseLrc('[00:01.00]<00:01.00>one <00:02.00>two <00:03.00>three\n[00:05.00]next', 10);
+  const p = progressAt(l, 2.5), f = segmentFills(karaokeSegments(l.lines[0]), p.fill);
+  assert.equal(f[0], 1, '"one" sung'); assert.ok(f[1] > 0 && f[1] < 1, '"two" being sung'); assert.equal(f[2], 0, '"three" to come');
+});

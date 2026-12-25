@@ -1,46 +1,85 @@
-/* lyrics.css — the Lyrics sheet and Karaoke view (src/lyrics/panel.js). App palette variables only; nothing below 12 px. */
+/* lyrics.css — the Lyrics sheet and Karaoke view (src/lyrics/panel.js). Every colour is a Hyle token or a theme role hyle.css maps onto
+   Hyle (--bg, --surface, --surface2, --border, --ink, --ink2, --violet, --on-accent); the type is Hyle's (font.family.sans, the font.size
+   scale, label tracking). Nothing below 12 px.
+   The sheet sits WITH the player: in portrait a glass layer over it (the turntable shows through, blurred and dimmed), in landscape the
+   right half, the player beside it. */
 .ly-ov {
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
-  background: var(--bg, #14141a); color: var(--ink, #eee);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1); backdrop-filter: blur(12px) saturate(1.1);
+  color: var(--ink); font-family: var(--hy-font-family-sans);
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
 }
 .ly-ov[hidden] { display: none; }
-.ly-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); }
-.ly-head button { min-width: 48px; min-height: 48px; border-radius: 24px; border: 1px solid var(--border, rgba(255,255,255,.12)); background: var(--surface, #1d1d25); color: var(--ink, #eee); font: inherit; font-size: 14px; padding: 0 14px; }
-.ly-kbtn[aria-pressed="true"] { background: var(--violet, #a98bff); color: var(--on-accent, #111); border-color: transparent; }
+@media (orientation: landscape) and (max-height: 640px) {
+  .ly-ov { left: 50%; border-left: 1px solid var(--border); background: color-mix(in srgb, var(--bg) 88%, transparent);
+    box-shadow: -12px 0 32px color-mix(in srgb, var(--hy-color-palette-field-void) 35%, transparent); }
+}
+
+/* head: close, what is playing, the Karaoke toggle; under it the song's progress */
+.ly-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px; }
+.ly-head button { min-width: 48px; min-height: 48px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit;
+  font-size: var(--hy-font-size-sm); font-weight: var(--hy-font-weight-medium); padding: 0 16px; cursor: pointer; white-space: nowrap; }
+.ly-close { padding: 0 !important; font-size: var(--hy-font-size-md) !important; }
+/* Karaoke on: accent fill with contrast text AND a filled mark before the word (a cue that survives greyscale); off: an empty ring */
+.ly-kbtn { display: inline-flex; align-items: center; gap: 8px; }
+.ly-kmark { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
+.ly-kbtn[aria-pressed="true"] { background: var(--violet); color: var(--on-accent); border-color: transparent; font-weight: var(--hy-font-weight-semibold); }
+.ly-kbtn[aria-pressed="true"] .ly-kmark { background: currentColor; }
+.ly-head button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .ly-what { flex: 1; min-width: 0; }
-.ly-title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ly-artist { font-size: 13px; color: var(--ink2, rgba(255,255,255,.64)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ly-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 40vh; position: relative; overscroll-behavior: contain; }
-.ly-msg { font-size: 14px; color: var(--ink2, rgba(255,255,255,.64)); padding: 8px 0 16px; }
+.ly-title { font-size: var(--hy-font-size-md); font-weight: var(--hy-font-weight-semibold); line-height: var(--hy-font-lineHeight-tight); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ly-artist { font-size: var(--hy-font-size-xs); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.ly-prog { display: flex; align-items: center; gap: 10px; padding: 2px 16px 10px 72px; border-bottom: 1px solid var(--border); }
+.ly-bar { flex: 1; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; }
+.ly-bar i { display: block; height: 100%; background: var(--violet); transform-origin: left center; transform: scaleX(0); }
+.ly-time { flex: none; font-family: var(--hy-font-family-mono); font-size: var(--hy-font-size-xs); color: var(--ink2); font-variant-numeric: tabular-nums; }
+
+/* the lyrics, Hyle's reading type: the sung line in full ink, heavier, with an accent bar before it (shape as well as colour) */
+.ly-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px 40vh; position: relative; overscroll-behavior: contain; }
+.ly-msg { font-size: var(--hy-font-size-sm); line-height: var(--hy-font-lineHeight-normal); color: var(--ink2); padding: 8px 0 16px; }
 .ly-msg[hidden] { display: none; }
-.ly-list { list-style: none; margin: 0; padding: 20vh 0 0; }
-.ly-line { font-size: 22px; line-height: 1.35; font-weight: 600; padding: 8px 0; color: var(--ink2, rgba(255,255,255,.64)); opacity: .55; transition: opacity .25s, color .25s, transform .25s; transform-origin: left center; }
+.ly-list { list-style: none; margin: 0; padding: 18vh 0 0; }
+.ly-line { position: relative; font-size: var(--hy-font-size-2xl); line-height: 1.3; font-weight: var(--hy-font-weight-medium); letter-spacing: -.01em; padding: 9px 0;
+  color: var(--ink2); transition: color .25s, font-weight .25s; overflow-wrap: break-word; }
 .ly-line[data-i] { cursor: pointer; }
-.ly-line.gap { opacity: .35; }
-.ly-line.on { opacity: 1; color: var(--ink, #fff); transform: scale(1.04); }
-.ly-ov.unsynced .ly-line { opacity: .9; color: var(--ink, #eee); font-size: 18px; font-weight: 500; }
+.ly-line.gap { color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.ly-line.on { color: var(--ink); font-weight: var(--hy-font-weight-semibold); }
+.ly-line.on::before { content: ''; position: absolute; left: -14px; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--violet); }
+.ly-ov.unsynced .ly-line { color: var(--ink); font-size: var(--hy-font-size-lg); font-weight: var(--hy-font-weight-regular); line-height: var(--hy-font-lineHeight-relaxed); padding: 2px 0; }
+
+/* karaoke: the line before (quiet), the current line large, filling word by word, then the next two lines */
 .ly-kara { display: none; }
 .ly-ov.karaoke .ly-list { display: none; }
-.ly-ov.karaoke .ly-kara { display: flex; flex-direction: column; justify-content: center; gap: 22px; min-height: 60vh; text-align: center; }
-.ly-ov.karaoke .ly-body { padding-bottom: 16px; }
-.ly-k1 span, .ly-k2 span { font-weight: 700; line-height: 1.3; }
-.ly-k1 span {
-  font-size: clamp(26px, 7vw, 44px);
-  background: linear-gradient(90deg, var(--violet, #a98bff) var(--fill, 0%), var(--ink, #eee) var(--fill, 0%));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-box-decoration-break: slice; box-decoration-break: slice;
-}
-.ly-k2 span { font-size: clamp(18px, 5vw, 30px); color: var(--ink2, rgba(255,255,255,.64)); }
-.ly-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px 12px; border-top: 1px solid var(--border, rgba(255,255,255,.08)); }
-.ly-src { flex: 1; min-width: 160px; font-size: 12px; color: var(--ink2, rgba(255,255,255,.64)); }
-.ly-vocals { display: none; align-items: center; gap: 4px; }
+.ly-ov.karaoke .ly-kara { display: flex; flex-direction: column; justify-content: center; gap: 18px; flex: 1 0 auto; text-align: center; }
+.ly-ov.karaoke .ly-body { padding: 16px 20px; display: flex; flex-direction: column; }
+.ly-k0, .ly-k1, .ly-k2, .ly-k3 { overflow-wrap: break-word; }
+.ly-k0 span { font-size: var(--hy-font-size-lg); font-weight: var(--hy-font-weight-medium); color: color-mix(in srgb, var(--ink) 55%, transparent); line-height: 1.3; }
+.ly-k1 { padding: 6px 0; }
+.ly-k1 span.ly-words { font-size: clamp(26px, 7.4vw, 40px); font-weight: var(--hy-font-weight-semibold); line-height: 1.32; letter-spacing: -.01em; color: var(--ink); }
+.ly-ov .ly-w { position: relative; display: inline; color: var(--ink);
+  background: linear-gradient(90deg, var(--violet) var(--w, 0%), var(--ink) var(--w, 0%)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+/* the bar under each word grows as it is sung (shape, not only colour) */
+.ly-ov .ly-w::after { content: ''; position: absolute; left: 0; bottom: -2px; height: 3px; width: var(--w, 0%); max-width: 100%; border-radius: 2px; background: var(--violet); }
+.ly-ov .ly-w.sung { -webkit-text-fill-color: var(--violet); background: none; }
+.ly-k2 span { font-size: var(--hy-font-size-xl); font-weight: var(--hy-font-weight-medium); color: var(--ink2); line-height: 1.3; }
+.ly-k3 span { font-size: var(--hy-font-size-lg); font-weight: var(--hy-font-weight-regular); color: color-mix(in srgb, var(--ink) 55%, transparent); line-height: 1.3; }
+
+/* foot: where the words came from, and (karaoke) how loud the singer stays */
+.ly-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px 12px; border-top: 1px solid var(--border); }
+.ly-src { flex: 1; min-width: 160px; font-size: var(--hy-font-size-xs); line-height: var(--hy-font-lineHeight-normal); color: var(--ink2); }
+.ly-vocals { display: none; align-items: center; gap: 10px; }
 .ly-ov.karaoke .ly-vocals { display: flex; }
-.ly-vlabel { font-size: 13px; color: var(--ink2, rgba(255,255,255,.64)); margin-right: 4px; }
-.ly-vocals button { min-width: 48px; min-height: 44px; border-radius: 22px; border: 1px solid var(--border, rgba(255,255,255,.12)); background: var(--surface, #1d1d25); color: var(--ink, #eee); font: inherit; font-size: 13px; }
-.ly-vocals button[aria-pressed="true"] { background: var(--violet, #a98bff); color: var(--on-accent, #111); border-color: transparent; }
-.ly-vnote { width: 100%; font-size: 12px; color: var(--ink2, rgba(255,255,255,.64)); }
+.ly-vlabel { font-size: var(--hy-font-size-label); font-weight: var(--hy-font-weight-semibold); letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
+.ly-vcells { width: 196px; }
+.ly-vnote { width: 100%; font-size: var(--hy-font-size-xs); color: var(--ink2); }
 .ly-vnote:empty { display: none; }
 .ly-key { min-width: 48px; min-height: 48px; border-radius: 24px; border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .ly-key[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .ly-line { transition: none; transform: none !important; } }
+@media (orientation: landscape) and (max-height: 640px) {
+  .ly-body { padding: 12px 20px 40vh; } .ly-list { padding-top: 10vh; } .ly-line { font-size: var(--hy-font-size-xl); }
+  .ly-k1 span.ly-words { font-size: clamp(22px, 3.4vw, 30px); } .ly-ov.karaoke .ly-kara { gap: 10px; }
+  .ly-prog { padding-left: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .ly-line { transition: none; } }
+:root[data-motion="reduce"] .ly-line { transition: none; }

@@ -137,3 +137,20 @@ export function progressAt(lyr, t) {
   const span = Math.max(0.3, (l.end - l.t) * 0.85);
   return { index, fill: Math.min(1, (t - l.t) / span), word: -1 };
 }
+
+/** The pieces a karaoke line is drawn in: its timed words (or syllables) as given, else its words with their trailing space. Pieces
+ *  without a space between them (syllables) are drawn as adjacent spans, so a word never breaks across lines. */
+export function karaokeSegments(line) {
+  if (!line) return [];
+  if (line.words && line.words.length) return line.words.map((w) => w.text).filter((x) => x.length);
+  const t = String(line.text || '');
+  return t ? t.match(/\S+\s*/g) || [] : [];
+}
+/** How far each piece is sung (0..1) when the whole line is `fill` sung, counted in characters like progressAt. */
+export function segmentFills(segs, fill) {
+  const total = segs.reduce((n, s) => n + s.length, 0);
+  if (!total) return segs.map(() => 0);
+  const target = Math.max(0, Math.min(1, Number(fill) || 0)) * total;
+  let at = 0;
+  return segs.map((s) => { const f = Math.max(0, Math.min(1, (target - at) / s.length)); at += s.length; return f; });
+}
