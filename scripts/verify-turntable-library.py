@@ -136,7 +136,9 @@ try:
         drag(pg, cx, cy, 1.3 * SP, steps=14, dt=30); wait_settle(pg)
         l = log_since(pg); check([e[0] for e in l] == ['focus'] and J(pg, '__lib.getFocus()') == 0, f'swipe right -> back to 0, one focus event ({l})')
         # a drag that returns to the same album: no event
-        drag(pg, cx, cy, -0.35 * SP, steps=6, dt=30); wait_settle(pg)      # a third of an album
+        # a third of an album, then the finger rests before it lifts (no fling: a release within 90 ms of the last move carries its speed,
+        # which on a fast machine can carry a third of an album over the half-way line)
+        drag(pg, cx, cy, -0.35 * SP, steps=6, dt=30, release=False); pg.wait_for_timeout(200); pg.mouse.up(); wait_settle(pg)
         check(log_since(pg) == [] and J(pg, '__lib.getFocus()') == 0, 'a short drag that settles on the same album fires nothing')
         # flick: a few fast moves
         drag(pg, cx + 0.6 * SP, cy, -1.2 * SP, steps=4, dt=8); wait_settle(pg, 1500)   # 1.2 albums of drag, fast: only momentum takes it past 1
