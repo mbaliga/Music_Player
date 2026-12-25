@@ -23,7 +23,8 @@ test('one tape: the stack centres it (nothing stacked behind it); many: the spin
   assert.ok(one.info.y + INFO_H.portrait <= 560 + 1e-9, 'its name and keys still fit under it');
   assert.ok(many.cy - many.caseH / 2 - many.fit * many.gap >= 0 && many.fit >= 3, 'the spines above fit on screen');
   const land = crateGeometry(915, 300, 1);
-  assert.ok(land.landscape && land.cx === 457.5);
+  const left = land.cx - land.caseW / 2, right = land.info.x + land.info.w;
+  assert.ok(land.landscape && land.side && Math.abs((left + right) / 2 - 457.5) < 1, `one tape: the case and its name column sit centred together (${left}..${right})`);
 });
 
 test('an editor note takes the status line for its time, then the line is repainted with its own text', async () => {
@@ -46,12 +47,19 @@ test('an editor note takes the status line for its time, then the line is repain
   assert.equal(ended, 10, 'a cleared note does not call back; one that runs out repaints its line');
 });
 
-test('landscape: the name and the keys get one row under the case (wider than a small case, never past the stage)', () => {
-  for (const [w, h] of [[695, 196], [915, 300], [520, 200]]) {
+test('landscape (R5-12): the name and keys get a column beside the case, at least SIDE_INFO_MIN wide, never past the stage, and the case is bigger for it', async () => {
+  const { SIDE_INFO_MIN, JACKET_ASPECT } = await import('../src/cassette/crate-layout.js');
+  for (const [w, h] of [[695, 196], [915, 300], [520, 200], [535, 178]]) {
     const g = crateGeometry(w, h);
-    assert.ok(g.info.w >= Math.min(380, w - g.info.x - 12) - 1e-6, `${w}x${h}: info ${g.info.w}`);
+    assert.ok(g.side, `${w}x${h}: beside`);
+    assert.ok(g.info.w >= SIDE_INFO_MIN - 1e-6, `${w}x${h}: info ${g.info.w}`);
     assert.ok(g.info.x + g.info.w <= w - 12 + 1e-6, `${w}x${h}: ends inside the stage`);
-    assert.ok(g.info.w >= g.caseW);
+    const under = Math.min(w * 0.4, (h - INFO_H.landscape - 36) / JACKET_ASPECT, 420);
+    assert.ok(g.caseW > under * 1.12, `${w}x${h}: case ${g.caseW.toFixed(0)} vs ${under.toFixed(0)} with the name under it`);
+  }
+  for (const [w, h] of [[430, 200]]) {
+    const g = crateGeometry(w, h);
+    assert.ok(!g.side && g.info.x + g.info.w <= w - 12 + 1e-6 && g.info.w >= g.caseW, `${w}x${h}: a narrow stage keeps the row under the case`);
   }
   const p = crateGeometry(360, 600);
   assert.equal(p.info.w, p.caseW, 'portrait keeps the info block the width of the case');

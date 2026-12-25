@@ -651,7 +651,11 @@ export class MixtapeUI {
       this.msg);
     this.top = h('header', { class: 'page-head tp-head tp-top' },
       this.backBtn, h('h2', { class: 'page-title tp-title' }, 'Mixtapes'), h('div', { class: 'page-actions' }, this.skinBtn));
-    this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player', 'data-skin': this.skin }, this.top, this.host, this.np, this.listPanel);
+    // landscape: the Pocket shell's key rail stands in its own slot beside the window, under the tape's name (R5-06; players.js setSplit)
+    this.railSlot = h('div', { class: 'tp-rail' });
+    this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player', 'data-skin': this.skin }, this.top, this.host, this.np, this.railSlot, this.listPanel);
+    this._landMq = typeof matchMedia === 'function' ? matchMedia('(orientation: landscape) and (max-height: 600px)') : null;
+    if (this._landMq && this._landMq.addEventListener) this._landMq.addEventListener('change', () => this._applySplit());
     this._syncToggles();
     document.body.append(this.root);
   }
@@ -740,6 +744,18 @@ export class MixtapeUI {
       pl.update({ side: p.tp.side, auto: p.tp.auto, msg: deckMessage(p.tp) });
       pl.insert(cassetteCfg(p.mix, { side: p.tp.side }));
     }
+    this._applySplit();
+  }
+
+  /** A short landscape phone: the shell comes apart so the window (and its reels) takes the screen's height and the keys stand beside it,
+   *  under the tape's name (R5-06). Portrait, and the looks that cannot split, keep the whole shell. */
+  _applySplit() {
+    const pl = this.pl;
+    const on = !!(pl && pl.canSplit && this._landMq && this._landMq.matches);
+    if (pl && pl.canSplit) pl.setSplit(on);
+    if (pl) this.host.style.setProperty('--ar', String(pl.aspect || (SKINS[this.skin].W / SKINS[this.skin].H)));
+    if (on && pl.rail) this.railSlot.replaceChildren(pl.rail); else this.railSlot.replaceChildren();
+    if (on) this.root.dataset.split = '1'; else delete this.root.dataset.split;
   }
 
   /** The deck's eject key: stop the tape, then leave. (Back keeps the tape loaded and playing; the two used to do the same thing.) */

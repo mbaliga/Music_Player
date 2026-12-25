@@ -20,6 +20,14 @@ import { Cassette } from './core.js';
 (function () {
   'use strict';
   var C = Cassette, h = C.helpers, t = h.text, R = h.rect;
+  // A shell that prints a tape length (Memphis "90", Stereo Blue and Signal "60") prints the tape's own (cfg.mark 'C30' -> '30', R5-11).
+  // A tape past a C120 (its mark is a running time) prints no number rather than a wrong one; a bare shell with no tape keeps its design's.
+  function minutes(c, design) {
+    var mark = c.cfg && c.cfg.mark;
+    if (mark == null || mark === '') return design;
+    var m = /^C(\d{2,3})$/.exec(String(mark));
+    return m ? m[1] : '';
+  }
 
   /* 1. The original: your Figma file, colour for colour ------------------- */
   C.registerStyle({
@@ -102,8 +110,7 @@ import { Cassette } from './core.js';
       return h.path('M70 354L136 258L200 354Z', '#2F3E9E') + R(560, 302, 160, 56, A) + h.circle(716, 246, 18, '#27B3A4') +
         h.circle(98, 196, 12, 'none', { stroke: '#1B2146', sw: 4 }) + R(268, 322, 120, 8, '#1B2146', { op: 0.85 }) + R(268, 338, 84, 8, '#27B3A4');
     },
-    // the printed length is the tape's own (cfg.mark 'C30' -> '30'); a running-time mark or none prints nothing rather than a wrong '90' (R5-11)
-    print: function (c) { var mk = /^C(\d{2,3})$/.exec(String((c.cfg && c.cfg.mark) || '')); return mk ? t(708, 348, mk[1], { size: 48, weight: 700, anchor: 'end', fill: '#FFFFFF' }) : ''; }
+    print: function (c) { var n = minutes(c, '90'); return n ? t(708, 348, n, { size: 48, weight: 700, anchor: 'end', fill: '#FFFFFF' }) : ''; }
   });
 
   /* 9-17. Opaque label shells --------------------------------------------------- */
@@ -152,8 +159,8 @@ import { Cassette } from './core.js';
     deco: function (c) { return R(53, 141, 703, 4, c.S.accent) + R(53, 147, 703, 4, '#F08A3A') + R(53, 153, 703, 4, '#F5C443'); },
     print: function (c) {
       return t(74, 352, 'STEREO', { size: 66, italic: 1, weight: 700, fill: c.S.print }) +
-        t(738, 356, '60', { size: 84, weight: 700, anchor: 'end', fill: c.S.accent }) +
-        t(404, 338, '2×30 MIN', { size: 16, ls: 4, anchor: 'middle', fill: c.S.print, op: 0.7 });
+        (minutes(c, '60') ? t(738, 356, minutes(c, '60'), { size: 84, weight: 700, anchor: 'end', fill: c.S.accent }) +
+          t(404, 338, '2×' + (+minutes(c, '60') / 2) + ' MIN', { size: 16, ls: 4, anchor: 'middle', fill: c.S.print, op: 0.7 }) : '');
     }
   });
 
@@ -163,7 +170,7 @@ import { Cassette } from './core.js';
     editable: ['body', 'panel', 'accent', 'paper', 'ink'],
     deco: function (c) { return R(53, 318, 703, 36, c.S.accent); },
     print: function (c) {
-      return t(116, 262, '60', { size: 72, weight: 700, anchor: 'middle', fill: c.S.print }) +
+      return (minutes(c, '60') ? t(116, 262, minutes(c, '60'), { size: 72, weight: 700, anchor: 'middle', fill: c.S.print }) : '') +
         t(693, 208, 'N.R.', { size: 20, ls: 2, weight: 700, anchor: 'middle', fill: c.S.print }) +
         h.circle(676, 224, 5, c.S.print) + h.circle(710, 224, 5, 'none', { stroke: c.S.print, sw: 2 }) +
         t(404, 343, 'NORMAL BIAS · 120µs EQ', { size: 19, ls: 4, anchor: 'middle', fill: '#1C1C1E', op: 0.85 });

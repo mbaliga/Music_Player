@@ -26,6 +26,8 @@ export function crateGeometry(w, h, count = Infinity) {
   if (!landscape) return stackGeometry(W, H, count, info);
   let caseW = Math.min(W * 0.4, (H - info - 36) / JACKET_ASPECT, 420);
   caseW = Math.max(96, caseW);
+  const side = sideGeometry(W, H, alone);
+  if (side && side.caseW > caseW * 1.12) return side;   // R5-12: a short landscape stage gives the case its height and the name a column
   const caseH = caseW * JACKET_ASPECT;
   const back = { x: -0.4, y: -0.03 };
   const front = { x: 0.66, y: 0.02 };
@@ -38,6 +40,33 @@ export function crateGeometry(w, h, count = Infinity) {
     lean: 5, frontLean: 6, lift: caseH * 0.05,
     // landscape: the name and the keys share one row under the case, so the row is wider than a small case (never past the stage's edge)
     info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: Math.max(caseW, Math.min(420, W - (cx - caseW / 2) - 12)) },
+  };
+}
+
+/** Landscape, name beside the case: the narrowest column that still holds Edit look, More and the info key on one row, and the gap to it. */
+export const SIDE_INFO_MIN = 236;
+export const SIDE_GAP = 20;
+/**
+ * Landscape with the name and keys in a column BESIDE the popped case (R5-12): the case takes the stage's height (it used to give a band
+ * under itself to a one-line name, so a short phone's case was small and the name was cut), and the name wraps in its own column.
+ * The cases behind recede to the left as before; the ones flipped past fade at once, since the column stands where they would go.
+ * -> the geometry, or null when the stage is too narrow for a column of SIDE_INFO_MIN beside a useful case.
+ */
+function sideGeometry(W, H, alone) {
+  const reach = alone ? 1 : 1.4;   // the case and, when others stand behind it, a peek of the one behind on its left
+  let caseW = Math.min((H - 36) / JACKET_ASPECT, 420, (W - 8 - SIDE_GAP - SIDE_INFO_MIN - 12) / reach);
+  if (!(caseW >= 120)) return null;
+  const caseH = caseW * JACKET_ASPECT;
+  const infoW = Math.min(360, W - 12 - (alone ? 0 : caseW * 0.9 + 8) - caseW / 2 - SIDE_GAP - (alone ? caseW / 2 : 0));
+  const group = caseW + SIDE_GAP + Math.max(SIDE_INFO_MIN, infoW);
+  const cx = alone ? Math.max(caseW / 2 + 8, (W - group) / 2 + caseW / 2) : caseW * 0.9 + 8;
+  const cy = Math.max(caseH / 2 + 8, H / 2);
+  const back = { x: -0.4, y: -0.03 }, front = { x: 0.5, y: 0.02 };
+  const ix = cx + caseW / 2 + SIDE_GAP;
+  return {
+    w: W, h: H, landscape: true, stack: false, side: true, caseW, caseH, cx, cy, back, front, step: Math.hypot(back.x, back.y) * caseW,
+    lean: 5, frontLean: 6, lift: caseH * 0.05,
+    info: { x: ix, y: cy - caseH / 2 + 4, w: Math.max(SIDE_INFO_MIN, Math.min(360, W - ix - 12)) },
   };
 }
 
@@ -92,7 +121,7 @@ export function cratePose(o, g) {
   const scale = behind ? Math.max(0.42, 1 - 0.2 * t - 0.07 * rest) : Math.max(0.6, 1 - 0.16 * t - 0.05 * rest);
   const rot = behind ? -(g.lean * t + 1.5 * Math.min(rest, 3)) : g.frontLean * t + 2 * Math.min(rest, 3);
   const lift = g.lift * (1 - t);
-  const fadeFrom = behind ? 3.2 : 1.4, fadeLen = behind ? 1.6 : 1;
+  const fadeFrom = behind ? 3.2 : (g.side ? 0 : 1.4), fadeLen = behind ? 1.6 : (g.side ? 0.7 : 1);   // beside the name column, a case flipped past fades as it goes
   return {
     x: g.cx + v.x * g.caseW * dist,
     y: g.cy + v.y * g.caseW * dist - lift,

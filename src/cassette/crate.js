@@ -104,6 +104,7 @@ export function mountCrate(host, items, opts = {}) {
     if (stage.style.height !== h + 'px') stage.style.height = h + 'px';
     g = crateGeometry(stage.clientWidth || br.width, h, n());
     stage.classList.toggle('tc-wide', g.landscape);
+    stage.classList.toggle('tc-side', !!g.side);   // the name and keys in a column beside the case (R5-12)
     stage.classList.toggle('tc-stack', !!g.stack);   // the stack lifts each spine strip to its case's top edge (cassette.css)
     return true;
   }
