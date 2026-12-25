@@ -138,3 +138,14 @@ test('signals: native snapshot is sanitised, web battery fills in, permissions g
   assert.deepEqual((await web.snapshot()).battery, { level: 0.3, charging: false });
   assert.equal(await web.request('health'), 'unavailable');
 });
+
+test('Right now says how it learns: measured songs are counted, and the start note says early picks lean on genre (R1-39)', async () => {
+  const R = await import('../src/context/rules.js');
+  assert.match(R.LEARNING_NOTE, /already played/); assert.match(R.LEARNING_NOTE, /charges/); assert.match(R.LEARNING_NOTE, /lean on genre/);
+  const tracks = [{ id: 1, file: {} }, { id: 2, file: {} }, { id: 3, file: {} }, { id: 4 }];
+  const store = { has: (id) => id === 1 };
+  assert.deepEqual(R.learnedCount(tracks, store), { learned: 1, of: 3 }, 'only playable songs count');
+  assert.equal(R.startNote({ label: 'Daytime' }, { learned: 0, of: 50 }), 'Right now: Daytime. Still learning your songs, so these picks lean on genre.');
+  assert.equal(R.startNote({ label: 'Daytime' }, { learned: 20, of: 50 }), 'Right now: Daytime');
+  assert.equal(R.startNote({ label: 'Evening' }), 'Right now: Evening');
+});

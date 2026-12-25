@@ -203,15 +203,37 @@ test('valueText names the category, the value and its count', () => {
   assert.equal(valueText('year', null), 'Year: no songs');
 });
 
-test('the Songs ladder: arc (bespoke) then list; fingers together step to the list, apart step back, the ends are closed', async () => {
-  const { songsLadder, LAYOUTS } = await import('../src/songs/songs-view.js');
+test('the Songs ladder: arc (bespoke), grid, then list; fingers together step out a rung at a time, apart step back, the ends are closed', async () => {
+  const { songsLadder, LAYOUTS, gridCols, tileGlyph } = await import('../src/songs/songs-view.js');
   const l = songsLadder();
-  assert.deepEqual(l.rungs.map((r) => [r.key, r.kind]), [['arc', 'BESPOKE'], ['list', 'LIST']]);
-  assert.deepEqual([...LAYOUTS], ['arc', 'list']);
+  assert.deepEqual(l.rungs.map((r) => [r.key, r.kind]), [['arc', 'BESPOKE'], ['grid', 'GRID'], ['list', 'LIST']]);
+  assert.deepEqual([...LAYOUTS], ['arc', 'grid', 'list']);
   const c = new ZoomCursor(l, { startIndex: 0 });
-  assert.equal(c.onScale(0.7), 1, 'fingers together: out to the list');
+  assert.equal(c.onScale(0.7), 1, 'fingers together: out to the grid');
+  c.endGesture();
+  assert.equal(c.onScale(0.7), 1, 'and again: out to the list');
   assert.equal(c.onScale(0.5), 0, 'already at the list: nothing further');
   c.endGesture();
-  assert.equal(c.onScale(1.5), -1, 'fingers apart: back in to the arc');
-  assert.equal(c.index, 0);
+  assert.equal(c.onScale(1.5), -1, 'fingers apart: back in to the grid');
+  assert.equal(c.index, 1);
+  assert.equal(gridCols(360), 2, 'a 360 px phone: two tiles a row'); assert.equal(gridCols(412), 2);
+  assert.ok(gridCols(915) >= 5, 'landscape: more across'); assert.equal(gridCols(0), 2, 'never fewer than two');
+  assert.equal(tileGlyph('apple'), 'A'); assert.equal(tileGlyph('  (99) Luftballons'), '9'); assert.equal(tileGlyph('…'), '\u266A'); assert.equal(tileGlyph('été'), 'É');
+});
+
+test('spoke names sit wholly inside the dial box and clear of its faded edge, at phone sizes in both orientations (R1-28; the dial is 32vh, 184-248 px)', async () => {
+  const M = await import('../src/songs/songs-arc-model.js');
+  for (const [w, h, land] of [[360, 248, false], [412, 248, false], [360, 205, false], [412, 230, false], [248, 284, true], [248, 356, true], [200, 284, true], [274, 300, true]]) {
+    const g = M.arcGeometry(w, h, { landscape: land });
+    M.spokeThetas(g).forEach((t, k) => {
+      const ang = M.labelAngle(g, t), n = M.CATEGORIES[k].label.length;
+      const r = M.spokeLabelRadius(g, t, ang, n), p = M.polar(g, r, t), e = M.spokeLabelHalf(n, ang);
+      const where = `${w}x${h}${land ? ' landscape' : ''} ${M.CATEGORIES[k].label}`;
+      assert.ok(p.x - e.hx >= 0 && p.x + e.hx <= w, `${where}: inside left/right (${Math.round(p.x - e.hx)}..${Math.round(p.x + e.hx)})`);
+      const fade = land ? M.DIAL_FADE_LAND_PX : M.DIAL_FADE_PX;
+      assert.ok(p.y + e.hy <= h - fade + 0.5, `${where}: above the faded bottom edge (${Math.round(p.y + e.hy)} of ${h})`);
+      if (land) assert.ok(p.y - e.hy >= fade - 0.5, `${where}: below the faded top edge`);
+      assert.ok(r <= g.rSpokeOut, `${where}: never into the value ring`);
+    });
+  }
 });

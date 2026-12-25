@@ -111,3 +111,20 @@ export function targetChanged(a, b) {
   if (a.bpm && b.bpm && Math.abs(a.bpm.center - b.bpm.center) > 12) return true;
   return !!a.maxSec !== !!b.maxSec;
 }
+
+// ── saying how Right now learns (R1-39) ──────────────────────────────────────────────────────────────────────────────────────────────────
+/** The plain account the Right now card gives of where tempo and energy come from, so early picks that lean on genre are not a surprise. */
+export const LEARNING_NOTE = 'Right now learns each song\u2019s tempo and energy from the songs you have already played, and, if you allow it, '
+  + 'while the phone charges with Runout open. Until it has measured a song it guesses from the song\u2019s genre, so the first picks lean on genre.';
+/** How many of the library's playable songs have measured (not guessed) tempo and energy. store: { has(id) }. */
+export function learnedCount(tracks, store) {
+  let n = 0, of = 0;
+  for (const t of tracks || []) { if (!t || !t.file) continue; of++; if (store && store.has(t.id)) n++; }
+  return { learned: n, of };
+}
+/** The note shown when a Right now queue starts: the moment's label, and while fewer than a fifth of the songs are measured, that the
+ *  picks lean on genre for now. */
+export function startNote(target, { learned = 0, of = 0 } = {}) {
+  const base = `Right now: ${(target && target.label) || 'for this moment'}`;
+  return of > 0 && learned < of * 0.2 ? `${base}. Still learning your songs, so these picks lean on genre.` : base;
+}

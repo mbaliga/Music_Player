@@ -8,16 +8,17 @@
 //                tap a tick, the wheel, or the arrow keys: role="slider", aria-valuetext names the value and its song count).
 //                Inner ring: four spokes, All / Genre / Artist / Year (a radiogroup; tap one, or drag along the inner ring).
 //   the readout  the category, the value under the pointer, its song count and ONE Play all pill.
-//   the list     the songs of that value, above the dial; a tap plays from that song on (the rest of the value queued after it).
-//   zoom         fingers together over the arc (or ctrl+wheel down) show the full list: songs-view.js owns that ladder.
+//   the list     the songs of that value, above the dial, then the values after it under their own headings, so the space above the dial
+//                is filled with what comes next on the dial; a tap plays from that song on (the rest of ITS value queued after it).
+//   zoom         fingers together over the arc (or ctrl+wheel down) step out to the grid, then the full list: songs-view.js owns that ladder.
 // Song text is untrusted: text nodes only. No timers run while the view is idle.
 //
 // deps = { getEntries() -> songs-model entries, playFrom(tracks, info), toast(text), scanNow?(), allows?(kind), storage?, buzz?(ms),
-//          onZoomOut() (the "See all" / list cell), onLayoutCell?(key) }
+//          onZoomOut() (the "See all" / List cell), onLayout?(key) (the Grid cell) }
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   CATEGORIES, DEFAULT_CATEGORY, isCategory, categoryIndex, bucketize, indexOfKey, arcGeometry, polar, thetaAt, ringAt, valuePitch,
-  spokeThetas, spokeAt, rotationOf, clampRotation, indexAt, indexAtTheta, dragRotation, visibleRange, labelStride, labelAngle, valueText,
+  spokeThetas, spokeAt, rotationOf, clampRotation, indexAt, indexAtTheta, dragRotation, visibleRange, labelStride, labelAngle, valueText, spokeLabelRadius,
 } from './songs-arc-model.js';
 import { queueFrom } from './songs-model.js';
 import { unsupportedReason } from '../formats.js';
@@ -26,6 +27,18 @@ import { motionReduced } from '../haptics.js';
 const SVG = 'http://www.w3.org/2000/svg';
 const PREF_KEY = 'runout.songs.arc';
 export const LIST_CAP = 120;               // rows drawn above the dial; the full list is one pinch away
+export const LIST_FILL = 40;               // the list carries on into the next values until it holds at least this many songs
+/** The values whose songs fill the list above the dial: the one under the pointer, then the ones after it until `fill` songs (capped at
+ *  `cap` rows). -> [{ b: bucket index, from: 0, to: rows shown }] */
+export function listPlan(buckets, index, { fill = LIST_FILL, cap = LIST_CAP } = {}) {
+  const out = []; let n = 0;
+  for (let b = Math.max(0, index); b < (buckets || []).length && n < cap; b++) {
+    if (b > index && n >= fill) break;
+    const k = Math.min(buckets[b].rows.length, cap - n);
+    out.push({ b, from: 0, to: k }); n += k;
+  }
+  return out;
+}
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const dur = (s) => { const n = Math.round(Number(s) || 0); return n > 0 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''; };
 const DEG = 180 / Math.PI;
@@ -60,15 +73,16 @@ export function mountArc(host, deps) {
   info.addEventListener('click', () => { const open = note.hidden; note.hidden = !open; info.setAttribute('aria-expanded', String(open)); });
   const title = el('span', 'sa-title hy-label', 'Songs'); title.append(info);
   const views = el('div', 'hy-cells dense sa-views'); views.setAttribute('role', 'radiogroup'); views.setAttribute('aria-label', 'View');
-  const viewBtns = [['arc', 'Arc'], ['list', 'List']].map(([key, label]) => {
+  const goTo = (key) => { if (key === 'list') { if (deps.onZoomOut) deps.onZoomOut(); } else if (key === 'grid') { if (deps.onLayout) deps.onLayout('grid'); else if (deps.onZoomOut) deps.onZoomOut(); } };
+  const viewBtns = [['arc', 'Arc'], ['grid', 'Grid'], ['list', 'List']].map(([key, label]) => {
     const b = el('button', 'hy-cell'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.view = key;
     b.setAttribute('aria-checked', String(key === 'arc')); b.tabIndex = key === 'arc' ? 0 : -1;
     b.append(el('span', 'hy-cell-l', label));
-    b.addEventListener('click', () => { if (key === 'list' && allows('button')) deps.onZoomOut && deps.onZoomOut(); });
+    b.addEventListener('click', () => { if (key !== 'arc' && allows('button')) goTo(key); });
     return b;
   });
   views.append(...viewBtns);
-  views.addEventListener('keydown', (e) => { if ((e.key === 'ArrowRight' || e.key === 'ArrowDown') && allows('button')) { e.preventDefault(); deps.onZoomOut && deps.onZoomOut(); } });
+  views.addEventListener('keydown', (e) => { if ((e.key === 'ArrowRight' || e.key === 'ArrowDown') && allows('button')) { e.preventDefault(); goTo('grid'); } });
   const head = el('div', 'sa-head'); head.append(title, views);
 
   const catEl = el('div', 'sa-cat hy-label');
@@ -170,8 +184,9 @@ export function mountArc(host, deps) {
       kids.push(sv('line', { class: cls, x1: r2(o.x), y1: r2(o.y), x2: r2(i1.x), y2: r2(i1.y) }));
       kids.push(sv('line', { class: cls + ' in', x1: r2(i2.x), y1: r2(i2.y), x2: r2(i3.x), y2: r2(i3.y) }));
       if (k === on) { const d = polar(g, g.rSpokeOut, t); kids.push(sv('circle', { class: 'sa-sp-dot', cx: r2(d.x), cy: r2(d.y), r: 3 })); }
-      const p = polar(g, g.rSpoke, t), btn = spokeBtns[k];
-      btn.style.transform = `translate(${r2(p.x)}px, ${r2(p.y)}px) translate(-50%, -50%) rotate(${r2(labelAngle(g, t))}deg)`;
+      const btn = spokeBtns[k], ang = labelAngle(g, t);
+      const p = polar(g, spokeLabelRadius(g, t, ang, CATEGORIES[k].label.length), t);
+      btn.style.transform = `translate(${r2(p.x)}px, ${r2(p.y)}px) translate(-50%, -50%) rotate(${r2(ang)}deg)`;
       btn.setAttribute('aria-checked', String(k === on)); btn.tabIndex = k === on ? 0 : -1;
       btn.classList.toggle('on', k === on);
     });
@@ -245,39 +260,55 @@ export function mountArc(host, deps) {
       if (deps.scanNow) { const s = el('button', 'sa-play', 'Scan music'); s.type = 'button'; s.addEventListener('click', () => { Promise.resolve(deps.scanNow()).catch(() => {}); }); empty.append(s); }
       list.replaceChildren(); return;
     }
-    const rows = b ? b.rows : [];
     const kids = [];
-    const shown = Math.min(rows.length, LIST_CAP);
-    for (let i = 0; i < shown; i++) {
-      const t = rows[i].t, un = unsupportedReason(t);
-      const li = el('li', 'sa-li');
-      const btn = el('button', 'sa-row' + (un ? ' unsup' : '') + (t.id && t.id === state.playingId ? ' on' : '')); btn.type = 'button';
-      btn.dataset.i = String(i); btn.dataset.id = t.id || '';
-      const tx = el('span', 'sa-tx');
-      tx.append(el('span', 'sa-t', t.title || 'Untitled'), el('span', 'sa-s', un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album].filter(Boolean).join(' · ')));
-      btn.append(tx, el('span', 'sa-d', dur(t.durationSec)));
-      btn.setAttribute('aria-label', `${t.title || 'Untitled'}${t.artist ? ', ' + t.artist : ''}${dur(t.durationSec) ? ', ' + dur(t.durationSec) : ''}${un ? ', unsupported format' : ''}. Tap to play.`);
-      li.append(btn); kids.push(li);
+    const plan = b ? listPlan(state.buckets, state.index) : [];
+    let shownAll = 0;
+    for (const part of plan) {
+      const bk = state.buckets[part.b], rows = bk.rows, next = part.b !== state.index;
+      if (next) {   // the next value on the dial: its own heading, so the list reads as the dial's order
+        const hd = el('li', 'sa-sec');
+        const hb = el('button', 'sa-secbtn'); hb.type = 'button'; hb.dataset.b = String(part.b);
+        hb.append(el('span', 'sa-sect', bk.label), el('span', 'sa-secn', `${fmt(rows.length)} ${rows.length === 1 ? 'song' : 'songs'}`));
+        hb.setAttribute('aria-label', `${valueText(state.category, bk)}. Turn the dial to it.`);
+        hd.append(hb); kids.push(hd);
+      }
+      for (let i = part.from; i < part.to; i++) kids.push(rowEl(rows[i].t, part.b, i, next));
+      shownAll += part.to - part.from;
     }
-    if (rows.length > shown) {
+    const left = plan.length ? state.buckets.slice(plan[plan.length - 1].b).reduce((n, x) => n + x.rows.length, 0) - (plan[plan.length - 1].to) : 0;
+    if (shownAll >= LIST_CAP && left > 0) {
       const li = el('li', 'sa-li sa-more');
-      const m = el('button', 'sa-morebtn', `${fmt(rows.length - shown)} more · see every song`); m.type = 'button';
+      const m = el('button', 'sa-morebtn', 'See every song'); m.type = 'button';
       m.addEventListener('click', () => { if (allows('button')) deps.onZoomOut && deps.onZoomOut(); });
       li.append(m); kids.push(li);
     }
     list.replaceChildren(...kids);
     list.scrollTop = 0;
   }
+  function rowEl(t, bIndex, i, next) {
+    const un = unsupportedReason(t);
+    const li = el('li', 'sa-li');
+    const btn = el('button', 'sa-row' + (next ? ' next' : '') + (un ? ' unsup' : '') + (t.id && t.id === state.playingId ? ' on' : '')); btn.type = 'button';
+    btn.dataset.i = String(i); btn.dataset.b = String(bIndex); btn.dataset.id = t.id || '';
+    const tx = el('span', 'sa-tx');
+    tx.append(el('span', 'sa-t', t.title || 'Untitled'), el('span', 'sa-s', un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album].filter(Boolean).join(' · ')));
+    btn.append(tx, el('span', 'sa-d', dur(t.durationSec)));
+    btn.setAttribute('aria-label', `${t.title || 'Untitled'}${t.artist ? ', ' + t.artist : ''}${dur(t.durationSec) ? ', ' + dur(t.durationSec) : ''}${un ? ', unsupported format' : ''}. Tap to play.`);
+    li.append(btn);
+    return li;
+  }
 
   list.addEventListener('click', (e) => {
+    const sec = e.target && e.target.closest ? e.target.closest('.sa-secbtn') : null;
+    if (sec) { if (allows('button')) animateTo(Number(sec.dataset.b) || 0, commit); return; }
     const btn = e.target && e.target.closest ? e.target.closest('.sa-row') : null;
     if (!btn || !allows('button')) return;
-    playRow(Number(btn.dataset.i) || 0);
+    playRow(Number(btn.dataset.i) || 0, btn.dataset.b != null ? Number(btn.dataset.b) : state.index);
   });
   playAll.addEventListener('click', () => { if (allows('button')) playRow(0); });
 
-  async function playRow(i) {
-    const b = current(); if (!b) return;
+  async function playRow(i, bIndex = state.index) {
+    const b = state.buckets[bIndex]; if (!b) return;
     const e = b.rows[i]; if (!e) return;
     const why = unsupportedReason(e.t);
     if (why) { deps.toast && deps.toast(`Cannot play “${e.t.title || 'this song'}”: ${why}`); return; }

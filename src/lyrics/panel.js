@@ -1,5 +1,8 @@
 // panel.js — the Lyrics sheet and its Karaoke view (DOM). It follows whatever song the engine is playing (album, CD or mixtape), so a
 // scratch, a reverse spin or the tonearm moving the needle moves the lyrics with the music: the position comes from the engine, never a clock.
+// It sits WITH the player: a glass sheet over it in portrait (the record shows through, blurred), beside it in landscape (the right half),
+// with the song's progress under its title. Karaoke shows the line before, the current line filling word by word (accent text and a bar
+// under each sung word, so it reads without colour), and the next two lines.
 //
 //   const p = createLyricsPanel(deps); p.open({ karaoke }); p.close(); p.isOpen
 // deps = {
@@ -10,10 +13,11 @@
 //   reduced() -> bool               reduced motion: no smooth scrolling
 //   onOpenSettings?()               the "Turn on Find lyrics online" link
 // }
-import { lineAt, progressAt } from './lrc.js';
+import { lineAt, progressAt, karaokeSegments, segmentFills } from './lrc.js';
 import { LEVELS } from './vocal-cut.js';
 import { trapFocus } from '../ui/focus-trap.js';
 
+const clock = (sec) => { const n = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const SOURCE_TEXT = {
   tag: "From the song's own tags",
   file: 'From the .lrc file next to the song',
@@ -40,27 +44,36 @@ export function createLyricsPanel(deps) {
     <div class="ly-head">
       <button type="button" class="ly-close" aria-label="Close lyrics">✕</button>
       <div class="ly-what"><div class="ly-title"></div><div class="ly-artist"></div></div>
-      <button type="button" class="ly-kbtn" aria-pressed="false">Karaoke</button>
+      <button type="button" class="ly-kbtn" aria-pressed="false"><span class="ly-kmark" aria-hidden="true"></span>Karaoke</button>
     </div>
+    <div class="ly-prog" aria-hidden="true"><div class="ly-bar"><i></i></div><span class="ly-time"></span></div>
     <div class="ly-body">
       <div class="ly-msg" role="status"></div>
       <ol class="ly-list"></ol>
-      <div class="ly-kara" aria-live="off"><div class="ly-k1"><span></span></div><div class="ly-k2"><span></span></div></div>
+      <div class="ly-kara" aria-live="off">
+        <div class="ly-k0"><span></span></div>
+        <div class="ly-k1"><span class="ly-words"></span></div>
+        <div class="ly-k2"><span></span></div>
+        <div class="ly-k3"><span></span></div>
+      </div>
     </div>
     <div class="ly-foot">
       <div class="ly-src"></div>
-      <div class="ly-vocals" role="group" aria-label="Vocals">
-        <span class="ly-vlabel">Vocals</span>
-        <button type="button" data-v="on" aria-pressed="true">On</button>
-        <button type="button" data-v="low" aria-pressed="false">Low</button>
-        <button type="button" data-v="off" aria-pressed="false">Off</button>
+      <div class="ly-vocals">
+        <span class="ly-vlabel" id="lyVocalsL">Vocals</span>
+        <div class="hy-cells dense ly-vcells" role="radiogroup" aria-labelledby="lyVocalsL">
+          <button type="button" class="hy-cell" role="radio" data-v="on" aria-checked="true"><span class="hy-cell-l">On</span></button>
+          <button type="button" class="hy-cell" role="radio" data-v="low" aria-checked="false"><span class="hy-cell-l">Low</span></button>
+          <button type="button" class="hy-cell" role="radio" data-v="off" aria-checked="false"><span class="hy-cell-l">Off</span></button>
+        </div>
       </div>
       <div class="ly-vnote"></div>
     </div>`;
   document.body.append(root);
   const $ = (s) => root.querySelector(s);
-  const list = $('.ly-list'), msg = $('.ly-msg'), kara = $('.ly-kara'), k1 = $('.ly-k1'), k2 = $('.ly-k2');
-  const k1s = k1.firstElementChild, k2s = k2.firstElementChild;
+  const list = $('.ly-list'), msg = $('.ly-msg'), kara = $('.ly-kara');
+  const k0s = $('.ly-k0 span'), k1s = $('.ly-k1 span'), k2s = $('.ly-k2 span'), k3s = $('.ly-k3 span');
+  const bar = $('.ly-bar i'), timeEl = $('.ly-time');
   const kbtn = $('.ly-kbtn'), src = $('.ly-src'), vnote = $('.ly-vnote');
 
   let open = false, karaoke = false, raf = 0, release = null;
@@ -70,7 +83,7 @@ export function createLyricsPanel(deps) {
     const why = deps.vocals && deps.vocals.canCut ? deps.vocals.canCut() : '';
     if (v !== 'on' && why) { vnote.textContent = why; v = 'on'; } else vnote.textContent = '';
     vocals = v;
-    for (const b of root.querySelectorAll('.ly-vocals button')) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    for (const b of root.querySelectorAll('.ly-vocals button')) { const on = b.dataset.v === v; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
     try { deps.vocals && deps.vocals.set(karaoke ? LEVELS[v] : 0); } catch { /* */ }
   };
   const setKaraoke = (on) => {
@@ -86,7 +99,7 @@ export function createLyricsPanel(deps) {
   function render(song) {
     $('.ly-title').textContent = (song && song.track.title) || 'Nothing playing';
     $('.ly-artist').textContent = (song && song.track.artist) || '';
-    list.textContent = ''; k1s.textContent = ''; k2s.textContent = ''; k1s._l = k2s._l = undefined;
+    list.textContent = ''; clearKaraoke();
     cur = kcur = -2;
     root.classList.toggle('unsynced', !!(lyr && !lyr.synced));
     if (!lyr) return;
@@ -121,12 +134,37 @@ export function createLyricsPanel(deps) {
     else showMsg('No lyrics found for this song.');
   }
 
-  function karaokeLine(el, l, fill) {
-    if (el._l !== l) {
-      el._l = l;
-      el.textContent = l ? (l.text || '♪') : '';
+  function clearKaraoke() { for (const e of [k0s, k1s, k2s, k3s]) { e.textContent = ''; e._l = undefined; } k1s._segs = null; }
+  // a plain karaoke line (the one before, the next two)
+  function karaokeLine(el, l) {
+    if (el._l === l) return;
+    el._l = l;
+    el.textContent = l ? (l.text || '♪') : '';
+  }
+  // the current line: one span a word (or timed syllable), each filled as far as it is sung
+  function karaokeNow(l, fill) {
+    if (k1s._l !== l) {
+      k1s._l = l;
+      const segs = l && l.text ? karaokeSegments(l) : [];
+      k1s.textContent = '';
+      if (!l) k1s._segs = null;
+      else if (!segs.length) { k1s.textContent = '♪'; k1s._segs = null; }
+      else {
+        k1s._segs = segs.map((t) => { const w = document.createElement('span'); w.className = 'ly-w'; w.textContent = t; k1s.append(w); return w; });
+        k1s._text = segs;
+      }
+      k1s._f = null;
     }
-    el.style.setProperty('--fill', `${Math.round(fill * 1000) / 10}%`);
+    if (!k1s._segs) return;
+    const f = segmentFills(k1s._text, fill);
+    f.forEach((x, i) => {
+      const r = Math.round(x * 1000) / 10;
+      if (k1s._f && k1s._f[i] === r) return;
+      const w = k1s._segs[i];
+      w.style.setProperty('--w', `${r}%`);
+      w.classList.toggle('sung', r >= 100); w.classList.toggle('now', r > 0 && r < 100);
+    });
+    k1s._f = f.map((x) => Math.round(x * 1000) / 10);
   }
 
   function frame() {
@@ -135,6 +173,13 @@ export function createLyricsPanel(deps) {
     const song = deps.getSong();
     const key = song ? song.key : null;
     if (key !== songKey) { songKey = key; load(song); }
+    if (song) {   // the song's progress under its title: the sheet sits with the player
+      const T = Number(song.track && song.track.durationSec) || 0, t = Math.max(0, Number(song.timeSec) || 0);
+      const k = T > 0 ? Math.min(1, t / T) : 0;
+      bar.style.transform = `scaleX(${Math.round(k * 1000) / 1000})`;
+      const tt = T > 0 ? `${clock(t)} / ${clock(T)}` : clock(t);
+      if (timeEl.textContent !== tt) timeEl.textContent = tt;
+    } else if (timeEl.textContent) { timeEl.textContent = ''; bar.style.transform = 'scaleX(0)'; }
     if (lyr && lyr.synced && song) {
       const t = song.timeSec;
       const i = lineAt(lyr, t);
@@ -149,15 +194,15 @@ export function createLyricsPanel(deps) {
       }
       if (karaoke) {
         const p = progressAt(lyr, t);
-        const idx = p.index;
-        const l = idx >= 0 ? lyr.lines[idx] : null;
-        const next = lyr.lines[idx + 1] || null;
-        karaokeLine(k1s, l || lyr.lines[0], l ? p.fill : 0);
-        karaokeLine(k2s, l ? next : lyr.lines[1] || null, 0);
+        const idx = p.index, at = idx >= 0 ? idx : 0;   // before the first line: the first line waits, unfilled
+        karaokeLine(k0s, idx > 0 ? lyr.lines[idx - 1] : null);
+        karaokeNow(lyr.lines[at] || null, idx >= 0 ? p.fill : 0);
+        karaokeLine(k2s, lyr.lines[at + 1] || null);
+        karaokeLine(k3s, lyr.lines[at + 2] || null);
         kcur = idx;
       }
     } else if (karaoke && lyr && !lyr.synced) {
-      if (kcur !== -3) { k1s.textContent = ''; k2s.textContent = ''; k1s._l = k2s._l = undefined; kcur = -3; }
+      if (kcur !== -3) { clearKaraoke(); kcur = -3; }
     }
     raf = requestAnimationFrame(frame);
   }
@@ -166,6 +211,14 @@ export function createLyricsPanel(deps) {
   $('.ly-close').addEventListener('click', () => api.close());
   kbtn.addEventListener('click', () => setKaraoke(!karaoke));
   for (const b of root.querySelectorAll('.ly-vocals button')) b.addEventListener('click', () => setVocals(b.dataset.v));
+  $('.ly-vcells').addEventListener('keydown', (e) => {   // a radiogroup: the arrows move the choice
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const order = ['on', 'low', 'off'], v = order[(order.indexOf(vocals) + d + order.length) % order.length];
+    setVocals(v);
+    const b = root.querySelector(`.ly-vocals button[aria-checked="true"]`); if (b) b.focus();
+  });
   list.addEventListener('click', (e) => {
     const li = e.target.closest && e.target.closest('.ly-line');
     if (!li || li.dataset.i == null || !lyr) return;
