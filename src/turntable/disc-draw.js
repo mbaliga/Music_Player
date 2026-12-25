@@ -199,7 +199,7 @@ export class DiscPainter {
  * Where the seek-time pill's centre goes, in STAGE units, for arm position s and a pill w x 44 (stage units; on screen it is upright, so in
  * portrait its long side runs along stage y): on the arm's line, past its head end by a margin plus the pill's own half-extent along it. Pure.
  */
-export function timePillAt(s, w, portrait, margin = 20) {
+export function timePillAt(s, w, portrait, margin = 40) {   // 40: clear even of the arm a frame later while the finger sweeps it fast
   const T = Tp(s), ux = -Math.cos(AD), uy = Math.sin(AD);              // the arm's direction, from the carriage toward the head
   const ax = portrait ? 22 : w / 2, ay = portrait ? w / 2 : 22;        // the pill's half-size along stage x and y
   const half = Math.abs(ux) * ax + Math.abs(uy) * ay;                  // its half-extent along the arm's line
