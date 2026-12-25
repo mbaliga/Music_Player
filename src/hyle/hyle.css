@@ -248,6 +248,7 @@ button, input, textarea, select { font-family: inherit; }
 /* specificity guards: rules injected at runtime (the You Radio panel) and settings.css's older segment fill must not win over Hyle */
 .hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; }
 .hy-cells > .hy-cell[aria-checked="false"], .hy-cells > .hy-cell[aria-pressed="false"] { background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2); }
+.hy-cells > .hy-cell[aria-checked="false"]:active, .hy-cells > .hy-cell[aria-pressed="false"]:active { background: var(--hy-pressed); }   /* the guard above must not swallow the press */
 .hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); }
 #paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
 #paneRadio .ai-panel { border-top: 0; }
@@ -271,26 +272,13 @@ button, input, textarea, select { font-family: inherit; }
 
 /* (the round search key, the mini player's fit beside it and the pages' clearance under it: src/shell/last.css) */
 
-/* Songs: its sort and select keys are Hyle chips (hairline, transparent; the chosen one inverse), its search field a capsule */
-.sg-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); }
-.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.sg-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
-.sg-search { border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--ui-font); }
+/* (Songs' chips, search capsule and its own line: src/songs/songs.css) */
 
 /* Lyrics key in every page header: a plain round icon key like the menu key, never a filled tile */
 .page-head .page-actions > button.ly-key { background: transparent; border: 0; box-shadow: none; color: var(--ink); border-radius: 50%; }
 .page-head .page-actions > button.ly-key:active { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 
-/* Songs: the search capsule gets its own line, so its placeholder never cuts off; Right now, Select and Arc sit under it */
-.sg-row1 { flex-wrap: wrap; }
-.sg-row1 > .sg-search { flex: 1 1 100%; min-width: 0; }
-
-/* Lyrics sheet on Hyle: its keys are chips (hairline, transparent; pressed = inverse), the vocal levels cell buttons' cousins */
-.ly-ov { font-family: var(--ui-font); }
-.ly-ov .ly-head button, .ly-ov .ly-vocals button { background: transparent; border: 1px solid var(--border); color: var(--ink); border-radius: 999px; font: 500 13px/1 var(--ui-font); }
-.ly-ov .ly-head .ly-close { border: 0; }
-.ly-ov .ly-kbtn[aria-pressed="true"], .ly-ov .ly-vocals button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.ly-ov .ly-vlabel, .ly-ov .ly-src { font-family: var(--ui-mono); letter-spacing: .04em; }
+/* (the lyrics sheet, its Karaoke key and its vocals choice capsule: src/lyrics/lyrics.css; the capsule itself is .hy-cells above) */
 
 /* On the full turntable the bottom of the screen is the deck (speed keys, Stop, the arm): an action snackbar there would sit on the controls,
    so it shows under the header instead, over the record. (The toast, #rtToast, places itself: src/ui/toast.js.) */

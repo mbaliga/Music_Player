@@ -7,7 +7,6 @@
 @keyframes shelf-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
 .shelf-head { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 10px; }
 .shelf-title { padding-left: 2px; }
-.shelf-rungs > .hy-cell { min-height: 44px; font-size: 14px; }
 .shelf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px calc(96px + var(--safe-bottom, 0px)); outline: none; }
 .shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--shelf-min, 148px), 1fr)); gap: 20px 14px; }
 .shelf-tile { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }

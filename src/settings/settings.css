@@ -8,7 +8,6 @@
   color: var(--on-accent, #111);
 }
 .tb-btn.active, .wt-next { color: var(--on-accent, #111) !important; }   /* (the CD's Play key: turntable.css .cd-key-play) */
-.sort-chip.active, .lib-scan { color: var(--on-secondary, var(--on-accent, #111)); }
 
 /* reduce motion override (matchMedia is answered in apply.js for scripts; this covers the CSS) */
 :root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {

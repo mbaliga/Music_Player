@@ -73,8 +73,7 @@
 .so-act.primary { color: var(--on-accent, #111); background: var(--violet); border-color: var(--violet); }
 .so-act:disabled { opacity: .45; cursor: default; }
 
-/* the search keys: the drawer's, and the round key in every page's bottom-right corner (styled in src/shell/last.css) */
-.page-search svg { display: block; }
+/* (the round search key in every page's bottom-right corner: src/shell/last.css) */
 
 /* a phone: the search is a page, not a sheet under a sliver of the previous screen */
 @media (max-width: 700px), (max-height: 520px) {
