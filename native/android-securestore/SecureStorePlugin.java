@@ -1,5 +1,6 @@
 package com.runout.app;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
@@ -41,6 +42,7 @@ public class SecureStorePlugin extends Plugin {
     private SharedPreferences prefs() { return getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     private static boolean supported() { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M; }
 
+    @TargetApi(Build.VERSION_CODES.M)   // only reached when supported() (API 23+: AES keys in the Android Keystore)
     private SecretKey key() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
