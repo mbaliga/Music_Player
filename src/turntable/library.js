@@ -89,7 +89,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   const titleEl = el('div', 'tl-title', meta), subEl = el('div', 'tl-sub', meta);
   const playAlb = el('button', 'tl-playalb', meta); playAlb.setAttribute('type', 'button');
   playAlb.textContent = 'Play album';   // the play triangle is CSS (::before): no markup but text from this module
-  const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.textContent = 'Make a tape';   // one tap: this album becomes a mixtape
+  const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.setAttribute('data-hy-act', 'join'); tapeBtn.textContent = 'Make tape';   // the same words as Songs' key; its aria-label names the album   // one tap: this album becomes a mixtape
   // the third key: turn the sleeve over (a swipe up or down on the centre cover does the same; this is its named key, for TalkBack and keyboards)
   const flipBtn = el('button', 'tl-flip', meta); flipBtn.setAttribute('type', 'button'); flipBtn.setAttribute('aria-expanded', 'false');
   flipBtn.title = 'Tracklist: turn the sleeve over';

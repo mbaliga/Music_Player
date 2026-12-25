@@ -460,7 +460,7 @@
                   <span class="trk-idx" id="trkIdx"></span>
                   <button id="btnNextTrk" type="button" aria-label="Next track">⏭</button>
                 </div>
-                <button class="sort-chip tt-maketape" id="ttMakeTape" type="button" hidden>Make a tape from these songs</button>
+                <button class="sort-chip tt-maketape" id="ttMakeTape" type="button" data-hy-act="join" hidden>Make a tape from these songs</button>
                 <ol class="tt-album-tracks" id="ttAlbumTracks" aria-label="Tracks"></ol>
               </div>
               <div class="section" id="ttPlayMode">
@@ -517,7 +517,7 @@
         <!-- Mixtapes: the stack of cassettes is the page (src/mixtape-ui.js) -->
         <section data-section="mixtapes" id="pageMixtapes">
           <div class="mt-bar" id="mtBar">
-            <button class="lib-scan" id="mtNew" type="button">+ New</button>
+            <button class="lib-scan" id="mtNew" type="button" data-hy-act="copy">+ New</button>
             <button class="sort-chip" id="mtImport" type="button">Import</button>
           </div>
           <div class="mt-body"><div class="mt-shelf" id="mtList"></div></div>

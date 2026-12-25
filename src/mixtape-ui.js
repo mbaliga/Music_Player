@@ -173,7 +173,7 @@ export class MixtapeUI {
     importBtn.addEventListener('click', () => this.importDialog());
     newBtn.textContent = '+ New'; newBtn.title = 'Make a new mixtape from your library';
     // one tap: a tape from the queue, what you played lately, or 20 random songs
-    this.quickBtn = h('button', { class: 'sort-chip mt-quick', id: 'mtQuick', type: 'button', title: 'One tap: a tape from your queue, what you played lately, or 20 random songs', onclick: () => this.quickMix() }, 'Quick mix');
+    this.quickBtn = h('button', { class: 'sort-chip mt-quick', id: 'mtQuick', type: 'button', 'data-hy-act': 'reduce', title: 'One tap: a tape from your queue, what you played lately, or 20 random songs', onclick: () => this.quickMix() }, 'Quick mix');
     newBtn.after(this.quickBtn);
     importBtn.title = 'Bring in a mixtape from its exported text';
     const bar = newBtn.parentNode;
