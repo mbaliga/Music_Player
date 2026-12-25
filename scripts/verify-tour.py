@@ -193,6 +193,12 @@ NOTE_JS = """(re) => { const e = document.getElementById('rtToast'); const m = e
   const ed = [...document.querySelectorAll('.ed .pk-status.note, .ed .tk-note.note')].map((n) => n.textContent.trim()).filter(Boolean);
   const all = [m ? m.textContent.trim() : '', ...ed].filter(Boolean);   // the mixtape editor shows its notes in its own status line
   return all.find((t) => !re || new RegExp(re, 'i').test(t)) || ''; }"""
+def open_sleeve(page):
+    """Turn the centre album's sleeve over to its printed back (the tracklist) with its named key, unless it already is."""
+    if not page.evaluate(f'{APP}.tlib.isSleeveOpen()'):
+        page.locator('.tl-flip').tap(); page.wait_for_timeout(600)
+    return page.locator('.tl-back .tl-trk')
+
 def note_text(page, pattern=None, timeout=12000):
     try: return page.wait_for_function(NOTE_JS, arg=pattern, timeout=timeout).json_value()
     except Exception: return page.evaluate(NOTE_JS, None) or ''
@@ -856,9 +862,23 @@ def tour(b, w, h, tag, landscape=False):
         shot(page, 'shelf-list')
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
         check(page.evaluate("document.querySelector('#pageAlbums .shelf').hidden") and pstate(page)['z'] == 1, f'{tag}: Back zooms in again to the carousel')
-        # pick a track from this other (vinyl) album
+        # the tracklist is on the BACK of the sleeve: a swipe up on the centre cover turns it over, a swipe down on the back's header turns it back
+        cx, cy = center(page, '.tl-slot')[:2]
+        check(page.locator('.tl-tracks').is_hidden(), f'{tag}: no tracklist floats beside the cover (it is printed on the sleeve\'s back)')
+        T.drag(T.line(cx, cy + 40, cx, cy - 60, 8)); page.wait_for_timeout(700)
+        sl = page.evaluate("""(() => { const b = document.querySelector('.tl-back'), c = document.querySelector('.tl-card'); if (!b || !c) return null; const r = c.getBoundingClientRect();
+            return { open: !document.querySelector('.tl-sleeve').hidden, rows: b.querySelectorAll('.tl-trk').length, title: b.querySelector('.tl-btitle').textContent, w: r.width, h: r.height,
+                     sides: [...b.querySelectorAll('.tl-trk[data-side]')].map(e => e.dataset.side), lifted: !!document.querySelector('.tl-cv[data-lifted]') }; })()""")
+        check(sl and sl['open'] and sl['rows'] >= 3 and sl['title'].strip().lower() == t1.strip().lower() and sl['lifted'],
+              f'{tag}: a swipe up on the centre cover turns the sleeve over to its tracklist ({sl})')
+        check(sl and abs(sl['w'] - sl['h']) < 2 and sl['w'] >= min(w, h) * 0.6, f'{tag}: the back is the square sleeve, larger than the cover ({sl and round(sl["w"])} px)')
+        shot(page, 'sleeve-back', vs='coverflow-swiped')
+        hx, hy = center(page, '.tl-btitle')[:2]
+        T.drag(T.line(hx, hy, hx, hy + 90, 8)); page.wait_for_timeout(800)
+        check(not page.evaluate(f'{APP}.tlib.isSleeveOpen()') and page.evaluate("document.querySelector('.tl-sleeve').hidden"), f'{tag}: a swipe down on the back\'s header turns it back to the cover')
+        # pick a track from this other (vinyl) album, off the sleeve's back (turned over with its named key this time)
         before = pstate(page)['album']
-        page.locator('.tl-trk').nth(2).tap()
+        open_sleeve(page).nth(2).tap()
         page.wait_for_timeout(1500)
         S = pstate(page)
         check(t1.strip().lower() in str(S['album']).lower() and S['view'] == 'vinyl' and ((S['playing'] and rms(page) > 0.005) or S['starting']),
@@ -892,7 +912,7 @@ def tour(b, w, h, tag, landscape=False):
         zoom_to_library(page, T, w, h)
         ci = page.evaluate(f"{APP}.albums.findIndex(a => a.kind === 'cd')")
         page.evaluate(f'{APP}.tlib.focus({ci}, {{ animate: false }})'); page.wait_for_timeout(900)
-        page.locator('.tl-trk').nth(0).tap(); page.wait_for_timeout(2200)
+        open_sleeve(page).nth(0).tap(); page.wait_for_timeout(2200)
         check(pstate(page)['view'] == 'cd' and page.evaluate("!document.getElementById('cdView').classList.contains('hidden')"), f'{tag}: a CD track opens the CD view')
         shot(page, 'cd-view')
         page.tap('#cdLibBtn'); page.wait_for_timeout(900)
@@ -1562,7 +1582,7 @@ def phase_journey(b, w=412, h=915):
         page.evaluate(f'{APP}.tlib.focus({ti}, {{ animate: false }})'); page.wait_for_timeout(1000)
         check(page.inner_text('.tl-title').strip().lower() == 'tidal', f'{tag}: the coverflow centres "Tidal" ({page.inner_text(".tl-title")!r})')
         shot(page, 'album-picked')
-        rows = page.locator('.tl-trk')
+        rows = open_sleeve(page)
         names = rows.all_inner_texts()
         i3 = next(i for i, t in enumerate(names) if 'tide table 3' in t.lower())
         rows.nth(i3).tap(); page.wait_for_timeout(3000)
@@ -1646,7 +1666,7 @@ def phase_journey(b, w=412, h=915):
         if not (is_tone(dom(page), chosen['hz'])):            # the tape / radio took the engine: put the chosen real track back
             ti = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Tidal')")
             page.tap('#btnLibrary'); page.wait_for_timeout(1000); page.evaluate(f'{APP}.tlib.focus({ti}, {{ animate: false }})'); page.wait_for_timeout(900)
-            rows = page.locator('.tl-trk'); i3 = next(i for i, t in enumerate(rows.all_inner_texts()) if 'tide table 3' in t.lower()); rows.nth(i3).tap(); page.wait_for_timeout(600)
+            rows = open_sleeve(page); i3 = next(i for i, t in enumerate(rows.all_inner_texts()) if 'tide table 3' in t.lower()); rows.nth(i3).tap(); page.wait_for_timeout(600)
             # another record goes on the mat first (the arm parks, the tape's record lifts off, Tidal is lowered on): wait for that change to end
             try: page.wait_for_function(f'!{APP}.stage.swap', timeout=10000)
             except Exception: pass

@@ -29,6 +29,8 @@ export const FILTERS = Object.freeze(['all', 'vinyl', 'cd']);
 export const SORTS = Object.freeze(['artist', 'album', 'genre', 'colour']);
 const FILTER_LABEL = { all: 'All', vinyl: 'Vinyl', cd: 'CD' };
 const SORT_LABEL = { artist: 'Artist', album: 'Album', genre: 'Genre', colour: 'Colour' };
+const FLIP_SWIPE_PX = 28;   // a swipe this far up or down on the centre cover (or the back's header) turns the sleeve
+const FLIP_MS = 380;        // the turn: quick (the owner finds slow state animations heavy); reduced motion turns it at once
 const EVENTS = ['focus', 'selectTrack', 'tapCover', 'scan', 'filter', 'sort', 'makeTape'];
 
 let uid = 0;
@@ -76,10 +78,28 @@ export function mountTurntableLibrary(container, deps = {}) {
   const playAlb = el('button', 'tl-playalb', meta); playAlb.setAttribute('type', 'button');
   playAlb.textContent = 'Play album';   // the play triangle is CSS (::before): no markup but text from this module
   const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.textContent = 'Make a tape';   // one tap: this album becomes a mixtape
+  // the third key: turn the sleeve over (a swipe up or down on the centre cover does the same; this is its named key, for TalkBack and keyboards)
+  const flipBtn = el('button', 'tl-flip', meta); flipBtn.setAttribute('type', 'button'); flipBtn.setAttribute('aria-expanded', 'false');
+  flipBtn.title = 'Tracklist: turn the sleeve over';
   scroll.insertBefore(hint, null);   // after the title and its keys: in portrait it flows there as its own line (library.css)
-  const list = el('ol', 'tl-tracks', scroll);
-  list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Tracks'); list.setAttribute('data-lock-surface', '');
   const foot = el('div', 'tl-foot', scroll);                         // "50 songs · last scan 3 min ago" (setScanInfo)
+
+  // ── the sleeve: the tracklist is printed on the BACK of the cover (the owner's spec: never floating beside it). Turning it over lifts the
+  // centre cover out of the fan and flips it in 3D to its back, larger, so the print can be read and each track tapped.
+  const sleeve = el('div', 'tl-sleeve', root); sleeve.hidden = true;
+  const scrim = el('div', 'tl-scrim', sleeve); scrim.setAttribute('aria-hidden', 'true');
+  const card = el('div', 'tl-card', sleeve);
+  const turnable = el('div', 'tl-turnable', card);
+  const front = el('div', 'tl-face tl-front', turnable); front.setAttribute('aria-hidden', 'true');
+  const back = el('div', 'tl-face tl-back', turnable);
+  back.setAttribute('role', 'group');
+  const bhead = el('div', 'tl-bhead', back);                         // a swipe on the printed header turns the sleeve back (the list itself scrolls)
+  const btitle = el('div', 'tl-btitle', bhead), bartist = el('div', 'tl-bartist', bhead);
+  const turnBtn = el('button', 'tl-turn', bhead); turnBtn.setAttribute('type', 'button'); turnBtn.setAttribute('aria-label', 'Turn the sleeve back to the cover');
+  turnBtn.title = 'Turn back to the cover';
+  const list = el('ol', 'tl-tracks', back);
+  list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Tracks'); list.setAttribute('data-lock-surface', '');
+  const bfoot = el('div', 'tl-bfoot', back);                         // the sleeve's small print: format, speed, running time
   const pick = el('div', 'tl-pick', root); pick.setAttribute('role', 'status'); pick.hidden = true;   // first-run nudge (setPickHint)
 
   // covers: a fixed pool of nodes, node for album k = pool[k % POOL_SIZE]
@@ -161,10 +181,14 @@ export function mountTurntableLibrary(container, deps = {}) {
     rows[i] = r; return r;
   }
   function renderAlbum(k) {
+    if (flipped) closeSleeve(false);                       // another album came round: the sleeve in hand goes back into the fan
     shownIdx = k;
     const a = albums[k];
-    if (!a) { titleEl.textContent = ''; subEl.textContent = ''; playAlb.hidden = true; tapeBtn.hidden = true; setRowCount(0); return; }
-    playAlb.hidden = isBuiltinAlbum(a); tapeBtn.hidden = isBuiltinAlbum(a);
+    if (!a) { titleEl.textContent = ''; subEl.textContent = ''; playAlb.hidden = true; tapeBtn.hidden = true; flipBtn.hidden = true; setRowCount(0); return; }
+    playAlb.hidden = isBuiltinAlbum(a); tapeBtn.hidden = isBuiltinAlbum(a); flipBtn.hidden = false;
+    flipBtn.setAttribute('aria-label', `Tracklist: turn the sleeve of ${clipText(a.title, 80)} over`);
+    btitle.textContent = clipText(a.title); bartist.textContent = clipText(a.artist);
+    back.setAttribute('aria-label', `Back of the ${a.kind === 'cd' ? 'case' : 'sleeve'}: ${clipText(a.title, 80)}`);
     tapeBtn.setAttribute('aria-label', `Make a tape from ${clipText(a.title, 80)}`);
     playAlb.setAttribute('aria-label', `Play album ${clipText(a.title, 80)}`);
     titleEl.textContent = clipText(a.title);
@@ -184,6 +208,15 @@ export function mountTurntableLibrary(container, deps = {}) {
       r.unsup = !!(t.unsupported || t.unavailable); if (t.unsupported) r.d.textContent = 'unsupported'; else if (t.unavailable) r.d.textContent = 'offline'; r.li.className = (r.on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : '');
     }
     setRowCount(count);
+    // sides: a vinyl's tracks split into side A and side B (the first half on A), printed above each side's first track; a CD has one programme
+    const sideB = a.kind !== 'cd' && count >= 4 ? Math.ceil(count / 2) : -1;
+    for (let i = 0; i < count; i++) {
+      const r = rows[i], side = sideB < 0 ? '' : i === 0 ? 'A' : i === sideB ? 'B' : '';
+      if (side) r.li.setAttribute('data-side', 'Side ' + side); else r.li.removeAttribute('data-side');
+    }
+    const small = [a.kind === 'cd' ? 'Compact disc' : 'LP · 33⅓ rpm', nt + (nt === 1 ? ' track' : ' tracks')];
+    if (tot != null) small.push(formatDuration(tot));
+    bfoot.textContent = small.join(' · ');
     markPlaying(true);
   }
   function setRowCount(count) {
@@ -271,14 +304,17 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (drag) { cancelDrag(); return; }                  // a second finger: not ours (T1's pinch)
     const o = ownerOf(e.target, flow);
     const ts = e.timeStamp || now();
-    drag = { id: e.pointerId, x: e.clientX, lx: e.clientX, lt: ts, f: focusPos, moved: false, v: 0, node: o && o.__tl && o.__tl.kind === 'cv' ? o.__tl.nd : null, nodeIdx: -1, pending: null };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY || 0, lx: e.clientX, lt: ts, f: focusPos, moved: false, flip: false, dy: 0, v: 0, node: o && o.__tl && o.__tl.kind === 'cv' ? o.__tl.nd : null, nodeIdx: -1, pending: null };
     if (drag.node) drag.nodeIdx = drag.node.idx;
     if (wheelTimer) { win.clearTimeout(wheelTimer); wheelTimer = 0; target = Math.round(target); }
     try { flow.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
   }
   function onMove(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x;
+    const dx = e.clientX - drag.x, dy = (e.clientY || 0) - drag.y;
+    if (drag.flip) { drag.dy = dy; return; }
+    // up or down on the centre cover turns the sleeve over (its own touch-action keeps the page from scrolling); sideways moves the fan
+    if (!drag.moved && Math.abs(dy) > K.dragSlopPx && Math.abs(dy) > Math.abs(dx) && drag.node && drag.nodeIdx === clampIndex(Math.round(focusPos), n)) { drag.flip = true; drag.dy = dy; return; }
     if (!drag.moved && Math.abs(dx) > K.dragSlopPx) drag.moved = true;
     if (!drag.moved) return;
     const ts = e.timeStamp || now(), dtm = ts - drag.lt;
@@ -291,6 +327,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null;
     try { flow.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    if (d.flip) { if (Math.abs(d.dy) >= FLIP_SWIPE_PX && may('track-row')) openSleeve(d.dy < 0 ? 1 : -1); return; }
     if (d.moved) {
       const stale = (e.timeStamp || now()) - d.lt > 90;
       if (d.pending != null) { focusPos = d.pending; updateFlow(); syncDisplay(); }
@@ -345,8 +382,103 @@ export function mountTurntableLibrary(container, deps = {}) {
   });
   function onRowActivate(i) {
     const a = albums[shownIdx];
-    if (a && i >= 0 && i < a.tracks.length) emit('selectTrack', a.id, i);
+    if (a && i >= 0 && i < a.tracks.length) { emit('selectTrack', a.id, i); if (flipped) closeSleeve(false); }   // the record is out: the sleeve goes back
   }
+
+  // ── the sleeve: turn over / back ───────────────────────────────────────────
+  let flipped = false, flipDir = 1, anims = [];
+  function stopAnims() { for (const a of anims) { try { a.cancel(); } catch { /* */ } } anims = []; }
+  function centreNode() { const k = clampIndex(Math.round(focusPos), n); return pool.find((nd) => nd.idx === k && nd.lv) || null; }
+  function rel(r, base) { return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }; }
+  /** where the turned-over sleeve sits: as large a square as the view allows, clear of the header row and the mini player / search key */
+  function sleeveBox() {
+    const R = root.getBoundingClientRect ? root.getBoundingClientRect() : { left: 0, top: 0, width: 360, height: 780 };
+    const W = R.width || 360, H = R.height || 780;
+    if (L.portrait) {
+      const top = 64, bottom = 104, S = Math.max(200, Math.min(W - 24, H - top - bottom, 560));
+      return { x: (W - S) / 2, y: top + Math.max(0, (H - top - bottom - S) / 2), w: S, h: S };
+    }
+    const S = Math.max(200, Math.min(H - 24, W * 0.56, 560));
+    return { x: Math.max(56, W * 0.3 - S / 2), y: (H - S) / 2, w: S, h: S };
+  }
+  function paintFront(nd) {
+    while (front.firstChild) front.removeChild(front.firstChild);
+    const src = nd && nd.canvas;
+    let tint = '';
+    if (src && src.width) {
+      try {
+        const c = doc.createElement('canvas'); c.width = src.width; c.height = src.height;
+        const g = c.getContext && c.getContext('2d');
+        if (g) {
+          g.drawImage(src, 0, 0); front.appendChild(c);
+          const t = doc.createElement('canvas'); t.width = 1; t.height = 1; const tg = t.getContext('2d');
+          tg.drawImage(src, 0, 0, 1, 1); const p = tg.getImageData(0, 0, 1, 1).data; tint = `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+        }
+      } catch { /* a tainted or missing canvas: the sleeve front stays plain card */ }
+    }
+    // the back is the same card stock as the front: a dark board washed with the cover's own colour (text contrast is kept by library.css's mix)
+    if (tint) back.style.setProperty('--tl-tint', tint); else back.style.removeProperty && back.style.removeProperty('--tl-tint');
+    front.className = 'tl-face tl-front' + (albums[shownIdx] && albums[shownIdx].kind === 'cd' ? ' cd' : '');
+    back.className = 'tl-face tl-back' + (albums[shownIdx] && albums[shownIdx].kind === 'cd' ? ' cd' : '');
+  }
+  function openSleeve(dir = 1, focusFirst = false) {
+    if (flipped || !live_() || !albums[shownIdx]) return;
+    stopAnims();
+    flipped = true; flipDir = dir >= 0 ? 1 : -1;
+    const nd = centreNode();
+    paintFront(nd);
+    const box = sleeveBox();
+    const cs2 = card.style; cs2.left = box.x + 'px'; cs2.top = box.y + 'px'; cs2.width = box.w + 'px'; cs2.height = box.h + 'px';
+    sleeve.hidden = false; root.className = root.className.replace(' tl-flipped', '') + ' tl-flipped';
+    if (nd) nd.el.setAttribute('data-lifted', '');                      // the cover is in your hand now, not in the fan
+    turnable.style.transform = `rotateX(${180 * flipDir}deg)`;
+    flipBtn.setAttribute('aria-expanded', 'true');
+    if (!reduced() && card.animate && nd && root.getBoundingClientRect) {
+      const from = rel(nd.el.getBoundingClientRect(), root.getBoundingClientRect());
+      const sx = from.w / box.w, tx = from.x + from.w / 2 - (box.x + box.w / 2), ty = from.y + from.h / 2 - (box.y + box.h / 2);
+      try {
+        anims.push(card.animate([{ transform: `translate(${tx}px, ${ty}px) scale(${sx})` }, { transform: 'none' }], { duration: FLIP_MS, easing: 'cubic-bezier(.2,.7,.2,1)' }));
+        anims.push(turnable.animate([{ transform: 'rotateX(0deg)' }, { transform: `rotateX(${180 * flipDir}deg)` }], { duration: FLIP_MS, easing: 'cubic-bezier(.3,.6,.2,1)' }));
+        anims.push(scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FLIP_MS }));
+      } catch { /* no Web Animations: it simply turns */ }
+    }
+    const first = rows[0] && rows[0].li;
+    if (focusFirst && first && first.focus) {   // a keyboard / TalkBack turn moves focus onto the print; a swipe leaves no focus ring
+      try { first.focus({ preventScroll: true }); } catch { /* */ } }
+  }
+  function closeSleeve(animate = true) {
+    if (!flipped) return;
+    flipped = false; stopAnims();
+    const nd = centreNode();
+    const done = () => {
+      sleeve.hidden = true; root.className = root.className.replace(' tl-flipped', '');
+      for (const p of pool) p.el.removeAttribute('data-lifted');
+      turnable.style.transform = '';
+    };
+    flipBtn.setAttribute('aria-expanded', 'false');
+    if (animate && !reduced() && card.animate && nd && root.getBoundingClientRect) {
+      const box = rel(card.getBoundingClientRect(), root.getBoundingClientRect());
+      const to = rel(nd.el.getBoundingClientRect(), root.getBoundingClientRect());
+      const sx = to.w / (box.w || 1), tx = to.x + to.w / 2 - (box.x + box.w / 2), ty = to.y + to.h / 2 - (box.y + box.h / 2);
+      try {
+        const a1 = card.animate([{ transform: 'none' }, { transform: `translate(${tx}px, ${ty}px) scale(${sx})` }], { duration: FLIP_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+        anims.push(a1, turnable.animate([{ transform: `rotateX(${180 * flipDir}deg)` }, { transform: 'rotateX(0deg)' }], { duration: FLIP_MS, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }),
+          scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLIP_MS, fill: 'forwards' }));
+        a1.onfinish = () => { if (!flipped) { done(); stopAnims(); } };
+        if (flipBtn.focus) { try { flipBtn.focus({ preventScroll: true }); } catch { /* */ } }
+        return;
+      } catch { /* fall through: just turn it back */ }
+    }
+    done();
+  }
+  turnBtn.addEventListener('click', (e) => { e.stopPropagation && e.stopPropagation(); closeSleeve(true); if (flipBtn.focus) { try { flipBtn.focus({ preventScroll: true }); } catch { /* */ } } });
+  flipBtn.addEventListener('click', (e) => { e.stopPropagation && e.stopPropagation(); if (live_() && may('track-row')) openSleeve(1, !e.detail); });
+  scrim.addEventListener('click', () => closeSleeve(true));
+  let headDrag = null;
+  bhead.addEventListener('pointerdown', (e) => { for (let t = e.target; t && t !== bhead; t = t.parentNode) if (t === turnBtn) return; headDrag = { id: e.pointerId, y: e.clientY || 0 }; try { bhead.setPointerCapture(e.pointerId); } catch { /* */ } });
+  bhead.addEventListener('pointerup', (e) => { const h = headDrag; headDrag = null; if (h && h.id === e.pointerId && Math.abs((e.clientY || 0) - h.y) >= FLIP_SWIPE_PX) closeSleeve(true); });
+  bhead.addEventListener('pointercancel', () => { headDrag = null; });
+  sleeve.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault && e.preventDefault(); closeSleeve(true); } });
   list.addEventListener('click', (e) => {
     if (!live_() || !may('track-row')) return;
     const o = ownerOf(e.target, list);
@@ -400,7 +532,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     live = want;
     root.style.pointerEvents = live ? 'auto' : 'none';
     if (live) { root.removeAttribute('inert'); root.removeAttribute('aria-hidden'); }
-    else { root.setAttribute('inert', ''); root.setAttribute('aria-hidden', 'true'); if (drag) cancelDrag(); }
+    else { root.setAttribute('inert', ''); root.setAttribute('aria-hidden', 'true'); if (drag) cancelDrag(); if (flipped) closeSleeve(false); }
   }
 
   // ── public API ─────────────────────────────────────────────────────────────
@@ -446,7 +578,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     updateLive();
   }
   function show() { if (destroyed) return; shown = true; scroll.scrollTop = 0; updateLive(); updateFlow(); kickIfNeeded(); }
-  function hide() { if (destroyed) return; shown = false; if (drag) cancelDrag(); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
+  function hide() { if (destroyed) return; shown = false; if (drag) cancelDrag(); if (flipped) closeSleeve(false); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
   function layoutApi(size) { if (destroyed) return; laidOut = true; applyLayout(libraryLayout(size)); syncDisplay(); }
 
   function destroy() {
@@ -468,6 +600,10 @@ export function mountTurntableLibrary(container, deps = {}) {
   return {
     setAlbums, setNowPlaying, focus: focusApi, setOpacity, show, hide, layout: layoutApi, destroy,
     getFocus: () => clampIndex(Math.round(focusPos), n),
+    /** the sleeve: turned over to its printed back (the tracklist)? openSleeve() / closeSleeve() for Back and the tour */
+    isSleeveOpen: () => flipped,
+    openSleeve: () => openSleeve(1),
+    closeSleeve: (animate = true) => { const was = flipped; closeSleeve(animate); return was; },
     getSlotRect: () => slot.getBoundingClientRect(),
     on(event, fn) {
       if (!handlers[event] || typeof fn !== 'function') return () => {};

@@ -207,3 +207,59 @@
 .tl-maketape:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
 .tl-maketape[hidden] { display: none; }
 .tl-lib.tl-landscape:not(.tl-empty) .tl-lib.tl-landscape:not(.tl-empty) .tl-meta { height: auto; }
+
+/* ── the sleeve's back (owner's spec: the tracklist lives on the BACK of the cover, revealed by turning the sleeve over; never beside it).
+   library.js lifts the centre cover out of the fan and turns it in 3D (rotateX) to its back, larger, over a scrim. The back is the same card
+   stock as the cover: a dark board washed with the cover's own colour (--tl-tint, sampled from the art; at 18% the board stays dark enough
+   for ink.pure text), printed like a record sleeve: title block, a heavy rule, Side A / Side B, the small print at the foot. ── */
+.tl-cv[aria-selected="true"] { touch-action: none; }            /* up / down on the centre cover turns it over instead of scrolling the page */
+.tl-cv[data-lifted] { visibility: hidden !important; }          /* the cover is in your hand now, not in the fan */
+.tl-sleeve { position: absolute; inset: 0; z-index: 400; perspective: 1400px; }
+.tl-sleeve[hidden] { display: none; }
+.tl-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--tl-shade) 78%, transparent); }
+.tl-card { position: absolute; transform-origin: 50% 50%; will-change: transform; }
+.tl-turnable { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+.tl-face { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 24px 48px color-mix(in srgb, var(--tl-shade) 70%, transparent), inset 0 0 0 1px var(--tl-hair); }
+.tl-face.cd { border-radius: 3px; }
+.tl-front { background: var(--tl-face); }
+.tl-front canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tl-back { transform: rotateX(180deg); display: flex; flex-direction: column; padding: 14px 16px 8px; box-sizing: border-box;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--tl-ink) 2.5%, transparent) 0 1px, transparent 1px 3px),
+    color-mix(in srgb, var(--tl-tint, var(--tl-face)) 18%, var(--hy-color-palette-field-near)); }
+.tl-bhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  padding-bottom: 8px; border-bottom: 3px solid var(--tl-ink); touch-action: none; flex: none; }
+.tl-btitle { grid-column: 1; font-weight: 800; font-size: 17px; line-height: 1.15; letter-spacing: .08em; text-transform: uppercase; color: var(--tl-ink);
+  white-space: normal; overflow-wrap: break-word; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tl-bartist { grid-column: 1; font-weight: 500; font-size: 13px; letter-spacing: .06em; color: var(--tl-ink-2); margin-top: 2px; white-space: normal; overflow-wrap: break-word; }
+/* "turn back": a hard square (the sleeve) conjoined with a round turn (the 24 Dec action-button ruling: square and circular shapes together) */
+.tl-turn, .tl-flip { position: relative; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; cursor: pointer; color: var(--tl-ink);
+  background: var(--tl-face); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tl-ink) 28%, transparent); -webkit-tap-highlight-color: transparent; }
+.tl-turn { grid-column: 2; grid-row: 1 / span 2; }
+.tl-turn::before, .tl-flip::before { content: ''; position: absolute; left: 15px; top: 15px; width: 13px; height: 13px; border: 2px solid currentColor; border-radius: 1px; }
+.tl-turn::after, .tl-flip::after { content: ''; position: absolute; left: 21px; top: 21px; width: 11px; height: 11px; border: 2px solid currentColor; border-radius: 50%;
+  border-left-color: transparent; border-bottom-color: transparent; background: var(--tl-face); }
+.tl-flip { display: inline-block; vertical-align: top; margin: 4px 0 0 8px; }
+.tl-flip[hidden] { display: none; }
+.tl-flip[aria-expanded="true"] { background: var(--violet); color: var(--on-accent); }
+.tl-flip[aria-expanded="true"]::after { background: var(--violet); }
+.tl-turn:focus-visible, .tl-flip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.tl-turn:active, .tl-flip:active { transform: scale(.96); }
+.tl-back .tl-tracks { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 0; margin: 4px 0 0; }
+.tl-back .tl-tracks::-webkit-scrollbar { display: none; }
+.tl-back .tl-trk { height: 44px; gap: 10px; font-size: 14px; border-top: 1px solid var(--tl-hair); color: var(--tl-ink); }
+.tl-back .tl-trk:first-child { border-top: 0; }
+.tl-back .tl-trk .n { width: 2.4em; color: var(--tl-ink-2); font-size: 12px; }
+.tl-back .tl-trk .d { color: var(--tl-ink-2); font-size: 12px; }
+.tl-back .tl-trk.on .n::before { margin-right: 4px; }
+/* Side A / Side B, printed above each side's first track */
+.tl-back .tl-trk[data-side] { position: relative; margin-top: 22px; border-top: 0; }
+.tl-back .tl-trk[data-side]:first-child { margin-top: 18px; }
+.tl-back .tl-trk[data-side]::before { content: attr(data-side); position: absolute; left: 0; top: -18px; font-size: 11px; font-weight: 800; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--tl-ink-2); }
+.tl-bfoot { flex: none; padding-top: 6px; border-top: 1px solid var(--tl-hair); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tl-ink-2);
+  white-space: normal; overflow-wrap: break-word; text-align: center; }
+/* landscape: with the list on the sleeve's back, the title and its keys sit in the middle of the right-hand column */
+.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { grid-row: 1 / span 2; align-self: center; }
+@media (prefers-reduced-motion: reduce) { .tl-turn:active, .tl-flip:active { transform: none; } }
