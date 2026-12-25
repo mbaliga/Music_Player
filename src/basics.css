@@ -24,3 +24,30 @@
 .nr-btn { min-height: 44px; min-width: 96px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #f2f2f6; font: 600 14px Archivo, system-ui, sans-serif; cursor: pointer; }
 .nr-allow { background: var(--accent, #8e7bff); color: var(--on-accent, #111); border-color: transparent; }
 .nr-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Right now (R2-25): the mark under the header while a Right now queue is on the platter, and its card (src/shell/rightnow-mark.js).
+   It takes the Resume chip's place (they never show together); the sleep chip steps down under it. */
+.rn-mark { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: calc(var(--head-h, 56px) + 8px); display: inline-flex; align-items: center; gap: 8px;
+  max-width: calc(100% - 32px); min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; box-sizing: border-box; cursor: pointer;
+  border: 1px solid var(--hy-color-border-strong, rgba(255,255,255,.14)); background: var(--hy-control-surface-raised, #212128); color: var(--hy-color-text-primary, #ece8e4);
+  font: 600 14px/1.15 Archivo, system-ui, sans-serif; text-align: left; box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+.rn-mark[hidden] { display: none; }
+.rn-mark .rn-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--hy-color-action-primary, #8e7bff); color: var(--hy-color-action-on-primary, #0a0809); }
+.rn-mark .rn-ic svg { width: 14px; height: 14px; }
+.rn-mark .rn-tx { overflow-wrap: normal; word-break: normal; }
+.rn-mark:focus-visible { outline: 2px solid var(--hy-color-border-focus, #8e7bff); outline-offset: 2px; }
+.rn-mark:not([hidden]) ~ .sl-chip { top: calc(var(--head-h, 56px) + 60px); }
+.rn-card { position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 16px; }
+.rn-card[hidden] { display: none; }
+.rn-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.62); }
+.rn-box { position: relative; width: min(420px, 100%); max-height: calc(100% - 32px); overflow-y: auto; box-sizing: border-box; padding: 20px 20px 12px; border-radius: 24px;
+  background: var(--surface, #121212); color: var(--ink, #ece8e4); border: 1px solid var(--border, rgba(255,255,255,.14));
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); font: 400 15px/1.4 Archivo, system-ui, sans-serif; }
+.rn-title { margin: 0 0 6px; font: 700 20px/1.2 Archivo, system-ui, sans-serif; }
+.rn-lead { margin: 0 0 6px; color: var(--hy-ink-2, var(--ink2)); }
+.rn-reasons { margin: 0 0 10px; padding-left: 20px; }
+.rn-reasons li { margin: 2px 0; }
+.rn-learn, .rn-hint { margin: 0 0 12px; font-size: 13px; color: var(--hy-ink-2, var(--ink2)); }
+.rn-keys { display: flex; gap: 10px; margin: 4px 0 8px; }
+.rn-keys .rn-key { flex: 1 1 0; min-height: 48px; }
+.rn-close { display: block; margin: 4px auto 0; min-height: 44px; }

@@ -66,7 +66,8 @@ test('R1-08: browse screens put Back to the stacks in the top-left spot; Records
   assert.match(nav, /class="page-back"[^`]*aria-label="Back to Library"/);
   assert.match(nav, /addEventListener\('click', \(\) => go\(HOME_SECTION\)\)/);
   const main = read('src/main.js');
-  assert.match(main, /lbl\.textContent = open \? 'Player' : 'Records'/);
+  assert.doesNotMatch(main, /'Player' : 'Records'/, 'R2-11: the Records key keeps one name and shows its state by fill');
+  assert.match(main, /lb\.setAttribute\('aria-pressed', String\(!!open\)\)/);
   assert.match(main, /shell\.setBrowsing\('albums', !!open\)/);
   assert.match(main, /shell\.go\('library'\)/, 'a first scan lands on the stacks');
   assert.ok(ALWAYS_FROZEN.includes('.page-back'), 'Back is frozen while the screen is locked');
