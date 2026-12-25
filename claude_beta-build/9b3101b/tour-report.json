@@ -1,0 +1,185 @@
+{
+ "metrics": {
+  "first_contentful_paint_ms": 118,
+  "dom_content_loaded_ms": 352,
+  "app_ready_s": 0.61,
+  "time_to_first_interactive_s": 0.84,
+  "boot_requests": 164,
+  "boot_bytes_kb": 2037,
+  "js_heap_used_mb_end_of_tour_before_reload": 10.8,
+  "js_heap_total_mb_end_of_tour": 11.9,
+  "stage_update_ms_avg": 0.014,
+  "stage_update_ms_max": 0.22,
+  "frames_per_s_playing": 60.0,
+  "frames_over_50ms": 0,
+  "js_heap_used_mb_after_reload": 4.9,
+  "js_heap_total_mb": 5.6,
+  "boot_with_5k_tracks_s": 0.71,
+  "search_5k_first_results_ms": 88,
+  "search_5k_second_query_ms": 82,
+  "picker_5k_query_ms": 7,
+  "www_total_kb": 4638,
+  "www_js_kb": 2524,
+  "www_files": 300,
+  "www_largest": [
+   [
+    "src/vendor/anthropic-sdk.mjs",
+    449
+   ],
+   [
+    "assets/mat.jpg",
+    216
+   ],
+   [
+    "src/main.js",
+    160
+   ],
+   [
+    "stations/pirate-1400.json",
+    146
+   ],
+   [
+    "stations/sunbelt-soul-1060.json",
+    136
+   ],
+   [
+    "stations/static-city-98-1.json",
+    133
+   ]
+  ]
+ },
+ "console": [
+  [
+   "360x780",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "360x780",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "412x915",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "412x915",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "landscape-915x412",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "journey-412x915",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "journey-360x780",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "native",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "5k",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ]
+ ],
+ "network": [
+  [
+   "360x780",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "360x780",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "HTTP 404"
+  ],
+  [
+   "360x780",
+   "http://localhost:8123/stations/index.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "360x780",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "HTTP 404"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/index.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "landscape-915x412",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "journey-412x915",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "journey-360x780",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "native",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "5k",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ]
+ ],
+ "pageerrors": [],
+ "audit": {
+  "overflow": [],
+  "toast": [],
+  "contrast": [],
+  "hue": [],
+  "target": [],
+  "search": []
+ },
+ "audit_stats": {
+  "screens": 159,
+  "sections": 120,
+  "text": 2501,
+  "unknown_backdrop": 55,
+  "controls": 2511,
+  "changed": 146
+ },
+ "fails": [
+  "360x780: its Library button shows the library over the CD view"
+ ]
+}
