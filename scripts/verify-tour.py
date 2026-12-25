@@ -990,7 +990,9 @@ def tour(b, w, h, tag, landscape=False):
         open_sleeve(page).nth(0).tap(); page.wait_for_timeout(2200)
         check(pstate(page)['view'] == 'cd' and page.evaluate("!document.getElementById('cdView').classList.contains('hidden')"), f'{tag}: a CD track opens the CD view')
         shot(page, 'cd-view')
-        page.tap('#btnLibrary'); page.wait_for_timeout(900)      # the header's Records key (the CD keys no longer carry a second one)
+        page.tap('#btnLibrary')      # the header's Records key (the CD keys no longer carry a second one)
+        try: page.wait_for_function(f"document.getElementById('pageAlbums').dataset.lib === '1' && {APP}.stage.player.z === 1", timeout=4000)   # the zoom animates: a slow runner needs more than a fixed 900 ms
+        except Exception: pass
         check(page.evaluate("document.getElementById('pageAlbums').dataset.lib") == '1' and pstate(page)['z'] == 1, f'{tag}: its Library button shows the library over the CD view')
         # spread back to the player
         T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1300)
