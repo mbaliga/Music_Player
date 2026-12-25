@@ -48,6 +48,13 @@ test('applyPlan writes attributes, theme vars XOR accent vars, and the meta colo
   assert.equal(root.props.has('--violet'), false); assert.equal(root.props.has('--violet-glow'), false);
   assert.ok(THEME_CSS_VARS.includes('--violet'));
 });
+test('a custom theme keeps the button text colour it sets, and an earlier accent does not leak into it', () => {
+  const root = fakeRoot(); const meta = { setAttribute() {} };
+  const io = { root, meta, setThemeVars: () => root.style.setProperty('--on-accent', '#FFFFFF'), clearThemeVars: () => root.props.delete('--on-accent') };
+  applyPlan(planAppearance(S({ accent: 'teal' })), io); assert.equal(root.props.get('--on-accent'), '#111111');
+  applyPlan(planAppearance(S({ theme: 'light' }), { customTheme: custom }), { ...io, customTheme: custom });
+  assert.equal(root.props.get('--on-accent'), '#FFFFFF');
+});
 test('motion override: only the reduce query is answered, only when forced; installs once; never throws', () => {
   let forced = false;
   const win = { matchMedia: (q) => ({ matches: q.includes('reduce') ? false : true, media: q, addEventListener() {} }), document: {} };
