@@ -1728,6 +1728,7 @@ function syncStageInert(open = stageLibOpen) {
   }
 }
 function onLibraryOpen(open) {
+  if (open) libSwiped = false;   // a fresh visit: nothing chosen yet (R5-01)
   libBtnSync(open);
   syncStageInert(open);
   if (shell) shell.setBrowsing('albums', !!open);   // the carousel and its grids are a browse screen: Back to the stacks takes the top-left spot
@@ -1966,7 +1967,9 @@ function adoptFocus(index, my = intent) {
     return ok;
   }).finally(() => { if (adoptingId === a.id) adoptingId = null; });
 }
-function adoptFocusSoon(index) { clearTimeout(focusAdoptTimer); const my = intent; focusAdoptTimer = setTimeout(() => adoptFocus(index, my), 420); }
+let adoptPending = false;   // a swipe (or "Open in Records") is waiting out the debounce to put its album on
+let libSwiped = false;      // the carousel was swiped since the library opened: its centre is the listener's choice
+function adoptFocusSoon(index) { clearTimeout(focusAdoptTimer); const my = intent; adoptPending = true; focusAdoptTimer = setTimeout(() => { adoptPending = false; adoptFocus(index, my); }, 420); }
 // The CD player shows exactly when a CD is the stage's record and the records library is not over it (data-lib keeps the library visible).
 function syncCdLayer() {
   const page = el('pageAlbums');
@@ -1975,10 +1978,12 @@ function syncCdLayer() {
 }
 // R5-01: the user leaves the carousel by a way back (spreading the fingers, Ctrl+wheel, Esc, Back, the Records key): the album it centres goes on
 // the stage now, not after the swipe's debounce, and a CD goes into the CD player. A tape or a station that is playing is left alone.
+// Only a carousel the listener moved does this: opening Records over a Songs or Right now queue and spreading back leaves that queue alone.
 function centreOnLeave() {
-  clearTimeout(focusAdoptTimer);
+  const chose = libSwiped || adoptPending;
+  clearTimeout(focusAdoptTimer); adoptPending = false; libSwiped = false;
   const i = tlib ? tlib.getFocus() : -1, a = albums[i];
-  if (a && !a.builtin && !foreignPlaying() && a.id !== state.albumId && a.id !== adoptingId) adoptFocus(i, newIntent());
+  if (chose && a && !a.builtin && !foreignPlaying() && a.id !== state.albumId && a.id !== adoptingId) adoptFocus(i, newIntent());
   syncCdLayer();
 }
 
@@ -2033,6 +2038,7 @@ function wireLibrary() {
   // swipe sideways: when the carousel settles on another album, load it (debounced: a fling past covers decodes nothing)
   tlib.on('focus', (index) => {
     pickHintOn = false; tlib.setPickHint(null);   // the user chose by swiping: the nudge has done its job
+    libSwiped = true;
     adoptFocusSoon(index);                        // intent captured now: a row tap inside the debounce window bumps intent and must not be overridden
   });
   tlib.on('filter', (kind) => { view.kind = kind; rebuildAlbums(); });

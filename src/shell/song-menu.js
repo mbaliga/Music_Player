@@ -29,6 +29,8 @@ export function openSongMenu({ title = '', sub = '', actions = [], doc = (typeof
   const s = doc.createElement('p'); s.className = 'sm-sub'; s.textContent = String(sub || '');
   head.append(t); if (sub) head.append(s);
   d.setAttribute('aria-labelledby', t.id);
+  let downOn = null;
+  const ours = (e) => !e || e.detail === 0 || (downOn != null && d.contains(downOn));
   const list = doc.createElement('div'); list.className = 'sm-acts'; list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Song actions');
   let done = false;
   const close = () => {
@@ -43,18 +45,18 @@ export function openSongMenu({ title = '', sub = '', actions = [], doc = (typeof
     const b = doc.createElement('button'); b.type = 'button'; b.className = 'sm-act'; b.dataset.act = a.id;
     b.innerHTML = songMenuIcon(a.id);
     const l = doc.createElement('span'); l.className = 'sm-act-l'; l.textContent = a.label; b.append(l);
-    b.addEventListener('click', () => { close(); try { Promise.resolve(a.run && a.run()).catch(() => {}); } catch { /* the action reports its own failure */ } });
+    b.addEventListener('click', (e) => { if (!ours(e)) return; close(); try { Promise.resolve(a.run && a.run()).catch(() => {}); } catch { /* the action reports its own failure */ } });
     list.append(b);
   }
   const back = doc.createElement('button'); back.type = 'button'; back.className = 'sm-close'; back.textContent = 'Close'; back.dataset.part = 'song-menu-close';
-  back.addEventListener('click', close);
+  back.addEventListener('click', (e) => { if (ours(e)) close(); });
   d.append(head, list, back);
   d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
-  // a tap on the dimmed backdrop closes it; the release of the hold that opened it (its click lands on the new sheet) does not
-  let downOn = null;
+  // a tap on the dimmed backdrop closes it. The finger that held a song to open this sheet is still down when it rises under that finger: its
+  // release is not a press on whatever key is there now, so a click counts only when its press began on the sheet (or came from the keyboard)
   d.addEventListener('pointerdown', (e) => { downOn = e.target; });
-  d.addEventListener('click', (e) => { if (e.target === d && downOn === d) close(); downOn = null; });
+  d.addEventListener('click', (e) => { if (e.target === d && downOn === d) close(); setTimeout(() => { downOn = null; }, 0); });
   doc.body.append(d);
   try { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); } catch { d.setAttribute('open', ''); }
   try { const first = list.querySelector('button'); (first || back).focus({ preventScroll: true }); } catch { /* */ }
