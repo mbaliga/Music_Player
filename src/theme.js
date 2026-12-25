@@ -35,6 +35,8 @@ if (typeof document !== 'undefined' && document.documentElement && typeof window
   window.__hyActs = true;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountActs(document), { once: true });
   else mountActs(document);
+  // the custom theme's confirm step shows the theme's colours, not its text (R5-17): src/theme-preview.js keeps #themeSample in step
+  import('./theme-preview.js').catch(() => { /* the step still shows the pasted text */ });
 }
 
 export const SCHEMA_VERSION = 1;

@@ -6,14 +6,15 @@
 // (encrypted with a key held by the Android Keystore); in a browser, localStorage. Each has its own key and never sits inside the settings
 // blob, so the blob can be shown, copied or logged without carrying a secret. Nothing in this file logs, and nothing here ever puts a
 // secret into a message or an error.
-//   runout.radio.stations.v1     { provider, openai: { baseUrl, model }, asom: { model, port }, callMe }   (no secrets; callMe: "The station
+//   runout.radio.stations.v1     { provider, anthropic: { model }, openai: { baseUrl, model }, asom: { model, port }, callMe }   (no secrets;
+//                                anthropic.model: which Claude writes, one of ANTHROPIC_MODELS, Opus 5.5 when unset; callMe: "The station
 //                                may call me", off by default)
 //   runout.radio.claudeKey.v1    the listener's Anthropic API key                               (secret; kept from the first build)
 //   runout.radio.openaiKey.v1    the key for the OpenAI-compatible server, if it needs one       (secret)
 //   runout.radio.asomToken.v1    ASOM's pairing token, if one was given here                     (secret)
 //   runout.radio.offline.location.v1   the city (src/radio/offline/station-session.js owns it; city level, rounded to 0.1 degree)
 //
-//   loadStationSettings(storage) -> { provider, anthropic: { hasKey }, openai: { baseUrl, model, hasKey }, asom: { model, port, hasToken }, location, callMe }
+//   loadStationSettings(storage) -> { provider, anthropic: { hasKey, model }, openai: { baseUrl, model, hasKey }, asom: { model, port, hasToken }, location, callMe }
 //   readSecret(storage, name) / saveSecret(storage, name, value) / saveStationSetting(storage, path, value)
 //   providerReady(settings) -> { ok, why }   youCityReady(settings) -> { ok, why }   normalizeBaseUrl(url) -> string | null
 
@@ -33,6 +34,19 @@ export const ASOM_BASE = `http://127.0.0.1:${ASOM_DEFAULT_PORT}/v1`;
 export const asomPort = (p) => (Number.isInteger(p) && p > 0 && p < 65536 ? p : ASOM_DEFAULT_PORT);
 /** ASOM's OpenAI-compatible base on this phone, at the port it reported. */
 export const asomBase = (port) => `http://127.0.0.1:${asomPort(port)}/v1`;
+
+/**
+ * The Claude models the listener can choose to write the talk, by their exact API ids (R5-18). Opus 5.5 is the default: the best talk; Sonnet
+ * 5.5 is quicker and costs about half as much per break; Haiku 5.5 is the quickest and cheapest. Every one runs on the listener's own key.
+ */
+export const ANTHROPIC_MODELS = Object.freeze([
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', note: 'The best talk. The default.' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', note: 'Quicker, and about half the cost of Opus per break.' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', note: 'The quickest and cheapest; plainer talk.' },
+].map((m) => Object.freeze(m)));
+export const ANTHROPIC_DEFAULT_MODEL = ANTHROPIC_MODELS[0].id;
+/** A stored or offered model id -> one of ANTHROPIC_MODELS' ids (anything else, an old id included, reads as the default). */
+export const anthropicModelId = (id) => (ANTHROPIC_MODELS.some((m) => m.id === id) ? id : ANTHROPIC_DEFAULT_MODEL);
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -117,9 +131,10 @@ export function loadStationSettings(storage) {
   const provider = PROVIDER_IDS.includes(b.provider) ? b.provider : hasClaude ? 'anthropic' : 'off';
   const o = b.openai && typeof b.openai === 'object' ? b.openai : {};
   const a = b.asom && typeof b.asom === 'object' ? b.asom : {};
+  const c = b.anthropic && typeof b.anthropic === 'object' ? b.anthropic : {};
   return {
     provider,
-    anthropic: { hasKey: hasClaude },
+    anthropic: { hasKey: hasClaude, model: anthropicModelId(c.model) },
     openai: { baseUrl: normalizeBaseUrl(o.baseUrl) || '', model: str(o.model, 120), hasKey: !!readSecret(storage, 'openai') },
     asom: { model: str(a.model, 120), port: asomPort(a.port), hasToken: !!readSecret(storage, 'asom') },
     location: readLocation(storage),
@@ -127,11 +142,12 @@ export function loadStationSettings(storage) {
   };
 }
 
-/** Change one non-secret setting: 'provider' | 'openai.baseUrl' | 'openai.model' | 'asom.model' | 'asom.port' | 'callMe'. Returns false when the value is refused. */
+/** Change one non-secret setting: 'provider' | 'anthropic.model' | 'openai.baseUrl' | 'openai.model' | 'asom.model' | 'asom.port' | 'callMe'. Returns false when the value is refused. */
 export function saveStationSetting(storage, path, value) {
   const b = readBlob(storage) || {};
-  const next = { provider: b.provider, openai: { ...(b.openai || {}) }, asom: { ...(b.asom || {}) }, ...(b.callMe === true ? { callMe: true } : {}) };
+  const next = { provider: b.provider, ...(b.anthropic && typeof b.anthropic === 'object' ? { anthropic: { ...b.anthropic } } : {}), openai: { ...(b.openai || {}) }, asom: { ...(b.asom || {}) }, ...(b.callMe === true ? { callMe: true } : {}) };
   if (path === 'provider') { if (!PROVIDER_IDS.includes(value)) return false; next.provider = value; }
+  else if (path === 'anthropic.model') { if (!ANTHROPIC_MODELS.some((m) => m.id === value)) return false; next.anthropic = { ...(next.anthropic || {}), model: value }; }
   else if (path === 'openai.baseUrl') { const v = str(value, 300); if (v && !normalizeBaseUrl(v)) return false; next.openai.baseUrl = v ? normalizeBaseUrl(v) : ''; }
   else if (path === 'openai.model') next.openai.model = str(value, 120);
   else if (path === 'asom.model') next.asom.model = str(value, 120);
@@ -175,5 +191,5 @@ export function writerOnPhone(s) {
 /** One line for a station row: who writes the talk. */
 export function writerLabel(s) {
   if (!providerReady(s).ok) return '';
-  return s.provider === 'anthropic' ? 'Claude' : s.provider === 'asom' ? `${s.asom.model} via ASOM` : s.openai.model;
+  return s.provider === 'anthropic' ? `Claude ${(ANTHROPIC_MODELS.find((m) => m.id === s.anthropic.model) || ANTHROPIC_MODELS[0]).label}` : s.provider === 'asom' ? `${s.asom.model} via ASOM` : s.openai.model;
 }

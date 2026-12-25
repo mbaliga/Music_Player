@@ -481,6 +481,22 @@ AUDIT_JS = r'''(opts) => {
     x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y));
     const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h));
   }
+  // a picture the browser's hit test cannot see: an svg, canvas or image drawn with pointer-events: none (a dial's face, a disc) is left out
+  // of elementsFromPoint, so text drawn over it would be judged against the page under it (R5-19: the Songs dial's spoke names in
+  // landscape). One that holds the point, is not the text's own and has no opaque box between it and the text makes the backdrop unknown.
+  let passiveMedia = null;
+  function passiveMediaUnder(el, x, y, chain) {
+    if (!passiveMedia) passiveMedia = [...document.querySelectorAll('svg, canvas, img, video')].filter((m) => !(m.parentElement && m.parentElement.closest('svg'))
+      && cs(m).pointerEvents === 'none' && cs(m).visibility === 'visible' && effOpacity(m) > 0.1 && m.getClientRects().length);
+    for (const m of passiveMedia) {
+      if (m.contains(el) || el.contains(m)) continue;
+      const q = m.getBoundingClientRect(); if (x < q.left || x > q.right || y < q.top || y > q.bottom || q.width * q.height < 400) continue;
+      let opaque = false;
+      for (const e of chain) { if (e.contains(m)) break; const bg = parseColor(cs(e).backgroundColor); if ((bg && bg[3] >= 0.99) || /url\(|gradient/.test(cs(e).backgroundImage)) { opaque = true; break; } }
+      if (!opaque) return m.tagName.toLowerCase() + ' (not hit-tested)';
+    }
+    return null;
+  }
   // the backdrop under point (x, y) of element el: its own background, its ancestors' and whatever else the browser paints under it there,
   // down to the first opaque one. { cands } (darkest / lightest possibility) or { unknown } (a picture, canvas or svg is under the text)
   function backdrop(el, x, y, useStack) {
@@ -496,6 +512,7 @@ AUDIT_JS = r'''(opts) => {
       }
     }
     for (let k = ai; k < chain.length; k++) L.push([chain[k], true]);
+    if (useStack) { const pm = passiveMediaUnder(el, x, y, chain); if (pm) return { unknown: pm }; }
     const layers = [];
     for (const [e, anc] of L) {
       if (MEDIA(e)) return { unknown: e.tagName.toLowerCase() };
@@ -797,6 +814,10 @@ def shooter(tag, publish):
         st['i'] += 1; fn = f'{tag}-{st["i"]:02d}-{name}.png'; path = os.path.join(SHOTS, fn)
         ref = st['last'] if vs == 'prev' else (st['by'].get(vs) if vs else None)
         capture(page, path, fn[:-4], ref=ref, section=section)
+        # R5-19: never the same picture twice in a row under two names, whatever vs says (a pair of identical shots proves nothing about the
+        # second name): a shot that repeats the screen on purpose must still show another moment of it
+        if st['last'] and ref != st['last'] and same_png(path, st['last']):
+            check(False, f'{fn[:-4]}: the same picture as {os.path.basename(st["last"])[:-4]}: a second name for one screen shows nothing new')
         st['last'] = path; st['by'][name] = path
         if publish(fn): shutil.copy(path, os.path.join(DOCSHOTS, fn))
     return shot
@@ -953,7 +974,13 @@ def tour(b, w, h, tag, landscape=False):
         check(page.evaluate("document.querySelector('#pageAlbums .shelf').hidden") and pstate(page)['z'] == 1, f'{tag}: Back zooms in again to the carousel')
         # the tracklist is on the BACK of the sleeve: a swipe up on the centre cover turns it over, a swipe down on the back's header turns it back
         cx, cy = center(page, '.tl-slot')[:2]
-        check(page.locator('.tl-tracks').is_hidden(), f'{tag}: no tracklist floats beside the cover (it is printed on the sleeve\'s back)')
+        # R5-19: every visible list of tracks on the carousel (the old floating .tl-tracks, the .tl-peek under the cover, any other) is measured:
+        # none may stand beside the centre cover; in portrait the peek is under it
+        fl = page.evaluate("""(() => { const c = document.querySelector('#pageAlbums .tl-slot').getBoundingClientRect(); const vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], .tl-back, .shelf');
+            return [...document.querySelectorAll('#pageAlbums .tl-lib :is(ol, ul, .tl-tracks, .tl-peek)')].filter((e) => vis(e) && e.querySelector('li, .tl-trk, button')).map((e) => { const r = e.getBoundingClientRect();
+              return { cls: (e.className || e.tagName).toString().slice(0, 30), beside: r.top < c.bottom - 1 && r.bottom > c.top + 1, under: r.top >= c.bottom - 1 }; }); })()""")
+        check(bool(fl) and not any(x['beside'] for x in fl) and (landscape or any(x['under'] and 'peek' in x['cls'] for x in fl)),
+              f'{tag}: no tracklist floats beside the cover: the tracks show under it and in full on the sleeve\'s back ({fl})')
         T.drag(T.line(cx, cy + 40, cx, cy - 60, 8)); page.wait_for_timeout(700)
         sl = page.evaluate("""(() => { const b = document.querySelector('.tl-back'), c = document.querySelector('.tl-card'); if (!b || !c) return null; const r = c.getBoundingClientRect();
             return { open: !document.querySelector('.tl-sleeve').hidden, rows: b.querySelectorAll('.tl-trk').length, title: b.querySelector('.tl-btitle').textContent, w: r.width, h: r.height,
@@ -1103,7 +1130,7 @@ def tour(b, w, h, tag, landscape=False):
           spine: p ? p.querySelector('.cj-name').textContent : '' }; })()""")
         check(bool(crate) and crate['cases'] >= 1 and crate['popped'].startswith('Mixtape: Three Albums'), f'{tag}: the crate pops out the saved tape in its jacket ({crate})')
         check(bool(crate) and crate['name'] == 'Three Albums' and '25 songs' in crate['meta'] and 'three albums' in crate['spine'].lower(), f'{tag}: the popped tape names itself, its songs and its spine')
-        shot(page, 'mixtape-crate', vs=None)     # the same screen as the saved shelf: this step is about what the crate says
+        # (no shot here: the crate is the screen the saved shelf shot just showed; R5-19 stopped the identical pair)
         page.tap('#pageMixtapes .tc-pill'); page.wait_for_selector('.ed'); page.wait_for_timeout(500)
         check(page.evaluate("document.getElementById('edtab-style').getAttribute('aria-selected')") == 'true' and page.locator('.ed-sty').count() >= 30, f'{tag}: Edit look opens the editor on its Style tab')
         page.keyboard.press('Escape'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(400)
@@ -1123,8 +1150,7 @@ def tour(b, w, h, tag, landscape=False):
         page.evaluate(f"(() => {{ const m = {APP}.state.mixtapes; window.__tapesBefore = [m.list.slice(), localStorage.getItem('runout.mixtapes'), m.sel]; }})()")
         def make_until(k):
             page.evaluate(f"""(() => {{ const a = {APP}, m = a.state.mixtapes; let guard = 0;
-              while (m.list.length < {k} && guard++ < 60) {{ const it = a.shelf[guard % a.shelf.length]; if (it) m.makeAlbumTape(it); }}
-              document.querySelectorAll('.rt-snack').forEach((e) => e.remove()); }})()""")
+              while (m.list.length < {k} && guard++ < 60) {{ const it = a.shelf[guard % a.shelf.length]; if (it) m.makeAlbumTape(it); }} }})()""")   # the "Tape made" note stays up: the audit judges it where it lands (R5-19)
             page.wait_for_timeout(900)
             return page.evaluate("""(() => { const t = document.querySelector('#pageMixtapes .tc'); if (!t) return null; const R = (e) => e.getBoundingClientRect();
               const cs = [...t.querySelectorAll('.tc-case')].filter(e => e.style.visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.05).map(R).sort((a, b) => a.top - b.top);
@@ -1132,7 +1158,7 @@ def tour(b, w, h, tag, landscape=False):
               return { cases: cs.length, gaps: cs.slice(1).map((r, i) => Math.round(r.top - cs[i].top)), lefts: [...new Set(cs.map(r => Math.round(r.left)))].length, poppedBottom: !!pr && Math.abs(pr.bottom - Math.max(...cs.map(r => r.bottom))) < 2 }; })()""")
         st5 = make_until(6)
         check(st5 and st5['cases'] >= 5 and st5['poppedBottom'] and all(8 <= g <= 60 for g in st5['gaps'][:-1]), f'{tag}: with 6 tapes the jackets read as a stack: the chosen one whole at the front, the others a spine apart above it ({st5})')
-        shot(page, 'mixtape-stack-6', vs='mixtape-crate')
+        shot(page, 'mixtape-stack-6', vs='mixtape-shelf')
         st20 = make_until(20)
         check(st20 and st20['cases'] >= 7 and st20['poppedBottom'], f'{tag}: with 20 tapes the stack shows as many spines as fit ({st20})')
         shot(page, 'mixtape-stack-20', vs='mixtape-stack-6')
@@ -1145,7 +1171,7 @@ def tour(b, w, h, tag, landscape=False):
         s1, n1 = page.evaluate(sel_js)
         check(s1 != s0, f'{tag}: a swipe down on the stack brings the next tape to the front ("{n0}" {s0} -> "{n1}" {s1})')
         page.evaluate(f"""(() => {{ const m = {APP}.state.mixtapes, [l, raw, sel] = window.__tapesBefore; m.list = l; if (raw == null) localStorage.removeItem('runout.mixtapes'); else localStorage.setItem('runout.mixtapes', raw);
-          m.sel = sel; m.render(); document.querySelectorAll('.rt-snack').forEach((e) => e.remove()); }})()""")
+          m.sel = sel; m.render(); }})()""")
         page.wait_for_timeout(600)
     step('mixtape stack', s_mix_stack)
     def s_mix_search():
@@ -1647,6 +1673,81 @@ def tour_small_landscape(b):
     step('small landscape records', s)
     ctx.close()
 
+# ═══ R5-19: the sweeps: every section in the light theme (360 and 412) and in landscape (915 x 412 dark, 780 x 360 light) ═══════════════════
+# Each screen is audited like every other shot (overflow, notes over controls, contrast, colour-only choices, targets, the search key), and
+# the theme is measured from the picture itself: in Light every browse screen (the Library, Records' five rungs and the sleeve's back,
+# Mixtapes, Songs, Radio, Booth, Settings, Search) is light; the players (the turntable, the tape deck) stay dark. A real "Make tape" puts
+# the "Tape made" note up, and the next screens are shot while it may still be there, so the audit judges the note where it lands.
+def shade(path, box=None):
+    """The mean grey of a screenshot (0 black .. 1 white), over `box` (x0, y0, x1, y1 in CSS px) or the whole picture."""
+    from PIL import Image
+    im = Image.open(path).convert('L')
+    if box: im = im.crop(tuple(int(v) for v in box))
+    px = list(im.getdata())
+    return sum(px) / (255.0 * max(1, len(px)))
+
+def phase_sweep(b, w, h, theme):
+    tag = f'sweep-{theme}-{w}x{h}'
+    print(f'\n=== {tag} ===', flush=True)
+    shot0 = shooter(tag, lambda fn: False)
+    ctx, page, _ = boot(b, w, h, tag, wt_done=True)
+    T = Touch(page)
+    last = {}
+    def shot(name, vs='prev', want=None):
+        shot0(page, name, vs=vs)
+        path = sorted(f for f in os.listdir(SHOTS) if f.startswith(tag + '-') and f.endswith(f'-{name}.png'))[-1]
+        top = 112 if h > w else 56     # below the header (and the view-switch bar): the screen's own ground
+        g = shade(os.path.join(SHOTS, path), (0, top, w, h))
+        last[name] = g
+        if want == 'light': check(g > 0.45, f'{tag}: {name} follows the light theme (mean grey {g:.2f} under the header; the dark records library read 0.2)')
+        if want == 'dark': check(g < 0.35, f'{tag}: {name} stays dark in every theme (mean grey {g:.2f})')
+        return g
+    br = 'light' if theme == 'light' else None
+    def s():
+        zoom_to_library(page, T, w, h); scan_chip(page)
+        if theme == 'light':
+            drawer_to(page, 'settings'); set_theme(page, 'light'); page.wait_for_timeout(600)
+            check(page.evaluate('document.documentElement.dataset.theme') == 'light', f'{tag}: Light applies')
+        drawer_to(page, 'library'); page.wait_for_timeout(500); shot('library', want=br)
+        open_records(page)
+        for r in ['bespoke', 'bin', 'grid', 'grid-small', 'list']:
+            page.click(f'#pageAlbums .vswitch-rung[data-rung="{r}"]'); page.wait_for_timeout(900)
+            shot(f'records-{r}', want=br)
+        page.click('#pageAlbums .vswitch-rung[data-rung="bespoke"]'); page.wait_for_timeout(900)
+        page.click('#pageAlbums .tl-toolkey'); page.wait_for_timeout(500); shot('records-sort-filter', want=br)
+        page.click('#pageAlbums .tl-toolkey'); page.wait_for_timeout(400)
+        open_sleeve(page); page.wait_for_timeout(400); shot('records-sleeve-back')      # a printed object over the dimmed screen: the audit judges it
+        hx, hy = center(page, '.tl-btitle')[:2]
+        T.drag(T.line(hx, hy, hx, hy + 90, 8)); page.wait_for_timeout(800)
+        # a real Make tape: the note comes up here, and the next screens are shot while it may still be up
+        page.locator('#pageAlbums .tl-maketape').tap(); page.wait_for_timeout(700)
+        shot('records-tape-made', vs=None)
+        drawer_to(page, 'mixtapes'); page.wait_for_timeout(900); shot('mixtapes', want=br)
+        drawer_to(page, 'songs'); page.wait_for_function(f'{APP}.songs && {APP}.songs()', timeout=10000)
+        for lay in ['arc', 'grid', 'list']:
+            page.evaluate(f"{APP}.songs().setLayout('{lay}')"); page.wait_for_timeout(700); shot(f'songs-{lay}', want=br if lay != 'arc' else None)
+        radio_ready(page); page.wait_for_timeout(600); shot('radio')
+        drawer_to(page, 'booth'); page.wait_for_selector('.fx-row', timeout=10000); page.wait_for_timeout(400)
+        idle = page.locator('.fx-idle button')      # nothing plays yet: the pad's own card offers Play (the Booth plays on a spinning record)
+        if idle.count() and idle.first.is_visible(): idle.first.click(); page.wait_for_timeout(1200)
+        shot('booth')      # the Booth's faceplates are an instrument, dark in every theme; the page around them follows the theme
+        drawer_to(page, 'settings'); page.wait_for_timeout(500); shot('settings', want=br)
+        open_search(page); page.wait_for_timeout(400); page.fill('.so-input', 'front'); page.wait_for_timeout(600); shot('search', want=br)
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        # the players stay dark in every theme
+        drawer_to(page, 'albums'); page.wait_for_timeout(500)
+        if pstate(page)['z'] > 0.5: T.pinch(w / 2, h / 2, 25, 160); page.wait_for_timeout(1400)
+        check(pstate(page)['z'] < 0.5, f'{tag}: back on the turntable (z {pstate(page)["z"]})')
+        shot('turntable', want='dark' if theme == 'light' else None)
+        name = page.evaluate(f"{APP}.state.mixtapes.list.length ? {APP}.state.mixtapes.list[0].name : ''")
+        if name:
+            drawer_to(page, 'mixtapes'); page.wait_for_timeout(700)
+            open_tape(page, name); page.wait_for_timeout(1500)
+            shot('tape-deck', want='dark' if theme == 'light' else None)
+            page.keyboard.press('Escape'); page.wait_for_timeout(500)
+    step(tag, s)
+    ctx.close()
+
 # ═══ extra phases ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 def phase_5k(b):
     print('\n=== 5,000-track library ===', flush=True)
@@ -2115,7 +2216,9 @@ def main():
         if want('tti'): measure_ttI(b)
         for (w, h) in [(360, 780), (412, 915)]:
             if want(str(w)): tour(b, w, h, f'{w}x{h}')
+            if want(str(w)) or want('light'): phase_sweep(b, w, h, 'light')      # R5-19: every section in Light (TOUR_ONLY=light runs the two alone)
         if want('landscape'): tour_landscape(b)
+        if want('landscape') or want('sweep'): phase_sweep(b, 915, 412, 'dark'); phase_sweep(b, 780, 360, 'light')      # R5-19: every section in landscape
         if want('landscape') or want('small'): tour_small_landscape(b)      # TOUR_ONLY=small runs this pass alone
         if want('journey'): phase_journey(b); phase_journey(b, 360, 780)
         if want('native'): phase_native(b)

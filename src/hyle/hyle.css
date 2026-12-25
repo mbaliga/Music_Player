@@ -558,3 +558,84 @@ body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(en
 .st-bq[data-installed="true"] { box-shadow: inset 0 0 0 2px var(--hy-ok); }
 .st-bq .st-label { font-size: 15px; }
 .st-bq-mark { flex: none; font-size: 13px; font-weight: 600; color: var(--hy-ok-ink); }
+
+/* ── R5-13: the records library is a browse screen, so it follows the theme; only the player stays dark ──
+ * chrome.css keeps #pageAlbums dark in every theme (the turntable, the CD view and the playing record are a physical object). While its
+ * library is up over the player (#pageAlbums[data-browse="1"]: the carousel, the record bin, the grids and the list), the parts that are the
+ * library take the page's own theme back: the header band, the view-switch bar, the backdrop behind the zoomed-out stage, the library
+ * itself, the search key and the mini player. The turntable under the backdrop keeps its dark materials, so the zoom back reads as the
+ * player coming forward. --th-* hold the theme's own roles as <html> computes them (a custom theme's inline values too), because inside
+ * #pageAlbums --bg, --ink and the rest are the dark ones. */
+:root { --th-bg: var(--bg); --th-card: var(--card-bg, var(--bg)); --th-surface: var(--surface); --th-surface2: var(--surface2); --th-border: var(--border);
+  --th-ink: var(--ink); --th-ink2: var(--ink2); --th-ink3: var(--ink3); --th-base: var(--hy-base); --th-badge: var(--hy-badge); --th-chev: var(--hy-chev); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] :is(.page-head, .vswitch-row, .tt-libbg, .tt-lib, .tl-lib, .shelf, .page-search),
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] > .vswitch-row,
+:root[data-theme="light"] #shell .card:has(#pageAlbums[data-browse="1"]:not([hidden])) .minibar {
+  --bg: var(--th-bg); --surface: var(--th-surface); --surface2: var(--th-surface2); --border: var(--th-border);
+  --ink: var(--th-ink); --ink2: var(--th-ink2); --ink3: var(--th-ink3); --ink-bg: var(--th-ink); --card-bg: var(--th-card);
+  --hy-base: var(--th-base); --hy-badge: var(--th-badge); --hy-chev: var(--th-chev);
+  --hy-ground: var(--bg); --hy-pane: var(--surface); --hy-control: var(--surface2); --hy-field: var(--hy-base); --hy-line: var(--border);
+  --hy-pressed: #dcdce2; --hy-edge: #7c7c87;
+  --hy-ink: var(--ink); --hy-ink-2: var(--ink2); --hy-ink-3: var(--ink3);
+  --hy-accent-ink: var(--accent-ink-light); --hy-on-accent-ink: #ffffff;
+  --hy-signal-ink: #b23400; --hy-ok-ink: #1a6e43; --hy-local-ink: #4a5f00; --hy-cloud-ink: #00617d; --hy-rail: #dcdce2;
+  --tt-ground: var(--th-card); --tt-ink: var(--th-ink); --tt-ink-2: var(--th-ink2); --tt-ink-3: var(--th-ink3);
+  --tt-key: var(--th-surface2); --tt-key-press: #dcdce2; --tt-key-edge: #7c7c87;
+  --tt-glass: color-mix(in srgb, var(--th-card) 80%, transparent); --tt-hair: color-mix(in srgb, var(--th-ink) 22%, transparent);
+  --tl-ink: var(--th-ink); --tl-ink-2: var(--th-ink2); --tl-ink-3: var(--th-ink3); --tl-hair: color-mix(in srgb, var(--th-ink) 16%, transparent);
+  --tl-face: var(--th-surface2); --tl-tray-hi: var(--th-surface); --tl-tray-lo: color-mix(in srgb, var(--th-ink) 13%, var(--th-bg));
+  color: var(--ink);
+}
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head,
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] > .vswitch-row { background: var(--th-card); }
+@media (orientation: landscape) and (max-height: 520px) { :root[data-theme="light"] #shell #pageAlbums[data-browse="1"] > .vswitch-row { background: none; } }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head :is(.page-title, button:not(.tt-lib-btn)) { color: var(--th-ink); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head .tt-lib-btn:not([data-open="true"]) { color: var(--th-ink); background: var(--th-surface2); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .dm-housing { background: #cfd0d6; border-color: var(--th-border); box-shadow: inset 0 2px 4px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.8); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .dm-thumb { background: linear-gradient(180deg, #fff, #cfd0d6); color: #44444c; }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .dm-key[aria-pressed="true"] .dm-thumb { color: var(--accent-ink-light); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .tl-tools { box-shadow: 0 10px 28px rgba(30, 32, 40, .18); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-search { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 24px rgba(30, 32, 40, .16); }
+/* the covers, the sleeve's printed back and the bin's index tabs are objects (sleeves, jewel cases, card tabs), drawn in their own dark
+ * materials whatever the theme */
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] :is(.tl-cv, .rbin-tab, .tl-sleeve) {
+  --tl-ink: var(--hy-color-palette-ink-pure); --tl-ink-2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 70%, transparent);
+  --tl-face: var(--hy-control-surface); --ink: #ece8e4; }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head .tt-lib-btn[data-open="true"] { background: var(--th-ink); border-color: var(--th-ink); color: var(--th-card); }
+
+/* ── R5-10: one toolbar key on every browse screen ──
+ * Records (Rescan folder, Sort and filter), Songs (Sort and filter, Right now, Select) and Mixtapes (+ New, Quick mix, Import) draw their
+ * bar's keys alike: Hyle's action key (a hard square on the surface fill, its round part saying what the press does), its name in sentence
+ * case, 13 px at weight 600, never spaced capitals and never an outline. Only the screen's one primary key (+ New) takes the accent fill,
+ * and a state key that is on (Select) the accent ink. */
+body .tl-lib:not(.tl-empty) .tl-scan .tl-pill,
+body .tl-lib:not(.tl-empty).tl-tight .tl-scan .tl-pill { height: 44px; line-height: 44px; padding: 0 14px; border: 0; border-radius: var(--hy-hard, 2.4px);
+  background: color-mix(in srgb, var(--tl-ink) 12%, var(--tl-face)); color: var(--tl-ink); font: 600 13px/44px var(--ui-font); letter-spacing: .01em; text-transform: none; }
+@media (hover: hover) { body .tl-lib:not(.tl-empty) .tl-scan:hover .tl-pill { background: color-mix(in srgb, var(--tl-ink) 20%, var(--tl-face)); } }
+body .tl-toolkey { font: 600 13px/1 var(--ui-font); letter-spacing: .01em; text-transform: none; }
+body .sg-chip { font-weight: 600; }
+body .sg-chip:not(.sg-toolkey):not(.active):not([aria-pressed="true"]) { border-color: transparent; background: var(--surface2); color: var(--ink); }
+body .sg-chip:not(.sg-toolkey):is(.active, [aria-pressed="true"]) { border-color: transparent; }
+body #mtBar :is(.lib-scan, .mt-quick, #mtImport) { font-weight: 600; letter-spacing: .01em; text-transform: none; }
+
+/* ── R5-16: the snackbar's keys follow the chosen accent. The bar is dark in every theme (chrome.css), so its keys take the accent as words
+ * on a dark surface: Hyle's deck accent-ink, which theme.js recomputes for every accent and custom theme. ── */
+body .rt-snack .rt-snack-btn { color: var(--hy-deck-accent-ink, var(--accent-ink-dark)); }
+body .rt-snack .rt-snack-btn:focus-visible { outline-color: var(--hy-deck-accent-ink, var(--accent-ink-dark)); }
+
+/* ── R5-20: a key that cannot act now is the dormant form (no drawing), so the room its round part kept is given back: the name stands
+ * centred in the dashed box (Sources' Test sat right of centre, the lens's room empty on its left) ── */
+:is(.hy-btn, .st-btn):disabled[data-hy-act] { padding: 0 18px; margin: 0; }
+
+/* ── R5-19's light sweep found three words below 4.5:1 (3:1 large) in the light theme ──
+ * Songs' add key and the playing title wore the accent fill (2.9:1 on a light tile): as words they take the accent ink. The tuner's
+ * "Offline show" took .hy-label's page ink (light-theme grey on the dark station display): it is the display's own quiet ink. Search's
+ * scope counts were faded to .8 (3.9:1 on a light chip): full strength. */
+:root[data-theme="light"] :is(.sg-add, .sg-item.on .sg-title) { color: var(--hy-accent-ink); }
+.tuner .tuner-kind.hy-label, .tuner-kind.hy-label { color: var(--screen-dim, var(--ink2)); }
+:root[data-theme="light"] .so-n { opacity: 1; }
+/* The Songs dial is a dark object in every theme (its face is drawn dark): its chosen spoke takes the deck's accent roles, as every player
+ * surface does, and an unchosen spoke is set lighter (500), so the chosen one's weight (800) tells it too, not only its fill (R5-19's
+ * landscape light sweep: the light theme's darker accent ink sat 2.5:1 on the dark face). */
+.sa-dial { --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }
+.sa-dial .sa-spoke:not(.on) { font-weight: 500; }
