@@ -26,7 +26,7 @@
   --cs-hair2: var(--hy-color-palette-hairline-strong);
   --cs-ink: var(--hy-color-palette-ink-pure);
   --cs-ink2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 68%, transparent);
-  --cs-ink3: color-mix(in srgb, var(--hy-color-palette-ink-pure) 46%, transparent);
+  --cs-ink3: color-mix(in srgb, var(--hy-color-palette-ink-pure) 58%, transparent);   /* quiet text still reads at 4.5:1 on the raised surface */
   --cs-danger: var(--hy-color-feedback-danger);
   --cs-danger-ink: color-mix(in srgb, var(--hy-color-feedback-danger) 72%, var(--hy-color-palette-ink-pure));
   --cs-warn: var(--hy-color-feedback-warning);
@@ -84,13 +84,15 @@
 .tp-top{width:100%;max-width:640px;display:grid;gap:6px}
 .tp-row{display:flex;align-items:center;gap:8px}.tp-row .sp{flex:1}
 .tp .tp-back,.tp .tp-chip,.tp .tp-songs-btn{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:44px;min-width:44px;margin:0;border:0;border-radius:999px;background:var(--cs-surface2);color:var(--cs-ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
-.tp .tp-back{padding:0 16px 0 10px}
+.tp .tp-back{width:auto;height:auto;padding:0 16px 0 10px;border:0}   /* .btn-close is a 32 px circle: this one is a pill that holds its word */
 .tp .tp-chip{padding:0 16px 0 12px}
 .tp .tp-songs-btn{position:relative;z-index:6;padding:0 16px 0 12px}
 .tp .tp-songs-btn[aria-expanded="true"]{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
 .tp-ico{flex:none}
 .tp-back:focus-visible,.tp-chip:focus-visible,.tp-songs-btn:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
 .tp-np{width:100%;max-width:640px;display:grid;gap:4px;color:var(--cs-ink);min-width:0;padding-right:60px}   /* the lock key floats at the bottom right: keep clear of it */
+/* a tall portrait phone: the lock key sits well below this row, so Songs lines up with the deck's right edge */
+@media (orientation:portrait) and (min-height:700px){.tp-np{padding-right:0}}
 .tp-np-main{display:flex;align-items:center;gap:12px;min-width:0}
 .tp-np-text{flex:1;min-width:0;display:grid;gap:2px}
 .tp-np-tape{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.005em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -156,10 +158,12 @@
 .ed-bar{display:flex;align-items:center;justify-content:space-between;gap:0;min-height:56px;flex:none;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 6px max(4px,env(safe-area-inset-left,0px))}
 .ed-bar button{background:none;border:0;cursor:pointer;min-width:44px;min-height:44px;padding:10px;border-radius:999px;font-size:15px;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .ed-bar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}   /* "New / Edit mixtape" stays for screen readers */
-.ed-bar .bk{flex:none;color:var(--cs-ink);padding:10px 10px 10px 6px;gap:2px}
-.ed-bar .bk svg{flex:none;width:20px;height:20px}
-.ed-bar .ed-namechip{flex:1 1 auto;min-width:0;gap:4px;margin:0 2px;padding:0 4px;color:var(--cs-ink);font-size:15px;overflow:hidden}
-.ed-namechip b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-bar .bk{flex:none;color:var(--cs-ink);padding:10px;gap:2px}
+.ed-bar .bk svg{flex:none;width:22px;height:22px}
+.ed-bar .ed-namechip{flex:1 1 auto;min-width:0;gap:4px;margin:0 2px;padding:0 4px;color:var(--cs-ink);font-size:15px;line-height:1.2;justify-content:flex-start;text-align:left}
+/* the tape's name in whole words over at most two lines (a 40-character name fits at 360 px); a long name steps down a size */
+.ed-namechip b{font-weight:700;min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;text-wrap:balance}
+.ed-namechip.long b{font-size:13px}
 .ed-namechip.unnamed b{font-weight:500;color:var(--cs-ink2)}
 .ed-namechip span{color:var(--cs-ink2);flex:none}
 .ed-bar .pl{flex:none;color:var(--cs-ink);background:var(--cs-surface2);padding:10px 12px}
@@ -230,7 +234,7 @@
 .ed-dots-row button{width:44px;height:44px;border-radius:50%;border:2px solid var(--cs-hair2);cursor:pointer;padding:0}   /* the ink swatches: their colour is the content */
 .ed-dots-row button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--cs-ground),0 0 0 5.5px var(--cs-accent)}
 .ed-style-tab .rng{display:grid;gap:4px;font-size:12px;letter-spacing:.06em;font-weight:600;color:var(--cs-ink2);margin-bottom:12px}
-.ed-style-tab .rng input{accent-color:var(--cs-accent);min-height:32px;padding:0;border:0;background:none}
+.ed-style-tab .rng input{accent-color:var(--cs-accent);width:100%;min-height:44px;height:44px;margin:0;padding:0;border:0;background:none}   /* a full 44 px touch row for the slider */
 .ed-style-tab .ed-l.light{color:var(--cs-ink2)}
 
 /* status tags on a song: estimated length (warning), missing file (danger) */
@@ -261,7 +265,12 @@
 .pk-q::placeholder{color:var(--cs-ink3)}
 .pk-sel-toggle{flex:none;min-width:64px;padding:0 14px;white-space:nowrap;min-height:44px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-weight:500;font-size:13px;cursor:pointer}
 .pk-sel-toggle.on{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
-.pk-status{flex:none;font-size:12px;color:var(--cs-ink2);min-height:14px;padding:0 2px}
+.pk-status{flex:none;font-size:12.5px;line-height:1.35;color:var(--cs-ink2);min-height:17px;padding:0 2px}
+/* a passing note in the status line's place ("Added 7 songs to side A."): the ink and a mark, not only a colour */
+.pk-status.note,.tk-note.note{color:var(--cs-ink);font-weight:600}
+.pk-status.note::before,.tk-note.note::before{content:'\2713\00a0';color:var(--cs-ok)}
+.pk-status.note.bad,.tk-note.note.bad{color:var(--cs-warn-ink)}
+.pk-status.note.bad::before,.tk-note.note.bad::before{content:'!\00a0';color:inherit}
 .pk-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative;-webkit-overflow-scrolling:touch;border-radius:16px;background:color-mix(in srgb,var(--cs-ground) 55%,transparent);padding-bottom:var(--cs-note-room);box-sizing:border-box}
 .pk-spacer{position:relative;width:100%}
 .pk-row,.pk-alb{position:absolute;left:0;right:0;top:0;height:58px;box-sizing:border-box;border-bottom:1px solid var(--cs-hair)}
@@ -272,14 +281,15 @@
 .pk-dur{flex:none;font-size:12px;color:var(--cs-ink2);font-variant-numeric:tabular-nums}
 .pk-act{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--cs-accent)}
 .pk-act.ok{color:var(--cs-ok);font-size:12px;font-weight:800}.pk-act.ok span{display:inline-flex;align-items:center;gap:2px}
-.pk-row.on .pk-main,.pk-row.on .pk-dur{opacity:.55}
+/* a song already on the tape: its title steps back to the quiet ink and weight (the ✓ A / ✓ B mark says where); never dimmed below 4.5:1 */
+.pk-row.on .pk-main b{color:var(--cs-ink2);font-weight:500}
 .pk-row.sel{background:var(--cs-wash)}
 .pk-box{width:20px;height:20px;border-radius:6px;border:2px solid var(--cs-ink3)}
 .pk-alb{display:flex;align-items:center;background:color-mix(in srgb,var(--cs-ink) 5%,transparent)}
 .pk-albmain{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:100%;padding:0 6px 0 10px;background:none;border:0;color:var(--cs-ink);text-align:left;cursor:pointer;font:inherit}
 .pk-chev{display:flex;color:var(--cs-ink2);transition:transform .15s}.pk-chev.open{transform:rotate(90deg)}
 .pk-addall{flex:none;margin:0 10px 0 4px;min-width:84px;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--cs-wash-strong);color:var(--cs-ink);font-weight:600;font-size:12.5px;cursor:pointer}
-.pk-addall:disabled{background:var(--cs-surface2);color:var(--cs-ink3);cursor:default}
+.pk-addall:disabled{background:var(--cs-surface2);color:var(--cs-ink2);cursor:default}
 .pk-empty{padding:28px 18px;text-align:center;color:var(--cs-ink2);font-size:14px;line-height:1.5}
 .pk-empty .pk-scan{display:block;margin:14px auto 0;min-height:48px;padding:0 26px;border:0;border-radius:999px;background:var(--cs-accent);color:var(--cs-on-accent);font:600 15px var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer}
 .pk-bar{display:flex;align-items:center;gap:8px;flex:none;padding:8px 2px calc(8px + env(safe-area-inset-bottom));font-size:13px}
@@ -414,7 +424,11 @@
 .cj-card{position:absolute;inset:1.6% 1.4%;border-radius:2.6%/3.6%;background:linear-gradient(170deg,rgba(255,255,255,.10),rgba(0,0,0,.12)),var(--cj-card,#CDA760)}
 .cj-spine{position:absolute;left:3.2%;right:3.2%;top:3.4%;height:13.2%;display:flex;align-items:center;gap:2.4cqw;padding:0 3cqw;border-radius:1.4cqw;background:var(--cj-paper,#EDEBE3);box-shadow:inset 0 -1.1cqw 0 var(--cj-acc,#E9463C);overflow:hidden}
 .cj-name{flex:1 1 auto;min-width:0;font-family:var(--cj-pen,cursive);font-size:15px;font-size:6.6cqw;line-height:1.05;color:var(--cj-ink,#2B2A28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.9cqw}
-.cj-len{flex:none;font:600 9px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:3.2cqw;letter-spacing:.14em;color:var(--cj-ink,#2B2A28);opacity:.62;padding-bottom:.9cqw}
+.cj-len{flex:none;font:600 11px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:max(11px,4.4cqw);letter-spacing:.12em;color:var(--cj-ink,#2B2A28);padding-bottom:.9cqw}
+/* printed text a listener reads, or none: the tape length shows only where it prints at 11 px or more (the tile under a small jacket says it
+   in the app's own type), and the handwritten name only where the pen is at least 12 px (a smaller jacket keeps a blank spine strip) */
+@container (max-width:239px){.cj-len{display:none}}
+@container (max-width:181px){.cj-name{visibility:hidden}}
 .cj-tape{position:absolute;left:4.2%;right:4.2%;top:19%;bottom:3.6%}
 .cj .cj-tape > svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .7cqw .9cqw rgba(0,0,0,.38))}
 .cj-glass{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
@@ -442,7 +456,7 @@
 .tc-pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;flex:none;-webkit-tap-highlight-color:transparent}
 .tc-key{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--hy-base,var(--surface2));color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tc-pill:focus-visible,.tc-key:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
-.tc-keys .hy-info{margin:0 0 0 2px}
+.tc-keys .hy-info{width:44px;height:44px;margin:0}   /* a full 44 px key, like its neighbours */
 .tc-info .tc-note{position:absolute;left:0;bottom:calc(100% + 10px);width:max(100%,260px);max-width:calc(100vw - 32px);box-sizing:border-box;margin:0;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.45)}
 /* landscape: name and keys on one row under the popped case */
 .tc.tc-wide .tc-info{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}

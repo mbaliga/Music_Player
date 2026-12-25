@@ -19,7 +19,7 @@
 import { Cassette } from './index.js';
 import { trapFocus } from '../ui/focus-trap.js';
 import { showSnackbar } from '../ui/snackbar.js';
-import { note, noteUndo } from './shared-ui.js';   // the app's one toast and the shared Undo bar: the editor draws no note of its own
+import { note, noteUndo, noteScreenChanged } from './shared-ui.js';   // the app's one toast and the shared Undo bar: the editor draws no note of its own
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
   createMixtape, NEW_TAPE_STYLE_ID, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
@@ -122,10 +122,10 @@ export function openEditor(ctx) {
   const title = h('h2', {}, isNew ? 'New mixtape' : 'Edit mixtape');
   const saveBtn = h('button', { type: 'button', class: 'sv', onclick: () => { commit(); closeEd(); } }, 'Save');
   const playBtn = h('button', { type: 'button', class: 'pl', 'aria-label': 'Save and play', onclick: () => { if (!m.tracks.length) { goTab('add'); toast('Add songs first'); return; } const saved = commit(); closeEd(); ctx.onPlay(saved, 0); } }, icon(ICONS.play, { size: 14, fill: 'currentColor', stroke: 0 }), ' Play');
-  const backBtn = h('button', { type: 'button', id: 'ed-back', class: 'bk', 'aria-label': 'Back', onclick: () => askLeave() }, icon(ICONS.back, { size: 20, stroke: 2.6 }), h('span', {}, 'Back'));
+  const backBtn = h('button', { type: 'button', id: 'ed-back', class: 'bk', 'aria-label': 'Back', onclick: () => askLeave() }, icon(ICONS.back, { size: 22, stroke: 2.6 }));   // the arrow alone, like every page's Back: the tape's name gets the room
   // the tape's name on every tab (it lived only on the Tape tab while the editor opens on Add): tap to rename
   const nameChip = h('button', { type: 'button', class: 'ed-namechip', onclick: () => { goTab('tape'); try { fName.focus(); fName.select(); } catch { /* */ } } });
-  const paintName = () => { const n = (m.name || '').trim(); nameChip.replaceChildren(h('b', {}, n || 'Name it'), h('span', { 'aria-hidden': 'true' }, ' ✎')); nameChip.classList.toggle('unnamed', !n); nameChip.setAttribute('aria-label', n ? `Tape name: ${n}. Tap to rename` : 'Name your mixtape'); };
+  const paintName = () => { const n = (m.name || '').trim(); nameChip.replaceChildren(h('b', {}, n || 'Name it'), h('span', { 'aria-hidden': 'true' }, ' ✎')); nameChip.classList.toggle('unnamed', !n); nameChip.classList.toggle('long', n.length > 22); nameChip.setAttribute('aria-label', n ? `Tape name: ${n}. Tap to rename` : 'Name your mixtape'); };
   const bar = h('div', { class: 'ed-bar' }, backBtn, title, nameChip, playBtn, saveBtn);
 
   const prev = h('button', { type: 'button', class: 'ed-tape', onclick: () => api.setSide(side === 'A' ? 'B' : 'A') });
@@ -176,9 +176,13 @@ export function openEditor(ctx) {
   const addTab = createAddTab(api), tracksTab = createTracksTab(api);
   function announce(t) { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); }
   // Notes go to the app's shared toast (its own polite live region, placed clear of the controls); one that can be taken back carries Undo
+  // A note about the songs goes in the open song tab's own status line (in place of its text, never over the side keys); others go to the
+  // shared toast, which takes its reserved zone
   function toast(msg, o = {}) {
-    if (o.undo) noteUndo(msg, o.undo, { ms: 6000 });
-    else note(msg, { tone: o.bad ? 'warn' : 'info', ms: o.bad ? 4600 : 3200 });
+    if (o.undo) { noteUndo(msg, o.undo, { ms: 6000 }); return; }
+    const host = tab === 'add' ? addTab : tab === 'tracks' ? tracksTab : null;
+    if (host && typeof host.say === 'function' && host.say(msg, { bad: !!o.bad })) return;
+    note(msg, { tone: o.bad ? 'warn' : 'info', ms: o.bad ? 4600 : 3200 });
   }
 
   // ── live cassette preview (debounced redraw; reels shown at a static mid position)
@@ -326,7 +330,7 @@ export function openEditor(ctx) {
     if (autoNamed) { autoNamed = false; showSnackbar(`Named “${m.name}”. Change it any time: ⋯ menu, Edit tape.`, { ms: 6000 }); }   // never a silent "Untitled": say what it got called
     return m;
   }
-  function closeEd() { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); ov.remove(); if (edEl === ov) edEl = null; }
+  function closeEd() { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); ov.remove(); if (edEl === ov) edEl = null; noteScreenChanged(); }
   function askLeave() {
     if (!dirty()) { closeEd(); return; }
     if (ed.querySelector('.ed-warn')) return;

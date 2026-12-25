@@ -157,13 +157,15 @@
 /* empty state: only the built-in test pressing. Chips that need albums step aside; a friendly hint appears. */
 .tl-hint {
   display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + var(--tbh) + 2px); z-index: 290;
-  max-width: calc(100% - 32px); padding: 0 14px; height: 36px; border: 0; background: none; cursor: pointer;
-  font: 500 max(var(--f2), 12px) var(--hy-font-family-sans); letter-spacing: .03em; color: var(--tl-ink-2); text-decoration: underline;
-  text-decoration-color: var(--tl-hair); text-underline-offset: 4px; white-space: normal; text-wrap: balance; height: auto; min-height: 36px;
+  max-width: calc(100% - 32px); padding: 0 14px; border: 0; background: none; cursor: pointer;
+  font: 500 max(var(--f2), 13px) var(--hy-font-family-sans); letter-spacing: .03em; color: var(--tl-ink-2); text-decoration: underline;
+  text-decoration-color: var(--tl-hair); text-underline-offset: 4px; white-space: normal; text-wrap: balance; height: auto; min-height: 44px;
 }
 .tl-empty .tl-hint { display: block; }
 .tl-empty .tl-grp, .tl-empty .tl-row2 { display: none; }
-.tl-portrait.tl-empty .tl-hint { top: calc(env(safe-area-inset-top, 0px) + 98px); }
+/* portrait: the hint is a line of its own under the demo record's title (it ran over the cover when it floated at a fixed height) */
+.tl-portrait.tl-empty .tl-meta { min-height: 0; padding-bottom: 6px; }   /* no Play album / Make a tape keys to hold room for */
+.tl-portrait.tl-empty .tl-hint { position: static; transform: none; display: block; margin: 0 auto 8px; text-align: center; }
 .tl-empty .tl-bar { flex-direction: row; }
 .tl-empty .tl-scan .tl-pill { background: var(--violet); border-color: var(--violet); color: var(--on-accent); font-weight: 700; }
 

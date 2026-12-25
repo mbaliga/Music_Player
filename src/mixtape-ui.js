@@ -36,7 +36,7 @@ import { allowsGesture } from './devicemode/guard.js';
 import { trapFocus } from './ui/focus-trap.js';
 import { showSnackbar } from './ui/snackbar.js';
 import { onAodOutlineMode } from './devicemode/aodhooks.js';
-import { ask } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)
+import { ask, noteScreenChanged } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)
 
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -714,6 +714,7 @@ export class MixtapeUI {
     const p = this.play;
     // Closing the player leaves a paused tape paused (the mini bar can resume it); it used to restart the record behind the user's back.
     if (this.pl) { this.pl.destroy(); this.pl = null; }
+    noteScreenChanged();   // a note shown over the deck ends with it, so it never lands on the shelf's keys underneath
   }
   /** Is the cassette player on screen? (a paused tape with the player closed stays on the mini bar) */
   get playerOpen() { return !!this.pl && !this.root.classList.contains('hidden'); }

@@ -153,7 +153,7 @@
 .tt-album-tracks li.cur { color: var(--ink); font-weight: 700; background: var(--violet-glow); box-shadow: inset 3px 0 0 var(--violet); }
 .tt-album-tracks li:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
 .tt-sheet .trk-nav button { min-width: 56px; min-height: 48px; }
-.tt-sheet .tt-sheet-close { color: var(--ink); border-color: var(--tt-hair); }
+.tt-sheet .tt-sheet-close { min-width: 88px; min-height: 48px; color: var(--ink); border-color: var(--tt-hair); }
 .tt-filebtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--violet); color: var(--on-accent);
   font: 700 15px var(--tt-font); cursor: pointer; }
 .tt-filebtn:active { transform: scale(.97); }
@@ -183,7 +183,8 @@
 #pageAlbums .tt-wrap { bottom: var(--safe-bottom, 0px); }
 /* the header's actions take the room the title leaves; the Library button is the one that gives way (to its icon, never an ellipsis) */
 #pageAlbums .page-head .page-actions { min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
-.tt-maketape { min-height: 48px; margin-top: 8px; padding: 0 18px; }
+/* .tt-sheet scope: hyle.css (loaded later) sets every .sort-chip to 36 px; these are 48 px keys */
+.tt-sheet .tt-maketape { min-height: 48px; margin-top: 8px; padding: 0 18px; }
 .tt-maketape[hidden] { display: none; }
 
 /* ── the CD view in the turntable's language (R1-27): its keys are the turntable's keys (a dark rounded-rect key with a light glyph and a

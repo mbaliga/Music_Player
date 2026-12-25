@@ -97,7 +97,7 @@ export function mountCrate(host, items, opts = {}) {
     const avail = Math.floor(br.bottom - padB - (sr.top + body.scrollTop) - tail - 1);
     const h = Math.max(MIN_STAGE_H, avail);
     if (stage.style.height !== h + 'px') stage.style.height = h + 'px';
-    g = crateGeometry(stage.clientWidth || br.width, h);
+    g = crateGeometry(stage.clientWidth || br.width, h, n());
     stage.classList.toggle('tc-wide', g.landscape);
     return true;
   }
