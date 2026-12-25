@@ -140,6 +140,15 @@ export function spinTapeSeconds(dTheta, dt) {
   const s = -dTheta * SPIN.GAIN / OMEGA_MID, cap = SPIN.MAX_MUL * Math.max(0, dt);
   return s > cap ? cap : s < -cap ? -cap : (s || 0);
 }
+/**
+ * The whole-side tape position after one finger step round a reel: p + (tape seconds wound) / (seconds on the side), held to 0..1.
+ * Counter-clockwise (negative dTheta in the SVG frame) winds forward. A side with no known length (tapeSec <= 0) does not move.
+ */
+export function spinProgress(p, dTheta, dt, tapeSec) {
+  const q = clamp01(p);
+  if (!(tapeSec > 0) || !Number.isFinite(tapeSec)) return q;
+  return clamp01(q + spinTapeSeconds(dTheta, dt) / tapeSec);
+}
 /** Spin gesture tracker (pure). createSpin(angle, t) then stepSpin(st, angle, t) per pointer move; t in seconds. */
 export function createSpin(angle, t) { return { a: angle, t, acc: 0, omega: 0, spinning: false, d: 0, dt: 0 }; }
 export function stepSpin(s, angle, t) {

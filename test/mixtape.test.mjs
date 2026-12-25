@@ -12,9 +12,9 @@ import { validateHexColor } from '../src/theme.js';
 import { isFutureCollection, MIXTAPE_VERSION } from '../src/mixtape.js';
 const tr = (title, artist = 'A', album = 'X') => ({ title, artist, album });
 
-test('catalogue: 37 styles with unique ids; pens and ink colours are valid', () => {
+test('catalogue: 38 styles with unique ids; pens and ink colours are valid', () => {
   const styles = cassetteStyles();
-  assert.equal(styles.length, 37);
+  assert.equal(styles.length, 38);
   assert.equal(new Set(styles.map((s) => s.id)).size, styles.length);
   assert.ok(PEN_IDS.length >= 4 && FONT_COLOURS.length >= 6);
   for (const c of FONT_COLOURS) assert.equal(validateHexColor(c.hex, c.id), null);

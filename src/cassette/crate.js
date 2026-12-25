@@ -24,6 +24,7 @@ function ico(d, size = 20) {
 const PEN = 'M4 20l4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20zM14.5 6.5l3 3';
 const DOTS = 'M5 12h.01M12 12h.01M19 12h.01';
 const CACHE = 24;   // built jackets kept off-document for a quick swipe back
+const MIN_STAGE_H = 200;   // below this the page scrolls instead of squeezing the cases (a landscape phone with the soft keyboard up)
 
 export function mountCrate(host, items, opts = {}) {
   const d = document;
@@ -86,8 +87,15 @@ export function mountCrate(host, items, opts = {}) {
     if (!body || !body.clientHeight || !stage.isConnected) return false;
     const br = body.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     const padB = parseFloat(getComputedStyle(body).paddingBottom) || 0;
-    const avail = Math.floor(br.bottom - padB - (sr.top + body.scrollTop) - 1);   // what is left under the suggestions row, whatever the scroll
-    const h = Math.max(300, avail);
+    // what is left between the crate's top and the end of the page body, less anything that follows the crate (the one-line suggestions):
+    // the crate fills the screen and nothing of it ever sits under the mini player (the page's own bottom padding keeps clear of it)
+    let tail = 0;
+    for (let s = host.nextElementSibling; s; s = s.nextElementSibling) {
+      const cs = getComputedStyle(s);
+      tail += s.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }
+    const avail = Math.floor(br.bottom - padB - (sr.top + body.scrollTop) - tail - 1);
+    const h = Math.max(MIN_STAGE_H, avail);
     if (stage.style.height !== h + 'px') stage.style.height = h + 'px';
     g = crateGeometry(stage.clientWidth || br.width, h);
     stage.classList.toggle('tc-wide', g.landscape);
@@ -205,7 +213,7 @@ export function mountCrate(host, items, opts = {}) {
   });
 
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => layout()) : null;
-  if (ro) { ro.observe(stage); const body = host.closest('.mt-body'); if (body) ro.observe(body); }
+  if (ro) { ro.observe(stage); const body = host.closest('.mt-body'); if (body) ro.observe(body); for (let s = host.nextElementSibling; s; s = s.nextElementSibling) ro.observe(s); }
   layout();
   if (!g) requestAnimationFrame(layout);
 

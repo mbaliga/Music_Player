@@ -17,25 +17,26 @@ import {
   STORAGE_KEY, cassetteCfg, resolveTracks, tapeProgress, locateTape, estimateTapeSeconds,
   serializeMixtape, parseImport, serializeCollection, parseCollection, newMixtapeId,
   isFutureCollection, collectionVersion, MIXTAPE_VERSION, withAutoReverse, withRefDuration, withDurations,
-  sideOfFlat, flatIndex, sideRefs, cleanDur, fmtDur, suggestName, songCount,
+  sideOfFlat, flatIndex, sideRefs, cleanDur, suggestName, songCount,
 } from './mixtape.js';
 import { tapesFromTracks, appendToTape, albumTapeName, quickMixPick, quickMixName } from './mixtape-quick.js';
 import { createTransport, reduce as tpReduce, runMode, deckMessage } from './cassette/transport.js';
 import { suggestTapes, draftToMixtape, SUGGEST_KEYS, suggestionBlurb } from './mixtape-suggest.js';
 import { createQueue, reduce as queueReduce } from './queue.js';
-import { mountPlayer, SKINS, SKIN_IDS } from './cassette/players.js';
+import { mountPlayer, SKINS, SKIN_IDS, DEFAULT_SKIN } from './cassette/players.js';
 import { mountLibrary } from './cassette/shelf.js';
 import { mountCrate } from './cassette/crate.js';           // the Stack view: the tapes in their jackets as a crate dig
 import { makeJacket } from './cassette/jacket.js';
 import { mountShelf, shelfLadder } from './browse/shelf.js';  // the shared zoomed-out views: grid, small grid, list
 import { attachPinchLadder, ZoomCursor } from './vendor/zoom-ladder/index.js';
 import { Cassette } from './cassette/index.js';
-import { SPIN, spinTapeSeconds } from './cassette/reels-physics.js';   // spin a reel = wind by the angle turned
+import { SPIN, spinProgress } from './cassette/reels-physics.js';   // spin a reel = wind by the angle turned
 import { openEditor, openBack, closeBack } from './cassette/editor.js';
 import { allowsGesture } from './devicemode/guard.js';
 import { trapFocus } from './ui/focus-trap.js';
 import { showSnackbar } from './ui/snackbar.js';
 import { onAodOutlineMode } from './devicemode/aodhooks.js';
+import { ask } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)
 
 const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -50,9 +51,8 @@ const h = (tag, props = {}, ...kids) => {
 
 /** Small stroked icons (static path data only; nothing untrusted ever reaches an attribute here). */
 const IC = {
-  back: 'M15 5l-7 7 7 7', flip: 'M4 9h13l-3-3M20 15H7l3 3', auto: 'M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4',
-  click: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3M19 16a3 3 0 1 1-3-3', vib: 'M8 4h8v16H8zM4 8v8M20 8v8', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-  look: 'M4 7h16v10H4zM8 11h8', close: 'M6 6l12 12M18 6L6 18', stack: 'M4 7h16M5 12h14M6 17h12', more: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14',
+  back: 'M15 5l-7 7 7 7', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  look: 'M4 7h16v10H4zM8 11h8', close: 'M6 6l12 12M18 6L6 18', more: 'M5 12h.01M12 12h.01M19 12h.01', plus: 'M12 5v14M5 12h14',
 };
 function ico(d, size = 20) {
   const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
@@ -70,8 +70,9 @@ export const SAVE_FAIL_TEXT = 'Could not save: this phone\u2019s storage is full
 
 // Settings keys (documented in docs/MIXTAPES.md for the Settings page)
 export const KEY_AUTO_DEFAULT = 'runout.cassette.auto';      // '1' | '0': AUTO default for NEW tapes (also written when the key is pressed)
-export const KEY_CLICKS = 'runout.cassette.clicks';          // '1': a soft click on the AUTO / FLIP keys (off by default)
-export const KEY_HAPTICS = 'runout.cassette.haptics';        // '1': vibrate on the keys (existing)
+export const KEY_CLICKS = 'runout.cassette.clicks';          // '1': a soft click on the AUTO / FLIP keys (off by default). Set in Settings, read at each press
+export const KEY_HAPTICS = 'runout.cassette.haptics';        // '0': no vibration on the deck keys (on by default). Set in Settings (path 'haptics'), read at each press
+export const KEY_SKIN = 'runout.mixtapes.skin';              // the player's look: 'walkman' (default) | 'deck' | 'player'
 export const KEY_RECENT_TAPES = 'runout.mixtapes.recent';    // JSON array of tape ids, the most recently added-to / made first (the "Add to tape" choices)
 
 let active = null;
@@ -151,13 +152,16 @@ export class MixtapeUI {
     this.play = null;      // { mix, files[], relink[], durs[], idx, loading, ended, q, paused, wind, held }
     this.sel = null;       // selected mixtape id on the shelf
     this.view = ls.get('runout.mixtapes.view') === 'spines' ? 'spines' : 'stack';
-    this.skin = SKIN_IDS.includes(ls.get('runout.mixtapes.skin')) ? ls.get('runout.mixtapes.skin') : 'deck';
-    this.haptics = ls.get(KEY_HAPTICS) !== '0';     // ON by default (light; src/haptics.js), until the switch says otherwise
-    this.clicks = ls.get(KEY_CLICKS) === '1';       // off by default
+    this.skin = SKIN_IDS.includes(ls.get(KEY_SKIN)) ? ls.get(KEY_SKIN) : DEFAULT_SKIN;
     this._st = { playing: false, winding: false, progress: 0, time: 0, speed: 0, level: 0, side: 'A', auto: true, msg: '' };
     this._buildPlayer();
     active = this;
   }
+
+  /** Vibration on the deck keys (Settings; on unless switched off). Read at each press, so a change in Settings counts at once. */
+  get haptics() { return ls.get(KEY_HAPTICS) !== '0'; }
+  /** A soft click on AUTO / FLIP (Settings; off by default). */
+  get clicks() { return ls.get(KEY_CLICKS) === '1'; }
 
   /** AUTO default for new tapes. */
   get autoDefault() { return ls.get(KEY_AUTO_DEFAULT) !== '0'; }
@@ -173,9 +177,17 @@ export class MixtapeUI {
     importBtn.title = 'Bring in a mixtape from its exported text';
     const bar = newBtn.parentNode;
     bar.append(h('span', { class: 'mt-bar-sp' }));
-    this.viewStack = h('button', { class: 'mt-view-btn', type: 'button', 'aria-label': 'Show the tapes as a stack', onclick: () => this.setView('stack') }, ico(IC.stack, 18), h('span', {}, 'Stack'));
-    this.viewSpines = h('button', { class: 'mt-view-btn', type: 'button', 'aria-label': 'Show the tapes as spines', onclick: () => this.setView('spines') }, ico(IC.list, 18), h('span', {}, 'Spines'));
-    bar.append(h('div', { class: 'mt-view', role: 'group', 'aria-label': 'Shelf view' }, this.viewStack, this.viewSpines));
+    // the shelf view: Hyle cell buttons (the shared choice control; src/hyle restyles .hy-cells, never this file)
+    const cell = (v, label, aria) => h('button', { class: 'hy-cell mt-view-cell', type: 'button', role: 'radio', 'data-view': v, 'aria-label': aria, onclick: () => this.setView(v) }, h('span', { class: 'hy-cell-l' }, label));
+    this.viewStack = cell('stack', 'Stack', 'Show the tapes as a stack');
+    this.viewSpines = cell('spines', 'Spines', 'Show the tapes as spines');
+    const group = h('div', { class: 'hy-cells dense mt-view', role: 'radiogroup', 'aria-label': 'Shelf view' }, this.viewStack, this.viewSpines);
+    group.addEventListener('keydown', (e) => {   // a radio group: the arrow keys move the choice (only the chosen cell is a Tab stop)
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault(); this.setView(this.view === 'stack' ? 'spines' : 'stack');
+      (this.view === 'stack' ? this.viewStack : this.viewSpines).focus();
+    });
+    bar.append(group);
     // a wide screen (landscape phone, tablet) lays the tapes out as a grid: re-render when that changes
     try {
       this._wide = window.matchMedia('(min-width:700px)');
@@ -198,23 +210,25 @@ export class MixtapeUI {
     if (this._spinesPinch) { this._spinesPinch(); this._spinesPinch = null; }
     el.classList.remove('mt-crate-on');
     el.replaceChildren();
-    for (const [b, on] of [[this.viewStack, this.view === 'stack'], [this.viewSpines, this.view === 'spines']]) { b?.classList.toggle('active', on); b?.setAttribute('aria-pressed', String(on)); }
+    for (const [b, on] of [[this.viewStack, this.view === 'stack'], [this.viewSpines, this.view === 'spines']]) { b?.setAttribute('aria-checked', String(on)); if (b) b.tabIndex = on ? 0 : -1; }
+    // the owner's tapes are the hero; suggestions are one quiet line at the END (never above the tapes, never a row of big cards)
     const sug = this._suggestRow();
-    if (sug) el.append(sug);
     if (!this.list.length) {
       // no library yet: say so and put the Scan button right here (the same scan as Albums), instead of a "make one from your library" nobody has
       let noLib = false; try { noLib = !this.d.getLibraryTracks().length; } catch { /* */ }
       el.append(h('div', { class: 'mt-empty' },
-        h('p', {}, sug ? 'Start with a suggestion above, or tap “+ New”.' : noLib && this.d.scanMusic ? 'No mixtapes yet, and no music to put on one. Scan your music first.' : 'No mixtapes yet. Tap “+ New” to make one from your library.'),
+        h('p', {}, sug ? 'No mixtapes yet. Tap “+ New”, or start from a suggestion below.' : noLib && this.d.scanMusic ? 'No mixtapes yet, and no music to put on one. Scan your music first.' : 'No mixtapes yet. Tap “+ New” to make one from your library.'),
         noLib && this.d.scanMusic ? h('button', { class: 'lib-scan mt-scan', type: 'button', onclick: async () => { try { await this.d.scanMusic(); } catch { /* cancelled */ } this.refresh(); } }, 'Scan music') : null));
+      if (sug) el.append(sug);
       if (this._shelf) this._shelf.refresh();
       return;
     }
     const items = this.list.map((m) => ({ id: m.id, cfg: cassetteCfg(m), meta: tapeMeta(m), caption: tapeCaption(m) }));
     const onSelect = (it) => { this.sel = it ? it.id : null; };
     const onMenu = (it) => { const m = this.byId(it.id); if (m) this._tapeMenu(m); };
-    const host = h('div', {});
+    const host = h('div', { class: 'mt-tapes' });
     el.append(host);
+    if (sug) el.append(sug);   // after the tapes: the crate measures what is left above it
     const wide = !!(this._wide && this._wide.matches);
     if (this.view === 'stack') {
       // the crate: the newest tape at the front, popped out; swipe to flip through, tap the popped case to play it, ⋯ (or a long
@@ -299,7 +313,7 @@ export class MixtapeUI {
       item('Edit tape', 'Change the songs, sides and title', () => this.edit(m)),
       item('Edit look', 'Cassette type, handwriting and ink', () => this.edit(m, { tab: 'style' })),
       item('Export', 'Copy this mixtape as text to back it up or share it', () => this.exportDialog(m)),
-      item('Delete', 'Remove this tape. You can undo it for a few seconds', () => this.deleteTape(m.id), 'mt-menu-danger'),
+      item('Delete tape', 'Asks first. You can undo it for a few seconds', () => this.deleteTape(m.id), 'mt-menu-danger'),
       item('Cancel', '', () => {}, 'mt-menu-cancel'));
     ov.append(sheet);
     ov.addEventListener('click', (e) => { if (e.target === ov) done(); });
@@ -326,24 +340,17 @@ export class MixtapeUI {
       return list;
     } catch { return []; }
   }
+  /** Suggested tapes: ONE quiet line under the owner's own tapes. Each suggestion is a small named key (opens it as a draft in the editor);
+   *  × hides the line (Settings switches it back on). */
   _suggestRow() {
     const list = this._suggestions();
     if (!list.length) return null;
-    const row = h('section', { class: 'mt-sug', 'aria-label': 'Suggested tapes' },
-      h('div', { class: 'mt-sug-head' }, h('span', {}, 'Suggested tapes'),
-        h('button', { class: 'mt-sug-hide', type: 'button', 'aria-label': 'Hide suggested tapes', title: 'Hide suggestions (switch them back on in Settings)', onclick: () => { ls.set(SUGGEST_KEYS.enabled, '0'); this.render(); } }, ico(IC.close, 18))),
-      h('div', { class: 'mt-sug-row' }, ...list.map((sg) => {
-        // a real cassette preview of the draft (style, label and tape length as it would be created)
-        const prev = h('div', { class: 'mt-sug-prev', 'aria-hidden': 'true' });
-        try { Cassette.mount(prev, { ...cassetteCfg(draftToMixtape(sg, { id: sg.id })), static: true }); } catch { /* preview is decoration */ }
-        return h('div', { class: 'mt-sug-chip' },
-          h('button', { class: 'mt-sug-open', type: 'button', 'aria-label': `Create the tape ${sg.name}: ${suggestionBlurb(sg)}`, title: 'Preview it as a draft in the editor', onclick: () => this._openSuggestion(sg) },
-            prev, h('b', {}, sg.name), h('small', {}, sg.tagline), h('em', {}, suggestionBlurb(sg))),
-          h('div', { class: 'mt-sug-acts' },
-            h('button', { class: 'mt-sug-create', type: 'button', onclick: () => this._openSuggestion(sg) }, ico(IC.plus, 18), h('span', {}, 'Create')),
-            h('button', { class: 'mt-sug-x', type: 'button', 'aria-label': 'Dismiss ' + sg.name, title: 'Not interested', onclick: () => { ls.set(SUGGEST_KEYS.dismissed, JSON.stringify([...this._dismissed(), sg.id])); this.render(); } }, ico(IC.close, 18))));
-      })));
-    return row;
+    return h('section', { class: 'mt-sug mt-sug-line', 'aria-label': 'Suggested tapes' },
+      h('span', { class: 'mt-sug-head', 'aria-hidden': 'true' }, 'Try'),
+      h('div', { class: 'mt-sug-row' }, ...list.map((sg) => h('div', { class: 'mt-sug-chip' },
+        h('button', { class: 'mt-sug-open', type: 'button', 'aria-label': `Suggested tape ${sg.name}: ${suggestionBlurb(sg)}. Opens it as a draft`, title: suggestionBlurb(sg), onclick: () => this._openSuggestion(sg) },
+          ico(IC.plus, 16), h('b', {}, sg.name))))),
+      h('button', { class: 'mt-sug-hide', type: 'button', 'aria-label': 'Hide suggested tapes', title: 'Hide suggestions (switch them back on in Settings)', onclick: () => { ls.set(SUGGEST_KEYS.enabled, '0'); this.render(); } }, ico(IC.close, 18)));
   }
   _openSuggestion(sg) {
     const m = draftToMixtape(sg, { id: newMixtapeId(Date.now(), Math.random(), this.list) });
@@ -500,20 +507,27 @@ export class MixtapeUI {
     });
   }
 
-  /** Delete a tape from the shelf (the ⋯ menu and the editor share this) with a snackbar Undo, like removing a song. The tape is restored at its old place. */
-  deleteTape(id) {
+  /** Delete a tape (the ⋯ menu and the editor share this). Asks first with the shared Hyle pop-up; a snackbar Undo then puts it back at its old place.
+   *  -> Promise<boolean>: true when the tape was deleted. */
+  async deleteTape(id) {
+    const m0 = this.byId(id);
+    if (!m0) return false;
+    const name = m0.name || 'Untitled tape';
+    const short = name.length > 28 ? name.slice(0, 27) + '…' : name;
+    const ok = await ask({ message: `Delete the tape “${short}”?`, confirm: 'Delete tape', cancel: 'Take me back', danger: true });
+    if (!ok) return false;
     const i = this.list.findIndex((x) => x.id === id);
-    if (i < 0) return;
+    if (i < 0) return false;
     const gone = this.list[i], wasSel = this.sel === id;
     this.list = this.list.filter((x) => x.id !== id); if (wasSel) this.sel = null; save(this.list); this.render();
-    const name = gone.name || 'Untitled tape';
-    showSnackbar(`Deleted “${name.length > 28 ? name.slice(0, 27) + '…' : name}”.`, {
+    showSnackbar(`Deleted “${short}”.`, {
       action: 'Undo', ms: 9000,
       onAction: () => {
         if (this.list.some((x) => x.id === gone.id)) return;
         this.list.splice(Math.min(i, this.list.length), 0, gone); if (wasSel) this.sel = gone.id; save(this.list); this.render();
       },
     });
+    return true;
   }
 
   // ── JSON export (plain text, verbatim) / import (paste → verbatim preview → add) ──
@@ -586,33 +600,21 @@ export class MixtapeUI {
     this.listBody = h('ol', { class: 'tp-songs' });
     this.listPanel = h('div', { class: 'tp-list hidden' }, this.listHead, this.listBody);
     this.msg = h('div', { class: 'tp-msg hidden' });
-    // top controls: every control says what it does, in words, with an icon (>=44px)
+    // top controls: Back and the player's look. AUTO and FLIP are the deck's own keys; click sounds and vibration live in Settings.
     this.backBtn = h('button', { class: 'btn-close tp-back', type: 'button', 'aria-label': 'Back to the shelf. The tape stays loaded and keeps playing', title: 'Back to the shelf: the tape stays loaded (the mini bar controls it)', onclick: () => this._closePlayer() }, ico(IC.back), h('span', {}, 'Back'));
     this.skinBtn = h('button', { class: 'tp-chip tp-look', type: 'button', title: 'Change the look of the player', onclick: () => this._setSkin(SKIN_IDS[(SKIN_IDS.indexOf(this.skin) + 1) % SKIN_IDS.length]) });
-    this.flipBtn = h('button', { class: 'tp-chip tp-flip', type: 'button', title: 'Turn the tape over to the other side', onclick: () => { if (allowsGesture('button')) this._flipKey(); } }, ico(IC.flip), h('span', {}, 'Flip side A/B'));
-    this.autoBtn = h('button', { class: 'tp-chip tp-auto', type: 'button', 'aria-pressed': 'true', title: 'At the end of side A, turn over and play side B by itself', onclick: () => { const p = this.play; if (p && allowsGesture('button')) this._setAuto(!p.tp.auto); } }, ico(IC.auto), h('span', {}, 'Auto-flip: On'));
-    this.clickBtn = h('button', { class: 'tp-chip tp-click', type: 'button', 'aria-pressed': String(this.clicks), title: 'A soft click when you press Flip or Auto-flip', onclick: () => {
-      this.clicks = !this.clicks; ls.set(KEY_CLICKS, this.clicks ? '1' : '0'); this._syncToggles();
-      this._click();
-    } }, ico(IC.click), h('span', {}));
-    this.hapBtn = h('button', { class: 'tp-chip tp-vib', type: 'button', 'aria-pressed': String(this.haptics), title: 'Vibrate your phone when you press the keys', onclick: () => {
-      this.haptics = !this.haptics; ls.set(KEY_HAPTICS, this.haptics ? '1' : '0'); this._syncToggles();
-      this._buzz(20);
-    } }, ico(IC.vib), h('span', {}));
-    // the now-playing block: upright, readable text (the deck art's own title and counter are printed sideways)
+    // the now-playing block: the tape's NAME only (the owner's rule). A tap on the cassette, or Songs, reveals the song list.
+    // The song under the head is still said to a screen reader (.tp-np-song is visually hidden, polite, throttled to song changes).
     this.npTape = h('div', { class: 'tp-np-tape' });
-    this.npSong = h('div', { class: 'tp-np-song' });
-    this.npArtist = h('div', { class: 'tp-np-artist' });
-    this.npTime = h('div', { class: 'tp-np-time' });
-    this.npNext = h('div', { class: 'tp-np-next' });
+    this.npSide = h('div', { class: 'tp-np-side' });
+    this.npSong = h('div', { class: 'tp-np-song tp-sr', 'aria-live': 'polite' });
     this.songsBtn = h('button', { class: 'tp-songs-btn', type: 'button', 'aria-expanded': 'false', title: 'Show the songs on this tape', onclick: () => this._toggleList() }, ico(IC.list), h('span', {}, 'Songs'));
-    this.np = h('div', { class: 'tp-np', 'aria-live': 'off' },
-      h('div', { class: 'tp-np-main' }, h('div', { class: 'tp-np-text' }, this.npTape, this.npSong, this.npArtist), this.songsBtn),
-      this.npTime, this.npNext, this.msg);
+    this.np = h('div', { class: 'tp-np' },
+      h('div', { class: 'tp-np-main' }, h('div', { class: 'tp-np-text' }, this.npTape, this.npSide, this.npSong), this.songsBtn),
+      this.msg);
     this.top = h('div', { class: 'tp-top' },
-      h('div', { class: 'tp-row' }, this.backBtn, h('span', { class: 'sp' }), this.skinBtn),
-      h('div', { class: 'tp-ctl' }, this.flipBtn, this.autoBtn, this.clickBtn, this.hapBtn));
-    this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player' }, this.top, this.host, this.np, this.listPanel);
+      h('div', { class: 'tp-row' }, this.backBtn, h('span', { class: 'sp' }), this.skinBtn));
+    this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player', 'data-skin': this.skin }, this.top, this.host, this.np, this.listPanel);
     this._syncToggles();
     document.body.append(this.root);
   }
@@ -627,38 +629,28 @@ export class MixtapeUI {
   }
   _syncSongsBtn() { this.songsBtn.setAttribute('aria-expanded', String(!this.listPanel.classList.contains('hidden'))); }
   _syncToggles() {
-    const set = (b, on, label, aria) => { b.setAttribute('aria-pressed', String(on)); b.lastChild.textContent = `${label}: ${on ? 'On' : 'Off'}`; if (aria) b.setAttribute('aria-label', `${label}: ${on ? 'on' : 'off'}`); };
-    set(this.clickBtn, this.clicks, 'Click sounds'); set(this.hapBtn, this.haptics, 'Vibration');
-    const p = this.play, a = p ? !!p.tp.auto : !!this._st.auto;
-    set(this.autoBtn, a, 'Auto-flip');
     this.skinBtn.replaceChildren(ico(IC.look), h('span', {}, 'Look: ' + SKINS[this.skin].name));
-    if (this.flipBtn) this.flipBtn.lastChild.textContent = p ? `Flip to side ${p.tp.side === 'A' ? 'B' : 'A'}` : 'Flip side A/B';
+    this.skinBtn.setAttribute('aria-label', `Player look: ${SKINS[this.skin].name}. Tap for the next look`);
+    this.root && this.root.setAttribute('data-skin', this.skin);
   }
 
-  /** The upright now-playing block: tape, song, artist, side, elapsed / side length, next up. */
+  /** The now-playing block: the tape's name and the side in the deck. The song itself is only spoken (screen readers), never shown. */
   _updateNow(force) {
     const p = this.play; if (!p) return;
     const now = performance.now();
     if (!force && now - (this._npAt || 0) < 200) return;
     this._npAt = now;
-    const side = p.tp.side, refs = p.mix.sides[side], durs = p.sideDurs ? p.sideDurs[side] : [];
+    const side = p.tp.side, refs = p.mix.sides[side];
     const cur = p.idx >= 0 ? sideOfFlat(p.mix, p.idx) : null;
     const onSide = !!cur && cur.side === side;
     const i = onSide ? cur.index : Math.max(0, Math.min(refs.length - 1, (p.tp.pos[side] && p.tp.pos[side].index) || 0));
-    let el = 0, total = 0;
-    durs.forEach((d, k) => { total += d || 0; if (k < i) el += d || 0; });
-    if (onSide) { const t = this._st.time || 0, d = durs[i] || 0; el += d ? Math.min(t, d) : t; }
+    const name = p.mix.name || 'Untitled tape';
+    if (this.npTape.textContent !== name) this.npTape.textContent = name;
+    const sideTxt = `Side ${side}`;
+    if (this.npSide.textContent !== sideTxt) this.npSide.textContent = sideTxt;
     const r = refs[i];
-    this.npTape.replaceChildren(p.mix.name || 'Untitled tape', ' · Side ' + side);
-    this.npSong.textContent = r ? r.title : 'Nothing on this side';
-    this.npArtist.textContent = r ? (r.artist || 'Unknown artist') : '';
-    const sideSongs = refs.length;
-    this.npTime.textContent = `${fmtDur(Math.floor(el))} / ${fmtDur(Math.round(total))} · Side ${side}${sideSongs ? ` · song ${i + 1} of ${sideSongs}` : ''}`;
-    let nx = '';
-    if (r && i + 1 < refs.length) nx = `Next: ${refs[i + 1].title}${refs[i + 1].artist ? ' — ' + refs[i + 1].artist : ''}`;
-    else if (side === 'A' && p.mix.sides.B.length) nx = p.tp.auto ? `Next: side B, ${p.mix.sides.B[0].title}` : 'End of side A: flip the tape for side B';
-    else if (refs.length) nx = `End of side ${side}`;
-    this.npNext.textContent = nx;
+    const said = r ? `Now playing ${r.title}${r.artist ? ' by ' + r.artist : ''}, side ${side}, song ${i + 1} of ${refs.length}` : `Nothing on side ${side}`;
+    if (this.npSong.textContent !== said) this.npSong.textContent = said;
     this._syncSongsBtn();
   }
 
@@ -682,7 +674,7 @@ export class MixtapeUI {
 
   _setSkin(id) {
     if (id === this.skin && this.pl) return;
-    this.skin = id; ls.set('runout.mixtapes.skin', id);
+    this.skin = id; ls.set(KEY_SKIN, id);
     this._syncToggles();
     if (!this.root.classList.contains('hidden')) this._mountSkin();
   }
@@ -987,10 +979,10 @@ export class MixtapeUI {
   _spin({ dTheta, dt } = {}) {
     const p = this.play, w = p && p.wind;
     if (!w || !w.spin) return;
-    const side = p.tp.side, sec = spinTapeSeconds(dTheta, dt);
+    const side = p.tp.side, tapeSec = estimateTapeSeconds(p.sideDurs[side], this._nSide(side));
+    const next = spinProgress(w.p, dTheta, dt, tapeSec), sec = (next - w.p) * tapeSec;
     if (!sec) return;
-    const tapeSec = estimateTapeSeconds(p.sideDurs[side], this._nSide(side));
-    w.p = Math.max(0, Math.min(1, w.p + sec / tapeSec));
+    w.p = next;
     w.dir = sec > 0 ? 1 : -1;
     w.spinMul = dt > 0 ? sec / dt : 0; w.spinAt = performance.now();   // the reels' drawn speed: tape seconds per second
   }
