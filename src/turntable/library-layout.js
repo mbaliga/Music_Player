@@ -56,13 +56,13 @@ const BOTTOM_KEEP = 72;             // px kept clear at the foot for the round s
  *   f1  main font px          f2  small font px      pad  track-list side padding
  *   rh  track row height (>= 44: the prototype's 34..48 clamped up to a touch target); rhProto = the prototype's own
  *   step  px per album while dragging / the first neighbour's x offset;  fan  the fan's spacing (coverPose)
- *   tbRows / tbH  toolbar rows (1, or 2 in portrait under 700 px wide) and height;  tight  = width < 400 (compact chips)
+ *   tbRows / tbH  toolbar rows (always 1: Scan and the Sort and filter key; the chips open in a panel over the cover) and height;  tight  = width < 400 (compact chips)
  */
 export function libraryLayout({ width, height, portrait } = {}) {
   const pw = Math.max(1, +width || 1), ph = Math.max(1, +height || 1);
   const port = portrait == null ? pw < ph : !!portrait;
   const fan = port ? PORTRAIT_FAN : LIB_KNOBS;
-  const tbRows = port && pw < 700 ? 2 : (port ? 1 : 2);
+  const tbRows = 1;
   const tbH = tbRows * 44;
   const f1 = Math.max(11, Math.min(16, pw / (port ? 26 : 70)));
   const mh = Math.round(f1 * 4.4), metaH = mh + 58 + 34;       // title + sub, the keys row, and the line under them

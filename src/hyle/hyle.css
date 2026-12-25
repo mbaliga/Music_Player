@@ -255,7 +255,7 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 [data-hy-act="copy"]::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: translate(calc(var(--hy-ah, 48px) * .11), calc(var(--hy-ah, 48px) * .11));
   border-radius: var(--hy-hard) var(--hy-hard) calc(var(--hy-ah, 48px) * .42) var(--hy-hard); background: var(--hy-pane); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); pointer-events: none; }
 [data-hy-act="copy"]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--act-fill); pointer-events: none; }
-[data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="remove"], [data-hy-act="find"], [data-hy-act="reduce"], :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { background: transparent; }
+[data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="remove"], [data-hy-act="find"], [data-hy-act="reduce"], :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
 /* join: the body ends round, and that round end sits in the round hollow of a second, smaller part */
 [data-hy-act="join"] { padding-right: calc(var(--hy-ah, 48px) * 1.02); }
 [data-hy-act="join"]::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) * .86) 0 0; z-index: -1; border-radius: var(--hy-hard) 999px 999px var(--hy-hard); background: var(--act-fill); pointer-events: none; }
@@ -287,10 +287,11 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
   mask-composite: add, intersect; }
 @supports not (mask-composite: intersect) { [data-hy-act="reduce"]::before { border-radius: var(--hy-hard) 999px 999px var(--hy-hard); -webkit-mask: none; mask: none; } }
 /* more: the key opens choices, so its right end is one round outlet for each way out (three) */
-:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); padding-right: calc(var(--hy-ah, 48px) * .4); }
-:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) / 6) 0 0; z-index: -1;
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); }
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { padding-right: calc(var(--hy-ah, 48px) * .4); }
+:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before, .tl-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) / 6) 0 0; z-index: -1;
   border-radius: var(--hy-hard, 2.4px) 0 0 var(--hy-hard, 2.4px); background: var(--act-fill); pointer-events: none; }
-:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--hy-ah, 48px) / 3); z-index: -1; pointer-events: none;
+:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after, .tl-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--hy-ah, 48px) / 3); z-index: -1; pointer-events: none;
   background: radial-gradient(circle at 50% 16.67%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)),
     radial-gradient(circle at 50% 50%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)),
     radial-gradient(circle at 50% 83.33%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)); }

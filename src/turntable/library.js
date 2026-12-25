@@ -55,12 +55,19 @@ export function mountTurntableLibrary(container, deps = {}) {
   const scroll = el('div', 'tl-scroll', root);
   const bar = el('div', 'tl-bar', scroll);
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Library controls');
-  const row1 = el('div', 'tl-row tl-row1', bar), row2 = el('div', 'tl-row tl-row2', bar);
+  // one row: Scan and ONE "Sort and filter" key (as Songs has it, R2-09); the filter and the sort open under it, each on its own line
+  const row1 = el('div', 'tl-row tl-row1', bar);
   const scanBtn = chip(row1, 'tl-scan', null);
+  const toolKey = el('button', 'tl-toolkey', row1); toolKey.setAttribute('type', 'button'); toolKey.setAttribute('aria-expanded', 'false');
+  toolKey.setAttribute('data-form', 'more');
+  const toolLbl = el('span', 'tl-toollbl', toolKey); toolLbl.textContent = 'Sort and filter';   // its icon (three narrowing bars) and the "a filter is on" mark are CSS
+  toolKey.__tl = { kind: 'tools' };
+  const tools = el('div', 'tl-tools', bar); tools.hidden = true; tools.id = 'tl-tools-' + id; toolKey.setAttribute('aria-controls', tools.id);
+  const row2 = el('div', 'tl-row tl-row2', tools), row3 = el('div', 'tl-row tl-row3', tools);
   const scanLong = el('span', 'tl-long', scanBtn.pill); scanLong.textContent = (deps.scanLabel && deps.scanLabel.long) || 'Scan music folder';
   const scanShort = el('span', 'tl-short', scanBtn.pill); scanShort.textContent = (deps.scanLabel && deps.scanLabel.short) || 'Scan';
-  const filterGrp = el('div', 'tl-grp', row1); filterGrp.setAttribute('role', 'group'); filterGrp.setAttribute('aria-label', 'Show');
-  const sortGrp = el('div', 'tl-grp', row2); sortGrp.setAttribute('role', 'group'); sortGrp.setAttribute('aria-label', 'Sort by');
+  const filterGrp = el('div', 'tl-grp', row2); filterGrp.setAttribute('role', 'group'); filterGrp.setAttribute('aria-label', 'Show');
+  const sortGrp = el('div', 'tl-grp', row3); sortGrp.setAttribute('role', 'group'); sortGrp.setAttribute('aria-label', 'Sort by');
   const sortLbl = el('span', 'tl-lbl', sortGrp); sortLbl.textContent = 'Sort'; sortLbl.setAttribute('aria-hidden', 'true');
   const filterBtns = {}, sortBtns = {};
   for (const f of FILTERS) { const b = chip(filterGrp, 'tl-f', FILTER_LABEL[f]); b.btn.__tl = { kind: 'filter', v: f }; filterBtns[f] = b; }
@@ -158,7 +165,9 @@ export function mountTurntableLibrary(container, deps = {}) {
   function paintChips() {
     for (const f of FILTERS) filterBtns[f].btn.setAttribute('aria-pressed', String(f === filterState));
     for (const s of SORTS) sortBtns[s].btn.setAttribute('aria-pressed', String(s === sortState));
+    toolKey.setAttribute('data-active', String(filterState !== 'all'));   // a filter is on while the panel is shut: the key carries a mark (a shape, not a colour)
   }
+  function openTools(open) { tools.hidden = !open; toolKey.setAttribute('aria-expanded', String(!!open)); }
   paintChips();
   function onBarClick(e) {
     if (!may('library-chip')) return;
@@ -166,6 +175,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (!o || !o.__tl) return;
     const t = o.__tl;
     if (t.kind === 'scan') emit('scan');
+    else if (t.kind === 'tools') openTools(tools.hidden);
     else if (t.kind === 'filter') { filterState = t.v; paintChips(); emit('filter', t.v); }
     else if (t.kind === 'sort') { sortState = t.v; paintChips(); emit('sort', t.v); }
   }
@@ -583,7 +593,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     updateLive();
   }
   function show() { if (destroyed) return; shown = true; scroll.scrollTop = 0; updateLive(); updateFlow(); kickIfNeeded(); }
-  function hide() { if (destroyed) return; shown = false; if (drag) cancelDrag(); if (flipped) closeSleeve(false); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
+  function hide() { if (destroyed) return; shown = false; openTools(false); if (drag) cancelDrag(); if (flipped) closeSleeve(false); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
   function layoutApi(size) { if (destroyed) return; laidOut = true; applyLayout(libraryLayout(size)); syncDisplay(); }
 
   function destroy() {

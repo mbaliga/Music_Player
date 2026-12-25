@@ -73,6 +73,14 @@ test('selectTrack / tapCover / toolbar events carry the right ids', () => {
   chips.filter((c) => c.className.split(' ').includes('tl-f'))[2].dispatch('click');
   chips.filter((c) => c.className.split(' ').includes('tl-s'))[1].dispatch('click');
   assert.deepEqual(log.splice(0), [['scan'], ['filter', 'cd'], ['sort', 'album']]);
+  // R2-09: the filter and the sort live behind ONE "Sort and filter" key; it opens them under it, and while shut it marks a filter that is on
+  const key = find(root, 'tl-toolkey')[0], tools = find(root, 'tl-tools')[0];
+  assert.equal(tools.hidden, true); assert.equal(key.getAttribute('aria-expanded'), 'false'); assert.equal(key.getAttribute('aria-controls'), tools.attrs.id || tools.id);
+  assert.equal(key.getAttribute('data-active'), 'true');   // CD is on
+  key.dispatch('click'); assert.equal(tools.hidden, false); assert.equal(key.getAttribute('aria-expanded'), 'true');
+  assert.ok(find(tools, 'tl-f').length === 3 && find(tools, 'tl-s').length === 4, 'the filter and sort chips are in the panel');
+  key.dispatch('click'); assert.equal(tools.hidden, true);
+  assert.deepEqual(log.splice(0), [], 'the key itself emits nothing');
 });
 
 test('keyboard: arrows move the focus, one focus event per settle', () => {

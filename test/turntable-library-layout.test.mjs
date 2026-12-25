@@ -77,8 +77,8 @@ test('libraryLayout: portrait defaults from the aspect, survives junk', () => {
   assert.equal(libraryLayout({ width: 800, height: 400 }).portrait, false);
   assert.equal(libraryLayout({ width: 500, height: 500 }).portrait, false);     // the prototype's `pw < ph`
   const z = libraryLayout({}); assert.ok(z.cs >= 0 && Number.isFinite(z.fh));
-  assert.equal(libraryLayout({ width: 360, height: 780, portrait: true }).tbRows, 2);
-  assert.equal(libraryLayout({ width: 1241, height: 561, portrait: false }).tbRows, 2);   // landscape: the toolbar's two rows stand in the right-hand column
+  assert.equal(libraryLayout({ width: 360, height: 780, portrait: true }).tbRows, 1);   // Scan and one Sort and filter key; the chips open under it
+  assert.equal(libraryLayout({ width: 1241, height: 561, portrait: false }).tbRows, 1);   // landscape too: one row in the right-hand column
 });
 
 test('libraryLayout: font and row clamps', () => {
