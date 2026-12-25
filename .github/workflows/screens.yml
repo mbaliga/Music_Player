@@ -1,9 +1,12 @@
 name: Screens + smoke (presentation check)
 
 # Every claude/** push and main: run the whole-app tour in headless Chromium (real touch events, real decoded audio, a mocked phone
-# library) at phone size, portrait 412x915 (a RedMagic 11 Pro is about 412 CSS px wide) and landscape 915x412, and fail on any
-# assertion or console / network error. The screenshots are pushed to the orphan branch `ci-screens` under <branch>/<sha7>/ so they can
-# be reviewed (against Hyle and the owner's design notes) without downloading artifacts. Nothing here touches main or the releases.
+# library) at phone size, portrait 360x780 and 412x915 (a RedMagic 11 Pro is about 412 CSS px wide) and landscape 915x412, and fail on
+# any assertion or console / network error. Every screenshot also runs the screen audit (text overflow, toasts over controls, contrast,
+# hue-only selection, 44 px touch targets, the round search key bottom-right), and a screenshot named for a new state must differ from
+# the one before it; any audit failure fails the job (per-check counts in the job summary). The screenshots, tour.log and
+# tour-report.json are pushed to the orphan branch `ci-screens` under <branch>/<sha7>/ so they can be reviewed (against Hyle and the
+# owner's design notes) without downloading artifacts. Nothing here touches main or the releases.
 
 on:
   push:
@@ -54,6 +57,7 @@ jobs:
           mkdir -p "/tmp/screens/$DEST"
           find /tmp/tour -maxdepth 2 -name '*.png' -exec cp {} "/tmp/screens/$DEST/" \; || true
           cp /tmp/tour.log "/tmp/screens/$DEST/tour.log" 2>/dev/null || true
+          cp /tmp/tour/tour-report.json "/tmp/screens/$DEST/tour-report.json" 2>/dev/null || true
           cd /tmp/screens
           git add -A
           git commit -qm "screens: $REF $SHA7" || exit 0
