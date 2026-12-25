@@ -1,0 +1,92 @@
+// The You / You City settings model (src/radio/cloud/settings-model.js): which writer, its server and model, where secrets live.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { memStorage } from './helpers.mjs';
+import {
+  loadStationSettings, saveStationSetting, saveSecret, readSecret, normalizeBaseUrl, providerReady, youCityReady, writerLabel,
+  SETTINGS_STORE, SECRET_STORES, LOCATION_STORE,
+} from '../../src/radio/cloud/settings-model.js';
+
+test('defaults: no writer, nothing saved, no city; never throws on a broken or missing storage', () => {
+  const s = loadStationSettings(memStorage());
+  assert.equal(s.provider, 'off');
+  assert.deepEqual(s.openai, { baseUrl: '', model: '', hasKey: false });
+  assert.deepEqual(s.asom, { model: '', hasToken: false });
+  assert.equal(s.location, null);
+  assert.equal(loadStationSettings(null).provider, 'off');
+  const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
+  assert.equal(loadStationSettings(broken).provider, 'off');
+  assert.equal(saveStationSetting(broken, 'provider', 'anthropic'), false);
+  assert.equal(saveSecret(broken, 'anthropic', 'sk-ant-x'), false);
+  assert.equal(loadStationSettings(memStorage({ [SETTINGS_STORE]: '{not json' })).provider, 'off');
+});
+
+test('a Claude key saved by the first build (no choice saved) means Claude writes, as it did then', () => {
+  const st = memStorage({ [SECRET_STORES.anthropic]: 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz' });
+  assert.equal(loadStationSettings(st).provider, 'anthropic');
+  saveStationSetting(st, 'provider', 'off');
+  assert.equal(loadStationSettings(st).provider, 'off', 'an explicit choice wins over the saved key');
+});
+
+test('secrets live under their own keys, never in the settings blob', () => {
+  const st = memStorage();
+  saveStationSetting(st, 'provider', 'openai');
+  saveStationSetting(st, 'openai.baseUrl', 'http://192.168.1.20:8080');
+  saveStationSetting(st, 'openai.model', 'qwen3-4b');
+  saveSecret(st, 'openai', '  secret-openai-key-123  ');
+  saveSecret(st, 'asom', 'tok-asom-999');
+  assert.equal(readSecret(st, 'openai'), 'secret-openai-key-123');
+  const blob = st.getItem(SETTINGS_STORE);
+  assert.doesNotMatch(blob, /secret|tok-asom/);
+  assert.deepEqual(JSON.parse(blob), { provider: 'openai', openai: { baseUrl: 'http://192.168.1.20:8080/v1', model: 'qwen3-4b' }, asom: {} });
+  const s = loadStationSettings(st);
+  assert.equal(s.openai.hasKey, true);
+  assert.equal(s.asom.hasToken, true);
+  assert.equal(JSON.stringify(s).includes('secret-openai-key-123'), false, 'the loaded settings carry key presence, not keys');
+  saveSecret(st, 'openai', '');
+  assert.equal(st.getItem(SECRET_STORES.openai), null, 'an empty value removes the key');
+  assert.equal(saveSecret(st, 'nope', 'x'), false);
+});
+
+test('saveStationSetting refuses unknown paths, unknown writers and bad addresses', () => {
+  const st = memStorage();
+  assert.equal(saveStationSetting(st, 'provider', 'gpt'), false);
+  assert.equal(saveStationSetting(st, 'openai.key', 'x'), false, 'keys never go through the blob');
+  assert.equal(saveStationSetting(st, 'openai.baseUrl', 'ftp://x'), false);
+  assert.equal(saveStationSetting(st, 'openai.baseUrl', 'https://user:pw@example.com/v1'), false, 'no credentials inside a URL');
+  assert.equal(saveStationSetting(st, 'openai.baseUrl', ''), true, 'clearing is fine');
+});
+
+test('normalizeBaseUrl: adds /v1 to a bare host, keeps a given path, drops a trailing slash', () => {
+  assert.equal(normalizeBaseUrl('192.168.1.20:8080'), 'http://192.168.1.20:8080/v1');
+  assert.equal(normalizeBaseUrl('http://localhost:11434/'), 'http://localhost:11434/v1');
+  assert.equal(normalizeBaseUrl('https://openrouter.ai/api/v1/'), 'https://openrouter.ai/api/v1');
+  assert.equal(normalizeBaseUrl('http://127.0.0.1:8080/v1'), 'http://127.0.0.1:8080/v1');
+  for (const bad of ['', '   ', 'javascript:alert(1)', 'https://x.example/v1?key=abc', 'https://a:b@x.example', 'file:///etc']) assert.equal(normalizeBaseUrl(bad), null, bad);
+});
+
+test('readiness: each writer says what it is missing; You City needs a writer and a city', () => {
+  const st = memStorage();
+  assert.equal(providerReady(loadStationSettings(st)).ok, false);
+  assert.match(youCityReady(loadStationSettings(st)).why, /needs a writer/);
+  saveStationSetting(st, 'provider', 'anthropic');
+  assert.match(providerReady(loadStationSettings(st)).why, /Claude API key/);
+  saveSecret(st, 'anthropic', 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz');
+  assert.equal(providerReady(loadStationSettings(st)).ok, true);
+  assert.match(youCityReady(loadStationSettings(st)).why, /needs your city/);
+  st.setItem(LOCATION_STORE, JSON.stringify({ lat: 17.385, lon: 78.4867, label: 'Hyderabad, Telangana, India' }));
+  const s = loadStationSettings(st);
+  assert.deepEqual(s.location, { lat: 17.4, lon: 78.5, label: 'Hyderabad, Telangana, India' }, 'city level only');
+  assert.equal(youCityReady(s).ok, true);
+  assert.equal(writerLabel(s), 'Claude');
+  saveStationSetting(st, 'provider', 'openai');
+  assert.match(providerReady(loadStationSettings(st)).why, /server address/);
+  saveStationSetting(st, 'openai.baseUrl', 'http://10.0.0.2:8080');
+  assert.match(providerReady(loadStationSettings(st)).why, /model name/);
+  saveStationSetting(st, 'openai.model', 'qwen3-4b');
+  assert.equal(writerLabel(loadStationSettings(st)), 'qwen3-4b');
+  saveStationSetting(st, 'provider', 'asom');
+  assert.match(providerReady(loadStationSettings(st)).why, /ASOM model/);
+  saveStationSetting(st, 'asom.model', 'qwen3-1.7b');
+  assert.equal(writerLabel(loadStationSettings(st)), 'qwen3-1.7b via ASOM');
+});
