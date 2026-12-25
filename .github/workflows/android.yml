@@ -105,6 +105,12 @@ jobs:
       - name: Install Runout call-in plugin and microphone permission
         run: node scripts/apply-android-callin.mjs android
 
+      # Pairing with ASOM (the on-device model service) for the You / You City writers: the AsomPair plugin (ASOM's own consent screen,
+      # the token kept in Runout's private storage) and the <queries> entries Android 11+ needs to see ASOM at all. No new permission.
+      # Fails the build if an anchor moved.
+      - name: Install Runout ASOM pairing plugin
+        run: node scripts/apply-android-asom.mjs android
+
       # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
       - name: Compute version
         run: |
