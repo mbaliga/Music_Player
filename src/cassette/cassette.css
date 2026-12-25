@@ -392,7 +392,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 
 /* ── suggested tapes: ONE quiet line at the end of the page (the owner's tapes are the hero) ─────────── */
 .mt-sug-line{display:flex;align-items:center;gap:8px;margin:8px 0 0;min-height:48px}
-.mt-sug-line .mt-sug-head{flex:none;font:500 11px/1 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);padding-left:2px}
+.mt-sug-line .mt-sug-head{flex:none;font:500 12px/1 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);padding-left:2px}
 .mt-sug-line .mt-sug-row{flex:1 1 auto;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
   -webkit-mask-image:linear-gradient(90deg,black calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,black calc(100% - 28px),transparent);padding-right:24px}
 .mt-sug-line .mt-sug-row::-webkit-scrollbar{display:none}
@@ -447,12 +447,12 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .cj{position:relative;width:100%;aspect-ratio:100/73;container-type:inline-size;border-radius:3.4%/4.6%;background:rgba(14,14,18,.55);box-shadow:0 6px 14px rgba(0,0,0,.42)}
 .cj-card{position:absolute;inset:1.6% 1.4%;border-radius:2.6%/3.6%;background:linear-gradient(170deg,rgba(255,255,255,.10),rgba(0,0,0,.12)),var(--cj-card,#CDA760)}
 .cj-spine{position:absolute;left:3.2%;right:3.2%;top:3.4%;height:13.2%;display:flex;align-items:center;gap:2.4cqw;padding:0 3cqw;border-radius:1.4cqw;background:var(--cj-paper,#EDEBE3);box-shadow:inset 0 -1.1cqw 0 var(--cj-acc,#E9463C);overflow:hidden}
-.cj-name{flex:1 1 auto;min-width:0;font-family:var(--cj-pen,cursive);font-size:15px;font-size:6.6cqw;line-height:1.05;color:var(--cj-ink,#2B2A28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.9cqw}
-.cj-len{flex:none;font:600 11px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:max(11px,4.4cqw);letter-spacing:.12em;color:var(--cj-ink,#2B2A28);padding-bottom:.9cqw}
-/* printed text a listener reads, or none: the tape length shows only where it prints at 11 px or more (the tile under a small jacket says it
-   in the app's own type), and the handwritten name only where the pen is at least 10 px (a smaller jacket keeps a blank spine strip) */
+.cj-name{flex:1 1 auto;min-width:0;font-family:var(--cj-pen,cursive);font-size:15px;font-size:max(12px,6.6cqw);line-height:1.05;color:var(--cj-ink,#2B2A28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.9cqw}
+.cj-len{flex:none;font:600 12px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:max(12px,4.4cqw);letter-spacing:.12em;color:var(--cj-ink,#2B2A28);padding-bottom:.9cqw}
+/* printed text a listener reads, or none: never under 12 px. The tape length shows only on a jacket wide enough for it (the tile under a small
+   jacket says it in the app's own type), and the handwritten name only where its 12 px pen fits the spine (a smaller jacket keeps a blank strip) */
 @container (max-width:239px){.cj-len{display:none}}
-@container (max-width:149px){.cj-name{visibility:hidden}}
+@container (max-width:159px){.cj-name{visibility:hidden}}
 .cj-tape{position:absolute;left:4.2%;right:4.2%;top:19%;bottom:3.6%}
 .cj .cj-tape > svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .7cqw .9cqw rgba(0,0,0,.38))}
 .cj-glass{position:absolute;inset:0;border-radius:inherit;pointer-events:none;

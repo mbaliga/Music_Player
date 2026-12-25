@@ -44,6 +44,9 @@ body[data-devicemode~="locked"] * { pointer-events: none; touch-action: none; -w
 body[data-devicemode~="locked"] :is(.dm-key, .dm-ui, .dm-sheet, .dm-sheet *) { pointer-events: auto; touch-action: manipulation; }
 body[data-devicemode~="locked"] .dm-hint, body[data-devicemode~="locked"] .dm-notice { pointer-events: auto; cursor: pointer; }
 body[data-devicemode~="locked"] .tp-hint { display: none; }
+/* a full-screen player over a page (the cassette deck) swallows a tap on one of its frozen keys: without a hit target of its own the tap fell
+   through the deck onto a live key of the page under it (the Look key opened the Mixtapes page's Lyrics) */
+body[data-devicemode~="locked"] .tp:not(.hidden) { pointer-events: auto; touch-action: none; }
 
 /* ── the options sheet: full-screen on phones (it carries a task), a centred card on wide screens ───────────────────────── */
 .dm-sheet { position: fixed; inset: 0; z-index: 600; display: flex; align-items: stretch; justify-content: center; background: var(--bg, #000); }

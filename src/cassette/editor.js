@@ -97,7 +97,7 @@ let edEl = null, edCloser = null;
  *   getLibraryTracks(): track[],
  *   relink?(): Promise,                 user-gesture re-link
  *   scanMusic?(): Promise,              user-gesture scan (the Add tab's empty state: no library yet)
- *   onSave(m): void,                    persist (add or replace by id)
+ *   onSave(m): boolean|void,            persist (add or replace by id); false when storage refused the write
  *   onDelete(id): Promise<boolean>     asks first (the shared pop-up); true when the tape was deleted
  *   onPlay(m, flatIndex): void,         save already done
  *   onExport?(m): void,                 show the JSON text
@@ -120,8 +120,8 @@ export function openEditor(ctx) {
   // ── frame
   const live = h('div', { class: 'ed-live', 'aria-live': 'polite', role: 'status' });
   const title = h('h2', {}, isNew ? 'New mixtape' : 'Edit mixtape');
-  const saveBtn = h('button', { type: 'button', class: 'sv', onclick: () => { commit(); closeEd(); } }, 'Save');
-  const playBtn = h('button', { type: 'button', class: 'pl', 'aria-label': 'Save and play', onclick: () => { if (!m.tracks.length) { goTab('add'); toast('Add songs first'); return; } const saved = commit(); closeEd(); ctx.onPlay(saved, 0); } }, icon(ICONS.play, { size: 14, fill: 'currentColor', stroke: 0 }), ' Play');
+  const saveBtn = h('button', { type: 'button', class: 'sv', onclick: () => { commit(); if (saveOk) closeEd(); } }, 'Save');   // a failed save keeps the editor open: nothing is lost and the note stays readable
+  const playBtn = h('button', { type: 'button', class: 'pl', 'aria-label': 'Save and play', onclick: () => { if (!m.tracks.length) { goTab('add'); toast('Add songs first'); return; } const saved = commit(); closeEd({ keepNote: !saveOk }); ctx.onPlay(saved, 0); } }, icon(ICONS.play, { size: 14, fill: 'currentColor', stroke: 0 }), ' Play');
   const backBtn = h('button', { type: 'button', id: 'ed-back', class: 'bk', 'aria-label': 'Back', onclick: () => askLeave() }, icon(ICONS.back, { size: 22, stroke: 2.6 }));   // the arrow alone, like every page's Back: the tape's name gets the room
   // the tape's name on every tab (it lived only on the Tape tab while the editor opens on Add): tap to rename
   const nameChip = h('button', { type: 'button', class: 'ed-namechip', onclick: () => { goTab('tape'); try { fName.focus(); fName.select(); } catch { /* */ } } });
@@ -169,7 +169,7 @@ export function openEditor(ctx) {
       return picker;
     },
     toast, announce, goTab: (t) => goTab(t), ctx,
-    play(i) { const saved = commit(); closeEd(); ctx.onPlay(saved, i); },
+    play(i) { const saved = commit(); closeEd({ keepNote: !saveOk }); ctx.onPlay(saved, i); },
     libraryChanged() { m = withDurations(m, resolveTracks(m, lib())); picker = null; addTab.libraryChanged(); changed(); },
     goTab,
   };
@@ -322,22 +322,25 @@ export function openEditor(ctx) {
   // ── save, play, leave
   let autoNamed = false;
   function finalizeName() { if (!m.name.trim()) { m = withName(m, suggestName(m.tracks)); fName.value = m.name; autoNamed = true; } else m = withName(m, m.name); }
+  // saveOk: whether the last save reached storage. onSave returns false when the phone's storage refused it (full or blocked): the
+  // change still holds for this session, the app shows the "Could not save" note, and the editor stays open so the note can be read.
+  let saveOk = true;
   function commit() {
     clearTimeout(ut);
     finalizeName();
-    ctx.onSave(m);
+    saveOk = ctx.onSave(m) !== false;
     orig = JSON.stringify(m); isNew = false;
     if (autoNamed) { autoNamed = false; showSnackbar(`Named “${m.name}”. Change it any time: ⋯ menu, Edit tape.`, { ms: 6000 }); }   // never a silent "Untitled": say what it got called
     return m;
   }
-  function closeEd() { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); ov.remove(); if (edEl === ov) edEl = null; noteScreenChanged(); }
+  function closeEd({ keepNote = false } = {}) { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); ov.remove(); if (edEl === ov) edEl = null; if (!keepNote) noteScreenChanged(); }
   function askLeave() {
     if (!dirty()) { closeEd(); return; }
     if (ed.querySelector('.ed-warn')) return;
     const w = h('div', { class: 'ed-warn', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Unsaved changes' },
       h('div', { class: 'ed-warn-card' }, h('b', {}, 'Discard your changes?'), h('p', {}, 'This mixtape has changes that are not saved yet.'),
         h('div', { class: 'ed-warn-acts' },
-          h('button', { type: 'button', class: 'sv2', onclick: () => { commit(); closeEd(); } }, 'Save'),
+          h('button', { type: 'button', class: 'sv2', onclick: () => { commit(); if (saveOk) closeEd(); else w.remove(); } }, 'Save'),
           h('button', { type: 'button', class: 'kp', onclick: () => w.remove() }, 'Keep editing'),
           h('button', { type: 'button', class: 'dc', onclick: closeEd }, 'Discard'))));
     ed.append(w);

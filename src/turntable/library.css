@@ -289,8 +289,8 @@
 /* Side A / Side B, printed above each side's first track */
 .tl-back .tl-trk[data-side] { position: relative; margin-top: 22px; border-top: 0; }
 .tl-back .tl-trk[data-side]:first-child { margin-top: 18px; }
-.tl-back .tl-trk[data-side]::before { content: attr(data-side); position: absolute; left: 0; top: -18px; font-size: 11px; font-weight: 800; letter-spacing: .22em;
+.tl-back .tl-trk[data-side]::before { content: attr(data-side); position: absolute; left: 0; top: -18px; font-size: 12px; font-weight: 800; letter-spacing: .22em;
   text-transform: uppercase; color: var(--tl-ink-2); }
-.tl-bfoot { flex: none; padding-top: 6px; border-top: 1px solid var(--tl-hair); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tl-ink-2);
+.tl-bfoot { flex: none; padding-top: 6px; border-top: 1px solid var(--tl-hair); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--tl-ink-2);
   white-space: normal; overflow-wrap: break-word; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .tl-turn:active, .tl-flip:active { transform: none; } }

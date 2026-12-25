@@ -63,7 +63,7 @@ export function makeJacket(item, opts = {}) {
   name.style.transform = 'rotate(' + (look.pen.tilt || 0) * 0.6 + 'deg)';
   // a long name is written smaller rather than cut (the spine strip is what shows of every tape in the stack): about 23 letters fit at full size
   const fit = Math.max(0.6, Math.min(1, (look.pen.upper ? 18 : 22) / Math.max(1, [...title].length)));   // capitals run wider
-  if (fit < 1) name.style.fontSize = `calc(6.6cqw * ${fit.toFixed(3)})`;
+  if (fit < 1) name.style.fontSize = `max(12px, calc(6.6cqw * ${fit.toFixed(3)}))`;   // ... but never under 12 px: past that the spine cuts it with an ellipsis
   spine.append(name);
   if (item.length) { const len = d.createElement('span'); len.className = 'cj-len'; len.textContent = String(item.length); spine.append(len); }
   const tape = d.createElement('div'); tape.className = 'cj-tape';

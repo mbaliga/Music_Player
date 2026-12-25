@@ -11,7 +11,7 @@
 //   lock()      -> locked, wake, not aod, clocks reset.
 //   unlock()    -> everything off.
 //   activity(k) -> k = 'touch' | 'button' | 'key'. Only while locked. Resets the AOD idle clock and the keep-awake clock, EXCEPT while AOD
-//                  shows: a stray 'touch' does nothing there; a 'button' (the AOD buttons work directly) resets the keep-awake clock but
+//                  shows: a stray 'touch' does nothing there; a 'button' (only the lock key takes a touch in the quiet AOD, R1-36) resets the keep-awake clock but
 //                  leaves AOD up. Activity after a timeout re-takes the hold and sets notice='timeout'.
 //   wakeGesture(kind) 'double' | 'long' | 'lockkey': leaves AOD only if kind equals the setting (aodWake). Never unlocks.
 //   visibility(v) v=false: nothing (the OS owns the screen). v=true after being hidden: a deliberate return = activity AND leaves AOD.

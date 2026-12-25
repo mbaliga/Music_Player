@@ -5,6 +5,7 @@
 //   toast('Found 36 songs');                                  routine note: polite live region, about 4-9 s
 //   toast('Cannot play "Song": the file is damaged', { tone: 'error' });
 //   toast('Storage is full', { tone: 'warn', ms: 8000, assertive: true });
+//   toast('Found 36 songs', { again: true })                the answer to something the person just asked for: shown even if seen moments ago
 //   toastScreenChanged()                                      the shell calls this on every section change: the note on screen is done
 //
 // The rules (review R1-06):
@@ -41,16 +42,17 @@ export function clipText(text, max = MAX_CHARS) {
 }
 
 /**
- * Whether a note should be added. state = { current: {text}|null, queue: [{text}], recent: Map<text, shownAt>, now }.
+ * Whether a note should be added. state = { current: {text}|null, queue: [{text}], recent: Map<text, shownAt>, now, again }.
+ * `again`: the note answers something the person just did (a Rescan), so the repeat window does not hold it back.
  * -> 'show' | 'extend' (the same note is on screen: keep it up longer) | 'skip'
  */
 export function admit(text, tone, state) {
-  const { current, queue = [], recent = new Map(), now = Date.now() } = state || {};
+  const { current, queue = [], recent = new Map(), now = Date.now(), again = false } = state || {};
   if (!text) return 'skip';
   if (current && current.text === text) return 'extend';
   if (queue.some((q) => q.text === text)) return 'skip';
   const at = recent.get(text);
-  if (tone !== 'error' && Number.isFinite(at) && now - at < REPEAT_MS) return 'skip';
+  if (tone !== 'error' && !again && Number.isFinite(at) && now - at < REPEAT_MS) return 'skip';
   return 'show';
 }
 
@@ -300,14 +302,14 @@ function endCurrent() {
 
 /** Show a note. -> { dismiss() } */
 export function toast(message, opts = {}) {
-  const { tone: t = 'info', ms, assertive = false } = opts || {};
+  const { tone: t = 'info', ms, assertive = false, again = false } = opts || {};
   const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
   const handle = { dismiss() {} };
   if (!doc || !doc.body) return handle;
   const tone = t === 'warn' || t === 'error' ? t : 'info';
   const text = clipText(message);
   S.doc = doc;
-  const verdict = admit(text, tone, { current: S.current, queue: S.queue, recent: S.recent, now: Date.now() });
+  const verdict = admit(text, tone, { current: S.current, queue: S.queue, recent: S.recent, now: Date.now(), again: !!again });
   if (verdict === 'skip') return handle;
   if (verdict === 'extend') { clearTimeout(S.timer); S.timer = setTimeout(endCurrent, noteMs(text, ms)); return { dismiss: () => { if (S.current && S.current.text === text) endCurrent(); } }; }
   const note = { text, tone, assertive: !!assertive, ms: noteMs(text, ms) };

@@ -343,7 +343,7 @@ body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) *
 .st-group > summary { min-height: 52px; padding: 0 4px; font-size: 12.5px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); border-radius: 12px; }
 .st-group[open] > summary { color: var(--ink); }
 .st-group > summary::after { width: 7px; height: 7px; border-width: 0 1.75px 1.75px 0; }
-.st-sub { font-size: 11px; letter-spacing: .08em; text-transform: none; color: var(--ink3); font-weight: 500; }
+.st-sub { font-size: 12px; letter-spacing: .06em; text-transform: none; color: var(--ink3); font-weight: 500; }
 .st-body { padding: 0 0 24px; gap: 16px; }
 .st-row { gap: 10px; }
 .st-label { display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 500; color: var(--ink); }

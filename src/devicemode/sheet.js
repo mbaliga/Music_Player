@@ -3,7 +3,7 @@
 // checkboxes or <select>s.
 import { SPEC } from './settings.js';
 import { trapFocus } from '../ui/focus-trap.js';
-import { h, seg, sw, range } from '../settings/controls.js';
+import { h, seg, sw, range, labelled } from '../settings/controls.js';
 
 // key: [label, short helper text | null, { value: label } for choices]
 const LABELS = {
@@ -15,7 +15,7 @@ const LABELS = {
   neverTimeoutPlaying: ['Stay on while music plays', null],
   aodEnabled: ['Always-on display', 'A dim clock and the song title while locked.'],
   aodIdleSec: ['Go dim after', null, { 0: 'Never', 30: '30 sec', 60: '1 min', 300: '5 min' }],
-  aodWake: ['Wake it with', 'The buttons always work without waking it.', { double: 'Double-tap', long: 'Long press', lockkey: 'Lock key' }],
+  aodWake: ['Wake it with', 'The dim screen shows no keys: wake it first to use them.', { double: 'Double-tap', long: 'Long press', lockkey: 'Lock key' }],
   aodBrightnessPct: ['Dim brightness', 'Android only.'],
   aodLowRefresh: ['Save battery when dim', 'Asks the screen to refresh less often. Android only.'],
   pixelShift: ['Protect the screen', 'Moves the picture a little each minute to avoid burn-in.'],
