@@ -576,6 +576,11 @@ async function loadTrack(track, q = null, fromRadio = false, foreign = false, al
   if (!foreign) { try { state.mixtapes && state.mixtapes.releaseEngine(); } catch { /* */ } }   // an album track / a station replaces a tape that was still playing
   if (!foreign) state.braking = false;                                                        // a released paused tape must not leave the platter braked
   state.vinylOwned = !(fromRadio || foreign);
+  // A tape / an engine-backed station has its own motor: its song starts at its speed, not at whatever the platter's physics had decayed to. The tape
+  // claims the engine (syncOwner stops the record) the moment it is opened, but its song is only committed after the decode, and in that gap the
+  // stopped record's platter spins down; without this the song came in pitched low and slid up, for longer the slower the phone (frames cap dt),
+  // which is what the journey's "the tape plays its first real song" measured. A tape that is paused (braked) keeps its brake.
+  if (!state.vinylOwned && !state.braking && !state.touchingPlatter) state.platter = { ...state.platter, omega: omegaNominal(state.rpm) };
   state.stationLeftover = !!fromRadio;   // the deck holds an engine-backed station's song, not a record the user chose (see platterIsDemo / host.halt)
   state.track = track;
   track.nch = nch; track.tempoFeed = feed;

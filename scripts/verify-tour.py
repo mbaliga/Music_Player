@@ -1663,6 +1663,9 @@ DOM_JS = """
   window.__dom = () => {                                   // dominant frequency (Hz) of the engine output right now; 0 when silent
     const a = window.__an; if (!a) return -1;
     if (a.fftSize !== 16384) a.fftSize = 16384;
+    // no smoothing across calls: with the default (0.8) each read is blended with the LAST read, however long ago that was, so the first reads of
+    // a check heard the tone of the previous check (a tape measured minutes after a record read as that record's tone while its own song was quiet)
+    a.smoothingTimeConstant = 0;
     const buf = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(buf);
     let bi = 2; for (let i = 3; i < buf.length; i++) if (buf[i] > buf[bi]) bi = i;
     if (!(buf[bi] > -70)) return 0;
