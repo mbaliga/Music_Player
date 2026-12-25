@@ -54,7 +54,7 @@ test('R1-03: view switchers are icons with names, never words cut to fit', () =>
   for (const r of L.rungs) assert.match(rungIcon('albums', r.key), /^<svg /);
   assert.equal(rungIcon('radio', 'bespoke'), RUNG_ICONS.radio);
   assert.equal(rungIcon('nope', 'bespoke'), RUNG_ICONS.bespoke);
-  const src = read('src/browse/shelf.js');
+  const src = read('src/ui/view-switch.js');   // the one view switch every collection uses (R2-09)
   assert.match(src, /setAttribute\('aria-label', r\.label\)/);
 });
 

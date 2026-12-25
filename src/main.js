@@ -985,6 +985,7 @@ function installTurntable() {
   onAodOutlineMode((on) => stage.setOutline(on));   // always-on display: hairline circles only, static (docs/DEVICE_MODE.md)
   stage.setLibrary(tlib = mountTurntableLibrary(stage.libHost, { ...libraryDeps(), scanLabel: deviceLibrary.isAvailable() ? { long: 'Scan phone', short: 'Scan', hint: 'Scan your phone to play your own music' } : undefined }));
   wireLibrary();
+  ensureAlbumShelf();   // mounted now, not at the first pinch: its view switch stands over the carousel too (one rung bar on every rung, R2-09)
   stage.setSpeedUI(state.speedBase);
   try { stage.setDiscSize(settings.store.get('turntable.discSize')); } catch { /* default 12-inch */ }
   // rt test hooks (the prototype's window.__rt, plus the app handle for scripts/verify-turntable.py)
@@ -1655,7 +1656,7 @@ function albumArt(a, size) {
 function ensureAlbumShelf() {
   if (albumShelf) return albumShelf;
   albumShelf = mountShelf(el('pageAlbums'), {
-    id: 'albums', title: 'Albums', bespokeLabel: 'Carousel',
+    id: 'albums', title: 'Albums', bespokeLabel: 'Carousel', beforeOpen: () => !foreignShelfBlocked(),
     items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null, a.unavailable ? 'Server offline' : a.remote ? 'Server' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
     art: (it, size) => albumArt(it.album, size),
     onPick: (it, i, rung) => {

@@ -114,6 +114,7 @@ export class RadioUI {
     });
     this.scroller = h('div', { class: 'lib-grid-wrap radio-scroll' }, this.tuner.el, this.status);
     pane.append(this.scroller);
+    this._ensureShelf();   // its view switch (tuner, tiles, list) stands under the header from the start, over the set too (R2-09)
     // internet stations come back with the connection
     window.addEventListener('online', () => { if (this._lastFailureOffline) this._loadTop(); });
   }
@@ -203,6 +204,12 @@ export class RadioUI {
    *  the set to it (it does not start it); zooming back in, Back or Escape returns to the set. */
   _openShelf() {
     if (!this.tuner) return;
+    const sh = this._ensureShelf();
+    if (!sh.isOpen) sh.open();
+  }
+
+  /** The shared shelf over the set, mounted once; its view switch is the page's rung bar. */
+  _ensureShelf() {
     if (!this._shelf) {
       this._shelf = mountShelf(this.pane, {
         id: 'radio', title: 'Radio', bespokeLabel: 'Tuner',
@@ -216,7 +223,7 @@ export class RadioUI {
         onLeave: () => this.tuner.focus(),
       });
     }
-    if (!this._shelf.isOpen) this._shelf.open();
+    return this._shelf;
   }
 
   /** The offline shows' index (lazy: the canned module loads with the tab, never at boot). */

@@ -14,7 +14,7 @@
 // Song text is untrusted: text nodes only. No timers run while the view is idle.
 //
 // deps = { getEntries() -> songs-model entries, playFrom(tracks, info), toast(text), scanNow?(), allows?(kind), storage?, buzz?(ms),
-//          onZoomOut() (the "See all" / List cell), onLayout?(key) (the Grid cell) }
+//          onZoomOut() ("See every song") }
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   CATEGORIES, DEFAULT_CATEGORY, isCategory, categoryIndex, bucketize, indexOfKey, arcGeometry, polar, thetaAt, ringAt, valuePitch,
@@ -72,18 +72,8 @@ export function mountArc(host, deps) {
   note.id = noteId; note.hidden = true;
   info.addEventListener('click', () => { const open = note.hidden; note.hidden = !open; info.setAttribute('aria-expanded', String(open)); });
   const title = el('span', 'sa-title hy-label', 'Songs'); title.append(info);
-  const views = el('div', 'hy-cells dense sa-views'); views.setAttribute('role', 'radiogroup'); views.setAttribute('aria-label', 'View');
-  const goTo = (key) => { if (key === 'list') { if (deps.onZoomOut) deps.onZoomOut(); } else if (key === 'grid') { if (deps.onLayout) deps.onLayout('grid'); else if (deps.onZoomOut) deps.onZoomOut(); } };
-  const viewBtns = [['arc', 'Arc'], ['grid', 'Grid'], ['list', 'List']].map(([key, label]) => {
-    const b = el('button', 'hy-cell'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.view = key;
-    b.setAttribute('aria-checked', String(key === 'arc')); b.tabIndex = key === 'arc' ? 0 : -1;
-    b.append(el('span', 'hy-cell-l', label));
-    b.addEventListener('click', () => { if (key !== 'arc' && allows('button')) goTo(key); });
-    return b;
-  });
-  views.append(...viewBtns);
-  views.addEventListener('keydown', (e) => { if ((e.key === 'ArrowRight' || e.key === 'ArrowDown') && allows('button')) { e.preventDefault(); goTo('grid'); } });
-  const head = el('div', 'sa-head'); head.append(title, views);
+  // (no view switch of its own: the page's one rung bar, src/ui/view-switch.js, stands under the header over the arc too; R2-09)
+  const head = el('div', 'sa-head'); head.append(title);
 
   const catEl = el('div', 'sa-cat hy-label');
   const valEl = el('div', 'sa-val');

@@ -171,6 +171,26 @@ button, input, textarea, select { font-family: inherit; }
 .hy-cells.dense > .hy-cell:first-child { padding-left: 11px; } .hy-cells.dense > .hy-cell:last-child { padding-right: 11px; }
 @media (forced-colors: active) { .hy-cells > .hy-cell { border: 1px solid ButtonText; clip-path: none; } .hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: Highlight; color: HighlightText; } }
 
+/* ── the view switch (src/ui/view-switch.js; review R2-09): ONE rung bar for the pinch ladder, the same choice capsule in the same place on
+ * every rung of every collection (Records, Mixtapes, Radio, Songs), the collection's own view included: straight under the page's header,
+ * full width up to 460 px. Its cells are icons (the rung's name is the accessible name); the chosen one is filled with the accent ink and
+ * its strokes are heavier, so it reads in greyscale too. A shelf that is a direct child of its page starts under it (src/browse/shelf.css). */
+#shell .page { --vswitch-h: 0px; }
+#shell .page:has(> .vswitch-row) { --vswitch-h: 56px; }
+#shell #pageAlbums:not([data-browse="1"]) { --vswitch-h: 0px; }
+.vswitch-row { flex: none; position: relative; z-index: 305; box-sizing: border-box; height: 56px; margin: 0;
+  padding: 4px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; justify-content: center; }
+/* Records: the turntable stage is laid over the page, so the bar is pinned under the header while the library is open, and the library's own
+ * box starts under it (library.js fits the carousel to that box); on the player itself there is no bar */
+#shell #pageAlbums > .vswitch-row { position: absolute; left: 0; right: 0; top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); background: #000; }
+#shell #pageAlbums:not([data-browse="1"]) > .vswitch-row { display: none; }
+#shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 56px; }
+.vswitch { --cell-h: 44px; flex: 1 1 auto; width: 100%; max-width: 460px; }
+.hy-cells.vswitch > .hy-cell { padding-top: 0; padding-bottom: 0; }
+.vswitch-ic { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.vswitch-ic svg { display: block; flex: none; }
+.hy-cells.vswitch > .hy-cell[aria-checked="true"] svg { stroke-width: 2.3; }
+
 /* ── buttons: pills. Primary is filled with the accent (Hyle: dark text on the violet); the rest sit on the surface; text buttons are bare ── */
 .hy-btn, .st-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
 .hy-btn.primary, .st-btn.primary { background: var(--violet); color: var(--on-accent); font-weight: 600; }

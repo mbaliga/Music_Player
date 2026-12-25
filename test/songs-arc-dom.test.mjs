@@ -258,18 +258,25 @@ test('Songs opens on the arc; fingers together (ctrl+wheel down) step out to the
   s.setLayout('list');
   list.dispatch('wheel', { ctrlKey: true, deltaY: -120, deltaMode: 0, clientX: 10, clientY: 10 });
   assert.equal(s.layout, 'grid', 'ctrl+wheel up over the list: back in to the grid');
-  list.querySelector('.sg-arcbtn').click();
+  // ONE view switch (src/ui/view-switch.js), the page's rung bar: outside the arc and the list, the same cells on every rung (R2-09)
+  const { host } = { host: list.parentNode };
+  assert.equal(host.querySelectorAll('.vswitch').length, 1, 'one view switch, not one per rung');
+  assert.equal(arcEl.querySelectorAll('.vswitch').length + list.querySelectorAll('.vswitch').length, 0, 'it is neither the arc\'s nor the list\'s own');
+  const cells = host.querySelector('.sg-views').querySelectorAll('.hy-cell');
+  assert.deepEqual(cells.map((c) => c.dataset.rung), ['arc', 'grid', 'list']);
+  assert.deepEqual(cells.map((c) => c.getAttribute('aria-label')), ['Arc: the songs dial', 'Grid', 'List'], 'icons, named for screen readers');
+  cells[0].click();
   assert.equal(s.layout, 'arc');
-  const cells = arcEl.querySelector('.sa-views').querySelectorAll('.hy-cell');
-  assert.deepEqual(cells.map((c) => c.textContent), ['Arc', 'Grid', 'List']);
+  assert.deepEqual(cells.map((c) => c.getAttribute('aria-checked')), ['true', 'false', 'false']);
   cells[2].click();
   assert.equal(s.layout, 'list', 'the List cell on the arc');
   assert.equal(s.zoomIn(), true); assert.equal(s.layout, 'arc', 'Back from a list reached by the switch: straight back to the arc');
   cells[1].click();
   assert.equal(s.layout, 'grid', 'the Grid cell on the arc');
-  const sw = list.querySelector('.sg-views').querySelectorAll('.hy-cell');
-  assert.deepEqual(sw.map((c) => [c.textContent, c.getAttribute('aria-checked')]), [['Arc', 'false'], ['Grid', 'true'], ['List', 'false']]);
-  sw[2].click(); assert.equal(s.layout, 'list');
+  assert.deepEqual(cells.map((c) => c.getAttribute('aria-checked')), ['false', 'true', 'false'], 'the switch follows the rung');
+  cells[2].click(); assert.equal(s.layout, 'list');
+  list.dispatch('wheel', { ctrlKey: true, deltaY: -120, deltaMode: 0, clientX: 10, clientY: 10 });
+  assert.equal(cells[1].getAttribute('aria-checked'), 'true', 'a pinch moves the switch too');
 });
 
 test('the grid draws tiles two across on a phone, each with its record glyph; arrow keys move across and down', () => {
