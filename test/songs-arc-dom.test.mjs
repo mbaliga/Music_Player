@@ -102,7 +102,9 @@ function makeArc(extra = {}) {
   return { arc, calls, storage, host, knob, dial: arc.el.querySelector('.sa-dial') };
 }
 const vt = (knob) => knob.getAttribute('aria-valuetext');
-const rows = (arc) => arc.el.querySelectorAll('.sa-row').map((b) => b.querySelector('.sa-t').textContent);
+// the songs of the value under the pointer (the list then carries on into the next values, under their own headings)
+const rows = (arc) => arc.el.querySelectorAll('.sa-row').filter((b) => b.dataset.b === String(arc.state.index)).map((b) => b.querySelector('.sa-t').textContent);
+const allRows = (arc) => arc.el.querySelectorAll('.sa-row').map((b) => b.querySelector('.sa-t').textContent);
 
 test('the arc opens on All: a slider on the letters, the songs under the pointer above it, the spokes a radiogroup', () => {
   const { arc, knob } = makeArc();
@@ -119,6 +121,30 @@ test('the arc opens on All: a slider on the letters, the songs under the pointer
   assert.deepEqual(radios.map((b) => [b.textContent, b.getAttribute('aria-checked')]), [['All', 'true'], ['Genre', 'false'], ['Artist', 'false'], ['Year', 'false']]);
   assert.ok(arc.el.querySelectorAll('.sa-tk').length === 4 && arc.el.querySelectorAll('.sa-tk.on').length === 1, 'one tick per letter, the one under the pointer lit');
   assert.ok(radios.every((b) => /translate\(/.test(b.style.transform)), 'the spokes are placed on their ring');
+  // the space above the dial is filled with what comes next on the dial: B, C and D under their own headings
+  assert.deepEqual(allRows(arc), ['Almond', 'Apple', 'Avocado', 'Banana', 'Cherry', 'Date']);
+  assert.deepEqual(arc.el.querySelectorAll('.sa-sect').map((e) => e.textContent), ['B', 'C', 'D']);
+  assert.ok(arc.el.querySelectorAll('.sa-row').filter((b) => b.classList.contains('next')).length === 3, 'the next values\' rows are marked');
+});
+
+test('a song from a later value plays from there, its own value queued after it; a heading turns the dial to its value', async () => {
+  const { arc, calls, knob } = makeArc();
+  const cherry = arc.el.querySelectorAll('.sa-row').find((b) => b.querySelector('.sa-t').textContent === 'Cherry');
+  cherry.click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(calls.play[0].tracks.map((t) => t.title), ['Cherry']);
+  arc.el.querySelectorAll('.sa-secbtn')[2].click();   // D
+  await frames(20);
+  assert.equal(vt(knob), 'Titles starting with D, 1 song');
+});
+
+test('listPlan: the value under the pointer whole, then the next values until the list is full, never past the cap', async () => {
+  const { listPlan } = await import('../src/songs/songs-arc.js');
+  const B = (n) => ({ rows: Array.from({ length: n }, () => ({})) });
+  assert.deepEqual(listPlan([B(1), B(3), B(50), B(9)], 0, { fill: 10, cap: 30 }), [{ b: 0, from: 0, to: 1 }, { b: 1, from: 0, to: 3 }, { b: 2, from: 0, to: 26 }]);
+  assert.deepEqual(listPlan([B(60), B(2)], 0, { fill: 10, cap: 30 }), [{ b: 0, from: 0, to: 30 }], 'a big value fills the list on its own');
+  assert.deepEqual(listPlan([B(2), B(2)], 1, { fill: 10, cap: 30 }), [{ b: 1, from: 0, to: 2 }], 'the last value: nothing after it');
+  assert.deepEqual(listPlan([], 0), []);
 });
 
 test('arrow keys spin a value at a time, End / Home go to the ends, and the value is remembered per category', async () => {
@@ -213,24 +239,53 @@ function makeSongs(storage = memStore()) {
   return { s, host, storage, list: host.querySelector('.sg'), arcEl: host.querySelector('.sa') };
 }
 
-test('Songs opens on the arc; fingers together (ctrl+wheel down) show the full list; fingers apart, the Arc chip or zoomIn return', () => {
+test('Songs opens on the arc; fingers together (ctrl+wheel down) step out to the grid, then the list; fingers apart, the switch or Back return', () => {
   const { s, list, arcEl, storage } = makeSongs();
   assert.equal(s.layout, 'arc');
   assert.ok(list.hidden && !arcEl.hidden);
   arcEl.dispatch('wheel', { ctrlKey: true, deltaY: 120, deltaMode: 0, clientX: 10, clientY: 10 });
-  assert.equal(s.layout, 'list');
-  assert.ok(!list.hidden && arcEl.hidden);
-  assert.equal(storage.getItem('runout.songs.layout'), 'list');
-  list.dispatch('wheel', { ctrlKey: true, deltaY: -120, deltaMode: 0, clientX: 10, clientY: 10 });
-  assert.equal(s.layout, 'arc', 'ctrl+wheel up over the list: back to the arc');
-  s.setLayout('list');
+  assert.equal(s.layout, 'grid', 'one notch out: the grid');
+  assert.ok(!list.hidden && arcEl.hidden && list.classList.contains('sg-grid'));
+  assert.equal(storage.getItem('runout.songs.layout'), 'grid');
+  list.dispatch('wheel', { ctrlKey: true, deltaY: 120, deltaMode: 0, clientX: 10, clientY: 10 });
+  assert.equal(s.layout, 'list', 'one more: the list');
+  assert.ok(!list.classList.contains('sg-grid'));
+  assert.equal(s.zoomIn(), true); assert.equal(s.layout, 'grid', 'Back after a pinch: one rung in');
   assert.equal(s.zoomIn(), true); assert.equal(s.layout, 'arc');
   assert.equal(s.zoomIn(), false, 'on the arc there is nothing to zoom back into');
+  list.dispatch('wheel', { ctrlKey: true, deltaY: -120, deltaMode: 0, clientX: 10, clientY: 10 });
+  assert.equal(s.layout, 'arc', 'ctrl+wheel up over the list (shown as the arc now): nothing moves past the end');
   s.setLayout('list');
+  list.dispatch('wheel', { ctrlKey: true, deltaY: -120, deltaMode: 0, clientX: 10, clientY: 10 });
+  assert.equal(s.layout, 'grid', 'ctrl+wheel up over the list: back in to the grid');
   list.querySelector('.sg-arcbtn').click();
   assert.equal(s.layout, 'arc');
-  arcEl.querySelector('.sa-views').querySelectorAll('.hy-cell')[1].click();
+  const cells = arcEl.querySelector('.sa-views').querySelectorAll('.hy-cell');
+  assert.deepEqual(cells.map((c) => c.textContent), ['Arc', 'Grid', 'List']);
+  cells[2].click();
   assert.equal(s.layout, 'list', 'the List cell on the arc');
+  assert.equal(s.zoomIn(), true); assert.equal(s.layout, 'arc', 'Back from a list reached by the switch: straight back to the arc');
+  cells[1].click();
+  assert.equal(s.layout, 'grid', 'the Grid cell on the arc');
+  const sw = list.querySelector('.sg-views').querySelectorAll('.hy-cell');
+  assert.deepEqual(sw.map((c) => [c.textContent, c.getAttribute('aria-checked')]), [['Arc', 'false'], ['Grid', 'true'], ['List', 'false']]);
+  sw[2].click(); assert.equal(s.layout, 'list');
+});
+
+test('the grid draws tiles two across on a phone, each with its record glyph; arrow keys move across and down', () => {
+  const st = memStore(); st.setItem('runout.songs.layout', 'grid');
+  const { s, list } = makeSongs(st);
+  assert.equal(s.layout, 'grid');
+  const items = list.querySelectorAll('.sg-item');
+  assert.ok(items.length >= 6, 'every tile is drawn');
+  const tf = (title) => items.find((r) => r.querySelector('.sg-title').textContent === title).style.transform;
+  assert.match(tf('Almond'), /^translate\(0px, 0px\)$/);
+  assert.match(tf('Apple'), /^translate\([1-9]\d*px, 0px\)$/, 'the second tile sits beside the first');
+  assert.match(tf('Avocado'), /^translate\(0px, [1-9]\d*px\)$/, 'the third starts the next row');
+  assert.equal(items.find((r) => r.querySelector('.sg-title').textContent === 'Banana').querySelector('.sg-art').textContent, 'B');
+  const sc = list.querySelector('.sg-scroll');
+  sc.dispatch('keydown', { key: 'ArrowDown' }); assert.equal(s.state.cursor, 2, 'down: one row of two');
+  sc.dispatch('keydown', { key: 'ArrowRight' }); assert.equal(s.state.cursor, 3);
 });
 
 test('Songs remembers the last view; a remembered list opens as the list', () => {
@@ -239,7 +294,7 @@ test('Songs remembers the last view; a remembered list opens as the list', () =>
   assert.equal(s.layout, 'list');
   assert.ok(!list.hidden && arcEl.hidden);
   assert.ok(list.querySelectorAll('.sg-item').length >= 6, 'the list draws its rows');
-  const junk = memStore(); junk.setItem('runout.songs.layout', 'grid');
+  const junk = memStore(); junk.setItem('runout.songs.layout', 'shelf');
   assert.equal(makeSongs(junk).s.layout, 'arc', 'an unknown view falls back to the arc');
 });
 

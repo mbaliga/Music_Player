@@ -1,9 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// songs-view.js — the SONGS section. Two rungs of one zoom ladder (Shared-Libraries-asoc's zoom ladder, src/vendor/zoom-ladder):
+// songs-view.js — the SONGS section. Three rungs of one zoom ladder (Shared-Libraries-asoc's zoom ladder, src/vendor/zoom-ladder), the same
+// bespoke -> grid -> list ladder as every other section:
 //   arc   the bespoke view (src/songs/songs-arc.js): a rotary selector on the bottom edge (portrait) / left edge (landscape), category
 //         spokes All / Genre / Artist / Year, the songs under its pointer listed above it
+//   grid  every track as a tile (a small record with the title's initial, the title and artist), in the list's order, search and sort
 //   list  every track on the phone as one flat, virtualised list with search, sorting, an A-Z rail and multi-select (below)
-// Fingers together (or ctrl+wheel down) over the arc show the list; fingers apart over the list, its Arc chip, or Back return to the arc.
+// Fingers together (or ctrl+wheel down) step out a rung (arc -> grid -> list); fingers apart step back in. The Arc / Grid / List switch jumps
+// straight to a rung, and Back returns to the rung you came from (one rung in after a pinch).
 // The last view is remembered (runout.songs.layout). The shared shelf (src/browse/shelf.js) is NOT used here: it draws every item as a
 // tile and would put 20,000 buttons in the page, while this list is already virtualised and has the search / sort / select tools.
 //
@@ -33,9 +36,16 @@ const OVERSCAN = 8;
 const LONG_PRESS_MS = 480;
 const PREF_KEY = 'runout.songs.view';
 export const LAYOUT_KEY = 'runout.songs.layout';
-export const LAYOUTS = Object.freeze(['arc', 'list']);
-/** The Songs ladder: the arc (bespoke) then the full list. */
-export const songsLadder = () => createLadder([{ key: 'arc', kind: 'BESPOKE', label: 'Arc' }, { key: 'list', kind: 'LIST', label: 'List' }]);
+export const LAYOUTS = Object.freeze(['arc', 'grid', 'list']);
+/** The Songs ladder: the arc (bespoke), the grid of tiles, then the full list. */
+export const songsLadder = () => createLadder([{ key: 'arc', kind: 'BESPOKE', label: 'Arc' }, { key: 'grid', kind: 'GRID', label: 'Grid' }, { key: 'list', kind: 'LIST', label: 'List' }]);
+/** Grid tiles: the smallest tile width, the tile height and the gap between tiles (px). */
+export const TILE_MIN_W = 140, TILE_H = 164, TILE_GAP = 8;
+const RAIL_W = 44;   // the A-Z rail on the right; rows and tiles stay clear of it
+/** How many tiles a row of the grid holds in a box `w` px wide (never fewer than two). */
+export function gridCols(w) { return Math.max(2, Math.floor((Math.max(0, w - RAIL_W) + TILE_GAP) / (TILE_MIN_W + TILE_GAP))); }
+/** The glyph on a tile's record label: the title's first letter or digit, upper-cased ('♪' when it has none). */
+export function tileGlyph(title) { const m = /[\p{L}\p{N}]/u.exec(String(title || '')); return m ? m[0].toLocaleUpperCase() : '\u266A'; }
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const dur = (s) => { const n = Math.round(Number(s) || 0); return n > 0 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''; };
 
@@ -58,8 +68,24 @@ export function mountSongs(host, deps) {
   search.type = 'search'; search.setAttribute('autocomplete', 'off'); search.setAttribute('autocapitalize', 'off'); search.setAttribute('spellcheck', 'false');
   search.setAttribute('enterkeyhint', 'search'); search.setAttribute('aria-label', 'Search your songs'); search.placeholder = 'Search songs';
   const selBtn = el('button', 'sg-chip sg-selbtn', 'Select'); selBtn.type = 'button'; selBtn.setAttribute('aria-pressed', 'false');
-  const arcBtn = el('button', 'sg-chip sg-arcbtn', 'Arc'); arcBtn.type = 'button'; arcBtn.setAttribute('aria-label', 'Back to the songs dial');
-  row1.append(search, selBtn, arcBtn);
+  row1.append(search, selBtn);
+  // the view switch (the same three rungs as the pinch): Arc / Grid / List
+  const viewSw = el('div', 'hy-cells dense sg-views'); viewSw.setAttribute('role', 'radiogroup'); viewSw.setAttribute('aria-label', 'View');
+  const viewCells = LAYOUTS.map((key) => {
+    const b = el('button', 'hy-cell' + (key === 'arc' ? ' sg-arcbtn' : '')); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.view = key;
+    b.append(el('span', 'hy-cell-l', key === 'arc' ? 'Arc' : key === 'grid' ? 'Grid' : 'List'));
+    if (key === 'arc') b.setAttribute('aria-label', 'Arc: the songs dial');
+    b.addEventListener('click', () => { if (allows('button')) setLayout(key, { focus: true }); });
+    return b;
+  });
+  viewSw.append(...viewCells);
+  viewSw.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault(); if (!allows('button')) return;
+    const k = LAYOUTS[Math.max(0, Math.min(LAYOUTS.length - 1, LAYOUTS.indexOf(state.layout) + d))];
+    setLayout(k); try { viewCells[LAYOUTS.indexOf(k)].focus({ preventScroll: true }); } catch { /* */ }
+  });
   if (deps.rightNow) {   // Right now (src/context/): songs picked for this moment from the phone and body readings
     const rn = el('button', 'sg-chip sg-rightnow', 'Right now'); rn.type = 'button'; rn.title = 'Play songs picked for this moment';
     rn.addEventListener('click', () => { if (!allows('button')) return; Promise.resolve(deps.rightNow()).catch(() => {}); });
@@ -68,7 +94,8 @@ export function mountSongs(host, deps) {
   const count = el('div', 'sg-count'); count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
   const sorts = el('div', 'sg-sorts'); sorts.setAttribute('role', 'group'); sorts.setAttribute('aria-label', 'Sort songs by');
   const sortBtns = SORTS.map((s) => { const b = el('button', 'sg-chip', s.label); b.type = 'button'; b.dataset.sort = s.id; b.addEventListener('click', () => setSort(s.id)); sorts.append(b); return b; });
-  bar.append(row1, count, sorts);
+  const row2 = el('div', 'sg-row2'); row2.append(count, viewSw);
+  bar.append(row1, row2, sorts);
 
   const listWrap = el('div', 'sg-list');
   const scroll = el('div', 'sg-scroll'); scroll.setAttribute('role', 'listbox'); scroll.setAttribute('aria-label', 'All songs'); scroll.tabIndex = 0;
@@ -98,10 +125,23 @@ export function mountSongs(host, deps) {
     scanNow: deps.scanNow,
     allows, storage: store, buzz: deps.buzz,
     onZoomOut: () => setLayout('list', { focus: true }),
+    onLayout: (key) => setLayout(key, { focus: true }),
   });
 
   // ── state -> view ──────────────────────────────────────────────────────────
   let entries = [], builtFor = null, viewH = 0;
+  /** The list's geometry: one 56 px row a song, or (grid) tiles `cols` across. */
+  let geo = { cols: 1, rowH: ROW_H, tileW: 0 };
+  function measure() {
+    if (state.layout !== 'grid') { geo = { cols: 1, rowH: ROW_H, tileW: 0 }; return geo; }
+    const w = scroll.clientWidth || listWrap.clientWidth || 360;
+    const cols = gridCols(w);
+    geo = { cols, rowH: TILE_H + TILE_GAP, tileW: Math.floor((w - RAIL_W - TILE_GAP * (cols - 1) - 8) / cols) };
+    return geo;
+  }
+  const lineCount = () => Math.ceil((state.view ? state.view.shown : 0) / geo.cols);
+  const totalH = () => lineCount() * geo.rowH;
+  const topOf = (i) => Math.floor(i / geo.cols) * geo.rowH;
   const rows = new Map();        // list index -> row element in the DOM
   const free = [];
 
@@ -110,11 +150,12 @@ export function mountSongs(host, deps) {
     if (builtFor !== tracks) { entries = prepare(tracks); builtFor = tracks; }
     const top = scroll.scrollTop;
     state.view = buildView(entries, { sort: state.sort, reverse: state.reverse, query: state.query });
-    spacer.style.height = `${state.view.shown * ROW_H}px`;
+    measure();
+    spacer.style.height = `${totalH()}px`;
     for (const [, r] of rows) { r.remove(); free.push(r); } rows.clear();
     scroll.setAttribute('aria-rowcount', String(state.view.shown));
     paintBar(); paintRail();
-    if (!keepScroll) scroll.scrollTop = 0; else scroll.scrollTop = Math.min(top, Math.max(0, state.view.shown * ROW_H - scroll.clientHeight));
+    if (!keepScroll) scroll.scrollTop = 0; else scroll.scrollTop = Math.min(top, Math.max(0, totalH() - scroll.clientHeight));
     renderRows();
     paintEmpty();
   }
@@ -158,11 +199,12 @@ export function mountSongs(host, deps) {
     const chk = el('span', 'sg-chk'); chk.setAttribute('aria-hidden', 'true');
     const main = el('button', 'sg-main'); main.type = 'button';
     const t = el('span', 'sg-title'), s = el('span', 'sg-sub');
-    main.append(t, s);
+    const art = el('span', 'sg-art'); art.setAttribute('aria-hidden', 'true');   // the grid tile's record (hidden in the list)
+    main.append(art, t, s);
     const d = el('span', 'sg-dur');
     const add = el('button', 'sg-add'); add.type = 'button'; add.textContent = '+';
     r.append(chk, main, d, add);
-    r._ = { chk, main, t, s, d, add, i: -1 };
+    r._ = { chk, main, t, s, d, add, art, i: -1 };
     bindRow(r);
     return r;
   }
@@ -185,11 +227,15 @@ export function mountSongs(host, deps) {
   function bindData(r, i) {
     const e = state.view.rows[i], t = e.t, q = r._;
     q.i = i;
-    r.style.transform = `translateY(${i * ROW_H}px)`;
+    if (geo.cols > 1) {
+      r.style.transform = `translate(${(i % geo.cols) * (geo.tileW + TILE_GAP)}px, ${topOf(i)}px)`;
+      r.style.width = `${geo.tileW}px`;
+    } else { r.style.transform = `translateY(${i * ROW_H}px)`; r.style.width = ''; }
     r.id = `sg-opt-${i}`;
     r.setAttribute('aria-posinset', String(i + 1)); r.setAttribute('aria-setsize', String(state.view.shown));
     const un = unsupportedReason(t);
     q.t.textContent = t.title || 'Untitled';
+    q.art.textContent = tileGlyph(t.title);
     const where = t.source === 'server' ? (t.unavailable ? 'server offline' : 'server') : '';   // a song from the music server says so (and when it cannot play right now)
     q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album, where].filter(Boolean).join(' · ');
     q.d.textContent = dur(t.durationSec);
@@ -204,7 +250,8 @@ export function mountSongs(host, deps) {
   function renderRows() {
     if (!state.view) return;
     viewH = scroll.clientHeight || viewH || 480;
-    const w = virtualWindow({ count: state.view.shown, rowH: ROW_H, scrollTop: scroll.scrollTop, viewH, overscan: OVERSCAN });
+    const lw = virtualWindow({ count: lineCount(), rowH: geo.rowH, scrollTop: scroll.scrollTop, viewH, overscan: geo.cols > 1 ? 2 : OVERSCAN });
+    const w = { from: lw.from * geo.cols, to: Math.min(state.view.shown, lw.to * geo.cols) };
     for (const [i, r] of rows) if (i < w.from || i >= w.to) { rows.delete(i); r.remove(); free.push(r); }
     for (let i = w.from; i < w.to; i++) {
       let r = rows.get(i);
@@ -287,14 +334,15 @@ export function mountSongs(host, deps) {
   // keyboard on the list: arrows / page / home / end move the cursor, Enter plays (or toggles), Space toggles in select mode
   scroll.addEventListener('keydown', (e) => {
     if (!state.view || !state.view.shown) return;
-    const page = Math.max(1, Math.floor((scroll.clientHeight || 400) / ROW_H) - 1);
+    const page = Math.max(1, Math.floor((scroll.clientHeight || 400) / geo.rowH) - 1) * geo.cols;
     const k = e.key; let c = state.cursor;
-    if (k === 'ArrowDown') c++; else if (k === 'ArrowUp') c--; else if (k === 'PageDown') c += page; else if (k === 'PageUp') c -= page; else if (k === 'Home') c = 0; else if (k === 'End') c = state.view.shown - 1;
+    if (k === 'ArrowDown') c += geo.cols; else if (k === 'ArrowUp') c -= geo.cols; else if (geo.cols > 1 && k === 'ArrowRight') c++; else if (geo.cols > 1 && k === 'ArrowLeft') c--;
+    else if (k === 'PageDown') c += page; else if (k === 'PageUp') c -= page; else if (k === 'Home') c = 0; else if (k === 'End') c = state.view.shown - 1;
     else if (k === 'Enter' || (k === ' ' && state.selecting)) { e.preventDefault(); onRowTap(state.cursor); return; } else return;
     e.preventDefault();
     c = Math.max(0, Math.min(state.view.shown - 1, c)); state.cursor = c;
-    const top = c * ROW_H;
-    if (top < scroll.scrollTop) scroll.scrollTop = top; else if (top + ROW_H > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = top + ROW_H - scroll.clientHeight;
+    const top = topOf(c);
+    if (top < scroll.scrollTop) scroll.scrollTop = top; else if (top + geo.rowH > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = top + geo.rowH - scroll.clientHeight;
     renderRows();
     scroll.setAttribute('aria-activedescendant', `sg-opt-${c}`);
   });
@@ -311,11 +359,11 @@ export function mountSongs(host, deps) {
     railThumb();
   }
   function railThumb() {
-    const max = Math.max(1, state.view.shown * ROW_H - scroll.clientHeight);
+    const max = Math.max(1, totalH() - scroll.clientHeight);
     const frac = Math.max(0, Math.min(1, scroll.scrollTop / max));
     const h = listWrap.clientHeight || 400;
     thumb.style.transform = `translateY(${Math.round(frac * Math.max(0, h - 56 - 8))}px)`;
-    thumb.hidden = state.view.shown * ROW_H <= scroll.clientHeight;
+    thumb.hidden = totalH() <= scroll.clientHeight;
   }
   let dragging = false, hideT = 0;
   function jumpTo(clientY) {
@@ -325,7 +373,7 @@ export function mountSongs(host, deps) {
     let index;
     if (railLetters.length) { const k = Math.min(railLetters.length - 1, Math.floor(frac * railLetters.length)); index = railLetters[k].index; bubble.textContent = railLetters[k].letter; }
     else { index = Math.round(frac * (state.view.shown - 1)); bubble.textContent = `${fmt(index + 1)}`; }
-    scroll.scrollTop = index * ROW_H;
+    scroll.scrollTop = topOf(index);
     renderRows();
     bubble.hidden = false; bubble.classList.toggle('sg-bubble-wide', !railLetters.length);
   }
@@ -340,7 +388,7 @@ export function mountSongs(host, deps) {
   // while the list scrolls by finger, show the letter of the top row too
   scroll.addEventListener('scroll', () => {
     if (dragging || !state.view || !state.view.letters.length) return;
-    bubble.textContent = letterAt(state.view.letters, Math.floor(scroll.scrollTop / ROW_H)); bubble.classList.remove('sg-bubble-wide'); bubble.hidden = false;
+    bubble.textContent = letterAt(state.view.letters, Math.floor(scroll.scrollTop / geo.rowH) * geo.cols); bubble.classList.remove('sg-bubble-wide'); bubble.hidden = false;
     clearTimeout(hideT); hideT = setTimeout(() => { bubble.hidden = true; }, 650);
   }, { passive: true });
 
@@ -348,26 +396,38 @@ export function mountSongs(host, deps) {
   let changeT = 0;
   const off = deps.subscribe ? deps.subscribe(() => { clearTimeout(changeT); changeT = setTimeout(() => { if (!host.hidden) { rebuild(); if (state.layout === 'arc') arc.refresh(); } else dirty = true; }, 250); }) : null;
   let dirty = false;
-  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!host.isConnected || !state.view) return; viewH = scroll.clientHeight; paintRail(); renderRows(); }) : null;
+  function relayout() {   // the width or the rung changed: the grid's columns (and so the spacer) follow
+    const was = geo.cols, first = Math.floor(scroll.scrollTop / geo.rowH) * geo.cols;
+    measure();
+    spacer.style.height = `${totalH()}px`;
+    if (was !== geo.cols) { for (const [, r] of rows) { r.remove(); free.push(r); } rows.clear(); scroll.scrollTop = topOf(first); }
+  }
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!host.isConnected || !state.view) return; relayout(); viewH = scroll.clientHeight; paintRail(); renderRows(); }) : null;
   if (ro) ro.observe(listWrap);
 
   // ── the zoom ladder: arc <-> list ───────────────────────────────────────────
   const ladder = songsLadder();
   const cursor = new ZoomCursor(ladder, { startIndex: ladder.indexOfKeyOr(state.layout, 0) });
+  let backTo = '';   // the rung Back returns to: the one this rung was reached from, when that one is further in
   function setLayout(key, { focus = false } = {}) {
     if (!LAYOUTS.includes(key)) return;
     const was = state.layout;
+    if (was !== key) backTo = LAYOUTS.indexOf(was) < LAYOUTS.indexOf(key) ? was : '';
     state.layout = key;
     cursor.jumpTo(ladder.indexOfKey(key));
     try { store && store.setItem(LAYOUT_KEY, key); } catch { /* private mode */ }
-    root.hidden = key !== 'list';
+    root.hidden = key === 'arc';
+    root.classList.toggle('sg-grid', key === 'grid');
     arc.el.hidden = key !== 'arc';
     host.dataset.songsLayout = key;
+    viewCells.forEach((b) => { const on = b.dataset.view === key; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    scroll.setAttribute('aria-label', key === 'grid' ? 'All songs, as tiles' : 'All songs');
     if (key === 'arc') {
       exitSelect();
       arc.onShow();
       if (focus && was !== key) arc.focus();
     } else {
+      relayout();
       viewH = scroll.clientHeight || viewH; paintRail(); renderRows();
       if (focus && was !== key) try { scroll.focus({ preventScroll: true }); } catch { /* */ }
     }
@@ -378,7 +438,6 @@ export function mountSongs(host, deps) {
   };
   const detachArcPinch = attachPinchLadder(arc.el, { cursor, onStep, touchAction: 'pan-y' });
   const detachListPinch = attachPinchLadder(root, { cursor, onStep });
-  arcBtn.addEventListener('click', () => { if (allows('button')) setLayout('arc', { focus: true }); });
 
   rebuild({ keepScroll: false });
   setLayout(state.layout);
@@ -396,11 +455,18 @@ export function mountSongs(host, deps) {
     exitSelect,
     get layout() { return state.layout; },
     setLayout,
-    /** Back from the list: zoom back in to the arc; true when it did */
-    zoomIn() { if (state.layout !== 'list') return false; setLayout('arc', { focus: true }); return true; },
+    /** Back from the grid or the list: return to the rung it was reached from (the arc after the Arc / List switch, one rung in after a
+     *  pinch); true when it did. */
+    zoomIn() {
+      if (state.layout === 'arc') return false;
+      const to = backTo || LAYOUTS[LAYOUTS.indexOf(state.layout) - 1];
+      setLayout(to, { focus: true });
+      if (to !== 'arc') backTo = 'arc';
+      return true;
+    },
     /** Back button: leave select mode first; true when it did */
     back() { return exitSelect(); },
-    scrollToIndex(i) { scroll.scrollTop = Math.max(0, i * ROW_H); renderRows(); },
+    scrollToIndex(i) { scroll.scrollTop = Math.max(0, topOf(i)); renderRows(); },
     destroy() { off && off(); ro && ro.disconnect(); detachArcPinch(); detachListPinch(); arc.destroy(); },
     _rows: rows, _scroll: scroll, _arc: arc,
   };

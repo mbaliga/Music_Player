@@ -202,6 +202,39 @@ export function labelAngle(g, theta) {
   return g.landscape ? deg : deg + 90;
 }
 
+// ── where a spoke's name sits ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+export const DIAL_FADE_PX = 32;       // the dial fades out over this much of its open edge (songs.css --sa-fade): portrait, the bottom
+export const DIAL_FADE_LAND_PX = 24;  // landscape: the top and the bottom
+export const SPOKE_CHAR_PX = 8.7;     // a 12 px mono capital with .12em tracking
+export const SPOKE_LABEL_H = 16;
+const SPOKE_MARGIN = 6;
+/** The extent of a spoke name `chars` long, turned `angleDeg`: its half width and half height on screen. */
+export function spokeLabelHalf(chars, angleDeg) {
+  const w = Math.max(1, chars) * SPOKE_CHAR_PX + 8, h = SPOKE_LABEL_H, a = (angleDeg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return { hx: (w / 2) * c + (h / 2) * s, hy: (w / 2) * s + (h / 2) * c };
+}
+/** How far a spoke name sits from the centre (along its spoke): its ring, or further out along the spoke when the ring would put any of it
+ *  outside the dial box or in the faded edge, never into the value ring. */
+export function spokeLabelRadius(g, theta, angleDeg, chars) {
+  const { hx, hy } = spokeLabelHalf(chars, angleDeg);
+  const over = (r) => {   // px of the name outside where it may sit (0 = fits)
+    const p = polar(g, r, theta);
+    const y0 = g.landscape ? DIAL_FADE_LAND_PX : SPOKE_MARGIN, y1 = g.bh - (g.landscape ? DIAL_FADE_LAND_PX : DIAL_FADE_PX);
+    return Math.max(0, SPOKE_MARGIN - (p.x - hx)) + Math.max(0, p.x + hx - (g.bw - SPOKE_MARGIN)) + Math.max(0, y0 - (p.y - hy)) + Math.max(0, p.y + hy - y1);
+  };
+  const top = g.rSpokeOut - Math.max(hx, hy) - 4;
+  let best = g.rSpoke, bestOver = over(g.rSpoke);
+  // slide along the spoke, outward first, then inward (never inside the spoke field's inner end): the first place it fits, else the least bad
+  for (let d = 2; bestOver > 0 && d <= 80; d += 2) {
+    for (const r of [g.rSpoke + d, g.rSpoke - d]) {
+      if (r > top || r < g.rSpokeIn + Math.max(hx, hy)) continue;
+      const o = over(r); if (o < bestOver - 1e-9) { best = r; bestOver = o; }
+    }
+  }
+  return best;
+}
+
 /** What the slider says to a screen reader. */
 export function valueText(category, bucket) {
   const c = CATEGORIES.find((x) => x.id === category) || CATEGORIES[0];
