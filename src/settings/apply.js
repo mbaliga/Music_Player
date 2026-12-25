@@ -39,7 +39,7 @@ export function planAppearance(settings, { customTheme = null } = {}) {
 /** Write a plan to the document element. Browser only. `setThemeVars` / `clearThemeVars` come from theme.js (injected for tests). */
 export function applyPlan(plan, { root = document.documentElement, customTheme = null, setThemeVars, clearThemeVars, meta = null } = {}) {
   for (const [k, v] of Object.entries(plan.attrs)) { if (v === null) root.removeAttribute(k); else root.setAttribute(k, v); }
-  if (plan.customMode && customTheme) { setThemeVars(customTheme, plan.customMode); root.style.removeProperty('--on-accent'); }
+  if (plan.customMode && customTheme) { root.style.removeProperty('--on-accent'); setThemeVars(customTheme, plan.customMode); }   // clear first: the theme sets its own --on-accent
   else {
     clearThemeVars();
     for (const k of ACCENT_CSS_VARS) root.style.removeProperty(k);
