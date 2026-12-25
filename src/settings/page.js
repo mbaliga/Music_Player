@@ -24,11 +24,12 @@ import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { LEARNING_NOTE } from '../context/rules.js';
-import { HOME_HTTP_NOTE } from '../net/home-network.js';   // how Right now learns, said once in its group (R1-39)
+import { HOME_HTTP_NOTE } from '../net/home-network.js';
+import { secureStoreStatus } from '../net/secure-store.js';   // how Right now learns, said once in its group (R1-39)
 
 /** A destructive key that asks first, with the Hyle confirmation pop-up (src/ui/confirm.js): the question, the answer, then run(). */
 function confirmBtn(label, question, answer, run, { disabled = () => false, confirm = confirmDialog } = {}) {
-  const b = h('button', { type: 'button', class: 'st-btn danger', onclick: async () => {
+  const b = h('button', { type: 'button', class: 'st-btn danger', 'data-hy-act': 'remove', onclick: async () => {
     if (b.disabled) return;
     let ok = false; try { ok = !!(await confirm({ message: question, confirm: answer })); } catch { ok = false; }
     if (ok) run();
@@ -38,6 +39,21 @@ function confirmBtn(label, question, answer, run, { disabled = () => false, conf
 }
 
 const fmtWhen = (ms) => { try { return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
+
+/** Settings > Privacy: every request Runout makes, the ones you ask for and the ones it makes by itself (R2-17: the text must match the app). */
+export const INTERNET_ASKED = 'To play an internet station, search the radio directory, sync the music server you add under Sources, or, when you choose an online writer for You and You City, to have it write the talk.';
+export const INTERNET_AUTO = 'Opening Radio fetches the radio directory’s top stations (radio-browser.info). Opening a song’s lyrics looks them up on LRCLIB, sending only its title, artist, album and length, unless “Find lyrics online” is off. While You or You City plays it fetches the weather from Open-Meteo, and finding your city by name asks Open-Meteo too. Pre-written shows work offline.';
+
+/** Where the API keys and the server password are kept, in words that match this phone: encrypted with the Android Keystore; the phone app
+ *  with the Keystore unusable (stored here unencrypted); or a browser (its storage for this site, unencrypted). p = deps.privacy. */
+export function secretsLine(p = {}, status = secureStoreStatus(), g = globalThis) {
+  const keystore = p.secretsInKeystore ? !!p.secretsInKeystore() : !!(status && status.native);
+  if (keystore) return 'Your API keys and your music server password are encrypted on this phone with a key held by Android\u2019s secure keystore.';
+  let app = false;
+  try { app = p.isApp ? !!p.isApp() : !!(g.Capacitor && g.Capacitor.isNativePlatform && g.Capacitor.isNativePlatform()); } catch { app = false; }
+  if (app || (status && status.failed)) return 'This phone\u2019s secure keystore could not be used, so your API keys and your music server password are stored in the app\u2019s private storage on this phone, not encrypted.';
+  return 'In this browser your API keys and server password are kept in its storage for this site, not encrypted. The phone app encrypts them.';
+}
 
 /** What the Sources group says about the server right now (one line). */
 export function serverStatusText(st) {
@@ -53,7 +69,8 @@ export function serverStatusText(st) {
 /** Settings > Sources: server address, user name, password, Test, Sync now, the transcode switch. Built from the Hyle helpers. */
 function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
   const cur = () => { try { return sv.get(); } catch { return { url: '', user: '', hasPassword: false }; } };
-  const urlF = capField({ label: 'Server address', inputmode: 'url', placeholder: 'https://music.example.com', autocomplete: 'off',
+  // the address is the one field the group cannot work without: Hyle's mandatory mark (the violet asterisk in the badge) until it is filled
+  const urlF = capField({ label: 'Server address', inputmode: 'url', placeholder: 'https://music.example.com', autocomplete: 'off', required: true,
     check: (v) => { const c = sv.checkUrl(v); return c.ok ? null : c.error; } });
   const userF = capField({ label: 'User name', placeholder: 'User name', autocomplete: 'username' });
   const passF = capField({ label: 'Password', type: 'password', placeholder: 'Password', autocomplete: 'current-password', saved: () => !!cur().hasPassword });
@@ -67,6 +84,7 @@ function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
     if (document.activeElement !== userIn) userIn.value = c.user || '';
     passIn.placeholder = c.hasPassword ? 'Saved on this phone' : 'Password';
     urlF.settle(); userF.settle(); passF.settle();
+    paintKeys();   // (called only after the keys below exist: the first fill() runs at the end of this group)
   };
   const save = () => {
     const r = sv.save({ url: urlIn.value, user: userIn.value, password: passIn.value });
@@ -75,15 +93,18 @@ function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
     return r;
   };
   for (const inp of [urlIn, userIn, passIn]) inp.addEventListener('change', () => { if (inp === urlIn && urlIn.value.trim() && !urlF.report()) return; save(); });
+  // Test and Sync now sleep (Hyle's dormant form) until the address reads as a server address: nothing to act on before that (R2-26)
+  const addressOk = () => { const v = String(urlIn.value || '').trim(); if (!v) return false; try { return !!sv.checkUrl(v).ok; } catch { return false; } };
+  const paintKeys = () => { for (const b of [testBtn, syncBtn]) if (b && !b.dataset.busy) { const on = addressOk(); b.disabled = !on; b.title = on ? '' : 'Add your server’s address first'; } };
   const busy = (b, label, run) => async () => {
     if (b.disabled) return;
-    const was = b.textContent; b.disabled = true; b.textContent = label;
+    const was = b.textContent; b.disabled = true; b.dataset.busy = '1'; b.textContent = label;
     try { show(await run()); } catch { show({ ok: false, text: 'Something went wrong. Try again.' }); }
-    finally { b.disabled = false; b.textContent = was; paintStatus(); }
+    finally { delete b.dataset.busy; b.textContent = was; paintKeys(); paintStatus(); }
   };
-  const testBtn = h('button', { type: 'button', class: 'st-btn' }, 'Test');
+  const testBtn = h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'find' }, 'Test');
   testBtn.addEventListener('click', busy(testBtn, 'Testing…', () => sv.test({ url: urlIn.value, user: userIn.value, password: passIn.value })));
-  const syncBtn = h('button', { type: 'button', class: 'st-btn primary' }, 'Sync now');
+  const syncBtn = h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'join' }, 'Sync now');
   syncBtn.addEventListener('click', busy(syncBtn, 'Syncing…', async () => {
     const r = save(); if (!r.ok) return r;
     return sv.sync({ onProgress: (p) => { if (p && (p.songs || p.albumsRead)) syncBtn.textContent = `Syncing… ${p.songs || p.albumsRead}`; } });
@@ -92,7 +113,8 @@ function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
     sv.forget(); urlIn.value = ''; userIn.value = ''; passIn.value = ''; show(null); fill(); paintStatus();
   }, { disabled: () => !cur().url, confirm });
   const paintStatus = () => { try { statusLine.textContent = serverStatusText(sv.status()); } catch { statusLine.textContent = ''; } };
-  painters.push(fill, paintStatus, forget.refresh); fill(); paintStatus(); forget.refresh();
+  urlIn.addEventListener('input', paintKeys);
+  painters.push(fill, paintStatus, forget.refresh, paintKeys); fill(); paintStatus(); forget.refresh(); paintKeys();
   if (sv.subscribe) { try { sv.subscribe(() => paintStatus()); } catch { /* */ } }
   const transcode = reg(sw('Transcode to MP3 on weak networks', 'Your server sends a smaller MP3 (192 kbps) instead of the original file. Uses less data; applies from the next song.', () => sv.transcode(), (v) => sv.setTranscode(v)));
   const shown = reg(sw('Show my server’s music', 'Off hides the server’s albums and songs without forgetting the server.', () => sv.shown(), (v) => sv.setShown(v)));
@@ -161,16 +183,16 @@ export function mountSettings(host, deps) {
   const ctMsg = h('div', { class: 'st-hint', 'aria-live': 'polite' });
   const ctPaint = () => { try { ctStatus.textContent = (ct.status ? ct.status() : 'Built-in (default)') + (ct.status && ct.status() !== 'Built-in (default)' ? ' · its own colours replace the accent' : ''); } catch { ctStatus.textContent = ''; } };
   painters.push(ctPaint); ctPaint();
-  const exportBtn = h('button', { type: 'button', class: 'st-btn', onclick: () => {
+  const exportBtn = h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'send', onclick: () => {
     try { ctExport.textContent = ct.exportText ? ct.exportText() : ''; } catch { ctExport.textContent = ''; }
     ctExport.hidden = false; ctMsg.textContent = 'Select the text to copy it, or use Copy.';
   } }, 'Export…');
-  const copyBtn = h('button', { type: 'button', class: 'st-btn', onclick: async () => {
+  const copyBtn = h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'copy', onclick: async () => {
     if (ctExport.hidden) exportBtn.click();
     try { await navigator.clipboard.writeText(ctExport.textContent); ctMsg.textContent = 'Copied.'; } catch { ctMsg.textContent = 'Copy is not allowed here: select the text above instead.'; }
   } }, 'Copy');
   const customRow = row('Custom theme', null, h('div', { class: 'st-grow' }, ctStatus,
-    h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => ct.open && ct.open() }, 'Import JSON…'), exportBtn, copyBtn, h('button', { type: 'button', class: 'st-btn', onclick: () => { ct.reset && ct.reset(); ctExport.hidden = true; ctPaint(); } }, 'Reset')),
+    h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'back', onclick: () => ct.open && ct.open() }, 'Import JSON…'), exportBtn, copyBtn, h('button', { type: 'button', class: 'st-btn', onclick: () => { ct.reset && ct.reset(); ctExport.hidden = true; ctPaint(); } }, 'Reset')),
     ctExport, ctMsg));
   { const t = tip('Paste a theme file to restyle the app. You see a preview before anything changes.', 'Custom theme'); const lab = customRow.querySelector('.st-label'); lab.append(t.key); lab.after(t.note); }
 
@@ -228,14 +250,14 @@ export function mountSettings(host, deps) {
     libBody.push(bool('rescanOnResume', 'Look for new songs when I come back to the app', 'A quick check each time you open Runout.'));
     libBody.push(bool('parseUntagged', 'Read song details from the files', 'Slower the first time, better titles.'));
     const btns = [];
-    if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone (same as Albums)' : 'Rescan music folder (same as Albums)')));
+    if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'find', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone (same as Albums)' : 'Rescan music folder (same as Albums)')));
     if (lib.clearCache) btns.push(confirmBtn('Clear library cache', 'Clear the library cache? Your music files stay; Runout reads them again on the next scan.', 'Clear cache', () => lib.clearCache(), { confirm }));
     btns.push(confirmBtn('Reset library options', 'Reset the library options to how they started?', 'Reset', () => prefs.reset(), { confirm }));
     libBody.push(h('div', { class: 'st-btns' }, ...btns));
     if (typeof prefs.subscribe === 'function') prefs.subscribe(() => { for (const p of painters) { try { p(); } catch { /* */ } } });
   } else {
     libBody.push(h('div', { class: 'st-text' }, 'Runout plays music from your own files. Choose a folder to add; your song list is saved on this phone.'));
-    if (lib.scanNow) libBody.push(h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn primary', onclick: () => lib.scanNow() }, 'Scan music folder\u2026')));
+    if (lib.scanNow) libBody.push(h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'find', onclick: () => lib.scanNow() }, 'Scan music folder\u2026')));
     libBody.push(h('div', { class: 'st-note' }, 'More options appear in the Android app.'));
   }
   const library = group('Library', null, ...libBody);
@@ -282,7 +304,7 @@ export function mountSettings(host, deps) {
       h('div', { class: 'st-hint', 'data-part': 'right-now-learning' }, LEARNING_NOTE),
       pace, health, learn, note,
       h('div', { class: 'st-btns' },
-        h('button', { type: 'button', class: 'st-btn primary', onclick: () => rn.play() }, 'Play Right now'),
+        h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'send', onclick: () => rn.play() }, 'Play Right now'),
         rn.native() ? h('button', { type: 'button', class: 'st-btn', onclick: () => rn.openHealthSettings() }, 'Open Health Connect') : null));
   }
 
@@ -332,18 +354,14 @@ export function mountSettings(host, deps) {
   const remember = reg(sw('Remember my searches', 'Keeps your last few searches on this phone so you can repeat them.', S('privacy.rememberSearches'), (v) => { const ok = store.set('privacy.rememberSearches', v); if (!v && pv.clearSearches) pv.clearSearches(); return ok; }));
   const ab = deps.about || {};
   const version = String(ab.build || 'dev').replace(/^build:\s*/i, '');
-  // where the API keys and the server password are kept: the Android Keystore-backed store on the phone app, localStorage in a browser
-  function secretsLine(p) {
-    return p.secretsInKeystore && p.secretsInKeystore()
-      ? 'Your API keys and your music server password are encrypted on this phone with a key held by Android\u2019s secure keystore.'
-      : 'In this browser your API keys and server password are kept in its storage for this site, not encrypted. The phone app encrypts them.';
-  }
+  // where the API keys and the server password are kept (secretsLine, below: three cases, R2-17)
   const privacy = group('Privacy & about', null,
     h('div', { class: 'st-brand' }, h('img', { src: './assets/icon-192.png', alt: '', width: '48', height: '48' }), h('div', { class: 'st-grow' }, h('div', { class: 'st-label' }, 'Runout'), h('div', { class: 'st-hint' }, 'Version ' + version))),
     h('div', { class: 'st-text' }, h('b', {}, 'Stays on this phone. '), 'Your library, mixtapes, favourites, searches and settings are saved here and never uploaded.'),
     h('div', { class: 'st-text', 'data-part': 'secrets-line' }, h('b', {}, 'Keys and passwords. '), secretsLine(pv)),
-    h('div', { class: 'st-text' }, h('b', {}, 'The internet is used only when you ask. '), 'To play a radio station, search the radio directory, reach a music server you add under Sources, or, when you choose an online writer for You and You City, to have it write the talk. Pre-written shows work offline.'),
-    remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),
+    h('div', { class: 'st-text', 'data-part': 'net-asked' }, h('b', {}, 'The internet, when you ask. '), INTERNET_ASKED),
+    h('div', { class: 'st-text', 'data-part': 'net-auto' }, h('b', {}, 'The internet, by itself. '), INTERNET_AUTO),
+    remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'back', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),
     h('div', { class: 'st-text' }, h('b', {}, 'Licence. '), 'Free for personal, noncommercial use (PolyForm Noncommercial 1.0.0). A commercial licence is available separately.'));
 
   const page = h('div', { class: 'st-page', role: 'region', 'aria-label': 'Settings' }, appearance, library, sources, playback, rightNowGroup, radio, booth, device, privacy);

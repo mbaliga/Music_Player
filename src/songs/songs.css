@@ -8,11 +8,11 @@
 /* sort and filter: one key (R2-09), the filter capsule and the sort choice open under it on their own lines, so nothing is cut */
 .sg-tools { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
 .sg-tools[hidden] { display: none; }
-.sg-toolkey { display: inline-flex; align-items: center; gap: 8px; }
+.sg-chip.sg-toolkey { display: inline-flex; align-items: center; gap: 8px; position: relative; isolation: isolate; border: 0; color: var(--ink); --hy-ah: 48px; }
 .sg-toolic { display: inline-flex; line-height: 0; }
 .sg-toolkey[aria-expanded="true"] .sg-toolic svg { transform: rotate(180deg); }
 /* a filter is on while the panel is shut: a filled mark on the key (a shape, not a colour alone) */
-.sg-toolkey[data-active="true"][aria-expanded="false"]::after { content: ''; width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.sg-toolkey[data-active="true"][aria-expanded="false"] .sg-toollbl::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 2px; background: currentColor; vertical-align: 1px; }
 .sg-search { flex: 1 1 100%; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--ink); font: 16px/1.2 var(--ui-font); outline: none; -webkit-appearance: none; appearance: none; }
 .sg-search::placeholder { color: var(--ink2); }
 .sg-search:focus-visible { border-color: var(--hy-accent-ink); box-shadow: 0 0 0 2px var(--hy-accent-wash); }
@@ -173,8 +173,7 @@
   font: 600 12px/1 var(--ui-mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: color 160ms ease; }
 /* the chosen spoke: the one chosen look of the app (R2-10): a filled tab behind the name, in the accent ink, the name in its contrast colour
    and heavier. No underline (the 24 Dec ruling). The fill is a shape, so it reads without colour too. */
-.sa-spoke.on { color: var(--hy-on-accent-ink); font-weight: 800; isolation: isolate; }
-.sa-spoke.on::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 30px; margin-top: -15px; border-radius: 15px; background: var(--hy-accent-ink); z-index: -1; }
+.sa-spoke.on { color: var(--hy-on-accent-ink); font-weight: 800; padding-top: 9px; padding-bottom: 9px; border-radius: 24px; background-color: var(--hy-accent-ink); background-clip: content-box; }
 .sa-spoke:focus-visible { outline: 2px solid var(--violet); outline-offset: -4px; }
 
 /* the disc: a machined face (dark, a lit bevel at the rim), the spoke field a step lower than the value ring */

@@ -113,7 +113,10 @@ export function mountShelf(page, opts) {
     paintRungs();
   }
 
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); if (onLeave) onLeave(); } });
+  // Escape zooms back in, from the shelf or from its view switch (which stands outside it, under the header)
+  const onEscape = (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close(); if (onLeave) onLeave(); } };
+  root.addEventListener('keydown', onEscape);
+  sw.el.addEventListener('keydown', onEscape);
 
   const detach = attachPinchLadder(root, {
     cursor,

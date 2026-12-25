@@ -81,8 +81,9 @@ export function placeViewSwitch(page, sw, doc = page && page.ownerDocument || gl
   for (const c of Array.from(page.children || [])) if (c.classList && c.classList.contains('vswitch-row')) row = c;
   if (!row) {
     row = doc.createElement('div'); row.className = 'vswitch-row';
-    const head = Array.from(page.children || []).find((c) => c.classList && c.classList.contains('page-head'));
-    if (head && head.parentNode === page && typeof page.insertBefore === 'function') page.insertBefore(row, head.nextSibling || null);
+    const kids = Array.from(page.children || []), head = kids.find((c) => c.classList && c.classList.contains('page-head'));
+    if (head && typeof head.after === 'function') head.after(row);
+    else if (head && typeof page.insertBefore === 'function') page.insertBefore(row, kids[kids.indexOf(head) + 1] || null);
     else if (typeof page.prepend === 'function') page.prepend(row);
     else if (typeof page.insertBefore === 'function') page.insertBefore(row, (page.children || [])[0] || null);
     else page.append(row);
