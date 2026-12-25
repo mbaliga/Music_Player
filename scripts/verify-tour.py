@@ -1670,6 +1670,20 @@ def tour_small_landscape(b):
             geom(BIN_SELS, 'the record bin (the sleeve in front, its caption, the search key)')
             if W == 780: shot(page, 'bin-long-title')
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
+        # a short page: with the mini player up, the "Tape made" card makes the page room and the records library stands far shorter; the
+        # column beside the tray steps down (library.js fitMeta) so the title, the keys and the library line never run over each other
+        page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(700)
+        if page.evaluate(f'{APP}.stage.player.z') < 0.5: page.click('#btnLibrary'); page.wait_for_timeout(1200)
+        page.evaluate(f'{APP}.tlib.focus({li}, {{ animate: false }})'); page.wait_for_timeout(700)
+        page.locator('#pageAlbums .tl-playalb').tap(); page.wait_for_timeout(2200)
+        page.click('#btnLibrary'); page.wait_for_timeout(1200)
+        page.evaluate(f'{APP}.tlib.focus({li}, {{ animate: false }})'); page.wait_for_timeout(700)
+        page.locator('#pageAlbums .tl-maketape').tap(); page.wait_for_timeout(1000)
+        lib_h = page.evaluate("Math.round(document.querySelector('#pageAlbums .tl-lib').getBoundingClientRect().height)")
+        g = page.evaluate(LAND_GEOM_JS, CAROUSEL_SELS)
+        keys = page.evaluate("['.tl-playalb', '.tl-maketape', '.tl-flip', '.tl-title'].every(s => { const e = document.querySelector('#pageAlbums ' + s); return e && e.getClientRects().length; })")
+        check(keys and not g['off'] and not g['hit'], f'{tag}: with the mini player and the "Tape made" card up the records library is {lib_h} px tall, and its title, keys and library line still stand clear of each other (off {g["off"]}; overlaps {g["hit"]})')
+        shot(page, 'carousel-short-page')
     step('small landscape records', s)
     ctx.close()
 
@@ -1685,6 +1699,10 @@ def shade(path, box=None):
     if box: im = im.crop(tuple(int(v) for v in box))
     px = list(im.getdata())
     return sum(px) / (255.0 * max(1, len(px)))
+
+# the action card (src/ui/snackbar.js, pinned by src/ui/toast.js pinCard) and the room the page made for it
+SNACK_JS = """(() => { const s = [...document.querySelectorAll('.rt-snack')].find((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+  return { snack: !!s, text: s ? s.textContent.trim().slice(0, 80) : '', lift: !!document.querySelector('[data-card-lift]') }; })()"""
 
 def phase_sweep(b, w, h, theme):
     tag = f'sweep-{theme}-{w}x{h}'
@@ -1721,8 +1739,13 @@ def phase_sweep(b, w, h, theme):
         T.drag(T.line(hx, hy, hx, hy + 90, 8)); page.wait_for_timeout(800)
         # a real Make tape: the note comes up here, and the next screens are shot while it may still be up
         page.locator('#pageAlbums .tl-maketape').tap(); page.wait_for_timeout(700)
-        shot('records-tape-made', vs=None)
-        drawer_to(page, 'mixtapes'); page.wait_for_timeout(900); shot('mixtapes', want=br)
+        card = page.evaluate(SNACK_JS)
+        check(card['snack'] and 'tape made' in card['text'].lower(), f'{tag}: Make tape in Records puts up the "Tape made" card ({card})')
+        shot('records-tape-made', vs=None)      # audited with the card up: it covers no control and its words fit
+        drawer_to(page, 'mixtapes'); page.wait_for_timeout(900)
+        gone = page.evaluate(SNACK_JS)
+        check(not gone['snack'] and not gone['lift'], f'{tag}: another section ends the card and gives the page its height back (no .rt-snack, no [data-card-lift]: {gone})')
+        shot('mixtapes', want=br)
         drawer_to(page, 'songs'); page.wait_for_function(f'{APP}.songs && {APP}.songs()', timeout=10000)
         for lay in ['arc', 'grid', 'list']:
             page.evaluate(f"{APP}.songs().setLayout('{lay}')"); page.wait_for_timeout(700); shot(f'songs-{lay}', want=br if lay != 'arc' else None)
@@ -1740,6 +1763,7 @@ def phase_sweep(b, w, h, theme):
         check(pstate(page)['z'] < 0.5, f'{tag}: back on the turntable (z {pstate(page)["z"]})')
         shot('turntable', want='dark' if theme == 'light' else None)
         name = page.evaluate(f"{APP}.state.mixtapes.list.length ? {APP}.state.mixtapes.list[0].name : ''")
+        check(bool(name), f'{tag}: the tape made in Records is on the Mixtapes shelf, so the open cassette player is shot too ({name!r})')
         if name:
             drawer_to(page, 'mixtapes'); page.wait_for_timeout(700)
             open_tape(page, name); page.wait_for_timeout(1500)
@@ -1955,6 +1979,47 @@ def phase_journey(b, w=412, h=915):
         cd_play_check('the swiped-to CD 2', 'Double Set', 'Back 1')
         zoom_to_library(page, T, w, h)
     step('carousel CD spread back (R5-01)', s_cd_spread)
+
+    # R5-01, every kind: from each kind of record in the carousel (a vinyl LP, a compilation LP, the CDs above, and any other kind the library
+    # holds), swipe it to the centre with the finger, spread back to the player, press its Play: the player is the right one (the platter for a
+    # record, the CD player for a CD) and the tone is that record's first song (each fixture song is its own pure tone).
+    KINDS_JS = f"[...new Set({APP}.albums.map(a => a.kind))]"
+    def swipe_to(title):
+        fy = center(page, '.tl-slot')[1]
+        for dx in (-0.2, 0.2):      # one way round the shelf, then back the other
+            for _ in range(10):
+                if page.inner_text('.tl-title').strip().lower() == title.lower(): return True
+                T.drag(T.line(w * 0.5 - dx * w, fy, w * 0.5, fy, 8)); page.wait_for_timeout(800)
+        return page.inner_text('.tl-title').strip().lower() == title.lower()
+    def s_every_kind():
+        kinds = page.evaluate(KINDS_JS); done = {'cd'}      # the CDs: R5-01 above
+        picks = [('Tidal', 'vinyl', 'Tide Table 1'), ('Various Voices', 'vinyl', 'Anthem')]
+        for a in page.evaluate(f"{APP}.albums.map(a => [a.title, a.kind])"):     # any other kind the library has: its first record
+            if a[1] not in kinds or a[1] in done or any(k == a[1] for _, k, _ in picks): continue
+            picks.append((a[0], a[1], None))
+        for (title, kind, first) in picks:
+            if pstate(page)['z'] < 0.5: zoom_to_library(page, T, w, h)
+            ok = swipe_to(title)
+            check(ok, f'{tag}: a swipe brings "{title}" ({kind}) to the centre of the carousel ({page.inner_text(".tl-title")!r})')
+            if not ok: continue
+            T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(2000)
+            st = pstate(page); alb = page.evaluate(f"(() => {{ const a = {APP}.albums.find(x => x.id === {APP}.state.albumId); return a ? a.title : null; }})()")
+            want_view = 'cd' if kind == 'cd' else 'vinyl'
+            check(st['z'] == 0 and st['view'] == want_view and alb == title, f'{tag}: spreading back from "{title}" puts THAT {kind} on the {"CD player" if kind == "cd" else "platter"} (album {alb!r}, view {st["view"]}, z {st["z"]})')
+            shot(page, f'kind-{title.lower().replace(" ", "-")}-on')
+            if kind == 'cd': page.tap('#cdPlay')
+            else: page.tap('#tt-playBtn')
+            page.wait_for_timeout(3000)
+            if first is None: first = page.evaluate(f"(() => {{ const q = {APP}.state.queue; return q ? q.items[q.index].title : null; }})()")
+            hz = dom(page); want = tone_of(title, first)
+            check(is_tone(hz, want), f'{tag}: Play on "{title}" ({kind}) sounds its first song "{first}" ({hz} Hz == {want} Hz)')
+            if kind == 'cd': page.tap('#cdPlay')
+            else: page.tap('#tt-playBtn')
+            page.wait_for_timeout(600)
+            done.add(kind)
+        check(set(kinds) <= done, f'{tag}: every kind of record in the library went from the carousel to its player and sounded ({sorted(kinds)}; checked {sorted(done)})')
+        zoom_to_library(page, T, w, h)
+    step('carousel to the player, every kind of record (R5-01)', s_every_kind)
 
     def s_pick():
         # focus Tidal (vinyl) through the coverflow, then tap its third track

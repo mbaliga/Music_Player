@@ -233,7 +233,7 @@ button, input, textarea, select { font-family: inherit; }
  *   find    a disc and a bar                 a lens and its handle (find, test)
  *   remove  a disc bitten out of the square  it is let go (forget, delete, clear)
  *   (data-form="more") one round outlet for each way out   the outlets become the choices (a key that opens choices): three round ports
- *           standing clear of the square's right edge
+ *           set into a plate in the square's right end
  * Primary is filled with the accent and set in its contrast colour; the rest sit on the surface. The parts are drawn by the key's own
  * ::before / ::after (no markup), so a key's words can change freely. --hy-ah is the key's height, which every part is measured from. */
 .hy-btn, .st-btn { --hy-ah: 48px; --hy-hard: calc(var(--hy-ah) * .05); --act-fill: var(--surface2); --act-ink: var(--ink); --act-mark: var(--hy-ink-3);
@@ -279,20 +279,32 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
 /* a key that cannot act now: the drawing steps aside for the dormant form below */
 :disabled > .hy-actsvg { display: none; }
-/* more: the key opens choices (Hyle's share: one round outlet for each way out, the outlets become the choices). Round 4 drew the outlets as
- * three half-discs fused to the key's right edge: at a key's size that read as a ragged, scalloped edge, a drawing fault. Now the square stays
- * whole (hard corners all round, "the square is the thing") and its three outlets stand clear of it as three round ports in a column, one
- * small even gap from its right edge: plainly drawn on purpose, and read at a glance as "this opens more". --more-d is a port's size,
- * --more-g the gap; both scale with the key's height. */
+/* more: the key opens choices (Hyle's share: one round outlet for each way out, the outlets become the choices). Round 4 fused three half-discs
+ * to the key's right edge (a ragged, scalloped edge); round 5 stood them clear of it as three loose dots (they read as a separate menu or a
+ * stray drawing). Now the key is one hard square, whole, and its outlets are set INTO its right end: a recessed plate, hard-cornered like the
+ * key, with three round ports in a column, as on a power strip. One shape; the ports plainly belong to it, and read at a glance as "this opens
+ * more" (the same vertical three as Android's overflow key). The song rows' More keys draw the same plate alone (songs-view.js, search/ui.js
+ * OUTLET_ICON). --more-w is the plate's width, --more-i its inset from the key's edges; both scale with the key's height. */
 :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); }
-:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { --more-d: calc(var(--hy-ah, 48px) * .2); --more-g: calc(var(--hy-ah, 48px) * .08);
-  padding-right: calc(var(--more-d) + var(--more-g) + 16px); }
-:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before, .tl-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--more-d) + var(--more-g)) 0 0; z-index: -1;
+body :is(.hy-btn, .st-btn)[data-form="more"], body .sg-toolkey, body .tl-toolkey { --more-w: calc(var(--hy-ah, 48px) * .27); --more-i: calc(var(--hy-ah, 48px) * .12);
+  --more-recess: color-mix(in srgb, var(--act-fill) 62%, #000); --more-port: color-mix(in srgb, currentColor 72%, var(--more-recess));
+  padding-right: calc(var(--more-w) + var(--more-i) + 10px); }
+:root[data-theme="light"] body :is(:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey) { --more-recess: color-mix(in srgb, var(--act-fill) 84%, #000); --more-port: color-mix(in srgb, currentColor 80%, var(--more-recess)); }
+body :is(.hy-btn, .st-btn)[data-form="more"]::before, body .sg-toolkey::before, body .tl-toolkey::before { content: ''; position: absolute; inset: 0; z-index: -1;
   border-radius: var(--hy-hard, 2.4px); background: var(--act-fill); pointer-events: none; }
-:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after, .tl-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: var(--more-d); z-index: -1; pointer-events: none;
-  background: radial-gradient(circle at 50% 22%, var(--act-fill) calc(var(--more-d) / 2 - .5px), transparent calc(var(--more-d) / 2)),
-    radial-gradient(circle at 50% 50%, var(--act-fill) calc(var(--more-d) / 2 - .5px), transparent calc(var(--more-d) / 2)),
-    radial-gradient(circle at 50% 78%, var(--act-fill) calc(var(--more-d) / 2 - .5px), transparent calc(var(--more-d) / 2)); }
+body :is(.hy-btn, .st-btn)[data-form="more"]::after, body .sg-toolkey::after, body .tl-toolkey::after { content: ''; position: absolute; top: var(--more-i); bottom: var(--more-i);
+  right: var(--more-i); width: var(--more-w); z-index: -1; pointer-events: none; border-radius: var(--hy-hard, 2.4px);
+  --pr: calc(var(--more-w) * .27);
+  background: radial-gradient(circle at 50% 20%, var(--more-recess) calc(var(--pr) - 1.6px), var(--more-port) calc(var(--pr) - 1.4px), var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 50%, var(--more-recess) calc(var(--pr) - 1.6px), var(--more-port) calc(var(--pr) - 1.4px), var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 80%, var(--more-recess) calc(var(--pr) - 1.6px), var(--more-port) calc(var(--pr) - 1.4px), var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    var(--more-recess);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+/* open: the ports light (filled), so the state reads by shape, not only by the key's fill */
+body :is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"]::after, body .sg-toolkey[aria-expanded="true"]::after, body .tl-toolkey[aria-expanded="true"]::after {
+  background: radial-gradient(circle at 50% 20%, var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 50%, var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 80%, var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)), var(--more-recess); }
 :is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"], .sg-toolkey[aria-expanded="true"] { --act-fill: var(--hy-pressed, var(--surface2)); }
 /* the acts on keys that are not built from .hy-btn / .st-btn: Make a tape joins (the Records sleeve, Tracks and options, Songs' selection),
    + New keeps (a new tape is added to the shelf), Quick mix reduces, Import comes back. Each sets its height and colours; acts.js draws them */

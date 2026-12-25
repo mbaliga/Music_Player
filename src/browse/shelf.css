@@ -13,7 +13,10 @@
 .shelf-tile .shelf-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--surface2); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
 .shelf-art > img, .shelf-art > canvas, .shelf-art > svg { display: block; width: 100%; height: 100%; object-fit: cover; }
 .shelf-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.shelf-name { font-size: 14px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a name is never cut: it wraps at its spaces to as many lines as it needs (a small tile is 96 px wide: "Double Set · CD 1" ran 2 px past it
+   on one line); only a single word longer than the whole tile breaks, as a last resort */
+.shelf-text { align-self: stretch; }
+.shelf-name { font-size: 14px; font-weight: 600; line-height: 1.25; white-space: normal; overflow-wrap: break-word; hyphens: none; text-wrap: pretty; }
 .shelf-sub { font-size: 12.5px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf[data-rung="grid-small"] .shelf-grid { gap: 14px 10px; }
 .shelf[data-rung="grid-small"] .shelf-name { font-size: 12.5px; }

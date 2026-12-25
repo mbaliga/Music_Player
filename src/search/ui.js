@@ -29,7 +29,7 @@ const ICONS = {   // static markup only
   back: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   globe: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
 };
-const MORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="5.5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="18.5" cy="12" r="1.9" fill="currentColor"/></svg>';
+const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="7.25" y="2.75" width="9.5" height="18.5" rx="1.2" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="7.1" r="1.75" fill="currentColor"/><circle cx="12" cy="12" r="1.75" fill="currentColor"/><circle cx="12" cy="16.9" r="1.75" fill="currentColor"/></svg>';   // Hyle's more (share): the outlet plate of the Sort and filter key, alone: a hard-cornered plate with three round ports (hyle.css)
 const GROUP_LABEL = { songs: 'Songs', albums: 'Albums', artists: 'Artists', mixtapes: 'Mixtapes', stations: 'Radio' };
 const CHUNK_AT = 1500;     // above this many songs the index is built in idle-time chunks instead of on the spot
 
