@@ -6,7 +6,7 @@
 //   ->  svg.tt-top (slot, controls, arm, dimple, hit areas)  ->  .tt-lib (the zoom-out library, mounted by main.js)
 // Drawing is demand-driven: update() redraws only while something moves (needsFrame) or after a change marks the stage dirty.
 import { C, RDISC, PORTRAIT_TRANSFORM, DISC, setDiscSize, discDist, controlLayout, emptySlot } from './geometry.js';
-import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm, PORTRAIT_TOP_PAD } from './camera.js';
+import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm, PORTRAIT_TOP_PAD, mapRect, hudBox, HUD_BAND, STAGE_RESERVE } from './camera.js';
 import { armPose, armTransform, dimpleTransform, sFromPointer, grabOffset } from './arm.js';
 import { createPlayer, reduce, playheadS, needsFrame, ARM_Z, recordLook, SWAP } from './state.js';
 import { DiscPainter } from './disc-draw.js';
@@ -107,7 +107,7 @@ export function createStage(host, hooks = {}) {
   // scale: hit areas >= 48 css px both ways wherever the stage has room (the pitch between keys grows as the stage shrinks), never shared by two
   // keys, never under the tonearm's sweep, the display or the now-playing band (test/turntable-arm-clearance.test.mjs). Play is the big key.
   // the strip under the stage that the seek bar needs (the stage is fitted above it): css px
-  const RESERVE = { port: 8, land: 4 };
+  const RESERVE = STAGE_RESERVE;
   const reserveBottom = () => (portrait ? RESERVE.port : RESERVE.land);
   const topPad = () => (portrait ? PORTRAIT_TOP_PAD : 0);   // portrait: the label's centre and title come down into view (camera.js)
   // SVG text cannot wrap: when the user's text size is larger (CSS px scale with the WebView's text zoom) shrink the label until it fits its key
@@ -146,16 +146,10 @@ export function createStage(host, hooks = {}) {
     playLbl.setAttribute('y', portrait ? 30 : 22);
   }
   // the now-playing band: a stage-space rectangle mapped through the camera, so it follows the rotation / letterboxing and never meets the disc or arm
-  const HUD_BAND = { port: [1386, 127, 1463, 536], land: [950, 490, 1452, 542] };
-  function mapRect(M, x0, y0, x1, y1) {
-    const px = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]);
-    const xs = px.map((q) => q[0]), ys = px.map((q) => q[1]);
-    return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
-  }
   function placeHud() {
     if (!W) return;
-    const r = mapRect(MX, ...(portrait ? HUD_BAND.port : HUD_BAND.land));
-    const w = Math.max(0, r.right - r.left), h = Math.max(0, r.bottom - r.top) + reserveBottom();   // the band runs down into the strip the camera keeps free for the seek bar
+    // the band runs down into the strip the camera keeps free for the seek bar, and stops short of the search key's corner (camera.js hudBox)
+    const r = hudBox(MX, portrait ? HUD_BAND.port : HUD_BAND.land, W, H, reserveBottom()), w = r.width, h = r.height;
     const st = nowEl.style;
     // anchored by its BOTTOM edge with a minimum height: at a larger text size the band grows upward instead of laying the seek bar over the artist line
     st.left = r.left.toFixed(1) + 'px'; st.width = w.toFixed(1) + 'px'; st.top = 'auto'; st.height = 'auto'; st.minHeight = h.toFixed(1) + 'px'; st.bottom = Math.max(0, H - (r.top + h)).toFixed(1) + 'px';

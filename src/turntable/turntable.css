@@ -137,8 +137,7 @@
 #pageAlbums .page-head .tt-lib-btn[data-open="true"] { background: var(--tt-ink); color: var(--hy-color-text-inverse); border-color: var(--tt-ink); }
 .tt-lib-btn svg { flex: none; display: block; }
 .tt-lib-lbl { flex: none; white-space: nowrap; }
-/* one search key for the whole app (the shell's round key, bottom right): the Albums header carries none */
-#pageAlbums .page-head .page-search { display: none; }
+/* (search: the shell's one round key, bottom right, src/shell/last.css; the now-playing band stops short of its corner, stage.js placeHud) */
 
 /* ── Turntable settings sheet ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .tt-album-title { font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.3; overflow-wrap: anywhere; }
