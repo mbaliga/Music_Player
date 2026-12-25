@@ -95,12 +95,11 @@ export function createTuner(ctx) {
     'Turn the knob or drag the dial to tune, or use the arrow keys on the dial. The offline shows sit at their own frequencies, You Radio at 107.9 and You City at 107.5; your favourite, recent and top internet stations fill the spare ones. Tuning in never starts a station: press Play. Pinch in, fingers together, to see every station as tiles, then as a list.');
   const info = h('button', { type: 'button', class: 'hy-info', 'aria-expanded': 'false', 'aria-controls': noteId, 'aria-label': 'About the radio' });
   info.addEventListener('click', () => { const open = note.hidden; note.hidden = !open; info.setAttribute('aria-expanded', String(open)); });
-  const seeAll = h('button', { type: 'button', class: 'set-all tuner-all', 'aria-label': 'All stations, as tiles', onclick: () => ctx.onZoomOut() },
-    h('span', { class: 'set-all-ic', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span', { class: 'set-all-l' }, 'All'));
+  // (no "All" key of its own: the page's one view switch, under the header, holds the tuner, the tiles and the list; R2-09)
   const lampTxt = h('span', { class: 'set-lamp-t' }, 'Off air');
   const lamp = h('span', { class: 'set-lamp', 'data-part': 'on-air', 'data-on': 'false' }, h('span', { class: 'set-lamp-dot', 'aria-hidden': 'true' }), lampTxt);
   const head = h('div', { class: 'set-top tuner-head' },
-    h('span', { class: 'set-brand' }, h('b', {}, 'RUNOUT'), info), lamp, seeAll);
+    h('span', { class: 'set-brand' }, h('b', {}, 'RUNOUT'), info), lamp);
 
   const svg = s('svg', { class: 'tuner-scale', width: BAND_PX, height: H, viewBox: `0 0 ${BAND_PX} ${H}`, 'aria-hidden': 'true', focusable: 'false' });
   const strip = h('div', { class: 'tuner-strip' }); strip.append(svg);

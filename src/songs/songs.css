@@ -4,21 +4,30 @@
 .sg-host { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .sg { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .sg-bar { flex: none; padding: 0 12px 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.sg-row1 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }   /* the search capsule has its own line, so its placeholder never cuts off */
+.sg-row1 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* sort and filter: one key (R2-09), the filter capsule and the sort choice open under it on their own lines, so nothing is cut */
+.sg-tools { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
+.sg-tools[hidden] { display: none; }
+.sg-tools > .sg-search { flex: none; }   /* its own 48 px line (a column: a 100 % basis would be a height) */
+.sg-chip.sg-toolkey { display: inline-flex; align-items: center; gap: 8px; position: relative; isolation: isolate; border: 0; color: var(--ink); --hy-ah: 48px; }
+.sg-toolic { display: inline-flex; line-height: 0; }
+.sg-toolkey[aria-expanded="true"] .sg-toolic svg { transform: rotate(180deg); }
+/* a filter is on while the panel is shut: a filled mark on the key (a shape, not a colour alone) */
+.sg-toolkey[data-active="true"][aria-expanded="false"] .sg-toollbl::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 2px; background: currentColor; vertical-align: 1px; }
 .sg-search { flex: 1 1 100%; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--ink); font: 16px/1.2 var(--ui-font); outline: none; -webkit-appearance: none; appearance: none; }
 .sg-search::placeholder { color: var(--ink2); }
 .sg-search:focus-visible { border-color: var(--hy-accent-ink); box-shadow: 0 0 0 2px var(--hy-accent-wash); }
 .sg-search::-webkit-search-cancel-button { height: 20px; width: 20px; }
-/* the sort and select keys are Hyle chips: hairline, transparent; the chosen one inverse (reads by brightness, not hue). 48 px targets. */
-.sg-chip { flex: none; min-height: 48px; min-width: 48px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); cursor: pointer; white-space: nowrap; }
-.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* the keys of the bar (src/hyle/hyle.css draws them in the Hyle key family: hard, square outsides with a round part where the key acts:
+   Right now leaves by its round end, Sort and filter opens by its outlets); Select is a state key, chosen = the one filled look. 48 px targets. */
+.sg-chip { flex: none; min-height: 48px; min-width: 48px; padding: 0 14px; border-radius: var(--hy-hard, 2.4px); border: 1px solid var(--border); background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); cursor: pointer; white-space: nowrap; }
+.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--hy-accent-ink); border-color: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
 .sg-chip:active { transform: scale(.96); }
 .sg-chip:focus-visible, .sg-act:focus-visible, .sg-main:focus-visible, .sg-add:focus-visible, .sg-scroll:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 .sg-row2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sg-count { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 20px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sg-views { flex: none; width: 204px; }
-.sg-sorts { min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; touch-action: pan-x; }
-.sg-sorts::-webkit-scrollbar { display: none; }
+.sg-sorts { --cell-h: 48px; min-width: 0; }
+.sg-sorts > .hy-cell { padding-left: 6px; padding-right: 6px; }
 .sg-list { flex: 1; min-height: 0; position: relative; }
 .sg-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; outline: none; scrollbar-width: none; }
 .sg-scroll::-webkit-scrollbar { display: none; }
@@ -77,6 +86,7 @@
 .sg-bubble-wide { font-size: 20px; }
 .sg-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.6; }
 .sg-empty[hidden] { display: none; }
+.sg-empty .sg-act { flex: none; min-width: 180px; }   /* one key under the words, not a column-tall block */
 .sg-empty b { color: var(--ink); font-size: 17px; }
 /* selection bar */
 .sg-selbar { flex: none; display: grid; gap: 4px; padding: 8px 12px calc(10px + var(--safe-bottom, 0px)); background: var(--surface2); border-top: 1px solid var(--border); position: relative; z-index: 5; }
@@ -89,12 +99,12 @@
 .sg-act:disabled { opacity: .45; cursor: default; }
 .sg-act:active:not(:disabled) { transform: scale(.98); }
 @media (max-height: 520px) {
-  .sg-bar { grid-template-columns: minmax(160px, 1fr) auto minmax(0, 1.5fr); align-items: center; gap: 8px; padding-bottom: 2px; }
-  .sg-row1 { order: 1; } .sg-row2 { order: 2; } .sg-sorts { order: 3; }
+  .sg-bar { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding-bottom: 2px; }
+  .sg-row1 { order: 1; } .sg-row2 { order: 2; } .sg-tools { order: 3; grid-column: 1 / -1; flex-direction: row; } .sg-tools > .sg-search { flex: 1 1 200px; } .sg-tools > .sg-sorts { flex: 2 1 340px; }
   /* landscape: the selection bar is ONE row (count + Select all + Done | Make tape + Add to tape) so the list keeps its height */
   .sg-selbar { padding-top: 4px; padding-bottom: calc(4px + var(--safe-bottom, 0px)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 12px; } .sg-selacts { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sg-chip:active, .sg-act:active { transform: none; } }
-@media (max-width: 400px) { .sg-sorts { gap: 4px; } .sg-sorts .sg-chip { padding: 0 9px; min-width: 0; } }
+@media (max-width: 400px) { .sg-sorts > .hy-cell { font-size: 12.5px; padding-left: calc(var(--hy-lean) + 1px); padding-right: calc(var(--hy-lean) + 1px); } }
 
 /* ── the arc (src/songs/songs-arc.js): the bespoke rung. A dark machined dial whatever the theme (like the radio tuner's glass): ticks in
    ink, the pointer and the chosen spoke in the accent. Portrait: the dial hugs the bottom edge; landscape: the left edge. ─────────────── */
@@ -104,10 +114,10 @@
 .sa { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
   --sa-ink: var(--hy-color-palette-ink-full); --sa-dim: var(--hy-color-palette-ink-dim); --sa-faint: var(--hy-color-palette-ink-faint);
   --sa-label: color-mix(in srgb, var(--hy-color-palette-ink-pure) 72%, transparent); }
+.sa-spk { --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }   /* the dial is dark in every theme: its accent ink is the dark one */
 .sa-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 0 12px; }
 .sa-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .sa-title { display: inline-flex; align-items: center; }
-.sa-views { flex: none; width: 204px; }
 .sa-note.hy-note { flex: none; padding: 0 2px; margin: 0 0 8px; }
 .sa-title .hy-info { width: 44px; height: 44px; margin: -12px -10px -12px -2px; }   /* a 44 px key around the printed "i"; the row keeps its height */
 .sa-read { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 6px 2px 10px; }
@@ -163,8 +173,9 @@
 .sa-spk { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; }
 .sa-spoke { position: absolute; left: 0; top: 0; min-width: 64px; min-height: 48px; padding: 0 4px; margin: 0; border: 0; border-radius: 10px; background: none; color: var(--sa-label);
   font: 600 12px/1 var(--ui-mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: color 160ms ease; }
-/* the chosen spoke: the accent AND bold with an underline bar, so it reads without colour */
-.sa-spoke.on { color: var(--hy-accent-ink); font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+/* the chosen spoke: the one chosen look of the app (R2-10): a filled tab behind the name, in the accent ink, the name in its contrast colour
+   and heavier. No underline (the 24 Dec ruling). The fill is a shape, so it reads without colour too. */
+.sa-spoke.on { color: var(--hy-on-accent-ink); font-weight: 800; padding-top: 9px; padding-bottom: 9px; border-radius: 24px; background-color: var(--hy-accent-ink); background-clip: content-box; }
 .sa-spoke:focus-visible { outline: 2px solid var(--violet); outline-offset: -4px; }
 
 /* the disc: a machined face (dark, a lit bevel at the rim), the spoke field a step lower than the value ring */

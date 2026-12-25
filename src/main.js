@@ -1029,6 +1029,7 @@ function installTurntable() {
     onDemo: async () => { const d = albums.find((a) => a.builtin); if (!d || !takeRecordOut) return; await takeRecordOut(d.id); if (stage && !(stage.player.playing || stage.player.starting)) await onToggle(); },
   }); }
   wireLibrary();
+  ensureAlbumShelf();   // mounted now, not at the first pinch: its view switch stands over the carousel too (one rung bar on every rung, R2-09)
   stage.setSpeedUI(state.speedBase);
   try { stage.setDiscSize(settings.store.get('turntable.discSize')); } catch { /* default 12-inch */ }
   // rt test hooks (the prototype's window.__rt, plus the app handle for scripts/verify-turntable.py)
@@ -1755,7 +1756,7 @@ function albumArt(a, size) {
 function ensureAlbumShelf() {
   if (albumShelf) return albumShelf;
   albumShelf = mountShelf(el('pageAlbums'), {
-    id: 'albums', title: 'Records', bespokeLabel: 'Carousel',   // one name per place (R2-11): the records library is Records on every rung
+    id: 'albums', title: 'Records', bespokeLabel: 'Carousel', beforeOpen: () => !foreignShelfBlocked(),   // one name per place (R2-11): the records library is Records on every rung
     items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null, a.unavailable ? 'Server offline' : a.remote ? 'Server' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
     art: (it, size) => albumArt(it.album, size),
     onPick: (it, i, rung) => {

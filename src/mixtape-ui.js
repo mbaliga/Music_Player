@@ -27,8 +27,7 @@ import { mountPlayer, SKINS, SKIN_IDS, DEFAULT_SKIN } from './cassette/players.j
 import { mountLibrary } from './cassette/shelf.js';
 import { mountCrate } from './cassette/crate.js';           // the Stack view: the tapes in their jackets as a crate dig
 import { makeJacket } from './cassette/jacket.js';
-import { mountShelf, shelfLadder } from './browse/shelf.js';  // the shared zoomed-out views: grid, small grid, list
-import { attachPinchLadder, ZoomCursor } from './vendor/zoom-ladder/index.js';
+import { mountShelf } from './browse/shelf.js';  // the shared zoomed-out views: grid, small grid, spines, list, and the page's one view switch
 import { Cassette } from './cassette/index.js';
 import { SPIN, spinProgress } from './cassette/reels-physics.js';   // spin a reel = wind by the angle turned
 import { openEditor, openBack, closeBack } from './cassette/editor.js';
@@ -151,7 +150,7 @@ export class MixtapeUI {
     this.list = load();
     this.play = null;      // { mix, files[], relink[], durs[], idx, loading, ended, q, paused, wind, held }
     this.sel = null;       // selected mixtape id on the shelf
-    this.view = ls.get('runout.mixtapes.view') === 'spines' ? 'spines' : 'stack';
+    this.view = 'stack';   // the page's own view is the crate; the spines are a rung of the shelf (an older stored 'spines' choice is ignored)
     this.skin = SKIN_IDS.includes(ls.get(KEY_SKIN)) ? ls.get(KEY_SKIN) : DEFAULT_SKIN;
     this._st = { playing: false, winding: false, progress: 0, time: 0, speed: 0, level: 0, side: 'A', auto: true, msg: '' };
     this._buildPlayer();
@@ -179,17 +178,8 @@ export class MixtapeUI {
     importBtn.title = 'Bring in a mixtape from its exported text';
     const bar = newBtn.parentNode;
     bar.append(h('span', { class: 'mt-bar-sp' }));
-    // the shelf view: Hyle cell buttons (the shared choice control; src/hyle restyles .hy-cells, never this file)
-    const cell = (v, label, aria) => h('button', { class: 'hy-cell mt-view-cell', type: 'button', role: 'radio', 'data-view': v, 'aria-label': aria, onclick: () => this.setView(v) }, h('span', { class: 'hy-cell-l' }, label));
-    this.viewStack = cell('stack', 'Stack', 'Show the tapes as a stack');
-    this.viewSpines = cell('spines', 'Spines', 'Show the tapes as spines');
-    const group = h('div', { class: 'hy-cells dense mt-view', role: 'radiogroup', 'aria-label': 'Shelf view' }, this.viewStack, this.viewSpines);
-    group.addEventListener('keydown', (e) => {   // a radio group: the arrow keys move the choice (only the chosen cell is a Tab stop)
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-      e.preventDefault(); this.setView(this.view === 'stack' ? 'spines' : 'stack');
-      (this.view === 'stack' ? this.viewStack : this.viewSpines).focus();
-    });
-    bar.append(group);
+    // the view: no switch of its own. The page's one rung bar (the shared view switch, src/ui/view-switch.js) is the shelf's and stands under
+    // the header on every rung: Stack (the crate), then the shared grid and small grid, the tapes by their spines, then the list (R2-09)
     // a wide screen (landscape phone, tablet) lays the tapes out as a grid: re-render when that changes
     try {
       this._wide = window.matchMedia('(min-width:700px)');
@@ -197,22 +187,26 @@ export class MixtapeUI {
       this._wide.addEventListener ? this._wide.addEventListener('change', re) : this._wide.addListener?.(re);
     } catch { /* no matchMedia */ }
     this.render();
+    this._ensureShelf();   // its view switch stands under the header from the start, over the crate too
+    this._syncSwitch();
   }
+
+  /** The view switch shows only when there are tapes to show another way (an empty page has nothing to zoom out to). */
+  _syncSwitch() { if (this._shelf && this._shelf.row) this._shelf.row.hidden = !this.list.length; }
 
   /** Re-render after the library changed (persisted restore / re-link). */
   refresh() { if (this.listEl) this.render(); }
 
   byId(id) { return this.list.find((m) => m.id === id) || null; }
-  setView(v) { this.view = v; ls.set('runout.mixtapes.view', v); this.render(); }
+  /** Kept name: 'spines' opens the shelf on the spines rung, anything else shows the crate. */
+  setView(v) { if (v === 'spines') this.openShelf('spines'); else { if (this._shelf) this._shelf.close(); this.render(); } }
 
   // ── Shelf ──────────────────────────────────────────────────────────────────
   render() {
     const el = this.listEl;
     if (this._crate) { this._crate.destroy(); this._crate = null; }
-    if (this._spinesPinch) { this._spinesPinch(); this._spinesPinch = null; }
     el.classList.remove('mt-crate-on');
     el.replaceChildren();
-    for (const [b, on] of [[this.viewStack, this.view === 'stack'], [this.viewSpines, this.view === 'spines']]) { b?.setAttribute('aria-checked', String(on)); if (b) b.tabIndex = on ? 0 : -1; }
     // the owner's tapes are the hero; suggestions are one quiet line at the END (never above the tapes, never a row of big cards)
     const sug = this._suggestRow();
     if (!this.list.length) {
@@ -222,42 +216,28 @@ export class MixtapeUI {
         h('p', {}, sug ? 'No mixtapes yet. Tap “+ New”, or start from a suggestion below.' : noLib && this.d.scanMusic ? 'No mixtapes yet, and no music to put on one. Scan your music first.' : 'No mixtapes yet. Tap “+ New” to make one from your library.'),
         noLib && this.d.scanMusic ? h('button', { class: 'lib-scan mt-scan', type: 'button', onclick: async () => { try { await this.d.scanMusic(); } catch { /* cancelled */ } this.refresh(); } }, 'Scan music') : null));
       if (sug) el.append(sug);
-      if (this._shelf) this._shelf.refresh();
+      if (this._shelf) { this._shelf.close(); this._shelf.refresh(); }
+      this._syncSwitch();
       return;
     }
-    const items = this.list.map((m) => ({ id: m.id, cfg: cassetteCfg(m), meta: tapeMeta(m), caption: tapeCaption(m) }));
-    const onSelect = (it) => { this.sel = it ? it.id : null; };
+    this._syncSwitch();
     const onMenu = (it) => { const m = this.byId(it.id); if (m) this._tapeMenu(m); };
     const host = h('div', { class: 'mt-tapes' });
     el.append(host);
     if (sug) el.append(sug);   // after the tapes: the crate measures what is left above it
-    const wide = !!(this._wide && this._wide.matches);
-    if (this.view === 'stack') {
-      // the crate: the newest tape at the front, popped out; swipe to flip through, tap the popped case to play it, ⋯ (or a long
-      // press) for its menu, Edit look for its Style tab; pinch out for the shelf's grid and list (src/cassette/crate.js)
-      el.classList.add('mt-crate-on');
-      const top = this.byId(this.sel) ? this.sel : this.list[this.list.length - 1].id;
-      this.sel = top;
-      this._crate = mountCrate(host, this._crateItems(), {
-        focusId: top,
-        onFocus: (it) => { this.sel = it.id; },
-        onOpen: (it) => { const m = this.byId(it.id); if (m) this.startPlayback(m); },
-        onMenu,
-        onEditLook: (it) => { const m = this.byId(it.id); if (m) this.edit(m, { tab: 'style' }); },
-        onZoomOut: (rung) => this.openShelf(rung),
-      });
-    } else {
-      host.classList.toggle('cs-wide', wide);
-      mountLibrary(host, items, { selected: this.sel, onMenu, onSelect, onOpen: (it) => { const m = this.byId(it.id); if (m) this.back(m); } });
-      // the spines pinch out to the same shelf (fingers together / Ctrl + wheel down); one finger still scrolls them
-      const cursor = new ZoomCursor(shelfLadder('Spines'), { startIndex: 0 });
-      let out = false;
-      this._spinesPinch = attachPinchLadder(host, {
-        cursor,
-        onStep: (moved, { index }) => { cursor.jumpTo(0); if (out || index <= 0 || !allowsGesture('shelf-tap')) return; out = true; this.openShelf(shelfLadder().rungs[index].key); },
-        onEnd: () => { out = false; cursor.jumpTo(0); },
-      });
-    }
+    // the crate: the newest tape at the front, popped out; swipe to flip through, tap the popped case to play it, ⋯ (or a long
+    // press) for its menu, Edit look for its Style tab; pinch out for the shelf's grid and list (src/cassette/crate.js)
+    el.classList.add('mt-crate-on');
+    const top = this.byId(this.sel) ? this.sel : this.list[this.list.length - 1].id;
+    this.sel = top;
+    this._crate = mountCrate(host, this._crateItems(), {
+      focusId: top,
+      onFocus: (it) => { this.sel = it.id; },
+      onOpen: (it) => { const m = this.byId(it.id); if (m) this.startPlayback(m); },
+      onMenu,
+      onEditLook: (it) => { const m = this.byId(it.id); if (m) this.edit(m, { tab: 'style' }); },
+      onZoomOut: (rung) => this.openShelf(rung),
+    });
     if (this._shelf) this._shelf.refresh();
   }
 
@@ -276,7 +256,10 @@ export class MixtapeUI {
     const page = this.listEl.closest('section') || this.listEl.parentNode;
     let refit = 0;
     this._shelf = mountShelf(page, {
-      id: 'mixtapes', title: 'Mixtapes', bespokeLabel: this.view === 'spines' ? 'Spines' : 'Stack',
+      id: 'mixtapes', title: 'Mixtapes', bespokeLabel: 'Stack',
+      beforeOpen: () => !!this.list.length && !document.querySelector('.ed-ov, .dm-sheet, .mt-menu-ov'),
+      // the tapes seen by their spines: a rung of the ladder between the small grid and the list (was a second switch beside the stack, R2-09)
+      extraRungs: [{ key: 'spines', label: 'Spines', before: 'list', mount: (body) => this._mountSpines(body) }],
       items: () => this._crateItems().map((it) => ({ key: it.id, title: it.name, sub: it.meta, item: it, mark: it.id === this.sel ? 'current' : null })),
       art: (it) => {
         const j = makeJacket({ cfg: it.item.cfg, name: it.item.name, length: it.item.length });
@@ -292,13 +275,25 @@ export class MixtapeUI {
     });
     return this._shelf;
   }
-  /** Open the shelf on a rung ('grid' | 'grid-small' | 'list'), under the page's header. */
+  /** The spines rung, in the shelf's body: each tape as its spine; a tap selects it, a second tap shows the back of its case. */
+  _mountSpines(body) {
+    const host = h('div', { class: 'mt-shelf mt-tapes mt-spines' });
+    host.classList.toggle('cs-wide', !!(this._wide && this._wide.matches));
+    body.append(host);
+    const items = this.list.map((m) => ({ id: m.id, cfg: cassetteCfg(m), meta: tapeMeta(m), caption: tapeCaption(m) }));
+    mountLibrary(host, items, {
+      selected: this.sel,
+      onSelect: (it) => { if (it) this.sel = it.id; },
+      onMenu: (it) => { const m = this.byId(it.id); if (m) this._tapeMenu(m); },
+      onOpen: (it) => { const m = this.byId(it.id); if (m) this.back(m); },
+    });
+    return { destroy() { host.remove(); } };
+  }
+
+  /** Open the shelf on a rung ('grid' | 'grid-small' | 'spines' | 'list'), under the page's header. */
   openShelf(rung) {
     if (!this.list.length || document.querySelector('.ed-ov, .dm-sheet, .mt-menu-ov')) return;
-    const sh = this._ensureShelf();
-    const page = sh.el.parentNode, head = page && page.querySelector('.page-head');
-    if (page && head) page.style.setProperty('--shelf-top', Math.max(0, Math.round(head.getBoundingClientRect().bottom - page.getBoundingClientRect().top)) + 'px');
-    sh.open(rung || 'grid');
+    this._ensureShelf().open(rung || 'grid');
   }
 
   /** The per-tape menu (the ⋯ button, or a long press on a tape): play, edit, export. A bottom sheet; text nodes only. */

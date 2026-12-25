@@ -46,8 +46,12 @@ export function labelled(label, hint, control, cls = '') {
   return row;
 }
 
-export function seg(label, options, get, set) {
-  const wrap = h('div', { class: 'st-seg hy-cells' + (options.length > 4 ? ' dense' : ''), role: 'radiogroup', 'aria-label': label });
+// A state control sets how the machine runs now (Repeat, the sleep timer); the 24 Dec ruling draws it hard and squarish outside, with the
+// same irregular seams inside. A choice (a value: a ground, a size, a writer) keeps the capsule. Callers that do not pass { state } yet are
+// recognised by their label.
+const STATE_LABELS = new Set(['Repeat', 'Sleep timer']);
+export function seg(label, options, get, set, { state = STATE_LABELS.has(label) } = {}) {
+  const wrap = h('div', { class: 'st-seg hy-cells' + (options.length > 4 ? ' dense' : '') + (state ? ' state' : ''), role: 'radiogroup', 'aria-label': label });
   const btns = options.map((o) => h('button', { type: 'button', role: 'radio', class: 'hy-cell', 'data-v': String(o.value), onclick: () => { set(o.value); paint(); } }, h('span', { class: 'hy-cell-l' }, o.label), o.sub ? h('small', {}, o.sub) : null));
   const paint = () => { const cur = String(get()); btns.forEach((b) => { const on = b.dataset.v === cur; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }); };
   wrap.addEventListener('keydown', (e) => {
@@ -158,20 +162,28 @@ export function neck(r, apart, hold) {
 
 /**
  * themeSwitch({ isLight, isAuto, setLight(bool), setAuto(bool) }) -> { el, paint }
- * The capsule shows the sun in Light and the moon in Dark and says which; a press turns to the other (and stops Auto). Auto is the round
- * clock beside it: pressed, the phone decides, the pendulum swings (and rests tilted, so it reads without motion too), and the neck between
- * the two is full; off, the pendulum hangs straight and the neck thins to a thread.
+ * The capsule shows the sun in Light and the crescent moon in Dark and says which; a press turns to the other (and stops Auto). Auto is the
+ * round clock beside it: pressed, the phone decides, the minute hand ticks round (and its face is ringed in the accent ink, so it reads
+ * without motion too), and the neck between the two is full; off, the clock stands still and the neck thins to a thread.
  */
 export function themeSwitch({ isLight, isAuto, setLight, setAuto }) {
   const svgEl = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
   const neckPath = svgEl('path', {});
   const neckSvg = svgEl('svg', { class: 'hy-theme-neck', 'aria-hidden': 'true' }); neckSvg.append(neckPath);
-  const wheel = h('span', { class: 'hy-theme-wheel', 'aria-hidden': 'true' }, h('i', { class: 'sun' }), h('i', { class: 'moon' }));
+  // the sun (a disc with eight rays) and the crescent moon: Hyle's own glyphs (the Hyle repo's components/icon/icons.ts, sun and moon), on
+  // one wheel, so the sun sets as the moon rises (R2-15: a crescent, not a plain disc that reads as a second sun)
+  const sunSvg = svgEl('svg', { viewBox: '0 0 24 24', class: 'hy-glyph' });
+  sunSvg.append(svgEl('circle', { cx: '12', cy: '12', r: '4.2', class: 'core' }), svgEl('path', { d: 'M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', class: 'rays' }));
+  const moonSvg = svgEl('svg', { viewBox: '0 0 24 24', class: 'hy-glyph' });
+  moonSvg.append(svgEl('path', { d: 'M20 14A9 9 0 1 1 10 4A7 7 0 0 0 20 14Z', class: 'crescent' }));
+  const sunI = h('i', { class: 'sun' }), moonI = h('i', { class: 'moon' }); sunI.append(sunSvg); moonI.append(moonSvg);
+  const wheel = h('span', { class: 'hy-theme-wheel', 'aria-hidden': 'true' }, sunI, moonI);
   const word = h('span', { class: 'hy-theme-w' });
   const sky = h('button', { type: 'button', class: 'hy-theme-sky', 'data-part': 'theme-sky', onclick: () => { setLight(!isLight()); paint(); } }, wheel, word);
+  // Auto: a clock face with two hands (the 7-8 Dec ruling: a still clock when off, a ticking clock when on)
   const clock = svgEl('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' });
-  const pend = svgEl('g', { class: 'pend' }); pend.append(svgEl('path', { d: 'M20 6V23.4' }), svgEl('circle', { cx: '20', cy: '28.2', r: '4.7' }));
-  clock.append(pend);
+  const hourHand = svgEl('path', { d: 'M20 20V12.5', class: 'hand-h' }), minHand = svgEl('path', { d: 'M20 20H28.5', class: 'hand-m' });
+  clock.append(svgEl('circle', { cx: '20', cy: '20', r: '14.5', class: 'face' }), hourHand, minHand, svgEl('circle', { cx: '20', cy: '20', r: '1.9', class: 'pin' }));
   const auto = h('button', { type: 'button', class: 'hy-theme-auto', 'data-part': 'theme-auto', 'aria-label': 'Auto: follow the phone’s light or dark setting', onclick: () => { setAuto(!isAuto()); paint(); } }, clock);
   const el = h('div', { class: 'hy-theme', role: 'group', 'aria-label': 'Light or dark' }, neckSvg, sky, auto);
   let turns = -1;

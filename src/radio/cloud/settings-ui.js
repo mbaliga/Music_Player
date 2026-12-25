@@ -37,7 +37,9 @@ function resultNote() {
   };
 }
 
-const button = (label, onclick, cls = '') => h('button', { type: 'button', class: 'st-btn' + (cls ? ' ' + cls : ''), onclick }, label);
+// an action key of the Hyle family (src/hyle/hyle.css): its act is the round part that says what the press does (send, back, keep, copy,
+// join, reduce, find, remove); a 'danger' key lets something go, so it is drawn as remove
+const button = (label, onclick, cls = '', act = '') => h('button', { type: 'button', class: 'st-btn' + (cls ? ' ' + cls : ''), 'data-hy-act': act || (/\bdanger\b/.test(cls) ? 'remove' : null), onclick }, label);
 
 export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk = () => import('../../vendor/anthropic-sdk.mjs'), geo = (typeof navigator !== 'undefined' ? navigator : null), geocode = geocodeCity, confirm = (o) => confirmDialog(o) } = {}) {
   let cfg = loadStationSettings(storage);
@@ -84,8 +86,8 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     panels.anthropic = {
       el: h('div', { class: 'st-row st-panel' },
         labelled('Claude API key', 'Create a key at console.anthropic.com (an Anthropic account, billed to you). It is kept on this phone and sent only to Anthropic, with each break the show asks Claude to write.',
-          h('div', { class: 'st-hexrow' }, key.el, button('Save', save, 'primary'))),
-        h('div', { class: 'st-btns' }, button('Test', test), removeBtn),
+          h('div', { class: 'st-hexrow' }, key.el, button('Save', save, 'primary', 'keep'))),
+        h('div', { class: 'st-btns' }, button('Test', test, '', 'find'), removeBtn),
         note.el),
       paint() {
         const k = readSecret(storage, 'anthropic');
@@ -144,9 +146,9 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
       el: h('div', { class: 'st-row st-panel' },
         labelled('Server address', 'An OpenAI-compatible server: llama.cpp’s llama-server, Ollama or LM Studio running a GGUF model, like http://192.168.1.20:8080, or a hosted API’s base address ending in /v1, which needs https://. ' + HOME_HTTP_NOTE + ' Runout adds /v1 to a bare address.', base.el),
         labelled('Model name', 'The model the server should run, as the server names it. "List models" asks the server.', model.el),
-        h('div', { class: 'st-btns' }, button('List models', list)), listHost,
-        labelled('Key', 'Only if the server asks for one. It is kept on this phone and sent only to this server.', h('div', { class: 'st-hexrow' }, key.el, button('Save', saveKey))),
-        h('div', { class: 'st-btns' }, button('Test', test, 'primary'), removeBtn),
+        h('div', { class: 'st-btns' }, button('List models', list, '', 'find')), listHost,
+        labelled('Key', 'Only if the server asks for one. It is kept on this phone and sent only to this server.', h('div', { class: 'st-hexrow' }, key.el, button('Save', saveKey, '', 'keep'))),
+        h('div', { class: 'st-btns' }, button('Test', test, 'primary', 'find'), removeBtn),
         note.el),
       paint() {
         const k = readSecret(storage, 'openai');
@@ -222,9 +224,9 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     panels.asom = {
       el: h('div', { class: 'st-row st-panel' },
         statusLine,
-        labelled('Pairing token', 'ASOM serves its models only to apps paired with it. Paste the token ASOM gave Runout. It is kept on this phone and sent only to ASOM, on this phone.', h('div', { class: 'st-hexrow' }, token.el, button('Save', saveToken))),
+        labelled('Pairing token', 'ASOM serves its models only to apps paired with it. Paste the token ASOM gave Runout. It is kept on this phone and sent only to ASOM, on this phone.', h('div', { class: 'st-hexrow' }, token.el, button('Save', saveToken, '', 'keep'))),
         modelsHost,
-        h('div', { class: 'st-btns' }, button('Look again', () => { refresh(); }), button('Test', test, 'primary'), forgetBtn),
+        h('div', { class: 'st-btns' }, button('Look again', () => { refresh(); }, '', 'find'), button('Test', test, 'primary', 'find'), forgetBtn),
         note.el),
       paint() { forgetBtn.disabled = !readSecret(storage, 'asom'); token.input.placeholder = readSecret(storage, 'asom') ? 'Token saved' : 'Pairing token'; token.settle(); },
       refresh,
@@ -265,9 +267,9 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
   }, 'danger');
   const cityRow = h('div', { class: 'st-row' },
     labelled('Your city', 'You City talks about this city: its weather today, sunrise and sunset, the day there. You uses it for the weather. The weather comes from Open-Meteo (free, no account); only the city, to about 10 km, is sent.',
-      h('div', { class: 'st-hexrow' }, cityField.el, button('Find', findCity))),
+      h('div', { class: 'st-hexrow' }, cityField.el, button('Find', findCity, '', 'find'))),
     cityLine,
-    h('div', { class: 'st-btns' }, button('Use this phone’s location', () => { fromPhone(false); }), removeCity),
+    h('div', { class: 'st-btns' }, button('Use this phone’s location', () => { fromPhone(false); }, '', 'keep'), removeCity),
     cityNote.el);
   // Default from the phone's location, but only when the listener has already allowed it: never a prompt the listener did not ask for.
   try {

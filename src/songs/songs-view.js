@@ -6,7 +6,8 @@
 //   grid  every track as a tile (a small record with the title's initial, the title and artist), in the list's order, search and sort
 //   list  every track on the phone as one flat, virtualised list with search, sorting, an A-Z rail and multi-select (below)
 // Fingers together (or ctrl+wheel down) step out a rung (arc -> grid -> list); fingers apart step back in. The Arc / Grid / List switch jumps
-// straight to a rung, and Back returns to the rung you came from (one rung in after a pinch).
+// straight to a rung, and Back returns to the rung you came from (one rung in after a pinch). That switch is the page's one view switch
+// (src/ui/view-switch.js), the same rung bar every collection shows under its header; sort and filter sit behind one key on the grid and list.
 // The last view is remembered (runout.songs.layout). The shared shelf (src/browse/shelf.js) is NOT used here: it draws every item as a
 // tile and would put 20,000 buttons in the page, while this list is already virtualised and has the search / sort / select tools.
 //
@@ -30,8 +31,10 @@ import { virtualWindow } from '../mixtape-pick.js';
 import { unsupportedReason } from '../formats.js';
 import { mountArc } from './songs-arc.js';
 import { createLadder, ZoomCursor, attachPinchLadder } from '../vendor/zoom-ladder/index.js';
+import { createViewSwitch, placeViewSwitch } from '../ui/view-switch.js';
 
 export const ROW_H = 56;
+let toolSeq = 0;
 const OVERSCAN = 8;
 const LONG_PRESS_MS = 480;
 const PREF_KEY = 'runout.songs.view';
@@ -66,36 +69,40 @@ export function mountSongs(host, deps) {
   const row1 = el('div', 'sg-row1');
   const search = el('input', 'sg-search');
   search.type = 'search'; search.setAttribute('autocomplete', 'off'); search.setAttribute('autocapitalize', 'off'); search.setAttribute('spellcheck', 'false');
-  search.setAttribute('enterkeyhint', 'search'); search.setAttribute('aria-label', 'Search your songs'); search.placeholder = 'Search songs';
+  search.setAttribute('enterkeyhint', 'search'); search.setAttribute('aria-label', 'Filter your songs'); search.placeholder = 'Filter songs';
   const selBtn = el('button', 'sg-chip sg-selbtn', 'Select'); selBtn.type = 'button'; selBtn.setAttribute('aria-pressed', 'false');
-  row1.append(search, selBtn);
-  // the view switch (the same three rungs as the pinch): Arc / Grid / List
-  const viewSw = el('div', 'hy-cells dense sg-views'); viewSw.setAttribute('role', 'radiogroup'); viewSw.setAttribute('aria-label', 'View');
-  const viewCells = LAYOUTS.map((key) => {
-    const b = el('button', 'hy-cell' + (key === 'arc' ? ' sg-arcbtn' : '')); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.view = key;
-    b.append(el('span', 'hy-cell-l', key === 'arc' ? 'Arc' : key === 'grid' ? 'Grid' : 'List'));
-    if (key === 'arc') b.setAttribute('aria-label', 'Arc: the songs dial');
-    b.addEventListener('click', () => { if (allows('button')) setLayout(key, { focus: true }); });
-    return b;
-  });
-  viewSw.append(...viewCells);
-  viewSw.addEventListener('keydown', (e) => {
-    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault(); if (!allows('button')) return;
-    const k = LAYOUTS[Math.max(0, Math.min(LAYOUTS.length - 1, LAYOUTS.indexOf(state.layout) + d))];
-    setLayout(k); try { viewCells[LAYOUTS.indexOf(k)].focus({ preventScroll: true }); } catch { /* */ }
-  });
+  // sort and filter live behind ONE key, the same place on the grid and the list (R2-09): the filter capsule and the sort choice open under it
+  const tools = el('div', 'sg-tools'); tools.id = 'sg-tools-' + (++toolSeq); tools.hidden = true;
+  const toolKey = el('button', 'sg-chip sg-toolkey'); toolKey.type = 'button';
+  toolKey.setAttribute('aria-expanded', 'false'); toolKey.setAttribute('aria-controls', tools.id); toolKey.dataset.form = 'more';
+  const toolIc = el('span', 'sg-toolic'); toolIc.setAttribute('aria-hidden', 'true');
+  toolIc.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
+  toolKey.append(toolIc, el('span', 'sg-toollbl', 'Sort and filter'));
+  const openTools = (open) => { tools.hidden = !open; toolKey.setAttribute('aria-expanded', String(open)); };
+  toolKey.addEventListener('click', () => { if (!allows('button')) return; const open = tools.hidden; openTools(open); if (open) { try { search.focus({ preventScroll: true }); } catch { /* */ } } });
+  row1.append(toolKey, selBtn);
   if (deps.rightNow) {   // Right now (src/context/): songs picked for this moment from the phone and body readings
     const rn = el('button', 'sg-chip sg-rightnow', 'Right now'); rn.type = 'button'; rn.title = 'Play songs picked for this moment';
     rn.addEventListener('click', () => { if (!allows('button')) return; Promise.resolve(deps.rightNow()).catch(() => {}); });
     row1.insertBefore(rn, selBtn);
   }
   const count = el('div', 'sg-count'); count.setAttribute('role', 'status'); count.setAttribute('aria-live', 'polite');
-  const sorts = el('div', 'sg-sorts'); sorts.setAttribute('role', 'group'); sorts.setAttribute('aria-label', 'Sort songs by');
-  const sortBtns = SORTS.map((s) => { const b = el('button', 'sg-chip', s.label); b.type = 'button'; b.dataset.sort = s.id; b.addEventListener('click', () => setSort(s.id)); sorts.append(b); return b; });
-  const row2 = el('div', 'sg-row2'); row2.append(count, viewSw);
-  bar.append(row1, row2, sorts);
+  // the sort: a Hyle choice capsule (the chosen one filled, its direction beside its name); a press on the chosen one reverses it
+  const sorts = el('div', 'hy-cells dense sg-sorts'); sorts.setAttribute('role', 'radiogroup'); sorts.setAttribute('aria-label', 'Sort songs by');
+  const sortBtns = SORTS.map((s) => {
+    const b = el('button', 'hy-cell sg-sort'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.sort = s.id;
+    b._lab = el('span', 'hy-cell-l', s.label); b.append(b._lab); b.addEventListener('click', () => setSort(s.id)); sorts.append(b); return b;
+  });
+  sorts.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const i = SORTS.findIndex((x) => x.id === state.sort), n = SORTS[(i + d + SORTS.length) % SORTS.length];
+    setSort(n.id); try { sortBtns.find((b) => b.dataset.sort === n.id).focus({ preventScroll: true }); } catch { /* */ }
+  });
+  tools.append(search, sorts);
+  const row2 = el('div', 'sg-row2'); row2.append(count);
+  bar.append(row1, tools, row2);
 
   const listWrap = el('div', 'sg-list');
   const scroll = el('div', 'sg-scroll'); scroll.setAttribute('role', 'listbox'); scroll.setAttribute('aria-label', 'All songs'); scroll.tabIndex = 0;
@@ -124,9 +131,14 @@ export function mountSongs(host, deps) {
     toast: (t) => deps.toast && deps.toast(t),
     scanNow: deps.scanNow,
     allows, storage: store, buzz: deps.buzz,
-    onZoomOut: () => setLayout('list', { focus: true }),
-    onLayout: (key) => setLayout(key, { focus: true }),
+    onZoomOut: () => setLayout('list', { focus: true }),   // "See every song" under a long list
   });
+
+  // ── the view switch: the page's one rung bar (src/ui/view-switch.js), under the header on every rung, the arc included (R2-09) ──
+  const viewSw = createViewSwitch({ collection: 'songs', rungs: songsLadder().rungs.map((r) => ({ key: r.key, label: r.key === 'arc' ? 'Arc: the songs dial' : r.label })),
+    index: LAYOUTS.indexOf(state.layout), extraClass: 'sg-views', label: 'Songs view',
+    onPick: (key, _i, { again }) => { if (again) return; if (allows('button')) setLayout(key, { focus: false }); else viewSw.set(LAYOUTS.indexOf(state.layout)); } });
+  placeViewSwitch((host.closest && host.closest('.page')) || host, viewSw);
 
   // ── state -> view ──────────────────────────────────────────────────────────
   let entries = [], builtFor = null, viewH = 0;
@@ -163,12 +175,13 @@ export function mountSongs(host, deps) {
   function paintBar() {
     const v = state.view;
     count.textContent = v.shown === v.total ? `${fmt(v.total)} ${v.total === 1 ? 'song' : 'songs'}` : `${fmt(v.shown)} of ${fmt(v.total)} songs`;
-    search.placeholder = v.total ? `Search ${fmt(v.total)} songs` : 'Search songs';
-    sortBtns.forEach((b) => { const on = b.dataset.sort === state.sort; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    search.placeholder = v.total ? `Filter ${fmt(v.total)} songs` : 'Filter songs';
+    toolKey.dataset.active = String(!!state.query.trim());   // a filter is on: the key says so while its panel is shut
+    sortBtns.forEach((b) => { const on = b.dataset.sort === state.sort; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
     const dirWords = state.sort === 'added' ? ['newest first', 'oldest first'] : state.sort === 'duration' ? ['longest first', 'shortest first'] : ['A to Z', 'Z to A'];
     sortBtns.forEach((b) => {   // the active chip shows its direction; tapping it again reverses
       const on = b.dataset.sort === state.sort, base = SORTS.find((x) => x.id === b.dataset.sort).label;
-      b.textContent = on ? base + ' ' + (state.reverse ? '\u2191' : '\u2193') : base;
+      b._lab.textContent = on ? base + ' ' + (state.reverse ? '\u2191' : '\u2193') : base;
       b.setAttribute('aria-label', on ? `Sorted by ${base}, ${state.reverse ? dirWords[1] : dirWords[0]}. Tap to reverse.` : `Sort by ${base}`);
     });
     selBtn.setAttribute('aria-pressed', String(state.selecting)); selBtn.classList.toggle('active', state.selecting);
@@ -421,7 +434,7 @@ export function mountSongs(host, deps) {
     root.classList.toggle('sg-grid', key === 'grid');
     arc.el.hidden = key !== 'arc';
     host.dataset.songsLayout = key;
-    viewCells.forEach((b) => { const on = b.dataset.view === key; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+    viewSw.set(LAYOUTS.indexOf(key));
     scroll.setAttribute('aria-label', key === 'grid' ? 'All songs, as tiles' : 'All songs');
     if (key === 'arc') {
       exitSelect();

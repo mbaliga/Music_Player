@@ -1,13 +1,13 @@
-/* shelf.css — the shared zoomed-out views (src/browse/shelf.js), on Hyle: a quiet head (the collection's micro-label and the view as Hyle
-   cell buttons), then a grid of art with the name under it, or a list. No boxes: art, type and whitespace. */
-.shelf { position: absolute; inset: var(--shelf-top, 0px) 0 0 0; z-index: 300;   /* the carousel covers use z-index up to 100 in the page context (.tl-lib makes no stacking context) */
+/* shelf.css — the shared zoomed-out views (src/browse/shelf.js), on Hyle: a grid of art with the name under it, or a list. No boxes: art,
+   type and whitespace. The view switch is not the shelf's own: it is the page's rung bar (src/ui/view-switch.js, styled in src/hyle/hyle.css),
+   standing under the header on every rung, so a shelf that is a direct child of its page starts under that bar (--vswitch-h). */
+.shelf { position: absolute; inset: calc(var(--shelf-top, 0px) + var(--vswitch-h, 0px)) 0 0 0; z-index: 300;   /* the carousel covers use z-index up to 100 in the page context (.tl-lib makes no stacking context) */
    display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
   animation: shelf-in 260ms var(--hy-easing-pane, ease) both; }
 .shelf[hidden] { display: none; }
+.pane-fill > .shelf { --shelf-top: 0px; --vswitch-h: 0px; }   /* a shelf inside a page's pane (Radio) already stands under the bar */
 @keyframes shelf-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
-.shelf-head { flex: none; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 10px; }
-.shelf-title { padding-left: 2px; }
-.shelf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 16px calc(96px + var(--safe-bottom, 0px)); outline: none; }
+.shelf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 8px 16px calc(96px + var(--safe-bottom, 0px)); outline: none; }
 .shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--shelf-min, 148px), 1fr)); gap: 20px 14px; }
 .shelf-tile { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .shelf-tile .shelf-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--surface2); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
@@ -28,12 +28,8 @@
 .shelf-row[data-mark="current"] .shelf-art { box-shadow: 0 0 0 2px var(--violet); }
 .shelf-tile:focus-visible .shelf-art, .shelf-row:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
 .shelf-empty { color: var(--ink2); padding: 32px 4px; text-align: center; }
-@media (orientation: landscape) and (max-height: 520px) { .shelf-head { flex-direction: row; align-items: center; } .shelf-rungs { flex: 0 1 420px; margin-left: auto; } }
 /* Albums: the shelf sits under the page's header band (menu, Library, search stay), above the stage */
 #pageAlbums { --shelf-top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); }
-/* the rung cells carry an icon (their name is the accessible name and tooltip): never cut to "Carou…" at phone width (R1-03) */
-.shelf-rung-ic { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
-.shelf-rung-ic svg { display: block; flex: none; }
 
 /* ── Albums: the record bin (landscape) and the card file (portrait), the rung next to the carousel (src/browse/record-bin.js) ── */
 .shelf[data-rung="bin"] .shelf-body { padding: 0; overflow: hidden; }
