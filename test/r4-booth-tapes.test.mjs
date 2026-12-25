@@ -35,6 +35,8 @@ test('R4-05: opening the Booth never starts playback; a stopped record shows a P
   assert.match(shown, /scheduleAdopt\(\)/, 'the demo is swapped for the focused album, silently and stopped');
   const ui = await read('src/fx/ui.js');
   assert.match(ui, /isStopped\(now\) \? 'stopped'/);
+  assert.match(ui, /np\.playing \|\| np\.busy/, 'a record change between songs is not shown as a stop');
+  assert.match(main, /busy: !!\(state\.jumping \|\| \(stage && stage\.swap\)\)/);
   assert.equal(STOPPED.go, 'Play');
   assert.match(STOPPED.sub, /until you press Play/);
 });

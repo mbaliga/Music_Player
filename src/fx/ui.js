@@ -661,7 +661,7 @@ export function mountFxSection(root, deps) {
   let stopT = 0;
   function isStopped(now) {
     const np = api.host.nowPlaying();
-    if (!np || np.playing) { stopT = 0; return false; }
+    if (!np || np.playing || np.busy) { stopT = 0; return false; }   // a record change or a track loading between songs is not a stop
     if (!stopT) stopT = now;
     return now - stopT >= 400 || !shown || idleKind === 'stopped';
   }

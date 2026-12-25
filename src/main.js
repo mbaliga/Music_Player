@@ -2391,7 +2391,8 @@ function boothDeps() {
         const it = q && q.items && q.items[q.index];
         const p = pl();
         return { title: (it && it.title) || state.track.name || 'Untitled', sub: q && q.items ? `track ${q.index + 1} of ${q.items.length}` : '', kind: cd ? 'cd' : 'vinyl', rpm: cd ? 0 : state.rpm,
-          playing: cd ? !!state.cdPlaying : !!(p && (p.playing || p.starting)) };
+          playing: cd ? !!state.cdPlaying : !!(p && (p.playing || p.starting)),
+          busy: !!(state.jumping || (stage && stage.swap)) };   // between songs (a record being changed, a track loading): not 'stopped'
       },
     },
     blocked: () => engineOwner(),
