@@ -251,6 +251,16 @@
 .radio-status { max-width: 560px; margin: 12px auto 0; padding: 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .radio-status:empty { display: none; }
 
+/* a short phone (360 x 780 and the like): the view switch now stands over the set on every rung (R2-09), so the set gives back its height
+   (a lower display, a smaller knob and dial glass, tighter gaps) and the presets' second row stays on the first screen */
+@media (orientation: portrait) and (max-height: 859.98px) {
+  .radio-set { gap: 5px; padding-top: 6px; }
+  .set-screen { min-height: 148px; }
+  .tuner-glass { height: 84px; }
+  .set-deck { grid-template-columns: 92px minmax(0, 1fr); }
+  .set-knob { width: 92px; height: 92px; }
+  .set-knob-cap { inset: 11px; }
+}
 /* a tall phone (412 x 915 and up): the same set, roomier: a bigger knob and display, taller presets */
 @media (orientation: portrait) and (min-height: 860px) {
   .radio-set { gap: 10px; padding: 10px 14px 14px; }
