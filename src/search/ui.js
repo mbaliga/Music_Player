@@ -165,6 +165,18 @@ export function createSearchOverlay(deps) {
     return hd;
   }
 
+  // Re-rendering replaces the rows: a focused row or the directory button would be dropped from the page and focus would fall to <body>,
+  // outside the overlay, where Escape and Tab no longer reach it. Keep focus in the overlay: on the new directory button, else the field.
+  function swapBody(frag) {
+    const a = doc.activeElement;
+    const had = !!a && bodyEl.contains(a);
+    const wasDir = had && !!a.classList && a.classList.contains('so-dirbtn');
+    bodyEl.replaceChildren(frag);
+    if (had && isOpen && !root.contains(doc.activeElement)) {
+      const t = (wasDir && bodyEl.querySelector('.so-dirbtn')) || input;
+      try { t.focus({ preventScroll: true }); } catch { /* */ }
+    }
+  }
   function render() {
     rows = []; active = -1;
     input.removeAttribute('aria-activedescendant');
@@ -208,7 +220,7 @@ export function createSearchOverlay(deps) {
     }
     // the explicit, user-started network search: only for a typed query, never automatic
     if (!r.empty && r.tokens.length && (chip === 'all' || chip === 'stations') && (chip === 'stations' || !any || RADIO_LIKE.test(r.text))) frag.append(directoryBlock(r.text));   // not under every query: only for a radio-like query, the Radio chip, or when nothing local matched
-    bodyEl.replaceChildren(frag);
+    swapBody(frag);
     clearBtn.hidden = !input.value;
     paintStatus();
     if (!r.empty && bodyEl.querySelector('.so-row')) setActive(0, false);
@@ -272,7 +284,7 @@ function directoryBlock(text) {
       if (!al.length && !tr.length) frag.append(h('div', { class: 'so-empty' }, 'Nothing found for this artist.'));
     }
     headTitle.replaceChildren(h('b', {}, title), h('span', {}, sub));
-    bodyEl.replaceChildren(frag);
+    swapBody(frag);
     bodyEl.scrollTop = 0;
     bodyEl.prepend(headTitle);
     if (bodyEl.querySelector('.so-row')) setActive(0, false);
