@@ -3,7 +3,7 @@
 //
 // Hot-loop rule: nothing is allocated per frame here. The ribbon points live in one Float32Array, the display bitmap in one
 // Uint8Array, gradients are built once, strings come from small precomputed tables.
-import { C, RDISC, DISP, rOf, Tp, phiOf, toDisc } from './geometry.js';
+import { C, RDISC, DISP, rOf, Tp, phiOf, toDisc, AD, DS, ARM_BAR } from './geometry.js';
 import { M, makeTables, makeEnv, fillRibbon, playIndex, highlightRange, highlightAlpha, BUMP_STEP } from './spiral.js';
 import * as D from './display.js';
 import { HY, rgba } from './palette.js';
@@ -175,9 +175,12 @@ export class DiscPainter {
       ctx.beginPath(); ctx.arc(C.x, C.y, r, 0, TAU7); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = tone; ctx.beginPath(); ctx.arc(p.x, p.y, 8 / k, 0, TAU7); ctx.fill();
       if (ghost.label) {
-        ctx.translate(p.x, p.y + 52 / k); ctx.scale(1 / k, 1 / k); if (portrait) ctx.rotate(-Math.PI / 2);
+        // the time pill stands past the arm's head, on the line of the arm (R2-20): the arm is drawn above this canvas, and a pill beside the
+        // stylus slid under it at every point of the sweep. Along the arm, beyond its rounded end, nothing covers it at any disc size.
         ctx.font = '600 24px Archivo, system-ui, sans-serif';
         const w = ctx.measureText(ghost.label).width + 28;
+        const lc = toDisc(timePillAt(ghost.s, w, portrait));
+        ctx.translate(lc.x, lc.y); ctx.scale(1 / k, 1 / k); if (portrait) ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = rgba(HY.key, 0.9); ctx.strokeStyle = rgba(HY.ink, 0.18); ctx.lineWidth = 1.5;
         pill(ctx, -w / 2, -22, w, 44); ctx.fill(); ctx.stroke();
         ctx.fillStyle = HY.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ghost.label, 0, 1);
@@ -190,6 +193,18 @@ export class DiscPainter {
     }
     ctx.restore();
   }
+}
+
+/**
+ * Where the seek-time pill's centre goes, in STAGE units, for arm position s and a pill w x 44 (stage units; on screen it is upright, so in
+ * portrait its long side runs along stage y): on the arm's line, past its head end by a margin plus the pill's own half-extent along it. Pure.
+ */
+export function timePillAt(s, w, portrait, margin = 40) {   // 40: clear even of the arm a frame later while the finger sweeps it fast
+  const T = Tp(s), ux = -Math.cos(AD), uy = Math.sin(AD);              // the arm's direction, from the carriage toward the head
+  const ax = portrait ? 22 : w / 2, ay = portrait ? w / 2 : 22;        // the pill's half-size along stage x and y
+  const half = Math.abs(ux) * ax + Math.abs(uy) * ay;                  // its half-extent along the arm's line
+  const off = (ARM_BAR.x + ARM_BAR.w - DS) + margin + half;            // from the stylus, past the head end
+  return { x: T.x + ux * off, y: T.y + uy * off };
 }
 
 function pill(ctx, x, y, w, h) {

@@ -196,7 +196,7 @@ export function paintCover(g, S, spec) {
   let ly = S * .07;
   for (const ln of lines) { g.fillText(fitText(g, ln, maxW), S * .07, ly); ly += px * 1.12; }
   g.font = '400 ' + (S * .034) + 'px ' + FONT; g.fillStyle = 'rgba(255,255,255,.7)'; g.textBaseline = 'alphabetic';
-  g.fillText(fitText(g, String(spec.footer || 'BALIGA').toUpperCase(), maxW), S * .07, S * .95);
+  g.fillText(fitText(g, String(spec.footer || 'BALIGA').toUpperCase(), S * .62), S * .07, S * .95);   // short of the LP / CD badge in the bottom corner (library.css)
 }
 
 /** Draw an image centre-cropped to fill the square S x S. */

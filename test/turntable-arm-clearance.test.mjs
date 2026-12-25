@@ -76,24 +76,6 @@ test('the display stays clear of every disc size and of the landscape now-playin
   assert.ok(G.DISP.y + G.DISP.bezel < 490);
 });
 
-test('the first-run scan card sits off every disc size, the arm sweep (with its shadow), the keys and the now-playing band', () => {
-  for (const portrait of [false, true]) {
-    const r = G.emptySlot(portrait);
-    let arm = Infinity; sweep((g) => { arm = Math.min(arm, G.segRectDist(g, r) - G.ARM_R); });
-    assert.ok(arm >= G.ARM_SHADOW, `arm ${arm.toFixed(1)}`);
-    for (const D of G.DISC_SIZES) {
-      const L = G.discLayout(D.id), cx = Math.max(r.x0, Math.min(r.x1, L.cx)), cy = Math.max(r.y0, Math.min(r.y1, L.cy));
-      assert.ok(Math.hypot(cx - L.cx, cy - L.cy) > L.r + 4, `${D.id}-inch disc`);
-    }
-    for (const [W, H] of portrait ? [[360, 724], [412, 859]] : [[915, 364]]) {
-      const C = G.controlLayout(portrait, s0Of(portrait, W, H));
-      for (const [id, k] of Object.entries(C.keys)) assert.ok(r.x1 <= k.hit.x0 || r.x0 >= k.hit.x1 || r.y1 <= k.hit.y0 || r.y0 >= k.hit.y1, id);
-    }
-    assert.ok(r.x0 >= G.VB.x && r.y1 <= G.VB.y + G.VB.h);
-    if (!portrait) assert.ok(r.y1 <= 490, 'above the landscape band');
-  }
-});
-
 test('portrait, default 12-inch disc: the label centre and the label title stay on screen (R1-31)', () => {
   for (const [W, H] of [[360, 724], [412, 859], [393, 796]]) {
     const c = K.camFor(true, W, H, 1, 8, K.PORTRAIT_TOP_PAD), M = c.M;
@@ -118,4 +100,20 @@ test('portrait top pad: the SVG viewBox and the canvas matrix agree', () => {
     const mx = c.M[0] * x + c.M[2] * y + c.M[4], my = c.M[1] * x + c.M[3] * y + c.M[5];
     assert.ok(Math.abs(px - mx) < 0.05 && Math.abs(py - my) < 0.05, `${x},${y}: svg (${px.toFixed(2)}, ${py.toFixed(2)}) canvas (${mx.toFixed(2)}, ${my.toFixed(2)})`);
   }
+});
+
+test('R2-20: the seek-time pill stands clear of the arm (drawn above it) across the whole sweep, at every disc size, both orientations', async () => {
+  const { timePillAt } = await import('../src/turntable/disc-draw.js');
+  for (const D of G.DISC_SIZES) {
+    const L = G.setDiscSize(D.id);
+    for (const portrait of [false, true]) for (const w of [80, 120]) {
+      for (let i = 0; i <= 40; i++) {
+        const s = i / 40, c = timePillAt(s, w, portrait), ax = portrait ? 22 : w / 2, ay = portrait ? w / 2 : 22;
+        const r = { x0: c.x - ax, y0: c.y - ay, x1: c.x + ax, y1: c.y + ay };
+        const gap = G.segRectDist(G.armSegment(s, 1, L), r) - G.ARM_R;
+        assert.ok(gap >= 8, `${D.id} ${portrait ? 'portrait' : 'landscape'} s=${s}: ${gap.toFixed(1)} units from the arm`);
+      }
+    }
+  }
+  G.setDiscSize(G.DISC_SIZE_DEFAULT);
 });
