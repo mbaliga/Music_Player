@@ -43,6 +43,9 @@ def scan_albums(page, folder, n=2):
     fc.value.set_files(folder)
     page.wait_for_function('n => window.__rt.app().albums.filter(a => !a.builtin).length >= n', arg=n, timeout=30000)
     page.wait_for_timeout(900)
+    # a first scan with nothing playing lands on the Library stacks (R1-08): the Records stack brings Albums back
+    if page.evaluate("window.__rt.app().shell().current") == 'library':
+        page.click('#pageLibrary .stk[data-section="albums"]'); page.wait_for_function("window.__rt.app().shell().current === 'albums'", timeout=5000); page.wait_for_timeout(600)
     page.evaluate('window.__rt.setZ(0)'); page.wait_for_timeout(700)
 
 def write_wav(path, x):
