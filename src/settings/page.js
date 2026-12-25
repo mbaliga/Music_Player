@@ -275,7 +275,7 @@ export function mountSettings(host, deps) {
   const lyricsSw = reg(sw('Find lyrics online', "When a song carries no lyrics of its own, look them up on LRCLIB, a free lyrics database. Only the song's title, artist, album and length are sent.", S('lyrics.online'), T('lyrics.online')));
   const sleepHost = h('div', { class: 'st-grow' });
   if (deps.sleep) mountSleep(sleepHost, deps.sleep);
-  const sleepRow = deps.sleep ? row('Sleep timer', 'Fades the music out over the last 10 seconds, then stops it. Works with the screen off.', sleepHost) : null;
+  const sleepRow = deps.sleep ? row('Sleep timer · minutes', 'Fades the music out over the last 10 seconds, then stops it. Works with the screen off.', sleepHost) : null;
   const playback = group('Playback', null, row('Default speed', 'The speed the turntable starts at.', rpm), audiophile, row('When I tap an album cover', 'Play it starts the album at once. Open it loads the album on the platter and leaves it paused.', coverTap), shuffleSw, row('Repeat', 'All plays the album again when it ends; One repeats the track.', repeatSeg), sleepRow, tapeClicks, lyricsSw,
     row('More controls', 'Fine speed, position and extra record details.',
       h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.playback && deps.playback.openDeckDetails && deps.playback.openDeckDetails() }, 'Open Tracks and options'))));
