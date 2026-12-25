@@ -303,8 +303,8 @@ def run_size(p, w, h):
 
     # Mixtapes: the cassette player open
     def mx_setup():
-        page.wait_for_selector('.cs-card', timeout=8000)
-        page.locator('.cs-card').nth(2).tap(position={'x': 150, 'y': 60}); page.wait_for_selector('.tp:not(.hidden)', timeout=8000); page.wait_for_timeout(2500)
+        page.wait_for_selector('#pageMixtapes .tc-case.popped', timeout=8000)      # the Stack view is a crate: a tap on the popped tape plays it
+        page.locator('#pageMixtapes .tc-case.popped').tap(); page.wait_for_selector('.tp:not(.hidden)', timeout=8000); page.wait_for_timeout(2500)
     def mx_teardown():
         page.evaluate("document.querySelector('.tp .btn-close') && document.querySelector('.tp .btn-close').click()"); page.wait_for_timeout(500)
     to_section(page, 'mixtapes')
@@ -330,16 +330,16 @@ def run_size(p, w, h):
     mx_teardown()
 
     # Radio: a playing canned station
-    to_section(page, 'radio'); page.wait_for_selector('.dial-card', timeout=10000)
-    page.locator('.dial-card[data-station]').first.click(); time.sleep(2.5)
+    to_section(page, 'radio'); page.wait_for_function(OFFLINE_READY, timeout=10000)      # the Radio tab is a tuner: tune to a show, then Play
+    tune(page, 'canned|meridian-91-5'); time.sleep(0.3); page.click('.tuner-play'); time.sleep(2.5)
     shot('radio-normal')
     lock(page, T); shot('radio-locked')
-    before = page.evaluate("document.querySelectorAll('.radio-now').length")
     T.tap(w / 2, 300); time.sleep(0.3)
     jump(page, 61000); shot('radio-aod')
     T.tap(w / 2, 400); time.sleep(0.12); T.tap(w / 2, 402); time.sleep(0.5)
     unlock_hold(page, T, 1000)
-    page.evaluate("document.querySelector('.radio-now .theme-btn') && document.querySelector('.radio-now .theme-btn').click()"); time.sleep(0.4)
+    for _ in range(2):      # the set's Stop: a pre-written show signs off at the first press, stops at the second
+        if page.locator('.radio-stop:visible').count(): page.click('.radio-stop'); time.sleep(0.5)
 
     # Booth: the FX pad frozen unless allowed. The Booth needs a record on the deck (without one it shows its "Play a record on Albums first" state), so load one.
     page.evaluate("(() => { const m = window.__rt.app().state.mixtapes; if (m && m.play) m.play.ended = true; })()")   # an earlier step left a tape playing: that would (correctly) put the Booth in its "a mixtape is playing" state
@@ -466,13 +466,13 @@ def new_ui_albums(p, w, h):
     chip = page.evaluate("document.querySelector('.tl-f[aria-pressed=false], .tl-f') && document.querySelector('.tl-f:not([aria-pressed=true])') ? 1 : 0")
     page.evaluate('window.__rt.setZ(0)'); time.sleep(0.8)
     # header chips and the drawer are frozen
-    for sel, what in [('.page:not([hidden]) .page-actions button[aria-label*="earch"]', 'search chip'), ('#btnDeck', 'Tracks and options chip')]:
+    for sel, what in [('.page:not([hidden]) .page-search', 'round search key'), ('#btnDeck', 'Tracks and options chip')]:
         if page.evaluate(f"!!document.querySelector('{sel}')"):
             sx, sy = center(page, sel); T.tap(sx, sy); time.sleep(0.5)
-            check(not page.evaluate("!!document.querySelector('.srch-overlay:not([hidden]), .srch:not([hidden])')") and page.evaluate("document.getElementById('deckSheet') ? document.getElementById('deckSheet').hidden : true"), f'{tag}: LOCKED: the {what} is frozen')
+            check(not page.evaluate("!!document.querySelector('.search-ov:not(.hidden)')") and page.evaluate("document.getElementById('deckSheet') ? document.getElementById('deckSheet').hidden : true"), f'{tag}: LOCKED: the {what} is frozen')
     if page.evaluate("!!document.querySelector('#btnLibrary')"):
         lx, ly = center(page, '#btnLibrary'); T.tap(lx, ly); time.sleep(0.9)
-        check(page.evaluate('window.__rt.app().stage.zoom') == 0, f'{tag}: LOCKED: the header Library button is frozen (the library stays shut)')
+        check(page.evaluate('window.__rt.app().stage.zoom') == 0, f'{tag}: LOCKED: the header Records button is frozen (the carousel stays shut)')
     check(not errs, f'{tag}: no page errors {errs[:3]}')
     b.close()
 
@@ -494,12 +494,13 @@ def new_ui_cassette(p, w, h):
         page.fill('.pk-q', title); page.wait_for_timeout(350); page.locator('.pk-rowbtn', has_text=title).first.tap(); page.wait_for_timeout(250)
     add('Harbor Lights'); add('Paper Moon'); page.locator('.pk-sidebtn').nth(1).tap(); add('Slow Window')
     page.tap('.ed-bar .sv'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(600)
-    card = page.locator('.cs-card[aria-label^="Mixtape: Lockable"]').first; card.tap(); page.wait_for_timeout(700)
+    card = page.locator('#pageMixtapes .tc-case[aria-label^="Mixtape: Lockable"]').first; card.tap(); page.wait_for_timeout(700)   # the newest tape is the popped one
     if page.locator('.tp:not(.hidden)').count() == 0: card.tap()
     page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1500)
-    side = lambda: page.evaluate("""() => { const d = document.querySelector('.sk-deck .side-panel'); const l = d && [...d.querySelectorAll('text[data-side]')].find(t => t.getAttribute('fill') === '#ffb347'); return l ? l.getAttribute('data-side') : ''; }""")
-    auto = lambda: page.evaluate("document.querySelector('.sk-deck .side-key[data-key=auto]').classList.contains('down')")
-    playing = lambda: page.evaluate("document.querySelector('.sk-deck .key[data-key=play]').classList.contains('down')")
+    # every look (Pocket is the default) marks the side with [data-side][data-on] and its keys with [data-key] (.down while pressed / latched)
+    side = lambda: page.evaluate("""() => { const l = document.querySelector('.tp [data-side][data-on="true"]'); return l ? l.getAttribute('data-side') : ''; }""")
+    auto = lambda: page.evaluate("document.querySelector('.tp [data-key=auto]').classList.contains('down')")
+    playing = lambda: page.evaluate("document.querySelector('.tp [data-key=play]').classList.contains('down')")
     # control (unlocked): tape tap reveals the song list
     tx, ty = center(page, '.tp-host'); T.tap(tx, ty - 40); time.sleep(0.4)
     shown = page.evaluate("!document.querySelector('.tp-list').classList.contains('hidden')")
@@ -517,15 +518,15 @@ def new_ui_cassette(p, w, h):
     ex = page.evaluate("(() => { try { const ui = window.__rt.app().state.mixtapes; ui.edit(null); return !!document.querySelector('.ed'); } catch (e) { return 'err ' + e; } })()")
     check(ex is False, f'{tag}: LOCKED: the editor refuses to open ({ex})')
     # live keys: AUTO, FLIP, transport, wind
-    ax, ay = center(page, '.sk-deck .side-key[data-key=auto]'); T.tap(ax, ay); time.sleep(0.4)
+    ax, ay = center(page, '.tp [data-key=auto]'); T.tap(ax, ay); time.sleep(0.4)
     check(auto() != a0, f'{tag}: LOCKED: AUTO toggles ({a0} -> {auto()})')
     T.tap(ax, ay); time.sleep(0.3)
-    fx_, fy_ = center(page, '.sk-deck .side-key[data-key=flip]'); T.tap(fx_, fy_); time.sleep(1.3)
+    fx_, fy_ = center(page, '.tp [data-key=flip]'); T.tap(fx_, fy_); time.sleep(1.3)
     check(side() != s0 and side() in ('A', 'B'), f'{tag}: LOCKED: FLIP turns the tape ({s0} -> {side()})')
     T.tap(fx_, fy_); time.sleep(1.3)
-    pkx, pky = center(page, '.sk-deck .key[data-key=play]'); T.tap(pkx, pky); time.sleep(1.8)
+    pkx, pky = center(page, '.tp [data-key=play]'); T.tap(pkx, pky); time.sleep(1.8)
     check(playing() and rms_now(page) > 0.005, f'{tag}: LOCKED: PLAY plays the tape (rms {rms_now(page):.3f})')
-    ffx, ffy = center(page, '.sk-deck .key[data-key=ff]'); T.down((ffx, ffy)); time.sleep(0.9); wind = page.evaluate(f'!!{APP}.state.mixtapes.play && !!{APP}.state.mixtapes.play.wind'); T.up(); time.sleep(0.4)
+    ffx, ffy = center(page, '.tp [data-key=ff]'); T.down((ffx, ffy)); time.sleep(0.9); wind = page.evaluate(f'!!{APP}.state.mixtapes.play && !!{APP}.state.mixtapes.play.wind'); T.up(); time.sleep(0.4)
     check(wind, f'{tag}: LOCKED: holding the wind key winds the tape')
     # the reels: turning while the tape plays, frozen in the always-on display, turning again after the wake
     reels = lambda: page.evaluate("[...document.querySelectorAll('.tp [transform^=\"rotate(\"]')].map(e => e.getAttribute('transform')).join('|')")
@@ -537,25 +538,18 @@ def new_ui_cassette(p, w, h):
     sx, sy = stray_point(page, w, h); T.tap(sx, sy); time.sleep(0.12); T.tap(sx, sy + 2); time.sleep(0.8)
     r0 = reels(); time.sleep(0.8); r1 = reels()
     check(not dm(page)['aod'] and r0 != r1, f'{tag}: after the wake the reels turn again')
-    stx, sty = center(page, '.sk-deck .key[data-key=stop]'); T.tap(stx, sty); time.sleep(0.8)
+    stx, sty = center(page, '.tp [data-key=stop]'); T.tap(stx, sty); time.sleep(0.8)
     check(not playing(), f'{tag}: LOCKED: STOP stops the tape')
     # chips frozen
     before = page.evaluate("[...document.querySelectorAll('.tp-chip')].map(c => c.getAttribute('aria-pressed') + c.textContent).join()")
     cx, cy = center(page, '.tp-chip'); T.tap(cx, cy); time.sleep(0.3)
     check(before == page.evaluate("[...document.querySelectorAll('.tp-chip')].map(c => c.getAttribute('aria-pressed') + c.textContent).join()"), f'{tag}: LOCKED: the skin chips are frozen')
-    # the labelled Flip / Auto-flip buttons stay live (docs: FLIP and AUTO); Look / Click sounds / Vibration stay frozen
+    # AUTO and FLIP are the deck's own keys (checked live above); the Look key is the one chip on the player and stays frozen
+    # (click sounds and vibration are Settings > Playback switches now)
     chip = lambda c: page.evaluate("c => { const e = document.querySelector(c); return e.getAttribute('aria-pressed') + '|' + e.textContent; }", c)
-    ca = chip('.tp-auto'); ax2, ay2 = center(page, '.tp-auto'); T.tap(ax2, ay2); time.sleep(0.4)
-    check(chip('.tp-auto') != ca, f'{tag}: LOCKED: the labelled Auto-flip button is live ({ca} -> {chip(".tp-auto")})')
-    T.tap(ax2, ay2); time.sleep(0.3)
-    s_before = page.evaluate("document.querySelector('.tp-np-time').textContent"); fx2, fy2 = center(page, '.tp-flip'); T.tap(fx2, fy2); time.sleep(1.6)
-    s_after = page.evaluate("document.querySelector('.tp-np-time').textContent")
-    check(s_after != s_before, f'{tag}: LOCKED: the labelled Flip button is live ({s_before!r} -> {s_after!r})')
-    T.tap(fx2, fy2); time.sleep(1.6)
-    for c_ in ('.tp-look', '.tp-click', '.tp-vib'):
-        v0 = chip(c_); cx_, cy_ = center(page, c_); T.tap(cx_, cy_); time.sleep(0.3)
-        check(chip(c_) == v0, f'{tag}: LOCKED: {c_} stays frozen')
-    ejx, ejy = center(page, '.sk-deck .key[data-key=eject]'); T.tap(ejx, ejy); time.sleep(1.4)
+    v0 = chip('.tp-look'); cx_, cy_ = center(page, '.tp-look'); T.tap(cx_, cy_); time.sleep(0.3)
+    check(chip('.tp-look') == v0, f'{tag}: LOCKED: .tp-look stays frozen')
+    ejx, ejy = center(page, '.tp [data-key=eject]'); T.tap(ejx, ejy); time.sleep(1.4)
     check(dm(page)['locked'], f'{tag}: LOCKED: eject works and the device stays locked')
     check(not errs, f'{tag}: no page errors {errs[:3]}')
     b.close()
