@@ -108,16 +108,19 @@ button, input, textarea, select { font-family: inherit; }
 /* the info key and its note: explanatory copy lives here, not on the surface */
 .hy-swrap { position: relative; }
 .hy-swrap.has-tip .hy-row { padding-right: calc(var(--hy-h) * 1.1 + 40px); }
-/* the key sits 4 px nearer the disc than its drawing needs, so its 44 px reach ends where the name's text box ends */
-.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1); top: calc(var(--hy-h) / 2); margin-top: -18px; }
+/* in a switch row the key's own box is the 44 px target (the drawing stays 18 px in its middle); it ends where the name's text box ends
+ * and 5 px short of the disc */
+.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1 - 4px); top: calc(var(--hy-h) / 2); width: 44px; height: 44px; margin: -22px 0 0; }
+.hy-swrap > .hy-info::after { inset: 0; }
 .hy-info { position: relative; flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
   cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
 /* the hit area reaches 4 px past the drawn key on every side: 44 x 44 for the finger, the same 36 px footprint in the layout (as Hyle's
  * page.css .i::after does), so no row that holds a key grows or shifts */
 .hy-info::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
-/* beside a row's label the key takes 26 px of the line, so its 44 px reach stops at the control below (the row's 10 px gap) instead of
- * lying over that control's top edge */
-.st-label > .hy-info { margin-top: -5px; margin-bottom: -5px; }
+/* beside a row's label the key's own box is the 44 px target and takes 26 px of the line (the same 32 px across as before), so it stops at
+ * the control below (the row's 10 px gap) instead of lying over that control's top edge */
+.st-label > .hy-info { width: 44px; height: 44px; margin: -9px -10px -9px -2px; }
+.st-label > .hy-info::after { inset: 0; }
 .hy-info::before { content: 'i'; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: italic 600 11px/1 Georgia, 'Times New Roman', serif; }
 .hy-info[aria-expanded="true"] { color: var(--hy-accent-ink); }
 .hy-info:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: -2px; }

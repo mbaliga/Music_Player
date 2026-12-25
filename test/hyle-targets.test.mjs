@@ -17,9 +17,12 @@ test('the info key draws at 36 px but its hit area reaches 44 x 44', () => {
 });
 
 test('beside a label the key leaves its reach clear of the control below (the row gap is 10 px)', () => {
-  const m = rule('.st-label > .hy-info'), mt = px(m, 'margin-top'), mb = px(m, 'margin-bottom');
-  const line = 36 + mt + mb;                     // the height the key takes in the label's line
+  const m = rule('.st-label > .hy-info'), [mt, , mb] = m.match(/margin:\s*([^;]+)/)[1].trim().split(/\s+/).map(parseFloat);
+  assert.equal(px(m, 'width'), 44); assert.equal(px(m, 'height'), 44);
+  const line = 44 + mt + mb;                     // the height the key takes in the label's line
   assert.ok(line / 2 + 10 >= 22, `centre to next control ${line / 2 + 10} px`);
+  const sw = rule('.hy-swrap > .hy-info');
+  assert.equal(px(sw, 'width'), 44); assert.equal(px(sw, 'height'), 44);
 });
 
 test('chips are at least 44 px tall, as a floor a screen may raise', () => {
