@@ -6,6 +6,7 @@
 import { C, RDISC, DISP, rOf, Tp, phiOf, toDisc } from './geometry.js';
 import { M, makeTables, makeEnv, fillRibbon, playIndex, highlightRange, highlightAlpha, BUMP_STEP } from './spiral.js';
 import * as D from './display.js';
+import { HY, rgba } from './palette.js';
 
 const TAU7 = 7;   // > 2*PI, the prototype's full-circle sweep
 const HI_STR = Array.from({ length: 33 }, (_, i) => `rgba(255,255,255,${(i / 32 * 0.55).toFixed(3)})`);
@@ -20,6 +21,7 @@ export class DiscPainter {
     this.eqVals = new Float32Array(D.EQ_BARS);
     this.label = null;       // Image, set by the stage once rasterised
     this.labelArt = null;    // canvas: the current album's own label (label-art.js); the default art above when null
+    this.accent = null;      // the user's accent (palette.js accentNow), set by the stage when a seek ghost appears
     this._g = null;          // cached gradients, per context
     this._ctx = null;
   }
@@ -123,7 +125,7 @@ export class DiscPainter {
   drawDisplay(ctx, o) {
     const g = this._grads(ctx), lit = this.lit;
     ctx.save(); ctx.translate(DISP.x, DISP.y); if (o.portrait) ctx.rotate(-Math.PI / 2);
-    ctx.beginPath(); ctx.arc(0, 0, D.R_BEZEL, 0, TAU7); ctx.fillStyle = '#030304'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, D.R_BEZEL, 0, TAU7); ctx.fillStyle = HY.void; ctx.fill();
     ctx.lineWidth = 2.2; ctx.strokeStyle = g.bezel; ctx.beginPath(); ctx.arc(0, 0, 107, 0, TAU7); ctx.stroke();
     let any = false;
     if (o.active) {
@@ -140,20 +142,20 @@ export class DiscPainter {
       } else if (o.vals) D.fillEq(lit, o.vals, this.eqHold);
     }
     const R2 = D.R_USE * D.R_USE, W2 = D.GRID, P = D.DP;
-    ctx.fillStyle = '#17171a'; ctx.beginPath();
+    ctx.fillStyle = HY.key; ctx.beginPath();
     for (let j = -D.DN; j <= D.DN; j++) for (let i = -D.DN; i <= D.DN; i++) { const x = i * P, y = j * P; if (x * x + y * y > R2) continue; ctx.moveTo(x + D.R_UNLIT, y); ctx.arc(x, y, D.R_UNLIT, 0, TAU7); }
     ctx.fill();
     if (any) {
-      ctx.fillStyle = '#e6e6ec'; ctx.beginPath();
+      ctx.fillStyle = HY.ink; ctx.beginPath();
       for (let j = -D.DN; j <= D.DN; j++) for (let i = -D.DN; i <= D.DN; i++) { if (lit[(j + D.DN) * W2 + (i + D.DN)] !== 1) continue; const x = i * P, y = j * P; if (x * x + y * y > R2) continue; ctx.moveTo(x + D.R_LIT, y); ctx.arc(x, y, D.R_LIT, 0, TAU7); }
       ctx.fill();
-      ctx.fillStyle = '#5b5b64'; ctx.beginPath();
+      ctx.fillStyle = HY.screenDim; ctx.beginPath();
       for (let j = -D.DN; j <= D.DN; j++) for (let i = -D.DN; i <= D.DN; i++) { if (lit[(j + D.DN) * W2 + (i + D.DN)] !== 2) continue; const x = i * P, y = j * P; ctx.moveTo(x + D.R_PIP, y); ctx.arc(x, y, D.R_PIP, 0, TAU7); }
       ctx.fill();
-      ctx.globalAlpha = 0.16; ctx.fillStyle = '#e6e6ec'; ctx.beginPath();
+      ctx.globalAlpha = 0.16; ctx.fillStyle = HY.ink; ctx.beginPath();
       for (let j = -D.DN; j <= D.DN; j++) for (let i = -D.DN; i <= D.DN; i++) { if (lit[(j + D.DN) * W2 + (i + D.DN)] !== 1) continue; const x = i * P, y = j * P; if (x * x + y * y > R2) continue; ctx.moveTo(x + D.R_GLOW, y); ctx.arc(x, y, D.R_GLOW, 0, TAU7); }
       ctx.fill(); ctx.globalAlpha = 1;
-    } else { ctx.fillStyle = 'rgba(230,230,240,.35)'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU7); ctx.fill(); }
+    } else { ctx.fillStyle = rgba(HY.ink, 0.35); ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU7); ctx.fill(); }
     ctx.restore();
   }
 
@@ -167,22 +169,23 @@ export class DiscPainter {
     ctx.save();
     if (ghost) {
       const r = rOf(ghost.s), p = toDisc(Tp(ghost.s));
-      ctx.strokeStyle = ghost.gap ? 'rgba(255,214,140,0.85)' : 'rgba(170,150,255,0.8)';
+      const tone = ghost.gap ? HY.warning : this.accent || HY.accent;   // a seek into a gap: the warning signal (and a thicker ring), else the user's accent
+      ctx.strokeStyle = rgba(tone, 0.85);
       ctx.lineWidth = ghost.gap ? 3 : 2; ctx.setLineDash([9, 9]);
       ctx.beginPath(); ctx.arc(C.x, C.y, r, 0, TAU7); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = ghost.gap ? '#ffd68c' : '#b9acff'; ctx.beginPath(); ctx.arc(p.x, p.y, 8 / k, 0, TAU7); ctx.fill();
+      ctx.fillStyle = tone; ctx.beginPath(); ctx.arc(p.x, p.y, 8 / k, 0, TAU7); ctx.fill();
       if (ghost.label) {
         ctx.translate(p.x, p.y + 52 / k); ctx.scale(1 / k, 1 / k); if (portrait) ctx.rotate(-Math.PI / 2);
         ctx.font = '600 24px Archivo, system-ui, sans-serif';
         const w = ctx.measureText(ghost.label).width + 28;
-        ctx.fillStyle = 'rgba(16,16,22,0.88)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
+        ctx.fillStyle = rgba(HY.key, 0.9); ctx.strokeStyle = rgba(HY.ink, 0.18); ctx.lineWidth = 1.5;
         pill(ctx, -w / 2, -22, w, 44); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#eceaff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ghost.label, 0, 1);
+        ctx.fillStyle = HY.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ghost.label, 0, 1);
       }
     }
     if (drop && drop.t < 1) {
       const k = drop.t;
-      ctx.strokeStyle = `rgba(190,175,255,${(0.7 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 6 * (1 - k) + 1;
+      ctx.strokeStyle = rgba(this.accent || HY.accent, +(0.7 * (1 - k)).toFixed(3)); ctx.lineWidth = 6 * (1 - k) + 1;
       ctx.beginPath(); ctx.arc(C.x, C.y, rOf(drop.s) + 28 * (1 - Math.pow(1 - k, 2)), 0, TAU7); ctx.stroke();
     }
     ctx.restore();

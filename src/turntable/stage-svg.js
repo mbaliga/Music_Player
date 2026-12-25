@@ -5,6 +5,8 @@
 //         at the head end, concave dimple = the drag handle). No pin / cylinder; the stylus is invisible.
 // The canvas (the disc, waveform spiral, label, dot display) sits between the two (stage.js).
 
+import { DISP } from './geometry.js';
+
 export const MAT_URL = './assets/mat.jpg';
 
 /** inner markup of the bottom SVG (viewBox set by the camera) */
@@ -97,7 +99,7 @@ export function topSvgInner() {
 </g>
 
 <!-- dot-matrix display tap target (mode toggle) -->
-<circle id="tt-dispHit" class="hit" role="button" tabindex="0" aria-label="Display: track name or equaliser" cx="1050" cy="355" r="108" fill="transparent"/>
+<circle id="tt-dispHit" class="hit" role="button" tabindex="0" aria-label="Display: track name or equaliser" cx="${DISP.x}" cy="${DISP.y}" r="${DISP.bezel}" fill="transparent"/>
 
 
 <!-- tonearm: carriage rides the rail; local x runs from the carriage toward the head -->

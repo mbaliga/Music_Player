@@ -1,11 +1,21 @@
 /* library.css — the turntable's zoom-out library (src/turntable/library.js). Ported from the prototype's
    #lib / #libScroll / #flow / .cv / #slot / #meta / #tracks. Sizes come from CSS variables that
    library.js sets from libraryLayout(): --cs cover size, --ct cover top, --fh flow height, --mh meta height,
-   --f1 / --f2 fonts, --pad track-list side padding, --rh row height, --tbh toolbar height. Colours are the
-   prototype's own (this view is always dark, whatever the app theme). */
+   --f1 / --f2 fonts, --pad track-list side padding, --rh row height, --tbh toolbar height. Colours are
+   Hyle tokens (src/hyle/tokens.css) and the app's accent (--violet / --on-accent). This view stays dark whatever the app theme, so its local
+   inks are derived from the dark tokens: --tl-ink ink.pure · --tl-ink-2 / --tl-ink-3 the same, quieter · --tl-hair a hairline ·
+   --tl-face a raised face (control.surface) · --tl-tray-hi / --tl-tray-lo the tray's well · --tl-shade the darkening over turned covers. */
 .tl-lib {
+  --tl-ink: var(--hy-color-palette-ink-pure);
+  --tl-ink-2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 70%, transparent);
+  --tl-ink-3: color-mix(in srgb, var(--hy-color-palette-ink-pure) 56%, transparent);
+  --tl-hair: color-mix(in srgb, var(--hy-color-palette-ink-pure) 14%, transparent);
+  --tl-face: var(--hy-control-surface);
+  --tl-tray-hi: var(--hy-control-surface-raised);
+  --tl-tray-lo: var(--hy-color-palette-field-void);
+  --tl-shade: var(--hy-color-palette-field-void);
   position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none;
-  color: #e9e9ee; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--tl-ink); font-family: var(--hy-font-family-sans);
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .tl-scroll {
@@ -13,52 +23,58 @@
   scrollbar-width: none; overscroll-behavior: contain;
 }
 .tl-scroll::-webkit-scrollbar { display: none; }
-.tl-flow { position: relative; width: 100%; height: var(--fh); touch-action: pan-y; outline: none; }
-/* the tray the covers stand in (the owner's carousel reference): a dark rounded well a little taller than the covers, fading at its ends */
-.tl-flow::before { content: ''; position: absolute; left: 10px; right: 10px; top: calc(var(--ct) - var(--cs) * .07); height: calc(var(--cs) * 1.14);
-  border-radius: calc(var(--cs) * .14); pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 30%, #17161a 0%, #070708 70%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 -18px 30px rgba(0, 0, 0, .6); }
+/* the fan sits in its tray, inset from the screen edge; the tray holds three covers a side (library-layout.js fits the cover size to it), and
+   the cover fading in or out beyond them is clipped at the tray's sides, never at the screen's */
+.tl-flow { position: relative; height: var(--fh); margin: 0 8px; touch-action: pan-y; outline: none; overflow-x: clip; }
+/* the tray (the owner's carousel reference): a dark rounded well a little taller than the covers */
+.tl-flow::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--ct) - var(--cs) * .08); height: calc(var(--cs) * 1.16);
+  border-radius: calc(var(--cs) * .16); pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 25%, var(--tl-tray-hi) 0%, var(--tl-tray-lo) 72%);
+  box-shadow: inset 0 1px 0 var(--tl-hair), inset 0 -18px 30px color-mix(in srgb, var(--tl-tray-lo) 60%, transparent); }
 .tl-cv .tl-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 28% 10% 9%; border-radius: 0 0 inherit inherit; text-align: center; color: #fff; pointer-events: none; opacity: 0; transition: opacity 200ms ease;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .55)); text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
-.tl-cv .tl-cap b { font-size: calc(var(--cs) * .075); font-weight: 600; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-cv .tl-cap small { font-size: calc(var(--cs) * .05); color: rgba(255, 255, 255, .72); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  padding: 28% 8% 8%; border-radius: 0 0 inherit inherit; text-align: center; color: var(--tl-ink); pointer-events: none; opacity: 0; transition: opacity var(--hy-duration-calm) var(--hy-easing-standard);
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--tl-shade) 62%, transparent)); text-shadow: 0 1px 8px color-mix(in srgb, var(--tl-shade) 50%, transparent); }
+/* the caption wraps whole words over at most two balanced lines (the album name also stands in full just under the cover) */
+.tl-cv .tl-cap b { font-size: max(12px, calc(var(--cs) * .08)); font-weight: 700; line-height: 1.15; max-width: 100%; white-space: normal; overflow-wrap: break-word; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tl-cv .tl-cap small { font-size: max(11px, calc(var(--cs) * .06)); color: var(--tl-ink-2); max-width: 100%; white-space: normal; overflow-wrap: break-word; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .tl-cv.art[aria-selected="true"] .tl-cap { opacity: 1; }
 .tl-cv.cd .tl-cap { display: none; }
 
 /* covers: transform-based, one node per visible album (pooled) */
 .tl-cv {
   position: absolute; left: 50%; top: var(--ct); width: var(--cs); height: var(--cs);
-  margin-left: calc(var(--cs) / -2); border-radius: calc(var(--cs) * .045); background: #15151a;
-  box-shadow: 0 16px 34px rgba(0, 0, 0, .65); will-change: transform; cursor: pointer;
+  margin-left: calc(var(--cs) / -2); border-radius: calc(var(--cs) * .045); background: var(--tl-face);
+  box-shadow: 0 14px 28px color-mix(in srgb, var(--tl-shade) 65%, transparent); will-change: transform, opacity; cursor: pointer;
 }
 .tl-cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; }
 .tl-cv i, .tl-cv .tl-bd { position: absolute; pointer-events: none; }
-.tl-cv .tl-sh { inset: 0; background: #000; opacity: 0; border-radius: inherit; }       /* neighbour darkening: the prototype's brightness(.5), as an overlay */
+.tl-cv .tl-sh { inset: 0; background: var(--tl-shade); opacity: 0; border-radius: inherit; }       /* neighbour darkening: the prototype's brightness(.5), as an overlay */
 .tl-cv .tl-sp, .tl-cv .tl-gl { display: none; }
 .tl-cv .tl-bd {
   right: 5px; top: 5px; padding: 2px 6px 1px; font-size: 12px; font-weight: 700; letter-spacing: .12em; line-height: 1.3;
-  color: rgba(255, 255, 255, .78); background: rgba(0, 0, 0, .42); border-radius: 2px;
+  color: var(--tl-ink); background: color-mix(in srgb, var(--tl-shade) 48%, transparent); border-radius: 2px;
 }
 .tl-cv.lp::after {                                                                     /* sleeve: a faint paper edge */
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 0 18px rgba(0, 0, 0, .18);
+  box-shadow: inset 0 0 0 1px var(--hy-color-border-hairline), inset 0 0 18px color-mix(in srgb, var(--tl-shade) 18%, transparent);
 }
 /* CD: a jewel case. A spine on the left, the artwork inset in a clear frame with a diagonal glare. */
-.tl-cv.cd { border-radius: 3px; background: linear-gradient(135deg, #25262c 0%, #0d0d10 55%, #1c1d22 100%); }
+.tl-cv.cd { border-radius: 3px; background: linear-gradient(135deg, var(--hy-control-surface-high) 0%, var(--hy-color-palette-field-near) 55%, var(--hy-control-surface-raised) 100%); }
 .tl-cv.cd canvas { inset: 3.75% 1.5% 3.75% 6%; width: 92.5%; height: 92.5%; border-radius: 1px; }
 .tl-cv.cd .tl-sp {
   display: block; left: 0; top: 0; bottom: 0; width: 6%; border-radius: 3px 0 0 3px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, .20), rgba(255, 255, 255, .04) 22%, rgba(0, 0, 0, .35) 70%, rgba(255, 255, 255, .10));
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .18);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tl-ink) 20%, transparent), color-mix(in srgb, var(--tl-ink) 4%, transparent) 22%, color-mix(in srgb, var(--tl-shade) 35%, transparent) 70%, color-mix(in srgb, var(--tl-ink) 10%, transparent));
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--tl-ink) 18%, transparent);
 }
 .tl-cv.cd .tl-gl {
   display: block; inset: 0; border-radius: inherit;
-  border: 1px solid rgba(255, 255, 255, .34);
-  background: linear-gradient(115deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .05) 28%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .08) 100%);
+  border: 1px solid color-mix(in srgb, var(--tl-ink) 34%, transparent);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--tl-ink) 20%, transparent) 0%, color-mix(in srgb, var(--tl-ink) 5%, transparent) 28%, transparent 42%, transparent 70%, color-mix(in srgb, var(--tl-ink) 8%, transparent) 100%);
 }
 .tl-cv.cd .tl-bd { right: calc(1.5% + 5px); top: calc(3.75% + 5px); }
-.tl-flow:focus-visible .tl-cv[aria-selected="true"] { outline: 2px solid #e6e6ec; outline-offset: 4px; }
+.tl-flow:focus-visible .tl-cv[aria-selected="true"] { outline: 2px solid var(--violet); outline-offset: 4px; }
 
 /* the invisible placeholder at the centre cover position: the disc's descent target (getSlotRect) */
 .tl-slot {
@@ -67,35 +83,36 @@
 }
 
 /* title / meta */
-.tl-meta { text-align: center; padding: 0 16px; height: calc(var(--mh) + 58px); box-sizing: border-box; }
+/* the album's title and artist, just under the centre cover (whole words, balanced, never an ellipsis) */
+.tl-meta { text-align: center; padding: 0 16px; min-height: calc(var(--mh) + 58px); box-sizing: border-box; }
 .tl-title {
-  font-weight: 600; letter-spacing: .14em; font-size: max(var(--f1), 14px); text-transform: uppercase; margin-top: 2px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 700; letter-spacing: .1em; font-size: max(var(--f1), 15px); line-height: 1.25; text-transform: uppercase; margin-top: 2px;
+  white-space: normal; overflow-wrap: break-word; text-wrap: balance;
 }
 .tl-sub {
-  font-weight: 300; font-size: max(var(--f2), 12px); color: #8b8b95; letter-spacing: .06em; margin-top: 5px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 500; font-size: max(var(--f2), 13px); line-height: 1.35; color: var(--tl-ink-2); letter-spacing: .03em; margin-top: 4px;
+  white-space: normal; overflow-wrap: break-word; text-wrap: balance;
 }
 
 /* track list */
 .tl-tracks { list-style: none; margin: 0; padding: 0 var(--pad) 28px; }
 .tl-trk {
   display: flex; align-items: center; gap: 14px; height: var(--rh);
-  border-top: 1px solid rgba(255, 255, 255, .07); font-size: max(var(--f1), 14px); cursor: pointer; color: #a9a9b3; outline: none;
+  border-top: 1px solid var(--hy-color-border-hairline); font-size: max(var(--f1), 14px); cursor: pointer; color: var(--tl-ink-2); outline: none;
 }
-.tl-trk .n { white-space: nowrap; width: 3em; font-variant-numeric: tabular-nums; color: #8b8b95; font-size: max(var(--f2), 12px); }
+.tl-trk .n { white-space: nowrap; width: 3em; font-variant-numeric: tabular-nums; color: var(--tl-ink-3); font-size: max(var(--f2), 12px); }
 .tl-trk .t { flex: 1; min-width: 0; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl-trk .d { font-variant-numeric: tabular-nums; color: #8b8b95; font-size: max(var(--f2), 12px); }
-.tl-trk.on { color: #fff; }
+.tl-trk .d { font-variant-numeric: tabular-nums; color: var(--tl-ink-3); font-size: max(var(--f2), 12px); }
+.tl-trk.on { color: var(--tl-ink); font-weight: 700; }
 .tl-trk.unsup { opacity: .45; }   /* the WebView cannot decode this file (wma, ALAC, ...): greyed, the right-hand text says why */
 .tl-trk.unsup .d { font-size: .8em; letter-spacing: .04em; }
-.tl-trk.on .n { color: #fff; }
+.tl-trk.on .n { color: var(--tl-ink); }
 .tl-trk.on .n::before {
-  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #e6e6ec;
-  box-shadow: 0 0 8px rgba(230, 230, 236, .7); margin-right: 6px; vertical-align: middle;
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--violet);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--violet) 70%, transparent); margin-right: 6px; vertical-align: middle;
 }
-.tl-trk:focus-visible { background: rgba(255, 255, 255, .06); box-shadow: inset 2px 0 0 #e6e6ec; }
-@media (hover: hover) { .tl-trk:hover { color: #fff; } }
+.tl-trk:focus-visible { background: color-mix(in srgb, var(--tl-ink) 6%, transparent); box-shadow: inset 2px 0 0 var(--violet); }
+@media (hover: hover) { .tl-trk:hover { color: var(--tl-ink); } }
 
 /* toolbar: slim, in the room above the cover (where the disc hovers), clear of the hamburger (top left) and the drawer strip */
 .tl-bar {
@@ -115,20 +132,22 @@
 .tl-row::-webkit-scrollbar { display: none; }
 .tl-grp { display: flex; align-items: center; gap: 2px; flex: none; }
 .tl-lib:not(.tl-two) .tl-bar { flex-direction: row; }
-.tl-lbl { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #5d5d66; padding: 0 6px 0 2px; }
+.tl-lbl { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--tl-ink-3); padding: 0 6px 0 2px; }
 .tl-chip {
   flex: none; height: 44px; min-width: 44px; padding: 0 2px; margin: 0; border: 0; background: none; cursor: pointer;
   display: flex; align-items: center; justify-content: center; color: inherit; font: inherit;
 }
+/* chips: a defined capsule; the chosen one is filled with the accent, its text in the accent's contrast ink and heavier (the 24 Dec choice
+   capsule ruling: fill, not an underline; the weight keeps the choice readable without colour) */
 .tl-pill {
-  display: block; line-height: 26px; padding: 0 10px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .13);
-  font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #9a9aa4; white-space: nowrap;
-  background: rgba(11, 11, 14, .55); transition: color .2s, background .2s, border-color .2s;
+  display: block; line-height: 26px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--tl-hair);
+  font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--tl-ink-2); white-space: nowrap;
+  background: color-mix(in srgb, var(--tl-face) 80%, transparent); transition: color var(--hy-duration-instant), background var(--hy-duration-instant), border-color var(--hy-duration-instant);
 }
-.tl-chip[aria-pressed="true"] .tl-pill { color: #fff; background: rgba(255, 255, 255, .13); border-color: rgba(255, 255, 255, .34); }
-.tl-scan .tl-pill { color: #e9e9ee; border-color: rgba(255, 255, 255, .3); }
-.tl-chip:focus-visible .tl-pill { outline: 2px solid #e6e6ec; outline-offset: 2px; }
-@media (hover: hover) { .tl-chip:hover .tl-pill { color: #fff; border-color: rgba(255, 255, 255, .4); } }
+.tl-chip[aria-pressed="true"] .tl-pill { color: var(--on-accent); background: var(--violet); border-color: var(--violet); font-weight: 800; }
+.tl-scan .tl-pill { color: var(--tl-ink); border-color: color-mix(in srgb, var(--tl-ink) 30%, transparent); }
+.tl-chip:focus-visible .tl-pill { outline: 2px solid var(--violet); outline-offset: 2px; }
+@media (hover: hover) { .tl-chip:hover .tl-pill { color: var(--tl-ink); border-color: color-mix(in srgb, var(--tl-ink) 40%, transparent); } .tl-chip[aria-pressed="true"]:hover .tl-pill { color: var(--on-accent); } }
 .tl-short { display: none; }
 .tl-tight .tl-long, .tl-tight .tl-lbl { display: none; }
 .tl-tight .tl-pill { padding: 0 8px; letter-spacing: .04em; }
@@ -139,21 +158,21 @@
 .tl-hint {
   display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + var(--tbh) + 2px); z-index: 290;
   max-width: calc(100% - 32px); padding: 0 14px; height: 36px; border: 0; background: none; cursor: pointer;
-  font: 300 max(var(--f2), 12px) "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .06em; color: #9a9aa4; text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, .25); text-underline-offset: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 500 max(var(--f2), 12px) var(--hy-font-family-sans); letter-spacing: .03em; color: var(--tl-ink-2); text-decoration: underline;
+  text-decoration-color: var(--tl-hair); text-underline-offset: 4px; white-space: normal; text-wrap: balance; height: auto; min-height: 36px;
 }
 .tl-empty .tl-hint { display: block; }
 .tl-empty .tl-grp, .tl-empty .tl-row2 { display: none; }
 .tl-portrait.tl-empty .tl-hint { top: calc(env(safe-area-inset-top, 0px) + 98px); }
 .tl-empty .tl-bar { flex-direction: row; }
-.tl-empty .tl-scan .tl-pill { background: rgba(255, 255, 255, .13); border-color: rgba(255, 255, 255, .4); color: #fff; }
+.tl-empty .tl-scan .tl-pill { background: var(--violet); border-color: var(--violet); color: var(--on-accent); font-weight: 700; }
 
 /* under the track list: what the library holds and when it was last scanned */
-.tl-foot { padding: 4px var(--pad) 36px; font-size: max(var(--f2), 12px); color: #8b8b95; letter-spacing: .04em; text-align: center; }
+.tl-foot { padding: 4px var(--pad) 36px; font-size: max(var(--f2), 12px); color: var(--tl-ink-3); letter-spacing: .04em; text-align: center; }
 .tl-foot[hidden], .tl-pick[hidden] { display: none; }
 /* first-run nudge: pinned to the bottom of the view, never in the way of a swipe */
 .tl-pick { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); z-index: 310; max-width: calc(100% - 32px); padding: 8px 12px;
-  background: none; color: #b4b4be; font: 500 13px Archivo, system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  background: none; color: var(--tl-ink-2); font: 500 13px var(--hy-font-family-sans); letter-spacing: .02em; pointer-events: none; white-space: normal; text-wrap: balance; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   .tl-pill { transition: none; }
@@ -173,16 +192,16 @@
 .tl-lib.tl-landscape.tl-has-pick .tl-pick { left: 22%; }
 
 /* "Play album": a labelled button under the title (UX review: the cover tap was the only way to start an album from here, and it was not discoverable) */
-.tl-playalb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; padding: 0 22px; border: 0; border-radius: 24px; background: #8E7BFF; color: #0b0b0e;
-  font: 700 14px Archivo, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tl-playalb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--violet); color: var(--on-accent);
+  font: 700 14px var(--hy-font-family-sans); letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tl-playalb::before { content: ''; flex: none; border-left: 12px solid currentColor; border-top: 7px solid transparent; border-bottom: 7px solid transparent; margin-right: 2px; }
 .tl-playalb:active { transform: scale(.97); }
-.tl-playalb:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tl-playalb:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
 .tl-playalb[hidden] { display: none; }
 /* "Make a tape": the second one-tap action under the title (an album becomes a mixtape, side A then B) */
-.tl-maketape { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 4px 0 0 8px; padding: 0 18px; border: 1px solid rgba(255,255,255,.28); border-radius: 24px; background: rgba(255,255,255,.07); color: #f1f1f5;
-  font: 700 14px Archivo, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tl-maketape { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 4px 0 0 8px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--tl-ink) 28%, transparent); border-radius: 24px; background: var(--tl-face); color: var(--tl-ink);
+  font: 700 14px var(--hy-font-family-sans); letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tl-maketape:active { transform: scale(.97); }
-.tl-maketape:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tl-maketape:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
 .tl-maketape[hidden] { display: none; }
 .tl-lib.tl-landscape:not(.tl-empty) .tl-lib.tl-landscape:not(.tl-empty) .tl-meta { height: auto; }

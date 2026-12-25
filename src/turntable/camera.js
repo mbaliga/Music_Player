@@ -18,6 +18,10 @@ export const ZOOM = Object.freeze({
   DISPLAY_Z: 0.35,     // the dot display is drawn only below this
 });
 
+/** Portrait: stage units kept above the stage's top edge (R1-31): the label's centre sits 135.5 units down, so the label's centre and its title
+ *  (112 units from the centre) stay on screen at the default 12-inch disc. */
+export const PORTRAIT_TOP_PAD = 80;
+
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** smoothstep window: 0 below a, 1 above b */
 export function sm(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
@@ -27,13 +31,15 @@ export const ease = (d) => d * d * (3 - 2 * d);
  * Camera for scale k in a W x H viewport (optionally leaving `reserve` css px free at the bottom).
  * -> { s, s0, M:[a,b,c,d,e,f] (canvas matrix, CSS px), vcx, vcy (viewBox centre in stage units) }
  */
-export function camFor(portrait, W, H, k, reserve = 0) {
+export function camFor(portrait, W, H, k, reserve = 0, topPad = 0) {
   // `reserve` (css px, default 0): a strip at the BOTTOM of the viewport the stage leaves free (the seek bar's extra height); the stage is fitted into H - reserve
   // and centred there, so the SVG viewBox centre moves down by half of it (in stage units).
+  // `topPad` (stage units, portrait only, default 0): room kept above the stage's top edge, so the record's label (55.5 units from that edge) comes down
+  // into view with its centre and its title (stage.js passes PORTRAIT_TOP_PAD).
   const Hs = Math.max(1, H - Math.max(0, reserve));
   if (portrait) {
-    const s0 = Math.min(W / 561, Hs / 1241), s = s0 * k;
-    return { s, s0, M: [0, s, -s, 0, W / 2 + s * 265.5, Hs / 2 - s * 843], vcx: 280.5, vcy: 620.5 + (H - Hs) / (2 * s) };
+    const P = Math.max(0, topPad), s0 = Math.min(W / 561, Hs / (1241 + P)), s = s0 * k;
+    return { s, s0, M: [0, s, -s, 0, W / 2 + s * 265.5, Hs / 2 + P * s / 2 - s * 843], vcx: 280.5, vcy: 620.5 + (H - Hs) / (2 * s) - P / 2 };
   }
   const s0 = Math.min(W / VB.w, Hs / VB.h), s = s0 * k;
   return { s, s0, M: [s, 0, 0, s, W / 2 - s * 843, Hs / 2 - s * 265.5], vcx: 843, vcy: 265.5 + (H - Hs) / (2 * s) };

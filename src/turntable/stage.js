@@ -5,8 +5,8 @@
 //   svg.tt-bot (phone body, phone frame, platter + mat)  ->  .tt-libbg  ->  canvas.tt-disc (disc, spiral, label, display)
 //   ->  svg.tt-top (slot, controls, arm, dimple, hit areas)  ->  .tt-lib (the zoom-out library, mounted by main.js)
 // Drawing is demand-driven: update() redraws only while something moves (needsFrame) or after a change marks the stage dirty.
-import { C, RDISC, BTN, PORTRAIT_TRANSFORM, DISP, SLOT, DISC, setDiscSize, discDist } from './geometry.js';
-import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm } from './camera.js';
+import { C, RDISC, PORTRAIT_TRANSFORM, DISC, setDiscSize, discDist, controlLayout, emptySlot } from './geometry.js';
+import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm, PORTRAIT_TOP_PAD } from './camera.js';
 import { armPose, armTransform, dimpleTransform, sFromPointer, grabOffset } from './arm.js';
 import { createPlayer, reduce, playheadS, needsFrame, ARM_Z, recordLook, SWAP } from './state.js';
 import { DiscPainter } from './disc-draw.js';
@@ -18,6 +18,7 @@ import { classifyArmFlick } from '../tonearm.js';
 import { paintLabel } from './label-art.js';
 import { allowsGesture } from '../devicemode/guard.js';
 import { createSeekBar } from '../ui/seekbar.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
+import { accentNow } from './palette.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const BRAKE_R = 217;   // inside the label = palm brake (hold); disc-frame units (scaled with the disc size)
@@ -84,7 +85,7 @@ export function createStage(host, hooks = {}) {
   // ── camera ────────────────────────────────────────────────────────────────────────────────────────────────────────────
   function applyCam() {
     if (!W) return;
-    const L = layers(P.z), cam = camFor(portrait, W, H, L.k, reserveBottom()), vb = viewBoxFor(cam, W, H);
+    const L = layers(P.z), cam = camFor(portrait, W, H, L.k, reserveBottom(), topPad()), vb = viewBoxFor(cam, W, H);
     bot.setAttribute('viewBox', vb); top.setAttribute('viewBox', vb);
     MX = cam.M;
     host.style.background = `rgb(${L.bg[0]},${L.bg[1]},${L.bg[2]})`;
@@ -102,16 +103,13 @@ export function createStage(host, hooks = {}) {
     placeHud();
     lastZ = P.z; dirty = true;
   }
-  // Controls: every button is a visible shape (bg) inside a larger transparent hit area, >= 48 css px wherever the layout allows it. The hit rect is sized from the
-  // camera scale so it is 48 px on a phone, capped at the pitch between neighbouring keys (80 stage units across the rows in landscape; in portrait the columns are
-  // spread to 86 so they can reach 48 px at 360 x 780) so two keys never share a touch. Play is the big one and says Play / Stop.
-  const COL_PITCH_PORT = 86, COL_PITCH = 80;             // stage units between key columns (portrait) / key rows (landscape)
-  const MIN_HIT = 48;
-  const CTL_DIM = { land: { s: [104, 80, 92, 62], p: [124, 80, 116, 68] }, port: { s: [COL_PITCH_PORT, 104, 64, 92], p: [COL_PITCH_PORT, 116, 72, 108] } };
-  const PLAY_X = 1329;
+  // Controls: every key is a visible shape (bg) inside a larger transparent hit area. geometry.js controlLayout places them for the camera's rest
+  // scale: hit areas >= 48 css px both ways wherever the stage has room (the pitch between keys grows as the stage shrinks), never shared by two
+  // keys, never under the tonearm's sweep, the display or the now-playing band (test/turntable-arm-clearance.test.mjs). Play is the big key.
   // the strip under the stage that the seek bar needs (the stage is fitted above it): css px
   const RESERVE = { port: 8, land: 4 };
   const reserveBottom = () => (portrait ? RESERVE.port : RESERVE.land);
+  const topPad = () => (portrait ? PORTRAIT_TOP_PAD : 0);   // portrait: the label's centre and title come down into view (camera.js)
   // SVG text cannot wrap: when the user's text size is larger (CSS px scale with the WebView's text zoom) shrink the label until it fits its key
   function fitKeyText(t, keyW) {
     if (!t) return;
@@ -120,27 +118,30 @@ export function createStage(host, hooks = {}) {
     const max = keyW * 0.86;
     if (w > max && w > 0) t.style.fontSize = (parseFloat(getComputedStyle(t).fontSize) * max / w).toFixed(1) + 'px';
   }
-  const colY = (y) => (portrait ? 378 + (y - 378) * (COL_PITCH_PORT / COL_PITCH) : y);   // portrait: the key columns are spread
+  let keys = controlLayout(false, 0).keys;
   function layoutControls() {
-    const D = portrait ? CTL_DIM.port : CTL_DIM.land;
-    const s0 = portrait ? Math.min(W / 561, (H - reserveBottom()) / 1241) : Math.min(W / 1241, (H - reserveBottom()) / 561);
-    const cap = portrait ? COL_PITCH_PORT : COL_PITCH, grow = (n) => (s0 > 0 ? Math.min(cap, Math.max(n, Math.ceil(MIN_HIT / s0))) : n);   // never wider than the pitch
-    for (const [id, b] of Object.entries(BTN)) {
+    const s0 = camFor(portrait, W, H, 1, reserveBottom(), topPad()).s0;
+    keys = controlLayout(portrait, s0).keys;
+    for (const [id, k] of Object.entries(keys)) {
       const el = id === 'play' ? playBtn : ctl[id];
       if (!el) continue;
-      const cx = id === 'play' ? PLAY_X : b.x, cy = colY(b.y), d = id === 'play' ? D.p : D.s;
       const hit = el.querySelector('.hit-area'), bg = el.querySelector('.bg');
-      const set = (r, w, h, rx) => { r.setAttribute('x', cx - w / 2); r.setAttribute('y', cy - h / 2); r.setAttribute('width', w); r.setAttribute('height', h); if (rx != null) r.setAttribute('rx', rx); };
-      // the pitch-limited dimension is the one across the columns (portrait: width) / rows (landscape: height)
-      set(hit, portrait ? grow(d[0]) : d[0], portrait ? d[1] : grow(d[1]));
-      set(bg, d[2], d[3], Math.round(Math.min(d[2], d[3]) * (id === 'play' ? 0.3 : 0.26)));
-      const tx = el.querySelector('text:not(.lbl)'); if (tx) { tx.setAttribute('x', cx); tx.setAttribute('y', cy + 11); }
-      const ico = el.querySelector('.ico'); if (ico) ico.setAttribute('transform', `translate(${cx} ${cy})`);
-      if (portrait) el.setAttribute('transform', `rotate(-90 ${cx} ${cy})`); else el.removeAttribute('transform');
-      fitKeyText(el.querySelector('text:not(.lbl)'), d[2]);
+      // portrait: the key is drawn in a frame turned -90 degrees about its centre, so its local width is its stage height
+      const set = (r, R, rx) => {
+        const w = portrait ? R.y1 - R.y0 : R.x1 - R.x0, h = portrait ? R.x1 - R.x0 : R.y1 - R.y0;
+        const x = portrait ? k.x - w / 2 : R.x0, y = portrait ? k.y - h / 2 : R.y0;
+        r.setAttribute('x', +x.toFixed(2)); r.setAttribute('y', +y.toFixed(2)); r.setAttribute('width', +w.toFixed(2)); r.setAttribute('height', +h.toFixed(2));
+        if (rx != null) r.setAttribute('rx', rx);
+      };
+      set(hit, k.hit); set(bg, k.bg, k.rx);
+      const tx = el.querySelector('text:not(.lbl)'); if (tx) { tx.setAttribute('x', k.x); tx.setAttribute('y', +(k.y + 11).toFixed(2)); }
+      const ico = el.querySelector('.ico'); if (ico) ico.setAttribute('transform', `translate(${k.x} ${+k.y.toFixed(2)})`);
+      if (portrait) el.setAttribute('transform', `rotate(-90 ${k.x} ${+k.y.toFixed(2)})`); else el.removeAttribute('transform');
+      fitKeyText(el.querySelector('text:not(.lbl)'), portrait ? k.bg.y1 - k.bg.y0 : k.bg.x1 - k.bg.x0);
     }
-    fitKeyText(playLbl, D.p[2]);
-    playFace.setAttribute('transform', `translate(${PLAY_X} ${colY(BTN.play.y)})`);
+    const p = keys.play;
+    fitKeyText(playLbl, portrait ? p.bg.y1 - p.bg.y0 : p.bg.x1 - p.bg.x0);
+    playFace.setAttribute('transform', `translate(${p.x} ${+p.y.toFixed(2)})`);
     playIcon.setAttribute('transform', `translate(0 ${portrait ? -22 : -13})`);
     playLbl.setAttribute('y', portrait ? 30 : 22);
   }
@@ -159,7 +160,13 @@ export function createStage(host, hooks = {}) {
     // anchored by its BOTTOM edge with a minimum height: at a larger text size the band grows upward instead of laying the seek bar over the artist line
     st.left = r.left.toFixed(1) + 'px'; st.width = w.toFixed(1) + 'px'; st.top = 'auto'; st.height = 'auto'; st.minHeight = h.toFixed(1) + 'px'; st.bottom = Math.max(0, H - (r.top + h)).toFixed(1) + 'px';
     nowEl.dataset.tight = h < 46 ? '1' : '';
+    // the first-run scan card takes the display's place (geometry.js emptySlot): off the platter, the arm's sweep, the keys and this band
+    const e = emptySlot(portrait), q = mapRect(MX, e.x0, e.y0, e.x1, e.y1), es = emptyEl.style;
+    es.left = q.left.toFixed(1) + 'px'; es.top = q.top.toFixed(1) + 'px'; es.width = (q.right - q.left).toFixed(1) + 'px'; es.height = (q.bottom - q.top).toFixed(1) + 'px';
+    emptyEl.dataset.compact = q.right - q.left < 220 || q.bottom - q.top < 150 ? '1' : '';
   }
+  // the scan card steps aside while a hand is on the arm or the record (and while the record plays: main.js hides it then too)
+  function setTouch(on) { const v = on ? '1' : ''; if (hud.dataset.touch !== v) hud.dataset.touch = v; }
   function resize() {
     // layout size, not the transformed box: the shell card is scaled while the drawer opens / closes, and a measurement taken then left the
     // stage (and the now-playing band) laid out for the shrunken card after it settled back
@@ -210,6 +217,15 @@ export function createStage(host, hooks = {}) {
   // a press that starts on a control never starts a scratch
   const isCtl = (t) => !!(t.closest && t.closest('.ctl, #tt-playBtn, #tt-dispHit, #tt-grab'));
 
+  // the tonearm is a slider too (TalkBack reads it): it says what the seek bar says, the same value and the same words (R1-26)
+  function mirrorSeekAria() {
+    for (const a of ['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']) {
+      const v = seek.el.getAttribute(a);
+      if (v != null && grabG.getAttribute(a) !== v) grabG.setAttribute(a, v);
+    }
+  }
+  mirrorSeekAria();
+
   // ── the tonearm dimple: the drag handle ───────────────────────────────────────────────────────────────────────────────
   let arm = null;   // { id, grabDX, trail:[] }
   grabG.addEventListener('pointerdown', (e) => {
@@ -220,7 +236,7 @@ export function createStage(host, hooks = {}) {
     if (!P.dragging || before) return;
     const p = stagePt(e);
     arm = { id: e.pointerId, grabDX: grabOffset(P.armS, p.x), trail: [{ x: p.x, y: p.y, t: performance.now() }] };
-    grabG.classList.add('drag');
+    grabG.classList.add('drag'); setTouch(true);
     try { grabG.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     if (hooks.armGrab) hooks.armGrab(P.armS);
     kick();
@@ -235,7 +251,7 @@ export function createStage(host, hooks = {}) {
   });
   const endArm = (e) => {
     if (!arm || (e && e.pointerId !== arm.id)) return;
-    const a = arm; arm = null; grabG.classList.remove('drag');
+    const a = arm; arm = null; grabG.classList.remove('drag'); setTouch(!!scratch);
     const s = P.armS, flick = classifyArmFlick(a.trail);
     dispatch({ type: 'dragEnd', s });
     if (hooks.armRelease) hooks.armRelease(s, flick.dir, a.trail);
@@ -258,6 +274,7 @@ export function createStage(host, hooks = {}) {
     if (!allowsGesture(mode === 'brake' ? 'platter-brake' : 'platter-scrub')) return;   // locked: the record is a frozen face
     scratch = { id: e.pointerId, mode, angle: Math.atan2(p.y - DISC.cy, p.x - DISC.cx) };
     try { top.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+    setTouch(true);
     if (mode === 'brake') hooks.brake && hooks.brake(true);
     else hooks.scratchBegin && hooks.scratchBegin(scratch.angle);
     kick();
@@ -270,7 +287,7 @@ export function createStage(host, hooks = {}) {
   });
   const endScratch = (e) => {
     if (!scratch || (e && e.pointerId !== scratch.id)) return;
-    const m = scratch.mode; scratch = null;
+    const m = scratch.mode; scratch = null; setTouch(!!arm);
     if (m === 'brake') hooks.brake && hooks.brake(false); else hooks.scratchEnd && hooks.scratchEnd();
   };
   top.addEventListener('pointerup', endScratch); top.addEventListener('pointercancel', endScratch);
@@ -332,7 +349,7 @@ export function createStage(host, hooks = {}) {
   function setLiveUI(on) {
     if (playOvr !== null) on = playOvr;
     if (on === lastLive) return; lastLive = on;
-    playBtn.classList.toggle('live', on);
+    playBtn.classList.toggle('live', on); hud.dataset.playing = on ? '1' : '';
     if (hooks.liveChange) hooks.liveChange(on);
     playIcon.setAttribute('d', on ? 'M-8 -8 H8 V8 H-8 Z' : 'M-7 -9 L10 0 L-7 9 Z');
     playBtn.setAttribute('aria-label', on ? 'Stop' : 'Play'); playLbl.textContent = on ? 'Stop' : 'Play';
@@ -466,8 +483,9 @@ export function createStage(host, hooks = {}) {
     setNowTime(text) { if (nowTime.textContent !== text) nowTime.textContent = text; },
     /** the seek bar under the now-playing text: paint the playhead (seconds) or hide / dim it (a tape, a station or nothing loaded owns the engine) */
     setSeek(o = {}) {
-      if (o.enabled !== undefined) { seek.setEnabled(!!o.enabled); nowEl.dataset.seek = o.enabled ? '1' : '0'; }
+      if (o.enabled !== undefined) { seek.setEnabled(!!o.enabled); nowEl.dataset.seek = o.enabled ? '1' : '0'; grabG.setAttribute('aria-disabled', String(!o.enabled)); }
       if (o.t !== undefined) seek.set(o.t, o.T);
+      mirrorSeekAria();
     },
     /** the stage's Previous / Next keys: false dims and disarms one (nothing to step to) */
     setTransport(o = {}) {
@@ -476,7 +494,7 @@ export function createStage(host, hooks = {}) {
     /** the empty-state card: { show, title, body, button } (button = label of the one action, '' for none) */
     setEmpty(o = {}) {
       const show = !!o.show;
-      emptyEl.hidden = !show;
+      emptyEl.hidden = !show; hud.dataset.empty = show ? '1' : '';
       emptyT.textContent = o.title || ''; emptyB.textContent = o.body || '';
       emptyBtn.textContent = o.button || ''; emptyBtn.hidden = !o.button;
     },
@@ -501,7 +519,7 @@ export function createStage(host, hooks = {}) {
       for (const k of ['b78', 'b33', 'b45']) { const on = k === 'b' + id; ctl[k].classList.toggle('on', on); ctl[k].setAttribute('aria-pressed', String(on)); }
       dirty = true;
     },
-    setGhost(g) { ghost = g; dirty = true; kick(); },
+    setGhost(g) { if (g && !ghost) painter.accent = accentNow(); ghost = g; dirty = true; kick(); },
     setDrop(s) { drop = s == null ? null : { s, t: 0, t0: performance.now() }; kick(); },
     /**
      * A different record is going onto the platter (state.js 'changeRecord'): the arm parks, this record lifts off and slides away, the mat waits
