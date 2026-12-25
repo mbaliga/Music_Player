@@ -1,0 +1,4 @@
+     time to first interactive (Play tapped and acting): 0.98 s; app ready 0.8 s; FCP 157 ms; DCL 413 ms; 154 requests, 1846 KB at boot
+ok   first interactive in 0.98 s (local dev server, headless CPU)
+
+=== tour 360x780 ===
