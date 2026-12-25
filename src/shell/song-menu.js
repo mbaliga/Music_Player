@@ -45,7 +45,8 @@ export function openSongMenu({ title = '', sub = '', actions = [], doc = (typeof
     const b = doc.createElement('button'); b.type = 'button'; b.className = 'sm-act'; b.dataset.act = a.id;
     b.innerHTML = songMenuIcon(a.id);
     const l = doc.createElement('span'); l.className = 'sm-act-l'; l.textContent = a.label; b.append(l);
-    b.addEventListener('click', (e) => { if (!ours(e)) return; close(); try { Promise.resolve(a.run && a.run()).catch(() => {}); } catch { /* the action reports its own failure */ } });
+    // the action runs once the sheet has left the screen, so the note it shows is placed against the page, not against the sheet
+    b.addEventListener('click', (e) => { if (!ours(e)) return; close(); setTimeout(() => { try { Promise.resolve(a.run && a.run()).catch(() => {}); } catch { /* the action reports its own failure */ } }, 0); });
     list.append(b);
   }
   const back = doc.createElement('button'); back.type = 'button'; back.className = 'sm-close'; back.textContent = 'Close'; back.dataset.part = 'song-menu-close';

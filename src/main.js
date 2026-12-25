@@ -364,15 +364,15 @@ function editQueue(next, { mixed = false } = {}) {
 async function queueSongs(tracks, where) {
   const ok = (tracks || []).filter((t) => t && t.file && !t.unavailable && !unsupportedReason(t));
   if (!ok.length) { toast((tracks || []).some((t) => t && t.unavailable) ? SERVER_OFFLINE_TEXT : 'That song cannot be played here.', undefined, { tone: 'warn' }); return false; }
-  const what = ok.length === 1 ? `\u201c${shortTitle(ok[0].title) || 'Song'}\u201d` : `${ok.length} songs`;
+  // the notes are short on purpose: a long one finds no clear band on a screen full of rows and would sit on a control (src/ui/toast.js)
   if (!hasRecordQueue()) {
     const played = await playOrdered(ok, { name: 'Your queue' });
-    if (played) toast(`Nothing else was queued, so ${what} plays now`);
+    if (played) toast('Playing now');
     return played;
   }
   const items = queueFor({ kind: 'vinyl', id: null, tracks: ok }, 0).items.map((it) => ({ ...it, pinned: true }));   // pinned: Right now's re-pick keeps them
   editQueue(where === 'next' ? qPlayNext(state.queue, items) : qAddToQueue(state.queue, items), { mixed: true });
-  toast(where === 'next' ? `${what} plays next` : `${what} added to Up next`);
+  toast(where === 'next' ? 'Plays next' : 'Added to Up next');
   return true;
 }
 function songMenuFor(t) {
