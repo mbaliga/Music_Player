@@ -606,7 +606,15 @@ export function mountTurntableLibrary(container, deps = {}) {
   }
   function show() { if (destroyed) return; shown = true; scroll.scrollTop = 0; updateLive(); updateFlow(); kickIfNeeded(); }
   function hide() { if (destroyed) return; shown = false; openTools(false); if (drag) cancelDrag(); if (flipped) closeSleeve(false); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
-  function layoutApi(size) { if (destroyed) return; laidOut = true; applyLayout(libraryLayout(size)); syncDisplay(); }
+  function layoutApi(size) {
+    if (destroyed) return;
+    laidOut = true;
+    // the stage passes its own size; the library itself may stand lower (under the view-switch row), so its own box wins when it has one,
+    // or the tray would run past its foot (landscape: 8 px cut off at 915 x 412)
+    let sz = size || {};
+    try { const r = root.getBoundingClientRect ? root.getBoundingClientRect() : null; if (r && r.width > 0 && r.height > 0) sz = { ...sz, width: r.width, height: r.height }; } catch { /* keep the stage's */ }
+    applyLayout(libraryLayout(sz)); syncDisplay();
+  }
 
   function destroy() {
     if (destroyed) return;
