@@ -30,7 +30,7 @@ import { MODES, modeInfo, needsTempo, isPadMode } from './modes.js';
 import { DIVISIONS, sliceFraction, beatLabel } from './divisions.js';
 import { waveColumns, playheadFrac, sliceSpan } from './waveform.js';
 import { drawRing, ringSignature } from './ring-draw.js';
-import { MODE_HUE } from './ring.js';
+import { parseColour, withAlpha, mix } from './colour.js';
 import { formatPercent, GESTURE_KNOBS as GK } from './gesture.js';
 import { computeEnvelope } from '../model.js';
 import { allowsGesture } from '../devicemode/guard.js';
@@ -61,13 +61,21 @@ const BLOCK = {
 };
 const envCache = new WeakMap();
 
-// the rack: id -> short label (two lines at most) and the colour of its LED / pad / puck (the same hue as the light ring)
+// the rack: id -> short label (two lines at most) and its icon. Hyle (R2-12): every effect is drawn in the one accent; the effects are told
+// apart by name and icon, never by a hue of their own.
 const RACK = [
   { id: 'scratch', name: 'SCRATCH' }, { id: 'blend', name: 'BLEND' }, { id: 'repeat', name: 'BEAT REPEAT' },
   { id: 'stutter', name: 'STUTTER' }, { id: 'bandpass', name: 'FILTER' }, { id: 'echo', name: 'ECHO' },
 ];
-const hue = (id) => (MODE_HUE[id] != null ? MODE_HUE[id] : 262);
-const colour = (id, l = 64) => `hsl(${hue(id)} 88% ${l}%)`;
+// 16 x 16 line icons (stroked in currentColor): a record and stylus, two crossing tones, a loop, gated bars, a band-pass bell, fading echoes
+export const RACK_ICONS = Object.freeze({
+  scratch: [['circle', { cx: 8, cy: 8, r: 6 }], ['circle', { cx: 8, cy: 8, r: 1.2 }], ['path', { d: 'M8 8 13.2 2.8' }]],
+  blend: [['circle', { cx: 5.8, cy: 8, r: 4.2 }], ['circle', { cx: 10.2, cy: 8, r: 4.2 }]],
+  repeat: [['path', { d: 'M3.6 8a4.4 4.4 0 1 0 1.3-3.1' }], ['path', { d: 'M4.4 2.4v2.9h2.9' }]],
+  stutter: [['path', { d: 'M2.5 4v8M6.2 6v4M9.8 4v8M13.5 6v4' }]],
+  bandpass: [['path', { d: 'M1.5 13C5 13 6 3.5 8 3.5s3 9.5 6.5 9.5' }]],
+  echo: [['circle', { cx: 2.8, cy: 8, r: 1.2 }], ['path', { d: 'M5.6 5a4 4 0 0 1 0 6M8.6 3.2a6.6 6.6 0 0 1 0 9.6M11.6 1.6a8.8 8.8 0 0 1 0 12.8' }]],
+});
 
 // the performance pads: effect + beat. Hold = play; with Latch on, tap = on, tap again = off.
 const PADS = [
@@ -129,26 +137,8 @@ function adaptDeps(d) {
   };
 }
 
-// ── colour helpers for the canvases: plain CSS colours (#rgb, #rrggbb, rgb(), rgba()) in, CSS colours out ──────────────────────────────
-function parseColour(c) {
-  const t = String(c || '').trim();
-  let m = /^#([0-9a-f]{3})$/i.exec(t);
-  if (m) return [...m[1]].map((x) => parseInt(x + x, 16)).concat(1);
-  m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(t);
-  if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).concat(m[2] ? parseInt(m[2], 16) / 255 : 1);
-  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/i.exec(t);
-  if (m) return [+m[1], +m[2], +m[3], m[4] == null ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]];
-  return null;
-}
-/** `c` at opacity `a` (multiplied with its own); a colour it cannot read comes back unchanged. */
-export function withAlpha(c, a) { const k = parseColour(c); return k ? `rgba(${k[0]}, ${k[1]}, ${k[2]}, ${+(k[3] * a).toFixed(3)})` : c; }
-/** `a` mixed toward `b` by t (0..1), in sRGB, like CSS color-mix. */
-export function mix(a, b, t) {
-  const x = parseColour(a), y = parseColour(b);
-  if (!x || !y) return a;
-  const l = (i) => Math.round(x[i] + (y[i] - x[i]) * t);
-  return `rgb(${l(0)}, ${l(1)}, ${l(2)})`;
-}
+// the canvas colour helpers live in colour.js (shared with ring-draw.js); re-exported for the tests and anything that imported them here
+export { withAlpha, mix };
 // fallbacks are the Hyle token values, used only if fx.css has not applied yet
 const FALLBACK = { violet: '#8e7bff', lit: '#ece8e4', void: '#000000', glass: '#050506', glassInk: '#dddbd6', hot: '#e5564b', warm: '#e0941a', ok: '#5bbf7a' };
 /** The canvases' palette from fx.css's roles: read(name) -> the computed custom property. */
@@ -179,7 +169,7 @@ export function mountFxSection(root, deps) {
   const tipSeen = () => { try { const st = tipStore(); return !!st && st.getItem(TIP_KEY) === '1'; } catch { return false; } };
   const tip = h('div', { class: 'fx-tip', role: 'note' },
     h('span', {}, 'Hold a pad at the bottom to play an effect while the record spins. The big pad scratches the record: drag on it.'),
-    h('button', { class: 'fx-tip-ok', type: 'button', 'data-lock-ok': true, onclick: () => dismissTip() }, 'Got it'));
+    h('button', { class: 'hy-btn primary fx-tip-ok', type: 'button', 'data-lock-ok': true, onclick: () => dismissTip() }, 'Got it'));
   function dismissTip() { tip.remove(); try { const st = tipStore(); if (st) st.setItem(TIP_KEY, '1'); } catch { /* private window: it will show again */ } }
   if (tipSeen()) root.replaceChildren(screen); else root.replaceChildren(tip, screen);
 
@@ -200,6 +190,7 @@ export function mountFxSection(root, deps) {
     h('div', { class: 'fx-deck-row' }, disc, h('div', { class: 'fx-deck-id' }, h('div', { class: 'fx-cap' }, 'DECK'), deckT, deckS), deckBpm),
     wave);
 
+  const rackIcon = (id) => { const svg = sv('svg', { class: 'fx-ic', viewBox: '0 0 16 16', 'aria-hidden': 'true', 'data-icon': id }); for (const [t, at] of RACK_ICONS[id] || []) svg.append(sv(t, at)); return svg; };
   // ── rack ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   const rackBtns = [];
   const flash = h('div', { class: 'fx-foot-note', role: 'status', 'aria-live': 'polite' });
@@ -210,12 +201,12 @@ export function mountFxSection(root, deps) {
       const info = modeInfo(r.id);
       const cd = api.host.view() === 'cd';
       const noBlend = r.id === 'blend' && !api.hasPlatter;
-      const b = h('button', { class: 'fx-row', type: 'button', role: 'option', 'data-id': r.id, 'data-lock-ok': true, style: `--c:${colour(r.id)}`, 'aria-selected': 'false', 'aria-disabled': noBlend ? 'true' : null, title: info.desc,
+      const b = h('button', { class: 'fx-row', type: 'button', role: 'option', 'data-id': r.id, 'data-lock-ok': true, 'aria-selected': 'false', 'aria-disabled': noBlend ? 'true' : null, title: info.desc,
         onclick: () => {
           if (noBlend) { note(cd ? 'Blend scratch needs a vinyl record: a CD has no scratch.' : 'Blend scratch needs the platter, which is on Albums.'); return; }
           haptic(6); ctl.setMode(r.id); api.resume().catch(() => {});
         } },
-        h('span', { class: 'fx-led', 'aria-hidden': 'true' }), h('span', { class: 'fx-row-t' }, r.name), null);
+        rackIcon(r.id), h('span', { class: 'fx-row-t' }, r.name), null);
       rackBtns.push(b); return b;
     }));
   on(rack, 'keydown', (e) => {
@@ -234,7 +225,7 @@ export function mountFxSection(root, deps) {
   const axX = h('div', { class: 'fx-ax fx-ax-x', 'aria-hidden': 'true' }), axY = h('div', { class: 'fx-ax fx-ax-y', 'aria-hidden': 'true' });
   const idleIcon = h('div', { class: 'fx-idle-ic', 'aria-hidden': 'true' }, h('i'));
   const idleT = h('div', { class: 'fx-idle-t' }), idleS = h('div', { class: 'fx-idle-s' });
-  const idleBtn = h('button', { class: 'fx-btn fx-go', type: 'button', onclick: () => goIdle() });
+  const idleBtn = h('button', { class: 'hy-btn primary fx-btn fx-go', type: 'button', onclick: () => goIdle() });
   const idle = h('div', { class: 'fx-idle hidden', role: 'status', 'aria-live': 'polite' }, idleIcon, idleT, idleS, idleBtn);
   const plate = h('div', { class: 'fx-plate', 'data-lock-surface': true },
     pad,
@@ -280,7 +271,7 @@ export function mountFxSection(root, deps) {
     const svg = sv('svg', { viewBox: '0 0 64 64', class: 'fx-k-svg', 'aria-hidden': 'true' }); svg.append(track, val, capEl, grp);
     for (let i = 0; i <= (o.steps || 10); i++) { const a = A0 + (SWEEP * i) / (o.steps || 10); const t = sv('line', { class: 'fx-k-tick', x1: pt(31, a).split(' ')[0], y1: pt(31, a).split(' ')[1], x2: pt(29.5, a).split(' ')[0], y2: pt(29.5, a).split(' ')[1] }); svg.append(t); }
     const out = h('output', { class: 'fx-lcd fx-k-out', for: o.id });
-    const el = h('div', { class: 'fx-knob', id: o.id, role: 'slider', tabindex: '0', 'data-lock-ok': true, 'data-owner': o.owner, 'aria-label': o.label, 'aria-valuemin': o.min, 'aria-valuemax': o.max, style: `--c:${colour(o.owner)}` },
+    const el = h('div', { class: 'fx-knob', id: o.id, role: 'slider', tabindex: '0', 'data-lock-ok': true, 'data-owner': o.owner, 'aria-label': o.label, 'aria-valuemin': o.min, 'aria-valuemax': o.max },
       h('div', { class: 'fx-k-owner' }, o.ownerName), svg, h('div', { class: 'fx-k-name' }, o.label), out);
     let value = o.value, dragging = false;
     const set = (v, emit) => {
@@ -322,7 +313,7 @@ export function mountFxSection(root, deps) {
   // blend fader (vertical) + level meter, beside the plate
   const faderCap = h('div', { class: 'fx-f-cap' }, h('i'));
   const faderOut = h('output', { class: 'fx-lcd fx-f-out', for: 'fxFBlend' });
-  const fader = h('div', { class: 'fx-fader', id: 'fxFBlend', role: 'slider', tabindex: '0', 'data-lock-ok': true, 'aria-label': 'Blend mix: how loud the song plays under the scratch', 'aria-valuemin': 0, 'aria-valuemax': 100, style: `--c:${colour('blend')}` },
+  const fader = h('div', { class: 'fx-fader', id: 'fxFBlend', role: 'slider', tabindex: '0', 'data-lock-ok': true, 'aria-label': 'Blend mix: how loud the song plays under the scratch', 'aria-valuemin': 0, 'aria-valuemax': 100 },
     h('div', { class: 'fx-f-name', 'aria-hidden': 'true' }, FADER_NAME), h('div', { class: 'fx-f-track' }, h('div', { class: 'fx-f-fill' }), faderCap), faderOut);
   let fval = Math.round(st0.blend.amount * 100), fdrag = false;
   const fset = (v, emit) => {
@@ -379,7 +370,7 @@ export function mountFxSection(root, deps) {
   }
   const padGrid = h('div', { class: 'fx-pads fx-panel', role: 'group', 'aria-label': 'Performance pads' },
     ...PADS.map((p, i) => {
-      const b = h('button', { class: 'fx-perf', type: 'button', 'aria-pressed': 'false', 'data-mode': p.mode, 'data-div': p.div || '', style: `--c:${colour(p.mode)}`, 'aria-label': `${p.top} ${p.div || p.big}` },
+      const b = h('button', { class: 'fx-perf', type: 'button', 'aria-pressed': 'false', 'data-mode': p.mode, 'data-div': p.div || '', 'aria-label': `${p.top} ${p.div || p.big}` },
         h('span', { class: 'fx-perf-l' }, p.top), h('span', { class: 'fx-perf-v' }, p.div || p.big), h('span', { class: 'fx-led', 'aria-hidden': 'true' }));
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* */ } if (tip.isConnected) dismissTip(); padDown(i, e.pointerId); });
       for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, (e) => padUpFn(e.pointerId));
@@ -445,7 +436,7 @@ export function mountFxSection(root, deps) {
     const o = ctl.out.readout;
     if ((ctl.mode === 'repeat' || ctl.mode === 'stutter') && ctl.engaged && o.sliceMs) {
       const sp = sliceSpan(ctl.hold.capT || t, o.sliceMs / 1000, T, ctl.mode);
-      if (sp) { g.fillStyle = withAlpha(p.hot, 0.34); g.fillRect(sp[0] * w, 0, Math.max(2, (sp[1] - sp[0]) * w), hh); }
+      if (sp) { g.fillStyle = withAlpha(p.lit, 0.26); g.fillRect(sp[0] * w, 0, Math.max(2, (sp[1] - sp[0]) * w), hh); }
     }
     const x = playheadFrac(t, T) * w;
     g.fillStyle = p.lit; g.fillRect(Math.round(x) - 1, 0, 2, hh);
@@ -494,10 +485,10 @@ export function mountFxSection(root, deps) {
     const fa = eng ? hold.angle : null;
     const div = hold.engaged && hold.div ? hold.div : curDivFor(m);
     const key = ringSignature(st, R, R, R * 0.93, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}|${pal() && palKey}`;
-    if (key === padKey && !st.rotate) return;
+    if (key === padKey) return;
     padKey = key;
-    const col = colour(m), colSoft = `hsl(${hue(m)} 88% 64% / .55)`;
-    const g = padG, p = pal(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s, s);
+    const g = padG, p = pal();
+    const col = p.violet, colSoft = withAlpha(col, 0.55), tint = (a) => withAlpha(col, a); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s, s);
     // glass
     const bg = g.createLinearGradient(0, 0, 0, s); bg.addColorStop(0, mix(p.glass, p.lit, 0.03)); bg.addColorStop(1, mix(p.glass, p.void, 0.5));
     g.fillStyle = bg; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.fill();
@@ -516,7 +507,7 @@ export function mountFxSection(root, deps) {
         const u0 = GK.divInner + zw * (n - 1 - i), u1 = u0 + zw;
         const r0 = rIn + span * (i === n - 1 ? 0 : u0), r1 = rIn + span * (i === 0 ? 1 : u1);
         g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); if (r0 > 1) g.arc(R, R, r0, 0, Math.PI * 2, true);
-        g.fillStyle = dv === div ? `hsl(${hue(m)} 88% 64% / ${eng ? 0.26 : 0.14})` : 'transparent'; g.fill();
+        g.fillStyle = dv === div ? tint(eng ? 0.26 : 0.14) : 'transparent'; g.fill();
         g.strokeStyle = dv === div ? colSoft : withAlpha(p.lit, 0.13); g.lineWidth = dv === div ? 1.6 : 1; g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); g.stroke();
         g.fillStyle = dv === div ? p.lit : withAlpha(p.glassInk, 0.72); g.font = `700 ${clamp(s * 0.034, 8, 11)}px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(dv, R + (r0 + r1) / 2, R + 1);
@@ -527,12 +518,12 @@ export function mountFxSection(root, deps) {
       const cxp = R + px * R * 0.9, wdt = s * (0.34 - 0.27 * q), base = s * 0.9, pk = s * (0.28 + 0.12 * (1 - q));
       g.beginPath(); g.moveTo(0, base);
       for (let x = 0; x <= s; x += 3) { const d = (x - cxp) / wdt; g.lineTo(x, base - (base - pk) * Math.exp(-d * d)); }
-      g.lineTo(s, base); g.closePath(); g.fillStyle = `hsl(${hue(m)} 88% 64% / ${eng ? 0.2 : 0.08})`; g.fill(); g.strokeStyle = eng ? col : colSoft; g.lineWidth = 1.5; g.stroke();
+      g.lineTo(s, base); g.closePath(); g.fillStyle = tint(eng ? 0.2 : 0.08); g.fill(); g.strokeStyle = eng ? col : colSoft; g.lineWidth = 1.5; g.stroke();
     } else if (m === 'echo') {
       // ripples: more feedback = more repeats
       const px = eng ? R + hold.x * R * 0.9 : R, py = eng ? R - hold.y * R * 0.9 : R, fb = eng ? (hold.y + 1) / 2 : 0.4;
       const n = 2 + Math.round(fb * 4);
-      for (let i = 1; i <= n; i++) { g.strokeStyle = `hsl(${hue(m)} 88% 64% / ${(eng ? 0.5 : 0.18) * (1 - (i - 1) / (n + 1))})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, i * s * 0.07 * (0.6 + (eng ? (hold.x + 1) / 2 : 0.4)), 0, Math.PI * 2); g.stroke(); }
+      for (let i = 1; i <= n; i++) { g.strokeStyle = tint((eng ? 0.5 : 0.18) * (1 - (i - 1) / (n + 1))); g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, i * s * 0.07 * (0.6 + (eng ? (hold.x + 1) / 2 : 0.4)), 0, Math.PI * 2); g.stroke(); }
     } else {
       g.strokeStyle = withAlpha(p.lit, 0.08);
       for (let r = R * 0.2; r < R * 0.95; r += R * 0.15) { g.beginPath(); g.arc(R, R, r, 0, Math.PI * 2); g.stroke(); }
@@ -546,7 +537,7 @@ export function mountFxSection(root, deps) {
     if (m !== 'scratch' && m !== 'blend' && !idleKind) {
       const pr = Math.max(13, s * 0.055);
       if (eng) {
-        const gl = g.createRadialGradient(px, py, 0, px, py, pr * 3.2); gl.addColorStop(0, `hsl(${hue(m)} 95% 70% / .8)`); gl.addColorStop(1, `hsl(${hue(m)} 95% 70% / 0)`);
+        const gl = g.createRadialGradient(px, py, 0, px, py, pr * 3.2); const glow = mix(col, p.lit, 0.25); gl.addColorStop(0, withAlpha(glow, 0.8)); gl.addColorStop(1, withAlpha(glow, 0));
         g.fillStyle = gl; g.beginPath(); g.arc(px, py, pr * 3.2, 0, Math.PI * 2); g.fill();
         g.fillStyle = p.glass; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
         g.strokeStyle = col; g.lineWidth = 3; g.stroke();
@@ -558,7 +549,7 @@ export function mountFxSection(root, deps) {
     }
     g.restore();
     // light ring (inside the plate, radial modes) and border
-    if (radial || eng) drawRing(g, s, s, R, R, R * 0.93, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, clear: false });
+    if (radial || eng) drawRing(g, s, s, R, R, R * 0.93, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, clear: false, accent: p.violet, lit: p.lit });
     g.strokeStyle = eng ? col : withAlpha(p.lit, 0.16); g.lineWidth = eng ? 2 : 1; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.stroke();
   }
   function drawStageRing(now) {
@@ -571,11 +562,11 @@ export function mountFxSection(root, deps) {
     const W = ringCv.clientWidth, H = ringCv.clientHeight;
     if (ringCv.width !== Math.round(W * dpr) || ringCv.height !== Math.round(H * dpr)) { ringCv.width = Math.round(W * dpr); ringCv.height = Math.round(H * dpr); ringKey = ''; }
     const fa = ctl.engaged && ctl.hold.pointer && !isPadMode(ctl.mode) && padPtr === null ? ctl.hold.angle : null;
-    const key = ringSignature(st, geom.cx, geom.cy, geom.R || geom.rOut, fa, now);
-    if (key === ringKey && !st.rotate) return;
+    const P2 = pal(), key = ringSignature(st, geom.cx, geom.cy, geom.R || geom.rOut, fa, now, palKey);
+    if (key === ringKey) return;
     ringKey = key;
     const g = ringCv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawRing(g, W, H, geom.cx, geom.cy, (geom.R || geom.rOut) * 1.02, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches });
+    drawRing(g, W, H, geom.cx, geom.cy, (geom.R || geom.rOut) * 1.02, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, accent: P2.violet, lit: P2.lit });
   }
 
   // ── live refresh (readouts, LEDs, knob positions) ───────────────────────────────────────────────────────────────────
@@ -601,8 +592,7 @@ export function mountFxSection(root, deps) {
     });
     pLive.textContent = idleKind ? 'OFF' : m === 'scratch' ? 'NORMAL' : ctl.engaged ? 'LIVE' : 'ARMED';
     pLive.classList.toggle('off', !!idleKind || m === 'scratch'); pLive.classList.toggle('on', ctl.engaged);
-    pLive.style.setProperty('--c', colour(m));
-    plate.style.setProperty('--c', colour(m)); plate.dataset.mode = m; plate.classList.toggle('live', ctl.engaged);
+    plate.dataset.mode = m; plate.classList.toggle('live', ctl.engaged);
     pDiv.classList.toggle('sm', !(m === 'repeat' || m === 'stutter'));
     pDiv.textContent = why ? '' : o.division && (m === 'repeat' || m === 'stutter') ? o.division : (m === 'blend' || m === 'bandpass' || m === 'echo') ? (o.text || '') : modeInfo(m).label;
     pPct.textContent = m === 'repeat' && o.percent != null && !why ? formatPercent(o.percent) : m === 'stutter' && !why ? `gate ${Math.round(ctl.state.stutter.gate * 100)}%` : '';
@@ -630,7 +620,6 @@ export function mountFxSection(root, deps) {
     knobs.fxKBeat.el.classList.toggle('dim', !divMode); knobs.fxKGate.el.classList.toggle('dim', m !== 'stutter'); knobs.fxKRoom.el.classList.toggle('dim', m !== 'echo');
     fader.classList.toggle('dim', m !== 'blend');
     knobs.fxKBeat.el.dataset.owner = m === 'stutter' ? 'stutter' : m === 'echo' ? 'echo' : 'repeat';
-    knobs.fxKBeat.el.style.setProperty('--c', colour(knobs.fxKBeat.el.dataset.owner));
     padBtns.forEach((e, i) => { const sel = padSel(PADS[i]); e.classList.toggle('sel', sel && !idleKind); const pr = sel && ctl.engaged; e.setAttribute('aria-pressed', String(pr)); e.classList.toggle('live', pr); });
     // stage HUD
     const showHud = !why && ctl.engaged && m !== 'scratch';

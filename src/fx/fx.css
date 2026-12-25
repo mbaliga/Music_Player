@@ -2,20 +2,25 @@
    one of the app's theme roles that hyle.css maps onto Hyle (--surface, --surface2, --border, --ink, --ink2, --bg, --violet); shades and
    highlights are those tokens mixed with transparency. It follows Dark soft / OLED black / Light and the chosen accent. The screens (deck
    strip, touch plate, meter) are always dark glass, like a real unit's displays (Hyle's control groove); the faceplate around them is the
-   theme's surface. Effect colours are the light ring's hues (ring.js), drawn by ui.js; the meter uses Hyle's signal colours.
+   theme's surface. Hyle (R2-12): one accent for every effect (--c is the chosen accent, --violet); the effects are told apart by name and
+   icon, never by a hue each, and nothing turns into a rainbow. Hyle's signal colours appear on the level meter only. The tip and idle keys
+   are Hyle's own action keys (.hy-btn.primary); chosen rack effects and switches that are on take Hyle's chosen look: the accent fill with
+   its contrast ink, the name heavier, and a filled lamp where an empty ring means off (a cue that survives greyscale).
    Component-local roles (all from tokens):
      --fx-void   shadows              field.void            --fx-lit    ink on the glass and the lit top edge   ink.pure
      --fx-glass  the dark screens     control.groove        --fx-glass-ink / -ink2   text on the glass       control.screen-ink / ink.pure 68%
-     --fx-hot / --fx-warm / --fx-ok   meter and slice marks  signal.danger / warning / success
-     --fx-led-off  an unlit LED       control.indicator 60%   --fx-cap  knob and fader caps               control.surface-raised */
+     --fx-hot / --fx-warm / --fx-ok   the level meter only   signal.danger / warning / success
+     --fx-cap  knob and fader caps  control.surface-raised   --fx-on / --fx-on-ink  the chosen fill and its ink  accent-ink / on-accent-ink */
 .fx-root {
   --fx-void: var(--hy-color-palette-field-void); --fx-lit: var(--hy-color-palette-ink-pure);
   --fx-glass: var(--hy-control-groove); --fx-glass-ink: var(--hy-control-screen-ink); --fx-glass-ink2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 68%, transparent);
   --fx-hot: var(--hy-color-palette-signal-danger); --fx-warm: var(--hy-color-palette-signal-warning); --fx-ok: var(--hy-color-palette-signal-success);
-  --fx-led-off: color-mix(in srgb, var(--hy-control-indicator) 60%, transparent); --fx-cap: var(--hy-control-surface-raised);
+  --fx-cap: var(--hy-control-surface-raised);
   --fx-shade: color-mix(in srgb, var(--fx-void) 32%, transparent); --fx-shade-deep: color-mix(in srgb, var(--fx-void) 70%, transparent);
   --fx-hi: color-mix(in srgb, var(--fx-lit) 7%, transparent); --fx-hair: color-mix(in srgb, var(--fx-lit) 14%, transparent);
   --fx-glow: color-mix(in srgb, var(--violet) 22%, transparent);
+  --c: var(--violet);
+  --fx-on: var(--hy-accent-ink); --fx-on-ink: var(--hy-on-accent-ink);
   display: flex; flex-direction: column; min-height: 0; }
 /* light: the faceplates are paper-white, the shadows soft ink */
 [data-theme="light"] .fx-root { --fx-shade: color-mix(in srgb, var(--ink) 14%, transparent); --fx-hi: var(--bg); --fx-cap: var(--surface); }
@@ -23,8 +28,7 @@
 /* first-visit coachmark (dismissed for good: runout.boothTip) */
 .fx-tip { flex: none; display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--fx-glow); border: 1px solid var(--violet); color: var(--ink); font-size: 13px; line-height: 1.4; }
 .fx-tip span { flex: 1 1 auto; min-width: 0; }
-.fx-tip-ok { flex: none; min-width: 64px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--violet); color: var(--on-accent); font: 700 14px var(--ui-font); cursor: pointer; white-space: nowrap; }
-.fx-tip-ok:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.fx-tip-ok { flex: none; min-width: 64px; min-height: 48px; white-space: nowrap; }   /* the look is Hyle's primary key (.hy-btn.primary) */
 @media (orientation: landscape) and (max-height: 640px) { .fx-tip { margin: 4px 10px 0; padding: 2px 4px 2px 12px; font-size: 12px; } .fx-tip-ok { min-height: 48px; } }
 
 /* ── layout: one grid, portrait first ───────────────────────────────────────────────────────────────────────────────────── */
@@ -54,8 +58,10 @@
 .fx-cap { font-size: 12px; font-weight: 800; letter-spacing: .16em; color: var(--ink2); }
 .fx-lcd { font-family: var(--ui-mono); font-variant-numeric: tabular-nums; background: var(--fx-glass); color: var(--c, var(--violet)); border-radius: 6px; padding: 2px 7px; box-shadow: inset 0 1px 3px var(--fx-shade-deep); }
 
-/* LEDs */
-.fx-led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--fx-led-off); box-shadow: inset 0 1px 2px var(--fx-shade-deep); transition: background .12s, box-shadow .12s; }
+/* lamps: off is an empty ring, on is a filled dot (a shape cue that survives greyscale), both in the ink of what they sit on */
+.fx-led { flex: none; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; opacity: .7; transition: background .12s, opacity .12s; }
+/* effect icons (16 px line drawings, ui.js RACK_ICONS) */
+.fx-ic { flex: none; width: 16px; height: 16px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ── deck strip ───────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .fx-deck { padding: 7px 10px 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -82,21 +88,23 @@
 /* ── rack ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .fx-rack { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 4px; }   /* portrait: 3 x 2, so a 12 px label (BEAT REPEAT, SCRATCH) fits its chip */
 .fx-row {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 5px 2px 4px; border-radius: 11px; width: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; padding: 4px 2px 3px; border-radius: 11px; width: auto;
   border: 1px solid transparent; background: transparent; color: var(--ink2); font: inherit; cursor: pointer; text-align: center; transition: background .12s, color .12s, transform .08s;
 }
 .fx-row .fx-row-t { font-size: 12px; font-weight: 800; letter-spacing: .06em; line-height: 1.15; max-width: 100%; }
 .fx-row:active { transform: scale(.95); }
-/* the chosen effect: sunk into the faceplate AND its name heavier and in full ink, so it reads without colour */
-.fx-row[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--border); box-shadow: inset 0 2px 5px var(--fx-shade-deep); }
-[data-theme="light"] .fx-row[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 8%, var(--surface2)); box-shadow: inset 0 2px 4px var(--fx-shade); }
-.fx-row.lit .fx-led, .fx-tog[aria-pressed="true"] .fx-led, .fx-perf.sel .fx-led { background: var(--c, var(--violet)); box-shadow: 0 0 8px var(--c, var(--violet)), 0 0 2px var(--fx-lit) inset; }
-.fx-row.live .fx-led { animation: fxPulse .5s ease-in-out infinite alternate; }
-@keyframes fxPulse { to { box-shadow: 0 0 14px 3px var(--c), 0 0 2px var(--fx-lit) inset; } }
-/* not available now (BLEND with no record playing): the name stays readable; the LED is an empty dashed ring (a shape, not a fade) */
+/* the chosen effect: Hyle's chosen look (the accent fill with its contrast ink) AND its name heavier, so it reads without colour */
+.fx-row[aria-selected="true"] { color: var(--fx-on-ink); background: var(--fx-on); border-color: var(--fx-on); font-weight: 900; }
+.fx-row[aria-selected="true"] .fx-row-t { font-weight: 900; }
+.fx-tog[aria-pressed="true"] .fx-led, .fx-perf.sel .fx-led { background: currentColor; opacity: 1; }
+/* sounding now: the chosen effect's icon breathes (off under reduced motion) */
+.fx-row.live .fx-ic { animation: fxPulse .5s ease-in-out infinite alternate; }
+@keyframes fxPulse { to { opacity: .45; } }
+/* not available now (BLEND with no record playing): the name stays readable; its icon and lamps are drawn dashed (a shape, not a fade) */
 .fx-row[aria-disabled="true"] { cursor: default; }
-.fx-row[aria-disabled="true"] .fx-led, .fx-tog.dim .fx-led { background: none; box-shadow: none; border: 1px dashed currentColor; box-sizing: border-box; }
-.fx-row:focus-visible, .fx-tog:focus-visible, .fx-perf:focus-visible, .fx-knob:focus-visible, .fx-fader:focus-visible, .fx-btn:focus-visible, .fx-pad:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.fx-row[aria-disabled="true"] .fx-ic { stroke-dasharray: 1.6 2.2; }
+.fx-tog.dim .fx-led { border-style: dashed; }
+.fx-row:focus-visible, .fx-tog:focus-visible, .fx-perf:focus-visible, .fx-knob:focus-visible, .fx-fader:focus-visible, .fx-pad:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 
 /* ── XY plate ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .fx-plate::before { content: ''; display: block; padding-top: 100%; }
@@ -108,7 +116,7 @@
 .fx-div { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--fx-lit); text-shadow: 0 0 14px var(--c); }
 .fx-div.sm { font-size: 14px; letter-spacing: .04em; font-weight: 700; text-transform: uppercase; text-shadow: none; color: var(--fx-glass-ink); }
 .fx-pct { font-size: 17px; font-weight: 700; color: var(--c); }
-.fx-live { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--hy-color-text-inverse); background: var(--c); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+.fx-live { flex: none; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--on-accent); background: var(--c); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 .fx-live.off { background: var(--fx-hair); color: var(--fx-glass-ink2); }
 .fx-psub { position: absolute; left: 12px; top: 46px; font-size: 12px; color: var(--fx-glass-ink2); pointer-events: none; font-variant-numeric: tabular-nums; }
 .fx-ax { position: absolute; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--fx-glass-ink2); pointer-events: none; white-space: nowrap; }
@@ -122,8 +130,8 @@
 .fx-idle-ic i { position: absolute; inset: 20px; border-radius: 50%; background: var(--violet); }
 .fx-idle-t { font-size: 16px; font-weight: 800; color: var(--fx-lit); }
 .fx-idle-s { font-size: 12px; line-height: 1.5; color: var(--fx-glass-ink2); max-width: 24ch; }
-.fx-btn { min-height: 48px; min-width: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.fx-go { background: var(--violet); border-color: var(--violet); color: var(--on-accent); box-shadow: 0 4px 16px var(--fx-glow); margin-top: 4px; }
+.fx-btn { min-height: 48px; min-width: 48px; }   /* the look is Hyle's primary key (.hy-btn.primary) */
+.fx-go { margin-top: 4px; }
 .fx-screen.is-idle .fx-pads, .fx-screen.is-idle .fx-pad { pointer-events: none; }
 .fx-screen.is-idle .fx-ax, .fx-screen.is-idle .fx-plate-top, .fx-screen.is-idle .fx-psub { opacity: 0; }
 /* idle (nothing playing): the controls go grey and their drawn parts step back; the words stay readable */
@@ -153,8 +161,8 @@
 /* ── switches: the LED above, the name under it (two whole words at most: ½× / TEMPO, SNAP / BACK) ──────────────────────────── */
 .fx-switches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 4px; }
 .fx-tog { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; min-width: 0; padding: 5px 2px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink2); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .03em; line-height: 1.15; text-align: center; cursor: pointer; overflow: hidden; }
-/* on: sunk, lit, and the name in full ink and heavier (a cue that survives greyscale) */
-.fx-tog[aria-pressed="true"] { color: var(--ink); font-weight: 800; background: var(--surface2); box-shadow: inset 0 2px 4px var(--fx-shade-deep); }
+/* on: Hyle's chosen look (the accent fill with its contrast ink), the name heavier and the lamp filled (cues that survive greyscale) */
+.fx-tog[aria-pressed="true"] { color: var(--fx-on-ink); font-weight: 900; background: var(--fx-on); border-color: var(--fx-on); }
 .fx-tog.dim { cursor: default; }
 .fx-tog .l, .fx-tog .s { max-width: 100%; }
 .fx-tog .s { display: none; }
@@ -164,7 +172,7 @@
 /* ── knobs ────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .fx-knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 5px 6px 5px; }
 .fx-knob { display: flex; flex-direction: column; align-items: center; gap: 3px; touch-action: none; cursor: ns-resize; border-radius: 12px; padding: 2px 0; -webkit-tap-highlight-color: transparent; min-width: 0; }
-.fx-k-owner { display: none; font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--c); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
+.fx-k-owner { display: none; font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--hy-accent-ink); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
 .fx-k-svg { width: 48px; height: 48px; display: block; overflow: visible; }
 .fx-k-track, .fx-k-val { fill: none; stroke-width: 4; stroke-linecap: round; }
 .fx-k-track { stroke: color-mix(in srgb, var(--hy-control-indicator) 45%, transparent); }
@@ -195,8 +203,8 @@
 .fx-perf-l { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--ink2); max-width: 100%; }
 .fx-perf-v { font-size: 17px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .fx-perf .fx-led { position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; }
-/* a pressed pad is filled with its effect's hue: the words go dark on it (Hyle's contrast text on a fill) */
-.fx-perf.down .fx-perf-l, .fx-perf.live .fx-perf-l, .fx-perf.down .fx-perf-v, .fx-perf.live .fx-perf-v { color: var(--hy-color-text-inverse); }
+/* a pressed pad is filled with the accent: the words take the accent's contrast ink (Hyle's contrast text on a fill) */
+.fx-perf.down .fx-perf-l, .fx-perf.live .fx-perf-l, .fx-perf.down .fx-perf-v, .fx-perf.live .fx-perf-v, .fx-perf.down .fx-led, .fx-perf.live .fx-led { color: var(--on-accent); }
 
 /* ── stage overlay (platter light ring + HUD, when a shell passes a stage) ─────────────────────────────────────────────── */
 .fx-stage-ring, .fx-hud { position: absolute; pointer-events: none; }
@@ -239,7 +247,7 @@
   .fx-div { font-size: 24px; } .fx-psub { top: 38px; }
   .fx-idle { gap: 5px; padding: 10px; } .fx-idle-ic { display: none; } .fx-idle-t { font-size: 14px; } .fx-idle-s { font-size: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .fx-row.live .fx-led, .fx-disc.spin { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fx-row.live .fx-ic, .fx-disc.spin { animation: none; }
   .fx-foot-note, .fx-perf, .fx-row { transition: none; } }
-:root[data-motion="reduce"] .fx-row.live .fx-led, :root[data-motion="reduce"] .fx-disc.spin { animation: none; }
+:root[data-motion="reduce"] .fx-row.live .fx-ic, :root[data-motion="reduce"] .fx-disc.spin { animation: none; }
 .fx-screen.is-aod .fx-disc { animation: none; }

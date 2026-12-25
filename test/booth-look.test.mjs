@@ -59,3 +59,24 @@ test('fx.css, songs.css and lyrics.css hard-code no colour: every one is a Hyle 
     assert.ok(!/font:[^;]*\bArchivo\b/.test(css), `${f}: the face comes from the token (var(--ui-font)), not a hard-coded name`);
   }
 });
+
+test('Booth in Hyle (R2-12): no hue per effect, no rainbow, signal colours on the meter only, Hyle keys, effects told apart by icon', async () => {
+  const ui = await readFile(new URL('../src/fx/ui.js', import.meta.url), 'utf8');
+  const ring = await readFile(new URL('../src/fx/ring.js', import.meta.url), 'utf8') + await readFile(new URL('../src/fx/ring-draw.js', import.meta.url), 'utf8');
+  for (const src of [ui, ring]) {
+    assert.ok(!/\bhsla?\(/.test(src), 'no colour is made up from a hue');
+    assert.ok(!/MODE_HUE|rainbow/i.test(src.replace(/\/\/.*$/gm, '')), 'no per-effect hue table, no spectrum');
+  }
+  assert.ok(!/--c:\$\{/.test(ui), 'no per-element effect colour');
+  // the signal colours (hot / warm / ok) are read only by the level meter
+  const uses = [...ui.matchAll(/\bp\.(hot|warm|ok)\b/g)].map((m) => m.index);
+  const meterAt = ui.indexOf('function drawMeter'), meterEnd = ui.indexOf('// ── plate drawing');
+  assert.ok(uses.length > 0 && uses.every((i) => i > meterAt && i < meterEnd), 'signal colours only inside drawMeter');
+  assert.match(ui, /class: 'hy-btn primary fx-tip-ok'/); assert.match(ui, /class: 'hy-btn primary fx-btn fx-go'/);
+  const { RACK_ICONS } = await import('../src/fx/ui.js');
+  for (const id of ['scratch', 'blend', 'repeat', 'stutter', 'bandpass', 'echo']) assert.ok(RACK_ICONS[id] && RACK_ICONS[id].length, `${id} has an icon`);
+  const css = (await readFile(new URL('../src/fx/fx.css', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.fx-root \{[^}]*--c: var\(--violet\)/, 'the effect colour is the chosen accent');
+  assert.match(css, /\.fx-row\[aria-selected="true"\] \{[^}]*background: var\(--fx-on\)/, 'the chosen effect takes the accent fill');
+  assert.ok(!/\.fx-tip-ok \{[^}]*(background|border-radius)/.test(css) && !/\.fx-btn \{[^}]*(background|border-radius)/.test(css), 'the keys are drawn by Hyle, not here');
+});
