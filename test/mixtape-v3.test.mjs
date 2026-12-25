@@ -130,8 +130,8 @@ test('parseImport: runout doc, collection, handoff deck blob and single deck ite
   }
 });
 
-test('every one of the 37 styles and every pen is accepted by the model', () => {
-  assert.equal(cassetteStyles().length, 37);
+test('every one of the 38 styles and every pen is accepted by the model', () => {
+  assert.equal(cassetteStyles().length, 38);
   for (const s of cassetteStyles()) assert.equal(createMixtape({ id: 'a', cfg: { style: s.id } }).cfg.style, s.id);
   for (const p of PEN_IDS) assert.equal(createMixtape({ id: 'a', cfg: { pen: p } }).cfg.pen, p);
 });

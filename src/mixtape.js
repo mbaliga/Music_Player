@@ -56,6 +56,9 @@ export const hasStyle = (id) => typeof id === 'string' && !!Cassette.style(id);
 export const PEN_IDS = Object.freeze(Object.keys(Cassette.PENS));
 export const hasPen = (id) => PEN_IDS.includes(id);
 export const DEFAULT_STYLE_ID = 'clear';
+/** The look a tape made from scratch starts in: the Pocket tape (tan label, stripe band; src/cassette/styles-pocket.js), the label of the default player. DEFAULT_STYLE_ID stays the
+ *  fallback for unknown or legacy styles, so old data reads exactly as before. */
+export const NEW_TAPE_STYLE_ID = 'pocket';
 export const DEFAULT_PEN = 'marker';
 export const DEFAULT_WEAR = 0.15;
 export const DEFAULT_GLOSS = 0.6;

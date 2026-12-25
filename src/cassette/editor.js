@@ -7,7 +7,7 @@
 //                 export / delete
 //         Add     search the whole library and add songs to the selected side (editor-songs.js)
 //         Tracks  the selected side's list: reorder, move across, remove, per-row times (editor-songs.js)
-//         Style   cassette type (37), pen, ink, wear, gloss, label note
+//         Style   cassette type (38), pen, ink, wear, gloss, label note
 //       Songs are REAL library refs (matched by stable id); needs-re-link states keep working.
 //       Caps (tape length per side, 20 songs per side) are enforced by the pure model.
 //   openBack(ctx)    the case back: both sides' lists (tap a song to start there), Play, Edit, Close.
@@ -19,9 +19,10 @@
 import { Cassette } from './index.js';
 import { trapFocus } from '../ui/focus-trap.js';
 import { showSnackbar } from '../ui/snackbar.js';
+import { note, noteUndo } from './shared-ui.js';   // the app's one toast and the shared Undo bar: the editor draws no note of its own
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
-  createMixtape, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
+  createMixtape, NEW_TAPE_STYLE_ID, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
   canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur,
   TAPES, TAPE_IDS, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
 } from '../mixtape.js';
@@ -97,7 +98,7 @@ let edEl = null, edCloser = null;
  *   relink?(): Promise,                 user-gesture re-link
  *   scanMusic?(): Promise,              user-gesture scan (the Add tab's empty state: no library yet)
  *   onSave(m): void,                    persist (add or replace by id)
- *   onDelete(id): void,
+ *   onDelete(id): Promise<boolean>     asks first (the shared pop-up); true when the tape was deleted
  *   onPlay(m, flatIndex): void,         save already done
  *   onExport?(m): void,                 show the JSON text
  *   onDuplicate?(m): mixtape            persist a copy
@@ -108,7 +109,7 @@ export function openEditor(ctx) {
   if (edCloser) edCloser(); else if (edEl) edEl.remove();
   const isNewInit = !ctx.mixtape || !!ctx.draft;
   let isNew = isNewInit;
-  let m = ctx.mixtape || createMixtape({ id: newMixtapeId(Date.now(), Math.random(), ctx.existing || []), name: '', autoReverse: ctx.defaultAuto !== false });
+  let m = ctx.mixtape || createMixtape({ id: newMixtapeId(Date.now(), Math.random(), ctx.existing || []), name: '', autoReverse: ctx.defaultAuto !== false, cfg: { style: NEW_TAPE_STYLE_ID } });   // a new tape starts as the Pocket tape (the default player's label)
   if (!ctx.mixtape) m = { ...m, name: '' };
   const lib = () => ctx.getLibraryTracks() || [];
   m = withDurations(m, resolveTracks(m, lib()));          // real durations beat estimates
@@ -118,7 +119,6 @@ export function openEditor(ctx) {
 
   // ── frame
   const live = h('div', { class: 'ed-live', 'aria-live': 'polite', role: 'status' });
-  const toastEl = h('div', { class: 'ed-toast hidden', role: 'status' });
   const title = h('h2', {}, isNew ? 'New mixtape' : 'Edit mixtape');
   const saveBtn = h('button', { type: 'button', class: 'sv', onclick: () => { commit(); closeEd(); } }, 'Save');
   const playBtn = h('button', { type: 'button', class: 'pl', 'aria-label': 'Save and play', onclick: () => { if (!m.tracks.length) { goTab('add'); toast('Add songs first'); return; } const saved = commit(); closeEd(); ctx.onPlay(saved, 0); } }, icon(ICONS.play, { size: 14, fill: 'currentColor', stroke: 0 }), ' Play');
@@ -138,7 +138,7 @@ export function openEditor(ctx) {
   const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, ...TABS.map(([id, label]) => (tabBtns[id] = h('button', { type: 'button', role: 'tab', id: 'edtab-' + id, onclick: () => api.goTab(id) }, label))));
   const panels = {};
   const panel = h('div', { class: 'ed-panel' });
-  const ed = h('div', { class: 'ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': isNew ? 'New mixtape' : 'Edit mixtape' }, bar, top, tabs, panel, toastEl, live);
+  const ed = h('div', { class: 'ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': isNew ? 'New mixtape' : 'Edit mixtape' }, bar, top, tabs, panel, live);
   const ov = h('div', { class: 'ed-ov' }, ed);
   document.body.appendChild(ov); edEl = ov;
   // modal: the app shell behind is inert (screen readers + Tab can't reach it) and focus is trapped in the editor until it closes
@@ -148,7 +148,7 @@ export function openEditor(ctx) {
   edCloser = closeEd;
 
   // ── shared state / services for the tabs
-  let picker = null, pickerSig = '', toastT = 0, ut = null, tapeH = null;
+  let picker = null, pickerSig = '', ut = null, tapeH = null;
   const api = {
     get m() { return m; },
     setM(next) { if (next !== m) { m = next; changed(); } },
@@ -175,12 +175,10 @@ export function openEditor(ctx) {
   };
   const addTab = createAddTab(api), tracksTab = createTracksTab(api);
   function announce(t) { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); }
+  // Notes go to the app's shared toast (its own polite live region, placed clear of the controls); one that can be taken back carries Undo
   function toast(msg, o = {}) {
-    clearTimeout(toastT);
-    toastEl.replaceChildren(...[h('span', {}, msg), o.undo ? h('button', { type: 'button', onclick: () => { o.undo(); toastEl.classList.add('hidden'); } }, 'Undo') : null].filter(Boolean));
-    toastEl.classList.toggle('bad', !!o.bad); toastEl.classList.remove('hidden');
-    toastT = setTimeout(() => toastEl.classList.add('hidden'), o.undo ? 5200 : (o.bad ? 4600 : 3200));
-    announce(msg);
+    if (o.undo) noteUndo(msg, o.undo, { ms: 6000 });
+    else note(msg, { tone: o.bad ? 'warn' : 'info', ms: o.bad ? 4600 : 3200 });
   }
 
   // ── live cassette preview (debounced redraw; reels shown at a static mid position)
@@ -266,13 +264,17 @@ export function openEditor(ctx) {
       ctx.onExport ? h('button', { type: 'button', class: 'ed-act', onclick: () => { finalizeName(); ctx.onExport(m); } }, 'Export JSON') : null,
       !isNew ? delBtn : null].filter(Boolean));
   }
-  let armed = null;
-  const delBtn = h('button', { type: 'button', class: 'ed-act danger', onclick: () => {
-    if (!armed) { delBtn.textContent = 'Tap again to delete'; armed = setTimeout(() => { armed = null; delBtn.textContent = 'Delete mixtape'; }, 3000); return; }
-    clearTimeout(armed); ctx.onDelete(m.id); closeEd();
-  } }, 'Delete mixtape');
+  // Delete asks first with the shared Hyle pop-up (MixtapeUI.deleteTape owns the question); the editor closes only when the tape went
+  const delBtn = h('button', { type: 'button', class: 'ed-act danger', onclick: async () => {
+    if (delBtn.disabled) return;
+    delBtn.disabled = true;
+    let gone = false;
+    try { gone = !!(await ctx.onDelete(m.id)); } catch { gone = false; }
+    delBtn.disabled = false;
+    if (gone) closeEd();
+  } }, 'Delete tape');
 
-  // ── Style tab (built on first view: 37 thumbnails)
+  // ── Style tab (built on first view: 38 thumbnails)
   const styleP = panels.style = h('div', { class: 'ed-tab ed-style-tab' });
   let styleBuilt = false;
   function buildStyle() {
@@ -324,7 +326,7 @@ export function openEditor(ctx) {
     if (autoNamed) { autoNamed = false; showSnackbar(`Named “${m.name}”. Change it any time: ⋯ menu, Edit tape.`, { ms: 6000 }); }   // never a silent "Untitled": say what it got called
     return m;
   }
-  function closeEd() { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); clearTimeout(toastT); ov.remove(); if (edEl === ov) edEl = null; }
+  function closeEd() { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); ov.remove(); if (edEl === ov) edEl = null; }
   function askLeave() {
     if (!dirty()) { closeEd(); return; }
     if (ed.querySelector('.ed-warn')) return;
