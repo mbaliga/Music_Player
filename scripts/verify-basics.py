@@ -213,7 +213,7 @@ def phase_sleep(b, URL):
     pg.click('.ed-bar .sv'); pg.wait_for_selector('.ed', state='detached'); pg.wait_for_timeout(800)
     pg.locator('.cs-card').first.click(); pg.wait_for_timeout(1500)
     pg.evaluate("window.__rt.app().state.engine.resume()")
-    pg.evaluate("(() => { const k = document.querySelector('.sk-deck .key[data-key=play]'); k && k.dispatchEvent(new MouseEvent('click', { bubbles: true })); })()"); pg.wait_for_timeout(2500)
+    pg.evaluate("(() => { const k = document.querySelector('.tp [data-key=play]'); k && k.dispatchEvent(new MouseEvent('click', { bubbles: true })); })()"); pg.wait_for_timeout(2500)
     tape = pg.evaluate("(() => { const p = window.__rt.app().state.mixtapes.play; return p ? { paused: p.paused, ended: p.ended } : null; })()")
     print('     tape state:', tape)
     if tape and not tape['ended']:

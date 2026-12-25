@@ -91,6 +91,8 @@ def boot(b, URL, specs, vp=(412, 860), settings=None, init=None, scan=True, touc
     if scan:
         pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
         pg.wait_for_function('window.__rt.app().library && window.__rt.app().library.tracks.length >= 1', timeout=60000); pg.wait_for_timeout(1500)
+        # a first scan with nothing playing lands on the Library stacks (main.js announceLibrary, R1-08); these scenarios start on Albums
+        pg.evaluate("(() => { const s = window.__rt.app().shell(); if (s.current === 'library') s.go('albums'); })()"); pg.wait_for_timeout(500)
     return ctx, pg, errs
 
 def go(pg, section):
@@ -327,7 +329,7 @@ def scenario_C(b, URL):
     pg.click('.tl-scan'); toast = ''
     t0 = time.time()
     while time.time() - t0 < 60:
-        tx = pg.evaluate("(() => { const t = document.getElementById('rtToast'); return t && t.style.opacity !== '0' ? t.textContent : ''; })()")
+        tx = pg.evaluate("(() => { const t = document.getElementById('rtToast'), m = t && !t.hidden && t.querySelector('.rt-toast-msg'); return m ? m.textContent : ''; })()")   # the app's one toast: its words in .rt-toast-msg while it shows
         if tx and 'song' in tx.lower(): toast = tx
         if pg.evaluate('window.__rt.app().library && window.__rt.app().library.tracks.length') >= exp['listed'] and toast: break
         pg.wait_for_timeout(200)
@@ -509,8 +511,8 @@ def scenario_E(b, URL):
         pg.wait_for_timeout(400)
         pg.evaluate("() => { const d = document.querySelector('.st-group[data-group=\"playback\"]'); d && d.scrollIntoView(); }"); pg.wait_for_timeout(300); shot('settings-playback'); audit(pg, tag + ' settings-playback')
         pg.evaluate("() => { const d = document.querySelector('.st-group[data-group=\"library\"]'); d && d.scrollIntoView(); }"); pg.wait_for_timeout(300); shot('settings-library'); audit(pg, tag + ' settings-library')
-        go(pg, 'radio'); pg.wait_for_timeout(2000); shot('radio-dial'); audit(pg, tag + ' radio-dial')
-        names = pg.evaluate("[...document.querySelectorAll('.dial-card .alb-name, .dial-card [class*=name]')].map(e => e.textContent.trim()).filter(Boolean).slice(0, 12)"); print('     dial:', names)
+        go(pg, 'radio'); pg.wait_for_timeout(2000); shot('radio-tuner'); audit(pg, tag + ' radio-tuner')
+        names = pg.evaluate("(() => { const r = window.__rt.app().radio(); return r && r.tuner ? r.tuner.stations.map(s => s.name).slice(0, 12) : []; })()"); print('     band:', names)
         check(not [e for e in errs if 'TooLong' not in e], f'E: {tag} no page errors ({errs[:2]})')
         ctx.close()
     tiny = {k: v['tiny'] for k, v in AUDITS.items() if v['tiny']}

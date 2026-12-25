@@ -44,6 +44,8 @@ class Checker:
         print(('ok   ' if ok else 'FAIL ') + msg, flush=True)
 
 READY = 'window.__rt && window.__rt.app && window.__rt.app().state && window.__rt.app().state.engine'
+# a first scan with nothing playing lands on the Library stacks (main.js announceLibrary, review R1-08): the helpers below start on Albums
+BACK_TO_ALBUMS = "(() => { const s = window.__rt.app().shell(); if (s.current === 'library') s.go('albums'); })()"
 PLAY = "document.getElementById('tt-playBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))"
 
 def open_app(b, URL, albums, secs=60, viewport=None, scan=True, ctx=None):
@@ -59,6 +61,7 @@ def open_app(b, URL, albums, secs=60, viewport=None, scan=True, ctx=None):
     if scan:
         pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
         pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=30000)
+        pg.evaluate(BACK_TO_ALBUMS)
         pg.evaluate('window.__rt.setZ(0)'); pg.wait_for_timeout(2200)
     return ctx, pg, errs
 
@@ -112,6 +115,7 @@ def open_app_pb(b, URL, albums, secs=60, viewport=None, ctx=None):
     pg.goto(URL); pg.wait_for_function(READY, timeout=30000); pg.wait_for_timeout(800)
     pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
     pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=30000)
+    pg.evaluate(BACK_TO_ALBUMS)
     pg.evaluate('window.__rt.setZ(0)'); pg.wait_for_timeout(2200)
     return ctx, pg, errs
 
