@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   libraryLayout, coverPose, visibleRange, POOL_SIZE, LIB_KNOBS, dragFocus, flingTarget, easeStep, wheelStep, keyStep,
-  formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex,
+  formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex, fanShift, sleeveColumns,
 } from './library-layout.js';
 import { allowsGesture as guardAllows } from '../devicemode/guard.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
 import { createCoverCache, coverPixelSize, revokeCoverUrl, isTrackedCoverUrl } from './covers.js';
@@ -106,12 +106,13 @@ export function mountTurntableLibrary(container, deps = {}) {
   const back = el('div', 'tl-face tl-back', turnable);
   back.setAttribute('role', 'group');
   const bhead = el('div', 'tl-bhead', back);                         // a swipe on the printed header turns the sleeve back (the list itself scrolls)
-  const btitle = el('div', 'tl-btitle', bhead), bartist = el('div', 'tl-bartist', bhead);
+  const btitle = el('div', 'tl-btitle', bhead), bline = el('div', 'tl-bline', bhead);
+  // the artist and the sleeve's small print (format, speed, running time) share the line under the title, so the tracks get the room (R3-15)
+  const bartist = el('span', 'tl-bartist', bline), bfoot = el('span', 'tl-bfoot', bline);
   const turnBtn = el('button', 'tl-turn', bhead); turnBtn.setAttribute('type', 'button'); turnBtn.setAttribute('aria-label', 'Turn the sleeve back to the cover');
   turnBtn.title = 'Turn back to the cover';
   const list = el('ol', 'tl-tracks', back);
   list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Tracks'); list.setAttribute('data-lock-surface', '');
-  const bfoot = el('div', 'tl-bfoot', back);                         // the sleeve's small print: format, speed, running time
   const pick = el('div', 'tl-pick', root); pick.setAttribute('role', 'status'); pick.hidden = true;   // first-run nudge (setPickHint)
 
   // covers: a fixed pool of nodes, node for album k = pool[k % POOL_SIZE]
@@ -138,6 +139,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   let nowPlaying = null, filterState = 'all', sortState = 'artist';
   let rafH = 0, lastT = 0, drag = null, wheelTimer = 0, ro = null, mql = null;
   const pose = { x: 0, rot: 0, scale: 1, z: 0, shade: 0, opacity: 1 };
+  let slotT = '';
   const handlers = Object.create(null);
   for (const e of EVENTS) handlers[e] = [];
   const rows = [];
@@ -229,7 +231,13 @@ export function mountTurntableLibrary(container, deps = {}) {
       const r = rows[i], side = sideB < 0 ? '' : i === 0 ? 'A' : i === sideB ? 'B' : '';
       if (side) r.li.setAttribute('data-side', 'Side ' + side); else r.li.removeAttribute('data-side');
     }
-    const small = [a.kind === 'cd' ? 'Compact disc' : 'LP · 33⅓ rpm', nt + (nt === 1 ? ' track' : ' tracks')];
+    // R3-15: like a real sleeve, the back reads at a glance: Side A and Side B stand side by side (a CD's programme runs down two columns), so
+    // about a dozen tracks show without scrolling on a 360 px phone; only a long album scrolls
+    const two = sleeveColumns(a.kind, count);
+    list.className = two ? 'tl-tracks tl-two' : 'tl-tracks';
+    const ls = list.style;
+    if (two) { if (ls.setProperty) ls.setProperty('--tl-rows', String(Math.ceil(count / 2))); } else if (ls.removeProperty) ls.removeProperty('--tl-rows');
+    const small = [a.kind === 'cd' ? 'CD' : 'LP', nt + (nt === 1 ? '\u00a0track' : '\u00a0tracks')];   // short, on the artist's line; a number never parts from its word
     if (tot != null) small.push(formatDuration(tot));
     bfoot.textContent = small.join(' · ');
     markPlaying(true);
@@ -266,6 +274,10 @@ export function mountTurntableLibrary(container, deps = {}) {
   }
   function updateFlow() {
     const r = visibleRange(focusPos, n, K.coverWindow), cur = clampIndex(Math.round(focusPos), n);
+    // at the ends of the library the fan moves over by half its missing side, so it stands balanced in the tray (R3-04); the slot (the centre
+    // cover's place, which the sleeve and the tour measure) moves with it
+    const shift = fanShift(focusPos, n, cs, L.fan), st = Math.abs(shift) < 0.05 ? '' : 'translateX(' + shift.toFixed(1) + 'px)';
+    if (st !== slotT) { slotT = st; slot.style.transform = st; }
     for (let p = 0; p < POOL_SIZE; p++) {
       const nd = pool[p];
       const k = r.lo + ((p - (r.lo % POOL_SIZE) + POOL_SIZE) % POOL_SIZE);
@@ -274,7 +286,7 @@ export function mountTurntableLibrary(container, deps = {}) {
       coverPose(k - focusPos, cs, pose, L.fan);
       if (!pose.opacity) { if (nd.lv) { nd.el.style.visibility = 'hidden'; nd.lv = false; } continue; }
       if (!nd.lv) { nd.el.style.visibility = ''; nd.lv = true; }   // inherit: a hidden library hides its covers too ('visible' would override it)
-      const tr = 'translateX(' + pose.x.toFixed(1) + 'px) perspective(' + K.perspectivePx + 'px) rotateY(' + pose.rot.toFixed(1) + 'deg) scale(' + pose.scale.toFixed(3) + ')';
+      const tr = 'translateX(' + (pose.x + shift).toFixed(1) + 'px) perspective(' + K.perspectivePx + 'px) rotateY(' + pose.rot.toFixed(1) + 'deg) scale(' + pose.scale.toFixed(3) + ')';
       if (tr !== nd.lt) { nd.lt = tr; nd.el.style.transform = tr; }
       if (pose.z !== nd.lz) { nd.lz = pose.z; nd.el.style.zIndex = String(pose.z); }
       const sh = pose.shade.toFixed(2);
@@ -410,7 +422,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     const R = root.getBoundingClientRect ? root.getBoundingClientRect() : { left: 0, top: 0, width: 360, height: 780 };
     const W = R.width || 360, H = R.height || 780;
     if (L.portrait) {
-      const top = 64, bottom = 104, S = Math.max(200, Math.min(W - 24, H - top - bottom, 560));
+      const top = 64, bottom = 104, S = Math.max(200, Math.min(W - 8, H - top - bottom, 560));   // nearly the full width: the back holds two columns of tracks
       return { x: (W - S) / 2, y: top + Math.max(0, (H - top - bottom - S) / 2), w: S, h: S };
     }
     const S = Math.max(200, Math.min(H - 24, W * 0.56, 560));

@@ -125,7 +125,7 @@ test('2000 albums: DOM and canvases stay bounded however far the focus travels',
   const before = root.all().length;
   for (const k of [0, 500, 1000, 1999, 3, 1500]) { lib.focus(k, { animate: false }); }
   const nodes = root.all();
-  assert.ok(nodes.length < 166, `${nodes.length} nodes`);   // a pool of POOL_SIZE covers (three a side, a fading one each side, the centre) + the fixed chrome
+  assert.ok(nodes.length < 167, `${nodes.length} nodes`);   // a pool of POOL_SIZE covers (three a side, a fading one each side, the centre) + the fixed chrome (R3-15: + the sleeve back's artist line)
   assert.ok(nodes.length - before < 40, 'no growth with travel');
   assert.ok(nodes.filter((e) => e.tagName === 'CANVAS').length <= POOL_SIZE);
   assert.equal(find(root, 'tl-cv').length, POOL_SIZE);
