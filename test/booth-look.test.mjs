@@ -79,4 +79,7 @@ test('Booth in Hyle (R2-12): no hue per effect, no rainbow, signal colours on th
   assert.match(css, /\.fx-root \{[^}]*--c: var\(--violet\)/, 'the effect colour is the chosen accent');
   assert.match(css, /\.fx-row\[aria-selected="true"\] \{[^}]*background: var\(--fx-on\)/, 'the chosen effect takes the accent fill');
   assert.ok(!/\.fx-tip-ok \{[^}]*(background|border-radius)/.test(css) && !/\.fx-btn \{[^}]*(background|border-radius)/.test(css), 'the keys are drawn by Hyle, not here');
+  // a player surface: dark in every theme (Hyle's .hy-deck), so nothing on it is re-coloured for the light theme
+  assert.match(ui, /class: 'fx-screen hy-deck'/);
+  assert.ok(!/\[data-theme="light"\]/.test(css), 'no light-theme overrides inside the instrument');
 });

@@ -162,7 +162,9 @@ export function mountFxSection(root, deps) {
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); cleanup.push(() => t.removeEventListener(ev, fn, o)); };
   const haptic = (ms) => { try { api.haptic && api.haptic(ms); } catch { /* no haptics */ } };
 
-  const screen = h('div', { class: 'fx-screen' });
+  // the instrument is a player surface: dark in every theme, like the turntable, the cassette deck and the radio set (Hyle's .hy-deck gives
+  // it the dark roles; hyle.css draws its faceplates in the control materials), so its printing never goes dark-on-dark in the light theme
+  const screen = h('div', { class: 'fx-screen hy-deck' });
   // First visit: one line saying what the pads and the big pad do, dismissed for good by "Got it" (or by the first effect you play)
   const TIP_KEY = 'runout.boothTip';
   const tipStore = () => { try { return api.storage !== undefined ? api.storage : localStorage; } catch { return null; } };

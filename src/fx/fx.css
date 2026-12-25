@@ -1,8 +1,8 @@
 /* fx.css — the Booth instrument (loaded lazily the first time the section is opened). Every colour is a Hyle token (src/hyle/tokens.css) or
    one of the app's theme roles that hyle.css maps onto Hyle (--surface, --surface2, --border, --ink, --ink2, --bg, --violet); shades and
-   highlights are those tokens mixed with transparency. It follows Dark soft / OLED black / Light and the chosen accent. The screens (deck
+   highlights are those tokens mixed with transparency. It follows the chosen accent; the instrument stays dark in every theme. The screens (deck
    strip, touch plate, meter) are always dark glass, like a real unit's displays (Hyle's control groove); the faceplate around them is the
-   theme's surface. Hyle (R2-12): one accent for every effect (--c is the chosen accent, --violet); the effects are told apart by name and
+   theme's surface (the instrument, .fx-screen, carries .hy-deck: the dark roles in every theme, as the other players). Hyle (R2-12): one accent for every effect (--c is the chosen accent, --violet); the effects are told apart by name and
    icon, never by a hue each, and nothing turns into a rainbow. Hyle's signal colours appear on the level meter only. The tip and idle keys
    are Hyle's own action keys (.hy-btn.primary); chosen rack effects and switches that are on take Hyle's chosen look: the accent fill with
    its contrast ink, the name heavier, and a filled lamp where an empty ring means off (a cue that survives greyscale).
@@ -20,10 +20,10 @@
   --fx-hi: color-mix(in srgb, var(--fx-lit) 7%, transparent); --fx-hair: color-mix(in srgb, var(--fx-lit) 14%, transparent);
   --fx-glow: color-mix(in srgb, var(--violet) 22%, transparent);
   --c: var(--violet);
-  --fx-on: var(--hy-accent-ink); --fx-on-ink: var(--hy-on-accent-ink);
   display: flex; flex-direction: column; min-height: 0; }
-/* light: the faceplates are paper-white, the shadows soft ink */
-[data-theme="light"] .fx-root { --fx-shade: color-mix(in srgb, var(--ink) 14%, transparent); --fx-hi: var(--bg); --fx-cap: var(--surface); }
+
+/* the instrument is a player surface (.hy-deck, dark in every theme): its chosen fill is the accent as the dark surfaces draw it */
+.fx-screen { --fx-on: var(--hy-accent-ink); --fx-on-ink: var(--hy-on-accent-ink); }
 
 /* first-visit coachmark (dismissed for good: runout.boothTip) */
 .fx-tip { flex: none; display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--fx-glow); border: 1px solid var(--violet); color: var(--ink); font-size: 13px; line-height: 1.4; }
@@ -54,7 +54,6 @@
   background: linear-gradient(180deg, var(--surface2), var(--surface)); border: 1px solid var(--border); border-radius: 16px;
   box-shadow: inset 0 1px 0 var(--fx-hi), 0 4px 14px var(--fx-shade);
 }
-[data-theme="light"] .fx-panel { background: linear-gradient(180deg, var(--bg), var(--surface2)); }
 .fx-cap { font-size: 12px; font-weight: 800; letter-spacing: .16em; color: var(--ink2); }
 .fx-lcd { font-family: var(--ui-mono); font-variant-numeric: tabular-nums; background: var(--fx-glass); color: var(--c, var(--violet)); border-radius: 6px; padding: 2px 7px; box-shadow: inset 0 1px 3px var(--fx-shade-deep); }
 
@@ -147,7 +146,6 @@
 .fx-f-fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--f, .5) * 100%); border-radius: 4px; background: var(--c); opacity: .7; }
 .fx-f-cap { position: absolute; left: 50%; bottom: calc(var(--f, .5) * 100%); width: 26px; height: 40px; margin: 0 0 -20px -13px; border-radius: 6px;
   background: linear-gradient(180deg, var(--hy-control-edge), var(--hy-control-surface-raised) 48%, var(--hy-control-surface)); box-shadow: 0 3px 8px var(--fx-shade-deep), inset 0 1px 0 var(--hy-control-rim); }
-[data-theme="light"] .fx-f-cap { background: linear-gradient(180deg, var(--bg), var(--surface2) 50%, color-mix(in srgb, var(--ink) 16%, var(--surface2))); box-shadow: 0 3px 8px var(--fx-shade), inset 0 1px 0 var(--bg); }
 .fx-f-cap i { position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--c); border-radius: 1px; box-shadow: 0 0 6px var(--c); }
 .fx-fader.drag .fx-f-cap { filter: brightness(1.25); }
 .fx-f-out { font-size: 12px; padding: 1px 3px; }
@@ -178,9 +176,7 @@
 .fx-k-track { stroke: color-mix(in srgb, var(--hy-control-indicator) 45%, transparent); }
 .fx-k-val { stroke: var(--c); filter: drop-shadow(0 0 3px var(--c)); }
 .fx-k-cap { fill: var(--fx-cap); stroke: var(--hy-control-rim); stroke-width: 1; filter: drop-shadow(0 3px 3px var(--fx-shade-deep)); }
-[data-theme="light"] .fx-k-cap { stroke: color-mix(in srgb, var(--ink) 18%, transparent); filter: drop-shadow(0 3px 3px var(--fx-shade)); }
 .fx-k-ptr { stroke: var(--fx-lit); stroke-width: 3; stroke-linecap: round; }
-[data-theme="light"] .fx-k-ptr { stroke: var(--ink); }
 .fx-k-tick { stroke: color-mix(in srgb, var(--hy-control-indicator) 70%, transparent); stroke-width: 1; }
 .fx-k-name { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: var(--ink); text-align: center; max-width: 100%; }
 .fx-k-out { font-size: 12px; font-weight: 700; min-width: 48px; text-align: center; }
@@ -194,7 +190,6 @@
   box-shadow: 0 3px 0 var(--fx-shade), inset 0 1px 0 var(--fx-hi); transition: transform .06s, box-shadow .06s;
   -webkit-tap-highlight-color: transparent;
 }
-[data-theme="light"] .fx-perf { background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--ink) 6%, var(--surface2))); }
 .fx-perf::before { content: ''; position: absolute; inset: 0; background: var(--c); opacity: 0; transition: opacity .08s; }
 .fx-perf.sel::before { opacity: .17; }
 .fx-perf.down, .fx-perf.live { transform: translateY(3px); box-shadow: 0 0 0 transparent, 0 0 22px -2px var(--c), inset 0 0 0 2px var(--c); }
