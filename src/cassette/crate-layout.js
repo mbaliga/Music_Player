@@ -23,22 +23,50 @@ export function crateGeometry(w, h, count = Infinity) {
   const alone = Number.isFinite(+count) && +count <= 1;   // one tape: nothing recedes behind it, so it sits centred (no empty band above)
   const landscape = W > H * 1.15;
   const info = landscape ? INFO_H.landscape : INFO_H.portrait;
-  let caseW = landscape
-    ? Math.min(W * 0.4, (H - info - 36) / JACKET_ASPECT, 420)
-    : Math.min(W * 0.76, ((H - info - 40) * 0.62) / JACKET_ASPECT, 400);
+  if (!landscape) return stackGeometry(W, H, count, info);
+  let caseW = Math.min(W * 0.4, (H - info - 36) / JACKET_ASPECT, 420);
   caseW = Math.max(96, caseW);
   const caseH = caseW * JACKET_ASPECT;
-  const back = landscape ? { x: -0.4, y: -0.03 } : { x: -0.3, y: -0.27 };
-  const front = landscape ? { x: 0.66, y: 0.02 } : { x: 0.62, y: 0.03 };
-  const cx = W * (alone ? 0.5 : landscape ? 0.52 : 0.56);
-  const lo = caseH / 2 + (landscape || alone ? 16 : 0.62 * caseW), hi = H - info - 20 - caseH / 2;
-  const cy = Math.max(caseH / 2 + 8, Math.min(hi, Math.max(lo, landscape || alone ? (H - info) / 2 : H * 0.45)));
+  const back = { x: -0.4, y: -0.03 };
+  const front = { x: 0.66, y: 0.02 };
+  const cx = W * (alone ? 0.5 : 0.52);
+  const lo = caseH / 2 + 16, hi = H - info - 20 - caseH / 2;
+  const cy = Math.max(caseH / 2 + 8, Math.min(hi, Math.max(lo, (H - info) / 2)));
   const step = Math.hypot(back.x, back.y) * caseW;
   return {
-    w: W, h: H, landscape, caseW, caseH, cx, cy, back, front, step,
-    lean: landscape ? 5 : 11, frontLean: landscape ? 6 : 9, lift: caseH * 0.05,
+    w: W, h: H, landscape, stack: false, caseW, caseH, cx, cy, back, front, step,
+    lean: 5, frontLean: 6, lift: caseH * 0.05,
     // landscape: the name and the keys share one row under the case, so the row is wider than a small case (never past the stage's edge)
-    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: landscape ? Math.max(caseW, Math.min(420, W - (cx - caseW / 2) - 12)) : caseW },
+    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: Math.max(caseW, Math.min(420, W - (cx - caseW / 2) - 12)) },
+  };
+}
+
+/** Of a jacket's height, how much each one behind shows above the one in front of it: its J-card spine strip, the tape's name. */
+export const SPINE = 0.2;
+/** Spines kept in view behind the chosen tape (the rest wait further back, faded). */
+export const STACK_SHOW = 8;
+
+/**
+ * Portrait: the owner's stack of cassette jackets (refs/cassette-ui-reference-2.jpg). The chosen tape stands at the front, whole; every
+ * tape behind it is stacked above, each showing just its spine strip (the name on its J-card) over the one in front, like jackets
+ * stacked on a shelf. The case shrinks when there are many tapes so the stack shows several spines; with one tape it stands alone, larger.
+ */
+function stackGeometry(W, H, count, info) {
+  const n = Number.isFinite(+count) ? Math.max(0, +count | 0) : STACK_SHOW + 1;
+  const behind = Math.min(Math.max(0, n - 1), STACK_SHOW);
+  const room = H - info - 36;
+  let caseW = Math.min(W * 0.8, 400, room / (JACKET_ASPECT * (1 + SPINE * Math.min(behind, 7))));   // more tapes, a smaller front case: up to seven spines show above it
+  caseW = Math.max(96, caseW);
+  const caseH = caseW * JACKET_ASPECT, gap = caseH * SPINE;
+  const fit = Math.max(0, Math.min(behind, Math.floor((room - caseH) / gap)));
+  const blockH = caseH + fit * gap;
+  const top = Math.max(10, (H - info - 20 - blockH) / 2);
+  const cx = W / 2, cy = top + fit * gap + caseH / 2;
+  const back = { x: 0, y: -gap / caseW }, front = { x: 0.04, y: 0.62 };
+  return {
+    w: W, h: H, landscape: false, stack: true, caseW, caseH, cx, cy, back, front, step: gap, gap, fit,
+    lean: 0, frontLean: 3, lift: caseH * 0.04,
+    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: caseW },
   };
 }
 
@@ -47,6 +75,7 @@ export function crateGeometry(w, h, count = Infinity) {
  * -> { x, y (centre, px), scale, rot (deg), opacity, z, dim (0..1 shade), popped }
  */
 export function cratePose(o, g) {
+  if (g.stack) return stackPose(o, g);
   const off = Number.isFinite(o) ? o : 0;
   const a = Math.abs(off), t = Math.min(a, 1), rest = Math.max(0, a - 1), behind = off > 0;
   const v = behind ? g.back : g.front;
@@ -63,6 +92,27 @@ export function cratePose(o, g) {
     z: 1000 - Math.round(a * 20) + (behind ? 0 : 5),
     dim: Math.min(0.45, a * 0.16),
     popped: a < 0.5,
+  };
+}
+
+/** Portrait stack: behind the focus straight up a spine at a time; flipped past, down off the stack and gone. Continuous in o. */
+export function stackPose(o, g) {
+  const off = Number.isFinite(o) ? o : 0;
+  const a = Math.abs(off), t = Math.min(a, 1), behind = off > 0;
+  const lift = g.lift * (1 - t);
+  if (behind) {
+    return {
+      x: g.cx, y: g.cy - g.gap * off - lift,
+      scale: 1 - 0.012 * Math.min(off, STACK_SHOW), rot: 0,
+      opacity: off <= g.fit ? 1 : Math.max(0, 1 - (off - g.fit) * 2),   // past the spines that fit, gone within half a step (none rests half-faded)
+      z: 1000 - Math.round(off * 20), dim: Math.min(0.32, off * 0.06), popped: a < 0.5,
+    };
+  }
+  return {
+    x: g.cx + g.front.x * g.caseW * t, y: g.cy + g.front.y * g.caseH * t - lift,
+    scale: 1 - 0.06 * t, rot: g.frontLean * t,
+    opacity: Math.max(0, 1 - a * 1.4),
+    z: 1000 - Math.round(a * 20) + 5, dim: Math.min(0.32, a * 0.2), popped: a < 0.5,
   };
 }
 

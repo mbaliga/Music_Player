@@ -8,18 +8,25 @@ import {
 
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
-test('portrait geometry: the popped case fits, with room above for the row and below for the name and keys', () => {
-  const g = crateGeometry(360, 600);
-  assert.equal(g.landscape, false);
-  assert.ok(g.caseW <= 360 * 0.76 + 1e-9 && g.caseW >= 200, `caseW ${g.caseW}`);
+test('portrait geometry: the stack of jackets fits, the chosen one whole at the front, the name and keys under it', () => {
+  const g = crateGeometry(360, 600, 20);
+  assert.equal(g.landscape, false); assert.equal(g.stack, true);
+  assert.ok(g.caseW <= 360 * 0.8 + 1e-9 && g.caseW >= 150, `caseW ${g.caseW}`);
   assert.ok(close(g.caseH, g.caseW * JACKET_ASPECT));
-  assert.ok(g.cx - g.caseW / 2 >= 0 && g.cx + g.caseW / 2 <= 360, 'the popped case is fully on screen across');
-  assert.ok(g.cy - g.caseH / 2 - g.lift >= 0, 'and down from the top');
+  assert.ok(g.cx - g.caseW / 2 >= 0 && g.cx + g.caseW / 2 <= 360, 'the chosen case is fully on screen across');
+  assert.ok(g.cy - g.caseH / 2 - g.fit * g.gap >= 0, 'and the stack above it down from the top');
+  assert.ok(g.fit >= 4, `a 20-tape stack shows several spines (${g.fit})`);
   assert.ok(g.info.y + INFO_H.portrait <= 600 + 1e-9, `the info block fits under it (${g.info.y})`);
   assert.ok(close(g.info.x, g.cx - g.caseW / 2) && close(g.info.w, g.caseW), 'the info block lines up with the case');
-  assert.ok(g.back.x < 0 && g.back.y < 0, 'portrait: the row runs up and to the left behind the focus');
-  assert.ok(g.front.x > 0, 'tapes flipped past go off to the right');
-  assert.ok(close(g.step, Math.hypot(g.back.x, g.back.y) * g.caseW));
+  assert.ok(g.back.x === 0 && g.back.y < 0, 'portrait: the stack rises straight up behind the focus');
+  assert.ok(close(g.step, Math.hypot(g.back.x, g.back.y) * g.caseW) && close(g.step, g.gap));
+});
+
+test('portrait geometry at 1, 5 and 20 tapes: one stands alone and larger, more tapes show more spines', () => {
+  const g1 = crateGeometry(360, 600, 1), g5 = crateGeometry(360, 600, 5), g20 = crateGeometry(360, 600, 20);
+  assert.equal(g1.fit, 0); assert.equal(g5.fit, 4); assert.ok(g20.fit >= g5.fit);
+  assert.ok(g1.caseW >= g5.caseW && g5.caseW >= g20.caseW && crateGeometry(360, 420, 1).caseW > crateGeometry(360, 420, 20).caseW, `sizes ${g1.caseW} ${g5.caseW} ${g20.caseW}`);
+  assert.ok(Math.abs(g1.cy - (600 - INFO_H.portrait - 20) / 2) < 2, 'one tape sits centred');
 });
 
 test('landscape geometry lays the row flat and keeps the name and keys on one row under the case', () => {
@@ -46,29 +53,34 @@ test('pose at the focus is popped out: full size, straight, raised, on top', () 
   for (const o of [-2, -1, -0.5, 0.5, 1, 2, 3]) assert.ok(cratePose(o, g).z < p.z, `z at ${o}`);
 });
 
-test('cases behind lean back, shrink and recede up the diagonal; the ones in front of them stack on top', () => {
-  const g = crateGeometry(360, 600);
+test('portrait: each case behind stands one spine higher, its J-card strip showing over the one in front', () => {
+  const g = crateGeometry(360, 600, 20);
   let prev = cratePose(0, g);
   for (const o of [1, 2, 3, 4]) {
     const p = cratePose(o, g);
-    assert.ok(p.scale < prev.scale && p.scale >= 0.42, `scale shrinks at ${o}`);
-    assert.ok(p.x < prev.x && p.y < prev.y, `recedes up-left at ${o}`);
-    assert.ok(p.rot < 0, 'leans back');
+    assert.ok(close(p.x, g.cx) && close(prev.y - p.y, g.gap - (o === 1 ? g.lift : 0), 1e-6), `one spine up at ${o}`);
+    assert.equal(p.rot, 0); assert.ok(p.scale <= prev.scale && p.scale > 0.85);
     assert.ok(p.z < prev.z, 'nearer cases are drawn over farther ones');
     assert.equal(p.popped, false);
     prev = p;
   }
-  assert.ok(cratePose(5, g).opacity < 1 && cratePose(5, g).opacity >= 0, 'far back cases fade out');
-  assert.equal(cratePose(6, g).opacity, 0);
+  assert.ok(cratePose(g.fit + 0.3, g).opacity < 1 && cratePose(g.fit, g).opacity === 1, 'beyond the spines that fit, cases fade out');
+  assert.equal(cratePose(g.fit + 1, g).opacity, 0, 'none rests half-faded');
+  assert.equal(cratePose(g.fit + 2, g).opacity, 0);
 });
 
-test('cases flipped past lean the other way, go to the far edge and fade soon', () => {
-  const g = crateGeometry(360, 600);
-  const p1 = cratePose(-1, g), p2 = cratePose(-2, g);
-  assert.ok(p1.x > g.cx + g.caseW / 2 - 1e-9, 'past the right edge of the popped case');
-  assert.ok(p1.rot > 0 && p2.rot > p1.rot);
-  assert.ok(p1.z > cratePose(1, g).z, 'a flipped-past case sits over the one behind the focus');
-  assert.equal(p1.opacity, 1); assert.ok(p2.opacity < 1); assert.equal(cratePose(-3, g).opacity, 0);
+test('portrait: a case flipped past slides down off the stack and is gone', () => {
+  const g = crateGeometry(360, 600, 20);
+  const p = cratePose(-0.5, g), p1 = cratePose(-1, g);
+  assert.ok(p.y > g.cy - g.lift && p.opacity < 1 && p.opacity > 0);
+  assert.equal(p1.opacity, 0);
+});
+
+test('landscape: cases behind lean back, shrink and recede left; ones flipped past go right and fade', () => {
+  const g = crateGeometry(915, 380, 20);
+  let prev = cratePose(0, g);
+  for (const o of [1, 2, 3]) { const p = cratePose(o, g); assert.ok(p.scale < prev.scale && p.x < prev.x && p.rot < 0 && p.z < prev.z); prev = p; }
+  const q = cratePose(-1, g); assert.ok(q.x > g.cx + g.caseW / 2 - 1e-9 && q.rot > 0); assert.equal(cratePose(-3, g).opacity, 0);
 });
 
 test('poses are continuous through the focus (a drag never jumps)', () => {
@@ -103,8 +115,8 @@ test('dragging toward the front brings the tapes behind forward, along the row a
   const u = { x: -g.back.x, y: -g.back.y }, len = Math.hypot(u.x, u.y);
   assert.ok(close(dragSteps(u.x / len * g.step, u.y / len * g.step, g), 1), 'one step of travel along the row = one tape');
   assert.ok(close(dragSteps(-u.x / len * g.step * 2, -u.y / len * g.step * 2, g), -2));
-  assert.ok(dragSteps(80, 0, g) > 0 && dragSteps(0, 80, g) > 0, 'a plain right or down swipe goes deeper');
-  assert.ok(dragSteps(-80, 0, g) < 0, 'left comes back');
+  assert.ok(dragSteps(0, 80, g) > 0 && Math.abs(dragSteps(80, 0, g)) < 1e-9, 'portrait: a swipe down pulls the next tape off the stack');
+  assert.ok(dragSteps(0, -80, g) < 0, 'up puts it back');
   assert.equal(dragSteps(0, 0, g), 0); assert.equal(dragSteps(NaN, undefined, g), 0);
   const l = crateGeometry(915, 300);
   assert.ok(dragSteps(l.step, 0, l) > 0.99 && Math.abs(dragSteps(0, 40, l)) < 0.1, 'landscape: horizontal swipes do the work');

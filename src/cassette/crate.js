@@ -109,7 +109,7 @@ export function mountCrate(host, items, opts = {}) {
   let lastWhole = -1;
   function paint() {
     if (!g && !measure()) return;
-    const [lo, hi] = visibleWindow(pos, n());
+    const [lo, hi] = visibleWindow(pos, n(), 2, g.stack ? g.fit + 2 : 4);   // the portrait stack shows every spine that fits
     const keep = new Set();
     for (let i = lo; i <= hi; i++) {
       const it = list[i], b = caseFor(it), p = cratePose(i - pos, g);

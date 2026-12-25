@@ -1026,6 +1026,35 @@ def tour(b, w, h, tag, landscape=False):
         page.locator('#pageMixtapes .shelf-tile', has_text='Three Albums').first.click(); page.wait_for_timeout(500)
         check(page.evaluate("document.querySelector('#pageMixtapes .shelf').hidden") and (page.get_attribute('#pageMixtapes .tc-case.popped', 'aria-label') or '').startswith('Mixtape: Three Albums'), f'{tag}: picking a tape in the grid brings the crate back on it')
     step('mixtape crate', s_mix_crate)
+    def s_mix_stack():
+        # the owner's stack of cassette jackets: with more tapes saved, each one behind the chosen tape shows its spine strip above it.
+        # Tapes are made from the scanned albums (Make a tape), screenshotted at 5+ and 20+ tapes, then the saved list is put back as it was.
+        page.evaluate(f"(() => {{ const m = {APP}.state.mixtapes; window.__tapesBefore = [m.list.slice(), localStorage.getItem('runout.mixtapes'), m.sel]; }})()")
+        def make_until(k):
+            page.evaluate(f"""(() => {{ const a = {APP}, m = a.state.mixtapes; let guard = 0;
+              while (m.list.length < {k} && guard++ < 60) {{ const it = a.shelf[guard % a.shelf.length]; if (it) m.makeAlbumTape(it); }}
+              document.querySelectorAll('.rt-snack').forEach((e) => e.remove()); }})()""")
+            page.wait_for_timeout(900)
+            return page.evaluate("""(() => { const t = document.querySelector('#pageMixtapes .tc'); if (!t) return null; const R = (e) => e.getBoundingClientRect();
+              const cs = [...t.querySelectorAll('.tc-case')].filter(e => e.style.visibility !== 'hidden' && +getComputedStyle(e).opacity > 0.05).map(R).sort((a, b) => a.top - b.top);
+              const p = t.querySelector('.tc-case.popped'); const pr = p && R(p);
+              return { cases: cs.length, gaps: cs.slice(1).map((r, i) => Math.round(r.top - cs[i].top)), lefts: [...new Set(cs.map(r => Math.round(r.left)))].length, poppedBottom: !!pr && Math.abs(pr.bottom - Math.max(...cs.map(r => r.bottom))) < 2 }; })()""")
+        st5 = make_until(6)
+        check(st5 and st5['cases'] >= 5 and st5['poppedBottom'] and all(8 <= g <= 60 for g in st5['gaps'][:-1]), f'{tag}: with 6 tapes the jackets read as a stack: the chosen one whole at the front, the others a spine apart above it ({st5})')
+        shot(page, 'mixtape-stack-6', vs='mixtape-crate')
+        st20 = make_until(20)
+        check(st20 and st20['cases'] >= 7 and st20['poppedBottom'], f'{tag}: with 20 tapes the stack shows as many spines as fit ({st20})')
+        shot(page, 'mixtape-stack-20', vs='mixtape-stack-6')
+        # a swipe down pulls the next tape off the stack
+        x, y, _, _ = center(page, '#pageMixtapes .tc-case.popped')
+        n0 = page.evaluate("document.querySelector('#pageMixtapes .tc-name').textContent")
+        T.drag(T.line(x, y - 60, x, y + 40, 8)); page.wait_for_timeout(900)
+        n1 = page.evaluate("document.querySelector('#pageMixtapes .tc-name').textContent")
+        check(n1 != n0, f'{tag}: a swipe down on the stack brings the next tape to the front ("{n0}" -> "{n1}")')
+        page.evaluate(f"""(() => {{ const m = {APP}.state.mixtapes, [l, raw, sel] = window.__tapesBefore; m.list = l; if (raw == null) localStorage.removeItem('runout.mixtapes'); else localStorage.setItem('runout.mixtapes', raw);
+          m.sel = sel; m.render(); document.querySelectorAll('.rt-snack').forEach((e) => e.remove()); }})()""")
+        page.wait_for_timeout(600)
+    step('mixtape stack', s_mix_stack)
     def s_mix_search():
         open_search(page); page.wait_for_timeout(400)
         page.fill('.so-input', 'three albums'); page.wait_for_timeout(600)

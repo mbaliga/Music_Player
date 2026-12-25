@@ -163,8 +163,9 @@ button, input, textarea, select { font-family: inherit; }
 /* chosen: filled, contrast name, heavier weight (the fill differs from a resting tile by 3:1 or more in luminance in every theme) */
 .hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
 .hy-cells > .hy-cell[aria-checked="true"] small, .hy-cells > .hy-cell[aria-pressed="true"] small { color: inherit; font-weight: 500; }
-/* keyboard focus: a short bar under the name (an outline would be cut by the tile's shape) */
-.hy-cells > .hy-cell:focus-visible::after { content: ''; position: absolute; left: 32%; right: 32%; bottom: 5px; height: 2px; border-radius: 1px; background: currentColor; }
+/* keyboard focus: a ring drawn inside the tile, clear of its leaning seams (an outline would be cut by the tile's shape). Not a bar under the
+   name: under the 24 Dec choice-capsule ruling an underline reads as "chosen", and the shelf focuses the chosen rung when it opens. */
+.hy-cells > .hy-cell:focus-visible::after { content: ''; position: absolute; inset: 5px calc(var(--hy-lean, 6px) + 4px); border: 2px solid currentColor; border-radius: 12px; pointer-events: none; }
 .hy-cells > .hy-cell:disabled, .hy-cells > .hy-cell[aria-disabled="true"] { color: var(--hy-ink-3); cursor: default; }
 .hy-cells.dense > .hy-cell { font-size: 13px; padding-left: calc(var(--hy-lean) + 2px); padding-right: calc(var(--hy-lean) + 2px); }
 .hy-cells.dense > .hy-cell:first-child { padding-left: 11px; } .hy-cells.dense > .hy-cell:last-child { padding-right: 11px; }

@@ -16,13 +16,12 @@ test('the spine ink is pushed until it reads at 4.5:1 on the paper; a readable i
   assert.equal(readableInk('not a colour', '#fff'), 'not a colour');
 });
 
-test('one tape: the crate centres it (nothing recedes behind it); many: the row keeps its room up and to the left', () => {
+test('one tape: the stack centres it (nothing stacked behind it); many: the spines stack above it', () => {
   const many = crateGeometry(360, 560), one = crateGeometry(360, 560, 1);
-  assert.equal(one.cx, 180);
-  assert.ok(Math.abs(one.cy - (560 - INFO_H.portrait) / 2) < 1e-6 || one.cy < many.cy, `lone cy ${one.cy} vs ${many.cy}`);
-  assert.ok(one.cy - one.caseH / 2 < many.cy - many.caseH / 2, 'the lone case starts higher: no empty band over it');
+  assert.equal(one.cx, 180); assert.equal(one.fit, 0);
+  assert.ok(one.cy < many.cy, `lone cy ${one.cy} vs ${many.cy}: the stack above pushes the chosen tape down`);
   assert.ok(one.info.y + INFO_H.portrait <= 560 + 1e-9, 'its name and keys still fit under it');
-  assert.deepEqual(crateGeometry(360, 560, 5), many);
+  assert.ok(many.cy - many.caseH / 2 - many.fit * many.gap >= 0 && many.fit >= 3, 'the spines above fit on screen');
   const land = crateGeometry(915, 300, 1);
   assert.ok(land.landscape && land.cx === 457.5);
 });
