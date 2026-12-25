@@ -322,6 +322,19 @@ body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 9
 .theme-error { color: var(--hy-ink); background: color-mix(in srgb, var(--hy-signal) 10%, transparent); border: 1px solid color-mix(in srgb, var(--hy-signal) 45%, transparent);
   box-shadow: inset 3px 0 0 var(--hy-signal); }
 .theme-error::before { content: '!  '; font-weight: 800; color: var(--hy-signal-ink); }
+/* R4-19: the custom-theme sheet has ONE way back and its one act. On a phone the header's Back ("← Back", "← Edit") is that way, so the
+ * foot's duplicates step aside (Cancel on the paste step; Back to edit and Cancel on the confirm step); on a tablet or desktop the card has
+ * no header, so its foot keeps "← Back to edit" (Hyle's back key: its round end on the left) and drops the second Cancel. Preview and Apply
+ * are Hyle's send key: hard on the left, round where it goes. The layout itself is index.html's. */
+#themeOverlay :is(#themePreviewBtn, #themeApplyBtn) { min-height: 48px; min-width: 132px; padding: 0 24px 0 18px; border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); font-size: 15px; font-weight: 700; }
+#themeOverlay #themeBack { min-height: 48px; padding: 0 18px 0 22px; border-radius: 999px var(--hy-hard, 2.4px) var(--hy-hard, 2.4px) 999px; border: 0; background: var(--surface2); }
+#themeOverlay #themeCancel2 { display: none; }
+#themeOverlay #themeResetDefault { min-height: 48px; border: 0; background: none; color: var(--hy-accent-ink); padding: 0 8px; }
+@media (max-width: 700px), (max-height: 520px) {
+  #themeOverlay #themeStepPreview .theme-foot-left, #themeOverlay #themeCancel1 { display: none; }
+  #themeOverlay .theme-foot { justify-content: flex-end; }
+  #themeOverlay #themeStepEdit .theme-foot { justify-content: space-between; }
+}
 
 /* micro-labels: Hyle's uppercase tracked labels */
 .hy-label { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
@@ -355,9 +368,8 @@ body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 9
 .st-preview { border: 0; background: var(--hy-base); border-radius: 20px; }
 .st-pv-chip { border-radius: 999px; }
 .st-pv-chip.off { border: 0; }
-.st-sw { border-width: 0; box-shadow: none; }
-.st-sw[aria-checked="true"] { border: 0; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sw); }
-.st-sw:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 6px; }
+.st-sw { border-width: 0; box-shadow: none; }   /* (the accents are Hyle cells, settings.css: no circle, no ring of box-shadow) */
+.st-sw:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 
 /* Hyle hairline slider (the tactile kit's): a recessed 3 px rail, the accent fill, a lifted round thumb */
 .st-range { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; }
@@ -411,7 +423,7 @@ body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 9
 #paneRadio .ai-panel { border-top: 0; }
 #paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
 
-.st-swatches { gap: 4px; }
+.st-swatches { gap: 2px; }   /* seven 44 px cells on one row at 360 px (R4-18) */
 
 /* ── Booth: the tactile kit's faceplates (Hyle control tokens), no hairline boxes; the tip is a quiet note with a pill ── */
 #pageBooth .fx-panel { border: 0; border-radius: 24px; background: linear-gradient(158deg, var(--hy-control-surface-raised), var(--hy-control-surface));

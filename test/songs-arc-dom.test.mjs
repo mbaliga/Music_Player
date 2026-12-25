@@ -114,7 +114,8 @@ test('the arc opens on All: a slider on the letters, the songs under the pointer
   assert.equal(knob.getAttribute('aria-valuemax'), '3');
   assert.deepEqual(rows(arc), ['Almond', 'Apple', 'Avocado']);
   assert.equal(arc.el.querySelector('.sa-val').textContent, 'A');
-  assert.equal(arc.el.querySelector('.sa-meta').textContent, '3 songs');
+  assert.equal(arc.el.querySelector('.sa-meta').textContent, '6 songs', 'the heading carries the whole count (R4-16)');
+  assert.equal(arc.el.querySelector('.sa-valn').textContent, '3 songs', 'the letter carries its own count, beside it');
   const spk = arc.el.querySelector('.sa-spk');
   assert.equal(spk.getAttribute('role'), 'radiogroup');
   const radios = arc.el.querySelectorAll('.sa-spoke');
@@ -172,6 +173,7 @@ test('a spoke tap sets the category; arrow keys move along the spokes; each cate
   genre.click();
   assert.equal(genre.getAttribute('aria-checked'), 'true');
   assert.equal(vt(knob), 'Genre Folk, 1 song');
+  assert.match(arc.el.querySelector('.sa-meta').textContent, /^\d+ genres? · 6 songs$/, 'the heading: how many genres, and every song (R4-16)');
   knob.dispatch('keydown', { key: 'ArrowRight' });
   assert.equal(vt(knob), 'Genre Jazz, 2 songs');
   await frames(20);

@@ -214,25 +214,42 @@ export function spokeLabelHalf(chars, angleDeg) {
   const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
   return { hx: (w / 2) * c + (h / 2) * s, hy: (w / 2) * s + (h / 2) * c };
 }
+/** The extent of a box w x h turned `angleDeg`: its half width and half height on screen. */
+export function boxHalf(w, h, angleDeg) {
+  const a = (angleDeg * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return { hx: (w / 2) * c + (h / 2) * s, hy: (w / 2) * s + (h / 2) * c };
+}
 /** How far a spoke name sits from the centre (along its spoke): its ring, or further out along the spoke when the ring would put any of it
- *  outside the dial box or in the faded edge, never into the value ring. */
-export function spokeLabelRadius(g, theta, angleDeg, chars) {
+ *  outside the dial box or in the faded edge, never into the value ring. `box` = { w, h }, the spoke key's own size (its 48 px target, R4-07):
+ *  when given, the whole key must also lie inside the dial box, not only its printed name. */
+export function spokeLabelRadius(g, theta, angleDeg, chars, box = null) {
   const { hx, hy } = spokeLabelHalf(chars, angleDeg);
-  const over = (r) => {   // px of the name outside where it may sit (0 = fits)
+  const k = box && box.w > 0 && box.h > 0 ? boxHalf(box.w, box.h, angleDeg) : null;
+  const over = (r) => {   // px of the name (or the key) outside where it may sit (0 = fits)
     const p = polar(g, r, theta);
     const y0 = g.landscape ? DIAL_FADE_LAND_PX : SPOKE_MARGIN, y1 = g.bh - (g.landscape ? DIAL_FADE_LAND_PX : DIAL_FADE_PX);
-    return Math.max(0, SPOKE_MARGIN - (p.x - hx)) + Math.max(0, p.x + hx - (g.bw - SPOKE_MARGIN)) + Math.max(0, y0 - (p.y - hy)) + Math.max(0, p.y + hy - y1);
+    let o = Math.max(0, SPOKE_MARGIN - (p.x - hx)) + Math.max(0, p.x + hx - (g.bw - SPOKE_MARGIN)) + Math.max(0, y0 - (p.y - hy)) + Math.max(0, p.y + hy - y1);
+    if (k) o += Math.max(0, -(p.x - k.hx)) + Math.max(0, p.x + k.hx - g.bw) + Math.max(0, -(p.y - k.hy)) + Math.max(0, p.y + k.hy - g.bh);
+    return o;
   };
   const top = g.rSpokeOut - Math.max(hx, hy) - 4;
   let best = g.rSpoke, bestOver = over(g.rSpoke);
   // slide along the spoke, outward first, then inward (never inside the spoke field's inner end): the first place it fits, else the least bad
-  for (let d = 2; bestOver > 0 && d <= 80; d += 2) {
+  for (let d = 2; bestOver > 0 && d <= 120; d += 2) {
     for (const r of [g.rSpoke + d, g.rSpoke - d]) {
       if (r > top || r < g.rSpokeIn + Math.max(hx, hy)) continue;
       const o = over(r); if (o < bestOver - 1e-9) { best = r; bestOver = o; }
     }
   }
   return best;
+}
+/** Where a spoke key's centre goes: on its spoke at spokeLabelRadius, then, if even the best place along the spoke leaves part of the key
+ *  outside the dial box (a short landscape box: the ring curves back to the screen's edge), moved just enough to be wholly on screen (R4-07). */
+export function spokeLabelPoint(g, theta, angleDeg, chars, box = null) {
+  const p = polar(g, spokeLabelRadius(g, theta, angleDeg, chars, box), theta);
+  const t = spokeLabelHalf(chars, angleDeg), k = box && box.w > 0 && box.h > 0 ? boxHalf(box.w, box.h, angleDeg) : { hx: t.hx + SPOKE_MARGIN, hy: t.hy + SPOKE_MARGIN };
+  const fit = (v, half, size) => (2 * half >= size ? size / 2 : Math.max(half, Math.min(size - half, v)));
+  return { x: fit(p.x, k.hx, g.bw), y: fit(p.y, k.hy, g.bh) };
 }
 
 /** What the slider says to a screen reader. */

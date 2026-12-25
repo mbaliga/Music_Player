@@ -73,6 +73,8 @@ export function createSearchOverlay(deps) {
     // the phone is too narrow for all six; the chosen tile is filled with the accent ink and its name set heavier in the contrast colour
     chipsEl = h('div', { class: 'so-chips hy-cells dense', role: 'radiogroup', 'aria-label': 'Search in' });
     for (const c of CHIPS) chipsEl.append(h('button', { type: 'button', class: 'so-chip hy-cell', role: 'radio', 'data-chip': c.id, onclick: () => setChip(c.id) }, h('span', { class: 'hy-cell-l' }, c.label), h('span', { class: 'so-n' })));
+    chipsEl.addEventListener('scroll', () => chipsOver(), { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => chipsOver()).observe(chipsEl);
     chipsEl.addEventListener('keydown', (e) => {
       const bs = [...chipsEl.children]; const i = bs.indexOf(doc.activeElement);
       const st = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -139,6 +141,16 @@ export function createSearchOverlay(deps) {
       const cnt = result && !result.empty ? (id === 'all' ? result.counts.total : result.counts[c.types[0]]) : 0;
       n.textContent = cnt ? String(cnt > 999 ? '999+' : cnt) : '';
     }
+    chipsOver();
+  }
+  // R4-12: the six filters fit a 360 px phone (each count sits under its name, search.css). Should they still not fit (a larger text size),
+  // the capsule fades out at the end that has more, so the row reads as one that scrolls, never as a name cut by the edge
+  function chipsOver() {
+    const r = chipsEl; if (!r || !r.isConnected) return;
+    const over = r.scrollWidth > r.clientWidth + 1;
+    r.classList.toggle('so-over', over);
+    r.classList.toggle('so-at-end', over && r.scrollLeft + r.clientWidth >= r.scrollWidth - 2);
+    r.classList.toggle('so-at-start', over && r.scrollLeft <= 1);
   }
   function paintStatus() {
     let s = '';

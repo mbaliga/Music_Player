@@ -18,7 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   CATEGORIES, DEFAULT_CATEGORY, isCategory, categoryIndex, bucketize, indexOfKey, arcGeometry, polar, thetaAt, ringAt, valuePitch,
-  spokeThetas, spokeAt, rotationOf, clampRotation, indexAt, indexAtTheta, dragRotation, visibleRange, labelStride, labelAngle, valueText, spokeLabelRadius,
+  spokeThetas, spokeAt, rotationOf, clampRotation, indexAt, indexAtTheta, dragRotation, visibleRange, labelStride, labelAngle, valueText, spokeLabelPoint,
 } from './songs-arc-model.js';
 import { queueFrom } from './songs-model.js';
 import { unsupportedReason } from '../formats.js';
@@ -40,6 +40,7 @@ export function listPlan(buckets, index, { fill = LIST_FILL, cap = LIST_CAP } = 
   return out;
 }
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+const songsN = (n) => `${fmt(n)} ${n === 1 ? 'song' : 'songs'}`;
 const dur = (s) => { const n = Math.round(Number(s) || 0); return n > 0 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''; };
 const DEG = 180 / Math.PI;
 
@@ -75,12 +76,16 @@ export function mountArc(host, deps) {
   // (no view switch of its own: the page's one rung bar, src/ui/view-switch.js, stands under the header over the arc too; R2-09)
   const head = el('div', 'sa-head'); head.append(title);
 
+  // the readout (R4-16): the heading names the category and its WHOLE count ("All songs · by title ... 214 songs"); the value under the
+  // pointer carries its own count beside it ("A  12 songs"), so the letter's count never reads as the library's
   const catEl = el('div', 'sa-cat hy-label');
+  const metaEl = el('div', 'sa-meta');
   const valEl = el('div', 'sa-val');
-  const metaEl = el('div', 'sa-meta'); metaEl.setAttribute('role', 'status'); metaEl.setAttribute('aria-live', 'polite');
+  const valN = el('div', 'sa-valn'); valN.setAttribute('role', 'status'); valN.setAttribute('aria-live', 'polite');
+  const valRow = el('div', 'sa-valrow'); valRow.append(valEl, valN);
   const playAll = el('button', 'sa-play', 'Play all'); playAll.type = 'button';
   const readTop = el('div', 'sa-readtop'); readTop.append(catEl, metaEl);
-  const read = el('div', 'sa-read'); read.append(readTop, valEl, playAll);
+  const read = el('div', 'sa-read'); read.append(readTop, valRow, playAll);
   const list = el('ol', 'sa-list'); list.setAttribute('aria-label', 'Songs under the pointer');
   const empty = el('div', 'sa-empty'); empty.hidden = true;
   main.append(head, note, read, list, empty);
@@ -140,8 +145,15 @@ export function mountArc(host, deps) {
   function layout() {
     const rw = root.clientWidth, rh = root.clientHeight;
     if (!rw || !rh) return false;
-    const land = rw > rh;
-    root.dataset.orient = land ? 'landscape' : 'portrait';
+    // landscape by the PAGE's box, not the arc's own: in landscape the page gives the arc its bottom band back (songs.css), and judging by
+    // the arc's own height would let that flip the orientation back and forth
+    const pg = root.closest ? root.closest('.page') : null;
+    const land = pg && pg.clientWidth && pg.clientHeight ? pg.clientWidth > pg.clientHeight : rw > rh;
+    if (root.dataset.orient !== (land ? 'landscape' : 'portrait')) {
+      root.dataset.orient = land ? 'landscape' : 'portrait';
+      // landscape: the "Songs" heading row goes (the page's own header says it), its "i" key moves into the readout's top line
+      if (land) catEl.after(info); else title.append(info);
+    }
     const bw = dial.clientWidth, bh = dial.clientHeight;
     if (!bw || !bh) return false;
     const sig = `${bw}x${bh}:${land}`;
@@ -175,7 +187,8 @@ export function mountArc(host, deps) {
       kids.push(sv('line', { class: cls + ' in', x1: r2(i2.x), y1: r2(i2.y), x2: r2(i3.x), y2: r2(i3.y) }));
       if (k === on) { const d = polar(g, g.rSpokeOut, t); kids.push(sv('circle', { class: 'sa-sp-dot', cx: r2(d.x), cy: r2(d.y), r: 3 })); }
       const btn = spokeBtns[k], ang = labelAngle(g, t);
-      const p = polar(g, spokeLabelRadius(g, t, ang, CATEGORIES[k].label.length), t);
+      // placed by the key's own box (its 48 px target), so no spoke key reaches past the screen's edge (R4-07)
+      const p = spokeLabelPoint(g, t, ang, CATEGORIES[k].label.length, { w: btn.offsetWidth, h: btn.offsetHeight });
       btn.style.transform = `translate(${r2(p.x)}px, ${r2(p.y)}px) translate(-50%, -50%) rotate(${r2(ang)}deg)`;
       btn.setAttribute('aria-checked', String(k === on)); btn.tabIndex = k === on ? 0 : -1;
       btn.classList.toggle('on', k === on);
@@ -225,14 +238,16 @@ export function mountArc(host, deps) {
     const b = current(), c = CATEGORIES[categoryIndex(state.category)];
     catEl.textContent = c.id === 'all' ? 'All songs · by title' : c.label;
     const n = state.buckets.length;
+    const total = (deps.getEntries() || []).length;
+    metaEl.textContent = !total ? '' : c.id === 'all' ? songsN(total) : `${fmt(n)} ${c.unit}${n === 1 ? '' : 's'} · ${songsN(total)}`;
     knob.setAttribute('aria-valuemax', String(Math.max(0, n - 1)));
     knob.setAttribute('aria-valuenow', String(Math.max(0, state.index)));
     knob.setAttribute('aria-valuetext', valueText(state.category, b));
     knob.setAttribute('aria-label', `Songs dial, ${c.label}`);
-    if (!b) { valEl.textContent = ''; metaEl.textContent = ''; playAll.hidden = true; return; }
+    if (!b) { valEl.textContent = ''; valN.textContent = ''; playAll.hidden = true; return; }
     valEl.textContent = b.label;
     const k = b.rows.length;
-    metaEl.textContent = `${fmt(k)} ${k === 1 ? 'song' : 'songs'}`;
+    valN.textContent = songsN(k);
     playAll.hidden = false;
     playAll.setAttribute('aria-label', `Play all ${fmt(k)} ${k === 1 ? 'song' : 'songs'}: ${c.id === 'all' ? 'titles under ' + b.label : b.label}`);
   }
