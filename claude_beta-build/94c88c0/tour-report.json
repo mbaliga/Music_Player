@@ -1,0 +1,192 @@
+{
+ "metrics": {
+  "first_contentful_paint_ms": 148,
+  "dom_content_loaded_ms": 432,
+  "app_ready_s": 0.8,
+  "time_to_first_interactive_s": 1.05,
+  "boot_requests": 161,
+  "boot_bytes_kb": 1994,
+  "js_heap_used_mb_end_of_tour_before_reload": 10.3,
+  "js_heap_total_mb_end_of_tour": 11.6,
+  "stage_update_ms_avg": 0.044,
+  "stage_update_ms_max": 1.71,
+  "frames_per_s_playing": 59.8,
+  "frames_over_50ms": 0,
+  "js_heap_used_mb_after_reload": 4.8,
+  "js_heap_total_mb": 5.6,
+  "boot_with_5k_tracks_s": 0.96,
+  "search_5k_first_results_ms": 93,
+  "search_5k_second_query_ms": 84,
+  "picker_5k_query_ms": 10,
+  "www_total_kb": 4590,
+  "www_js_kb": 2479,
+  "www_files": 297,
+  "www_largest": [
+   [
+    "src/vendor/anthropic-sdk.mjs",
+    449
+   ],
+   [
+    "assets/mat.jpg",
+    216
+   ],
+   [
+    "src/main.js",
+    160
+   ],
+   [
+    "stations/pirate-1400.json",
+    146
+   ],
+   [
+    "stations/sunbelt-soul-1060.json",
+    136
+   ],
+   [
+    "stations/static-city-98-1.json",
+    133
+   ]
+  ]
+ },
+ "console": [
+  [
+   "360x780",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "360x780",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "412x915",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "412x915",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "landscape-915x412",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "journey-412x915",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "journey-360x780",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "native",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ],
+  [
+   "5k",
+   "error",
+   "Failed to load resource: the server responded with a status of 404 (File not found)"
+  ]
+ ],
+ "network": [
+  [
+   "360x780",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "360x780",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "HTTP 404"
+  ],
+  [
+   "360x780",
+   "http://localhost:8123/stations/index.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "360x780",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "HTTP 404"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/index.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "412x915",
+   "http://localhost:8123/stations/meridian-91-5.json",
+   "net::ERR_ABORTED"
+  ],
+  [
+   "landscape-915x412",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "journey-412x915",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "journey-360x780",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "native",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ],
+  [
+   "5k",
+   "http://localhost:8123/stations/index.json",
+   "HTTP 404"
+  ]
+ ],
+ "pageerrors": [],
+ "audit": {
+  "overflow": [
+   [
+    "360x780-29-mixtape-stack-20",
+    "\"DOUBLE SET \u00b7 CD 1 / COLD FRONT\" span.cj-name in button.cs-card.tc-case: text clipped with an ellipsis (needs 150 px, has 148 px)"
+   ]
+  ],
+  "toast": [],
+  "contrast": [],
+  "hue": [],
+  "target": [],
+  "search": []
+ },
+ "audit_stats": {
+  "screens": 159,
+  "sections": 120,
+  "text": 2536,
+  "unknown_backdrop": 64,
+  "controls": 2542,
+  "changed": 146
+ },
+ "fails": [
+  "360x780: a swipe down on the stack brings the next tape to the front (\"Double Set \u00b7 CD 1 / Cold Front\" -> \"Double Set \u00b7 CD 1 / Cold Front\")",
+  "journey-412x915: the Records stack opens the records carousel",
+  "screen audit, overflow: text overflow (clipped, ellipsis, out of its box or broken inside a word): 1 failures in 1 screenshots (1 distinct)"
+ ]
+}
