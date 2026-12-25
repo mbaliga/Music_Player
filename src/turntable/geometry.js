@@ -104,9 +104,85 @@ export const BTN = Object.freeze({
   prev: { x: 1215, y: 218 },  // Previous / Next: the transport row above the speed keys (UX review: no visible prev / next on the stage)
   next: { x: 1322, y: 218 },
 });
-export const DISP = Object.freeze({ x: 1050, y: 355, bezel: 108 });
+// The dot display sits clear of the tonearm's whole sweep (rest -> innermost groove, every disc size; R1-16) with room for the arm's soft
+// shadow, clear of the keys' hit areas and above the landscape now-playing band (y 490). test/turntable-arm-clearance.test.mjs holds it there.
+export const DISP = Object.freeze({ x: 1050, y: 372, bezel: 108 });
 /** the slot (tonearm-shaped stadium) outer rect */
 export const SLOT = Object.freeze({ x: 843, y: 44, w: 594, h: 72, r: 36 });
 /** bar of the arm in ITS local frame (x runs from the carriage toward the head) */
 export const ARM_BAR = Object.freeze({ x: -36, y: -28, w: 578, h: 56 });
 export const PORTRAIT_TRANSFORM = 'translate(561 0) rotate(90) translate(-222.5 15)';
+
+// ── keys: where they sit and how big their hit areas are (pure; stage.js applies it) ─────────────────────────────────────────────────────────
+// Every key keeps a hit area of at least KEY_MIN_PX css px in both directions (R1-25) wherever the stage leaves room: the pitch between key
+// columns (portrait) / rows (landscape) grows with 1 / scale, up to the room between the tonearm's sweep and the stage edge (portrait) or the
+// now-playing band (landscape). The drawn key stays the drawn size. All numbers are STAGE units, in STAGE axes (w along x, h along y); in
+// portrait stage.js turns each key -90 degrees about its centre, so a key's local width is its stage height there.
+export const KEY_MIN_PX = 48;
+/** Where the first-run "Demo record / scan" card goes (R1-15): over the dot display and the room beside it, off the platter (every disc size),
+ *  clear of the tonearm's sweep and its shadow, the keys and the landscape now-playing band. Portrait may run to the stage's far edge. */
+export function emptySlot(portrait) { return { x0: 932, y0: 302, x1: 1160, y1: portrait ? 540 : 486 }; }
+const KEY_BASE_PITCH = 80;                         // the prototype's row pitch (BTN rows 218 / 298 / 378 / 458)
+const KEY_ROWX = { left: 1215, right: 1322 };      // the two key lines along stage x
+export const PLAY_X = 1329;
+// portrait: the columns spread along stage y about a centre pushed away from the arm; the stage's far edge (546) bounds them
+const PORT = Object.freeze({ minPitch: 86, maxPitch: 90, centre: 404, hitX: 104, hitXPlay: 114, bg: [92, 64], bgPlay: [108, 72] });
+// landscape: the rows sit between the tonearm's sweep (the left column's top-left corner) and the now-playing band
+const LAND = Object.freeze({ minPitch: 76, maxPitch: 79, centre: 371.5, hitX: 104, hitXPlay: 124, bg: [84, 62], bgPlay: [116, 68], leftInset: 10 });
+const stepOf = (y) => (y - 378) / KEY_BASE_PITCH;  // -2 (prev / next) .. +1 (- / +)
+/**
+ * Key centres, hit rects and drawn rects for an orientation and the camera's rest scale s0 (css px per stage unit).
+ * -> { pitch, keys: { id: { x, y, hit: {x0, y0, x1, y1}, bg: {x0, y0, x1, y1}, rx } } }
+ */
+export function controlLayout(portrait, s0) {
+  const C2 = portrait ? PORT : LAND;
+  const want = s0 > 0 ? Math.ceil(KEY_MIN_PX / s0) : C2.minPitch;
+  const pitch = Math.max(C2.minPitch, Math.min(C2.maxPitch, want));
+  const keys = {};
+  for (const [id, b] of Object.entries(BTN)) {
+    const play = id === 'play', x = play ? PLAY_X : b.x, y = C2.centre + stepOf(b.y) * pitch;
+    const hx = play ? C2.hitXPlay : C2.hitX, [bw, bh] = play ? C2.bgPlay : C2.bg;
+    let x0 = x - hx / 2;
+    const x1 = x + hx / 2;
+    if (!portrait && !play && b.x === KEY_ROWX.left) x0 += LAND.leftInset;   // the left column's hit area stops short of the display / the arm's sweep
+    keys[id] = {
+      x, y,
+      hit: { x0, y0: y - pitch / 2, x1, y1: y + pitch / 2 },
+      bg: { x0: x - bw / 2, y0: y - bh / 2, x1: x + bw / 2, y1: y + bh / 2 },   // the drawn key (portrait: longer along stage x, so it reads tall once turned)
+      rx: Math.round(Math.min(bw, bh) * (play ? 0.3 : 0.26)),
+    };
+  }
+  return { pitch, keys };
+}
+
+// ── the tonearm's swept area (pure; R1-16) ────────────────────────────────────────────────────────────────────────────────────────────────
+// The arm bar is a capsule of radius ARM_BAR.h / 2 around a segment in its own frame; its soft shadow (stage-svg.js tt-armShadow) reaches
+// ARM_SHADOW further on the side facing the keys. armSegment(s, d, L) gives the segment in stage units for arm position s and deploy d
+// (0 parked .. 1 lowered), for disc layout L, mirroring arm.js armPose.
+export const ARM_R = ARM_BAR.h / 2;
+export const ARM_SHADOW = 24;
+export function armSegment(s, d, L = DISC) {
+  const t = Math.max(0, Math.min(1, d)), e = t * t * (3 - 2 * t), ang = e * AD;
+  const qx = QPARK + (L.QS - s * L.TRAVEL - QPARK) * e;
+  const ux = -Math.cos(ang), uy = Math.sin(ang);
+  const a = ARM_BAR.x + ARM_R, b = ARM_BAR.x + ARM_BAR.w - ARM_R;
+  return { x0: qx + ux * a, y0: QY + uy * a, x1: qx + ux * b, y1: QY + uy * b };
+}
+/** distance from point (px, py) to segment g */
+export function segPointDist(g, px, py) {
+  const dx = g.x1 - g.x0, dy = g.y1 - g.y0, L2 = dx * dx + dy * dy;
+  const u = L2 ? Math.max(0, Math.min(1, ((px - g.x0) * dx + (py - g.y0) * dy) / L2)) : 0;
+  return Math.hypot(px - (g.x0 + u * dx), py - (g.y0 + u * dy));
+}
+/** distance from segment g to axis-aligned rect r ({x0, y0, x1, y1}); 0 when they meet */
+export function segRectDist(g, r) {
+  const inR = (x, y) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+  let best = Infinity;
+  for (let i = 0; i <= 64; i++) {
+    const u = i / 64, x = g.x0 + (g.x1 - g.x0) * u, y = g.y0 + (g.y1 - g.y0) * u;
+    if (inR(x, y)) return 0;
+    const cx = Math.max(r.x0, Math.min(r.x1, x)), cy = Math.max(r.y0, Math.min(r.y1, y));
+    best = Math.min(best, Math.hypot(x - cx, y - cy));
+  }
+  return best;
+}
