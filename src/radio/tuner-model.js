@@ -225,13 +225,15 @@ export function valueText(x, station) {
   return `${formatFreq(here.band, here.freq)} ${here.band}, ${station ? station.name : 'no station'}`;
 }
 
-/** The ticks of one scale between `from` and `to`: { x, size: 'major' | 'mid' | 'minor', label? }. */
+/** The ticks of one scale between `from` and `to`: { x, size: 'major' | 'mid' | 'minor', label? }. Every major tick is numbered (FM each
+ *  whole MHz, 120 px apart; AM each 100 kHz, 160 px apart), so the glass always shows two or three numbers at regular steps and reads as
+ *  a band, not a slider with one number on it (R2-23). */
 export function ticks(seg) {
   const out = [];
   if (seg.band === 'FM') {
     for (let k = Math.round(seg.from * 10); k <= Math.round(seg.to * 10); k++) {
       const f = k / 10; const x = seg.x0 + (f - seg.from) * seg.ppu;
-      if (k % 10 === 0) out.push({ x, size: 'major', label: k % 20 === 0 ? String(k / 10) : undefined });
+      if (k % 10 === 0) out.push({ x, size: 'major', label: String(k / 10) });
       else out.push({ x, size: k % 5 === 0 ? 'mid' : 'minor' });
     }
   } else {

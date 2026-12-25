@@ -151,9 +151,13 @@ test('the slider names the frequency and the station (or none)', () => {
   assert.equal(valueText(freqToPos('FM', 96.3), null), '96.3 FM, no station');
 });
 
-test('the scales: FM numbers every 2 MHz, AM every 100 kHz', () => {
+test('the scales: FM numbers every whole MHz, AM every 100 kHz; at least two numbers on any 300 px of glass (R2-23)', () => {
   const fm = ticks(FM).filter((t) => t.label).map((t) => t.label);
-  assert.deepEqual(fm, ['88', '90', '92', '94', '96', '98', '100', '102', '104', '106', '108']);
+  assert.deepEqual(fm, Array.from({ length: 21 }, (_, i) => String(88 + i)));
+  for (const seg of [FM, AM]) {
+    const xs = ticks(seg).filter((t) => t.label).map((t) => t.x);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] <= 160, `${seg.band}: numbers at most 160 px apart`);
+  }
   const am = ticks(AM).filter((t) => t.label).map((t) => t.label);
   assert.equal(am[0], '600'); assert.equal(am[am.length - 1], '1700');
   assert.ok(ticks(FM).every((t) => t.x >= 0 && t.x <= freqToPos('FM', 108)));

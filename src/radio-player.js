@@ -24,6 +24,7 @@ import {
   loadModel, saveModel, stationKey, stationFromEntry, isFavourite, toggleFavourite, recordPlayed,
   refreshCannedSnapshots, isMissingCanned, removeEntry,
 } from './radio-store.js';
+import { stationProvenance } from './radio/provenance.js';   // Hyle's provenance mark on the ON AIR lamp: radium on the phone, alien off it
 import { createTuner, tileArt, KIND as TUNER_KIND } from './radio/tuner.js';   // the bespoke view: the radio set (pure part: radio/tuner-model.js)
 import { formatFreq } from './radio/tuner-model.js';
 import { mountShelf } from './browse/shelf.js';   // zoomed out: the shared grid / small grid / list (Shared-Libraries-asoc zoom ladder)
@@ -411,7 +412,7 @@ export class RadioUI {
   /** What is on air, in the set itself: the lamp, Stop, the meter for a live stream, the error line; the band follows the station. */
   _showNow(station, st) {
     const key = stationKey(station);
-    this.tuner?.setOnAir({ key, name: station.name, phase: st.phase });
+    this.tuner?.setOnAir({ key, name: station.name, phase: st.phase, provenance: stationProvenance(station, this._cfg()) });
     if (this.session && !this.session.usesEngine) this.tuner?.setMeter(st.phase === 'playing' ? 'music' : 'idle');   // a live stream: always music
     if (st.phase === 'error') {
       const e = st.error || {};

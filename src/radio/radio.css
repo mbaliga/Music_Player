@@ -51,6 +51,9 @@
 .set-lamp-dot { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-dim); }
 .set-lamp[data-on="true"] { color: var(--set-ink); }
 .set-lamp[data-on="true"] .set-lamp-dot { border: 0; background: var(--hy-color-provenance-native); box-shadow: 0 0 8px color-mix(in srgb, var(--hy-color-provenance-native) 70%, transparent); }
+/* Hyle's provenance rule: radium (round) for what is made on this phone, alien (a diamond, as on the mini bar) for an internet stream or
+   talk written off the phone, so the mark is told by its shape as well as its colour */
+.set-lamp[data-on="true"][data-source="cloud"]:not([data-phase="error"]) .set-lamp-dot { border-radius: 1px; transform: rotate(45deg) scale(.86); background: var(--hy-color-provenance-cloud); box-shadow: 0 0 8px color-mix(in srgb, var(--hy-color-provenance-cloud) 70%, transparent); }
 .set-lamp[data-phase="error"] .set-lamp-dot { border: 0; border-radius: 1px; background: var(--hy-color-feedback-danger); box-shadow: none; }
 .set-all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 6px 22px 22px 6px; cursor: pointer;
   background: var(--hy-control-surface-high); color: var(--set-ink); font-size: var(--hy-font-size-sm); font-weight: 500;
@@ -127,7 +130,8 @@
 .set-meter-l { display: inline-flex; align-items: center; gap: 8px; font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: var(--hy-font-size-label); letter-spacing: .14em; text-transform: uppercase; color: var(--set-dim); }
 .set-meter-l[data-side="music"] { justify-self: end; }
 /* each side's lamp: a hollow square, filled when that side is live (shape and weight, not colour alone) */
-.set-meter-l i { width: 10px; height: 10px; border-radius: 2px; box-sizing: border-box; border: 1.5px solid var(--set-dim); }
+/* TALK and MUSIC are lamps, not boxes to tick: the ON AIR lamp's round shape, hollow when off and filled when lit */
+.set-meter-l i { flex: none; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-dim); }
 .set-meter[data-mode="talk"] .set-meter-l[data-side="talk"], .set-meter[data-mode="music"] .set-meter-l[data-side="music"] { color: var(--set-ink); font-weight: 700; }
 .set-meter[data-mode="talk"] .set-meter-l[data-side="talk"] i, .set-meter[data-mode="music"] .set-meter-l[data-side="music"] i { border: 0; background: var(--set-ink); box-shadow: 0 0 8px var(--set-lit); }
 .set-meter-dial { position: relative; width: 92px; height: 36px; overflow: hidden; }

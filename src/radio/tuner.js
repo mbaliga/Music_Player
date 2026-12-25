@@ -6,9 +6,10 @@
 //   screen       the station display: frequency (mono), what kind of station, its name and line, the favourite star, and, while a
 //                station is on air, its now-playing state in place (the song, the hosts' last line: the session's panel mounts in the
 //                screen's .ai-panel slot). Nothing is ever laid over the station list: the set IS the now-playing view (R1-34).
-//   meter        TALK | MUSIC: a needle and two lamps showing whether the host is talking or a song is playing (labels and a filled
-//                lamp, never colour alone)
-//   the glass    one long scale (FM 87.5–108, a break, AM 530–1700) behind a fixed, lit needle. Drag it sideways (a flick coasts), it
+//   meter        TALK | MUSIC: a needle and two round lamps (the ON AIR lamp's shape) showing whether the host is talking or a song is
+//                playing (labels and a filled lamp, never colour alone)
+//   the glass    one long scale (FM 87.5–108, a break, AM 530–1700) behind a fixed, lit needle, numbered at every whole MHz (every
+//                100 kHz on AM) so two or three numbers always show, with the station names printed above. Drag it sideways (a flick coasts), it
 //                settles on a station within reach of the needle, else it stays between stations with a little more grain on the glass.
 //                Arrow keys step station to station (role="slider", aria-valuetext names the frequency and the station); a tap near a
 //                mark tunes to it; a sideways trackpad swipe drags it too.
@@ -98,7 +99,7 @@ export function createTuner(ctx) {
   const seeAll = h('button', { type: 'button', class: 'set-all tuner-all', 'aria-label': 'All stations, as tiles', onclick: () => ctx.onZoomOut() },
     h('span', { class: 'set-all-ic', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span', { class: 'set-all-l' }, 'All'));
   const lampTxt = h('span', { class: 'set-lamp-t' }, 'Off air');
-  const lamp = h('span', { class: 'set-lamp', 'data-part': 'on-air', 'data-on': 'false' }, h('span', { class: 'set-lamp-dot', 'aria-hidden': 'true' }), lampTxt);
+  const lamp = h('span', { class: 'set-lamp', 'data-part': 'on-air', 'data-on': 'false', 'data-source': 'native' }, h('span', { class: 'set-lamp-dot', 'aria-hidden': 'true' }), lampTxt);
   const head = h('div', { class: 'set-top tuner-head' },
     h('span', { class: 'set-brand' }, h('b', {}, 'RUNOUT'), info), lamp, seeAll);
 
@@ -406,12 +407,15 @@ export function createTuner(ctx) {
     else { setPos(pos, false); paintRead(null); }
   }
 
-  /** What is on air: { key, name, band?, freq?, phase } or null. The lamp, Stop and the presets follow it. */
+  /** What is on air: { key, name, band?, freq?, phase, provenance?: 'native' | 'cloud' } or null. The lamp, Stop and the presets follow it.
+   *  The lamp wears Hyle's provenance mark: a round radium lamp for what is made on this phone (an offline show, an on-phone writer), an
+   *  alien diamond for what comes from off it (an internet stream, Claude or another server writing the talk). */
   function setOnAir(info) {
     onAir = info && info.key ? info : null;
     const on = !!onAir && onAir.phase !== 'idle';
     lamp.dataset.on = String(on);
     lamp.dataset.phase = onAir ? onAir.phase || '' : '';
+    lamp.dataset.source = onAir && onAir.provenance === 'cloud' ? 'cloud' : 'native';
     lampTxt.textContent = !onAir ? 'Off air' : onAir.phase === 'error' ? 'No signal' : onAir.phase === 'playing' ? 'On air' : 'Tuning in';
     stopKey.hidden = !on;
     el.dataset.onair = on ? (onAir.key === tunedKey ? 'tuned' : 'other') : 'off';
