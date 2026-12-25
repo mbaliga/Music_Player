@@ -68,7 +68,6 @@ import {
 } from './theme.js';
 import { initSettings } from './settings/wire.js';
 import { createSearchLauncher } from './search/wire.js';
-import { isRadioAiEnabled } from './radio/flag.js';   // You and You City: always on, unless a developer's kill switch says otherwise
 import { bindSearchActions } from './search/actions.js';
 import { libraryPrefs, clearLibraryCache } from './library-prefs.js';
 import { load as loadResume, save as saveResume, resolve as resolveResume, isMeaningful, createSaver } from './resume.js';   // resume the last record, paused
@@ -237,7 +236,7 @@ function installSettingsAndSearch() {
       library,
       mixtapes: state.mixtapes ? state.mixtapes.list : [],
       radioModel: radio ? radio.store : (radioStoreMod ? radioStoreMod.loadModel(lsOk()) : null),
-      aiOn: isRadioAiEnabled(lsOk()),   // You and You City are always on the dial, as on the tuner
+      aiOn: true,   // You and You City are always on the dial (main.js imports no radio code: the boot path stays radio-free)
     }),
     getCannedIndex: async () => (await loadRadioStore()).loadCannedIndex(document.baseURI),
     prepare: () => loadRadioStore().catch(() => {}),
