@@ -158,22 +158,21 @@
 .tl-tight .tl-chip { min-width: 44px; }
 .tl-tight .tl-short { display: inline; }
 
-/* ── empty state (R2-14): only the demo record. One block, centred: the demo's cover in its tray, its title, a line on what Runout does with
-   your music, the Scan key (the toolbar's own Scan chip, set out as the one primary key) and "Try the demo record" as the quieter second
-   choice. The filter and sort chips step aside (nothing to filter). Landscape: the tray on the left, the rest in a column beside it. ── */
+/* ── empty state (R2-14): only the demo record. One block, centred: the demo's cover in its tray, its title, then (in the app) the one empty
+   card, src/browse/empty-records.js (#emptyRecords: what Runout does, Scan as the one primary key, the demo record second; shell/last.css).
+   Without that card (this component alone) the line and the toolbar's Scan chip stand in. Landscape: the tray on the left. ── */
 .tl-hint { display: none; margin: 0; font: 500 max(var(--f2), 14px)/1.45 var(--hy-font-family-sans); letter-spacing: .01em; color: var(--tl-ink-2);
   white-space: normal; overflow-wrap: break-word; text-wrap: pretty; text-align: center; }
 .tl-hint-lead { color: var(--tl-ink); }
-.tl-demo { display: none; }
 .tl-empty .tl-grp, .tl-empty .tl-row2, .tl-empty .tl-foot { display: none; }
 .tl-lib.tl-empty .tl-scroll { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; box-sizing: border-box;
   padding: 8px 20px calc(env(safe-area-inset-bottom, 0px) + 72px); min-height: 100%; }
 .tl-lib.tl-empty .tl-flow { order: 1; align-self: stretch; flex: none; margin: 0 -12px; --ct: calc(var(--cs) * .1); height: calc(var(--cs) * 1.2); }
 .tl-lib.tl-empty .tl-meta { order: 2; min-height: 0; padding: 0 0 6px; }
+.tl-lib.tl-empty .tl-scroll > * { flex-shrink: 0; }   /* the column scrolls when it is taller than the screen: nothing in it is squeezed onto its neighbour */
 .tl-lib.tl-empty .tl-hint { order: 3; display: block; max-width: 36ch; margin: 6px auto 16px; }
 .tl-lib.tl-empty .tl-bar { order: 4; position: static; padding: 0; z-index: auto; pointer-events: auto; flex-direction: row; }
 .tl-lib.tl-empty .tl-row1 { padding: 0; overflow: visible; }
-.tl-lib.tl-empty .tl-demo { order: 5; }
 /* the one primary key: the Hyle action capsule, accent-filled, its whole label */
 .tl-lib.tl-empty .tl-scan { height: 52px; padding: 0; }
 .tl-lib.tl-empty .tl-scan .tl-pill { line-height: 50px; padding: 0 28px; border-radius: 26px; border-color: var(--violet); background: var(--violet); color: var(--on-accent);
@@ -181,19 +180,13 @@
 .tl-lib.tl-empty .tl-scan .tl-long { display: inline; }
 .tl-lib.tl-empty .tl-scan .tl-short { display: none; }
 @media (hover: hover) { .tl-lib.tl-empty .tl-scan:hover .tl-pill { color: var(--on-accent); border-color: var(--tl-ink); } }
-.tl-lib.tl-empty .tl-demo { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 10px; padding: 0 22px; border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--tl-ink) 28%, transparent); background: none; color: var(--tl-ink); font: 600 14px var(--hy-font-family-sans); letter-spacing: .02em;
-  cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.tl-demo:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
-.tl-demo:active { transform: scale(.97); }
-/* landscape: the demo's tray on the left; title, line and both keys in a column beside it */
+/* landscape: the demo's tray on the left; title, line and the Scan chip in a column beside it */
 .tl-lib.tl-landscape.tl-empty .tl-scroll { display: grid; grid-template-columns: minmax(0, 54%) minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr;
   column-gap: 16px; justify-items: center; padding: 0 16px 0 0; }
 .tl-lib.tl-landscape.tl-empty .tl-flow { grid-column: 1; grid-row: 1 / -1; align-self: center; justify-self: stretch; margin: 0; }
 .tl-lib.tl-landscape.tl-empty .tl-meta { grid-column: 2; grid-row: 2; }
 .tl-lib.tl-landscape.tl-empty .tl-hint { grid-column: 2; grid-row: 3; margin: 4px auto 12px; }
 .tl-lib.tl-landscape.tl-empty .tl-bar { grid-column: 2; grid-row: 4; }
-.tl-lib.tl-landscape.tl-empty .tl-demo { grid-column: 2; grid-row: 5; margin-top: 8px; }
 
 /* under the track list: what the library holds and when it was last scanned */
 .tl-foot { padding: 4px var(--pad) 36px; font-size: max(var(--f2), 12px); color: var(--tl-ink-3); letter-spacing: .04em; text-align: center; }

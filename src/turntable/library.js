@@ -78,7 +78,6 @@ export function mountTurntableLibrary(container, deps = {}) {
   hintLead.textContent = 'Runout turns your albums into records to put on the platter, scratch and make tapes from. ';
   const hintText = el('span', 'tl-hint-how', hint);
   hintText.textContent = (deps.scanLabel && deps.scanLabel.hint) || 'Scan your music folder to play your own music.'; hint.__tl = { kind: 'scan' };
-  const demoBtn = el('button', 'tl-demo', scroll); demoBtn.setAttribute('type', 'button'); demoBtn.textContent = 'Try the demo record';
   const meta = el('div', 'tl-meta', scroll);
   const titleEl = el('div', 'tl-title', meta), subEl = el('div', 'tl-sub', meta);
   const playAlb = el('button', 'tl-playalb', meta); playAlb.setAttribute('type', 'button');
@@ -88,7 +87,6 @@ export function mountTurntableLibrary(container, deps = {}) {
   const flipBtn = el('button', 'tl-flip', meta); flipBtn.setAttribute('type', 'button'); flipBtn.setAttribute('aria-expanded', 'false');
   flipBtn.title = 'Tracklist: turn the sleeve over';
   scroll.insertBefore(hint, null);   // after the title and its keys: in portrait it flows there as its own line (library.css)
-  scroll.insertBefore(demoBtn, null);
   const foot = el('div', 'tl-foot', scroll);                         // "50 songs · last scan 3 min ago" (setScanInfo)
 
   // ── the sleeve: the tracklist is printed on the BACK of the cover (the owner's spec: never floating beside it). Turning it over lifts the
@@ -173,7 +171,6 @@ export function mountTurntableLibrary(container, deps = {}) {
   }
   bar.addEventListener('click', onBarClick);
   hint.addEventListener('click', () => { if (may('library-chip')) emit('scan'); });   // the line says how; a tap on it does it too (the key is the named control)
-  demoBtn.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('tapCover', a.id); });
   tapeBtn.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('makeTape', a.id); });
   playAlb.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('tapCover', a.id); });
 

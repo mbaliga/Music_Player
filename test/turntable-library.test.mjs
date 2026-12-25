@@ -27,8 +27,8 @@ test('empty library shows the built-in test pressing and the scan hint', () => {
   assert.equal(t.textContent, 'Demo record');
   assert.match(lib.el.className, /tl-empty/);
   assert.equal(rowsOf(lib.el).length, 1);
-  // R2-14: the demo is offered by name as the second choice, and its sleeve has no flip key (nothing to turn over)
-  assert.equal(find(lib.el, 'tl-demo')[0].textContent, 'Try the demo record');
+  // R2-14: the app's one empty card (src/browse/empty-records.js) offers the demo; the library adds no second demo key, and the demo's sleeve has no flip key
+  assert.equal(find(lib.el, 'tl-demo').length, 0);
   assert.equal(find(lib.el, 'tl-flip')[0].hidden, true);
   lib.setAlbums([mk(1)]); assert.doesNotMatch(lib.el.className, /tl-empty/);
   assert.equal(find(lib.el, 'tl-flip')[0].hidden, false);
