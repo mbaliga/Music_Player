@@ -41,32 +41,41 @@ export function crateGeometry(w, h, count = Infinity) {
   };
 }
 
-/** Of a jacket's height, how much each one behind shows above the one in front of it: its J-card spine strip, the tape's name. */
-export const SPINE = 0.2;
+/**
+ * Portrait stack: of a jacket's height, the slice each tape behind shows above the one in front: the top of its case and the J-card
+ * spine with the handwritten name (the stack lifts the spine strip to the case's top edge and writes the name at the strip's top, so
+ * this slice holds the whole name). Thinner than the full strip, so a narrow phone's stack can run most of the width and still show
+ * six spines or more (refs/cassette-ui-reference-2.jpg is a column of full-width spines).
+ */
+export const STACK_SLICE = 0.112;
 /** Spines kept in view behind the chosen tape (the rest wait further back, faded). */
 export const STACK_SHOW = 8;
+/** Spines the portrait stack sizes itself to show (when there are that many tapes): the case shrinks only as far as this needs. */
+export const STACK_SIZE_FOR = 6;
+/** Widest the stack's case runs, as a share of the stage width. */
+export const STACK_MAX_W = 0.9;
 
 /**
  * Portrait: the owner's stack of cassette jackets (refs/cassette-ui-reference-2.jpg). The chosen tape stands at the front, whole; every
- * tape behind it is stacked above, each showing just its spine strip (the name on its J-card) over the one in front, like jackets
- * stacked on a shelf. The case shrinks when there are many tapes so the stack shows several spines; with one tape it stands alone, larger.
+ * tape behind it is stacked above, each showing just its spine slice (the name on its J-card) over the one in front, like jackets
+ * stacked on a shelf. The case is as wide as the stage allows while six spines still fit above it; with one tape it stands alone, larger.
  */
 function stackGeometry(W, H, count, info) {
   const n = Number.isFinite(+count) ? Math.max(0, +count | 0) : STACK_SHOW + 1;
   const behind = Math.min(Math.max(0, n - 1), STACK_SHOW);
-  const room = H - info - 36;
-  let caseW = Math.min(W * 0.8, 400, room / (JACKET_ASPECT * (1 + SPINE * Math.min(behind, 7))));   // more tapes, a smaller front case: up to seven spines show above it
+  const room = H - info - 30;
+  let caseW = Math.min(W * STACK_MAX_W, 400, room / (JACKET_ASPECT * (1 + STACK_SLICE * Math.min(behind, STACK_SIZE_FOR) + (behind ? 0.04 : 0))));   // 0.04: the raised case's lift
   caseW = Math.max(96, caseW);
-  const caseH = caseW * JACKET_ASPECT, gap = caseH * SPINE;
-  const fit = Math.max(0, Math.min(behind, Math.floor((room - caseH) / gap)));
-  const blockH = caseH + fit * gap;
-  const top = Math.max(10, (H - info - 20 - blockH) / 2);
-  const cx = W / 2, cy = top + fit * gap + caseH / 2;
+  const caseH = caseW * JACKET_ASPECT, gap = caseH * STACK_SLICE, lift = caseH * 0.04;
+  const fit = Math.max(0, Math.min(behind, Math.floor((room - caseH - (behind ? lift : 0)) / gap + 1e-9)));
+  const blockH = caseH + fit * gap + (fit ? lift : 0);   // the chosen case is raised by `lift`; the spines above rise with it, so none is covered
+  const top = Math.max(8, (H - info - 20 - blockH) / 2);
+  const cx = W / 2, cy = top + fit * gap + (fit ? lift : 0) + caseH / 2;
   const back = { x: 0, y: -gap / caseW }, front = { x: 0.04, y: 0.62 };
   return {
     w: W, h: H, landscape: false, stack: true, caseW, caseH, cx, cy, back, front, step: gap, gap, fit,
-    lean: 0, frontLean: 3, lift: caseH * 0.04,
-    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: caseW },
+    lean: 0, frontLean: 3, lift,
+    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 16, w: caseW },
   };
 }
 
@@ -102,7 +111,7 @@ export function stackPose(o, g) {
   const lift = g.lift * (1 - t);
   if (behind) {
     return {
-      x: g.cx, y: g.cy - g.gap * off - lift,
+      x: g.cx, y: g.cy - g.gap * off - g.lift,   // the whole stack rises with the raised case: a full slice of every spine shows
       scale: 1 - 0.012 * Math.min(off, STACK_SHOW), rot: 0,
       opacity: off <= g.fit ? 1 : Math.max(0, 1 - (off - g.fit) * 2),   // past the spines that fit, gone within half a step (none rests half-faded)
       z: 1000 - Math.round(off * 20), dim: Math.min(0.32, off * 0.06), popped: a < 0.5,

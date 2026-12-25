@@ -11,7 +11,7 @@ const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 test('portrait geometry: the stack of jackets fits, the chosen one whole at the front, the name and keys under it', () => {
   const g = crateGeometry(360, 600, 20);
   assert.equal(g.landscape, false); assert.equal(g.stack, true);
-  assert.ok(g.caseW <= 360 * 0.8 + 1e-9 && g.caseW >= 150, `caseW ${g.caseW}`);
+  assert.ok(g.caseW <= 360 * 0.9 + 1e-9 && g.caseW >= 150, `caseW ${g.caseW}`);
   assert.ok(close(g.caseH, g.caseW * JACKET_ASPECT));
   assert.ok(g.cx - g.caseW / 2 >= 0 && g.cx + g.caseW / 2 <= 360, 'the chosen case is fully on screen across');
   assert.ok(g.cy - g.caseH / 2 - g.fit * g.gap >= 0, 'and the stack above it down from the top');
@@ -20,6 +20,21 @@ test('portrait geometry: the stack of jackets fits, the chosen one whole at the 
   assert.ok(close(g.info.x, g.cx - g.caseW / 2) && close(g.info.w, g.caseW), 'the info block lines up with the case');
   assert.ok(g.back.x === 0 && g.back.y < 0, 'portrait: the stack rises straight up behind the focus');
   assert.ok(close(g.step, Math.hypot(g.back.x, g.back.y) * g.caseW) && close(g.step, g.gap));
+});
+
+test('R3-20: on a 360 px phone the stack runs most of the width and still shows six readable spines', () => {
+  // the Mixtapes stage measured in the app: 452 px tall on a 360 x 780 phone, 587 px on a 412 x 915 one
+  for (const [w, h] of [[360, 452], [412, 587]]) {
+    const g = crateGeometry(w, h, 20);
+    assert.ok(g.caseW >= w * 0.6, `${w}x${h}: the case is ${Math.round(g.caseW)} px of ${w}`);
+    assert.ok(g.fit >= 6, `${w}x${h}: ${g.fit} spines show above the chosen tape`);
+    assert.ok(g.gap >= 17, `${w}x${h}: each spine slice is ${g.gap.toFixed(1)} px tall`);
+    // the slice holds the whole handwritten name: the spine strip rides up to .8% and the name (6.6% of the case width, line-height 1.05) sits at its top
+    assert.ok(g.gap >= g.caseH * 0.008 + Math.max(12, 0.066 * g.caseW) * 1.05 + 0.003 * g.caseW - 0.5, `${w}x${h}: the name fits the slice`);
+    assert.ok(g.info.y + INFO_H.portrait <= h + 1e-9, `${w}x${h}: the info block fits under it`);
+  }
+  const short = crateGeometry(360, 400, 20);   // a shorter phone still shows six spines; the case gives way first
+  assert.ok(short.fit >= 6 && short.caseW >= 360 * 0.5, `360x400: ${short.fit} spines, case ${Math.round(short.caseW)}`);
 });
 
 test('portrait geometry at 1, 5 and 20 tapes: one stands alone and larger, more tapes show more spines', () => {
@@ -58,7 +73,7 @@ test('portrait: each case behind stands one spine higher, its J-card strip showi
   let prev = cratePose(0, g);
   for (const o of [1, 2, 3, 4]) {
     const p = cratePose(o, g);
-    assert.ok(close(p.x, g.cx) && close(prev.y - p.y, g.gap - (o === 1 ? g.lift : 0), 1e-6), `one spine up at ${o}`);
+    assert.ok(close(p.x, g.cx) && close(prev.y - p.y, g.gap, 1e-6), `one spine up at ${o}`);
     assert.equal(p.rot, 0); assert.ok(p.scale <= prev.scale && p.scale > 0.85);
     assert.ok(p.z < prev.z, 'nearer cases are drawn over farther ones');
     assert.equal(p.popped, false);
