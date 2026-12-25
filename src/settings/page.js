@@ -353,12 +353,18 @@ export function mountSettings(host, deps) {
   const pv = deps.privacy || {};
   const remember = reg(sw('Remember my searches', 'Keeps your last few searches on this phone so you can repeat them.', S('privacy.rememberSearches'), (v) => { const ok = store.set('privacy.rememberSearches', v); if (!v && pv.clearSearches) pv.clearSearches(); return ok; }));
   const ab = deps.about || {};
+  // which audio path the engine runs on (shared memory, the low-latency one, or the postMessage fallback): a tester can read it here (R3-01)
+  const audioPathSpan = h('span', {}, 'Checking…');
+  const audioPathLine = h('div', { class: 'st-text', 'data-part': 'audio-path' }, h('b', {}, 'Audio path. '), audioPathSpan);
+  if (typeof ab.audioPath === 'function') Promise.resolve().then(() => ab.audioPath()).then((t) => { if (t) audioPathSpan.textContent = String(t); }, () => { audioPathSpan.textContent = 'Unknown.'; });
+  else audioPathSpan.textContent = 'Unknown.';
   const version = String(ab.build || 'dev').replace(/^build:\s*/i, '');
   // where the API keys and the server password are kept (secretsLine, below: three cases, R2-17)
   const privacy = group('Privacy & about', null,
     h('div', { class: 'st-brand' }, h('img', { src: './assets/icon-192.png', alt: '', width: '48', height: '48' }), h('div', { class: 'st-grow' }, h('div', { class: 'st-label' }, 'Runout'), h('div', { class: 'st-hint' }, 'Version ' + version))),
     h('div', { class: 'st-text' }, h('b', {}, 'Stays on this phone. '), 'Your library, mixtapes, favourites, searches and settings are saved here and never uploaded.'),
     h('div', { class: 'st-text', 'data-part': 'secrets-line' }, h('b', {}, 'Keys and passwords. '), secretsLine(pv)),
+    audioPathLine,
     h('div', { class: 'st-text', 'data-part': 'net-asked' }, h('b', {}, 'The internet, when you ask. '), INTERNET_ASKED),
     h('div', { class: 'st-text', 'data-part': 'net-auto' }, h('b', {}, 'The internet, by itself. '), INTERNET_AUTO),
     remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'back', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),

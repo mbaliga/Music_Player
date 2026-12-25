@@ -95,9 +95,12 @@ A Capacitor wrapper and `.github/workflows/android.yml` build a debug APK on eve
 - **Per-commit asset on the same release:** `runout-<sha7>.apk`
 - **Actions artifact:** the run's `runout-debug-apk` (a zip).
 
-The APK runs the web build in the system **WebView**: the wrapped-web audio path the spec flags as the latency weak point; the local scheme has no
-cross-origin isolation, so the engine uses its `postMessage` fallback. It measures *wrapped-web* feel, **not** native Oboe. For the truest web read, use
-`adb reverse tcp:8000 tcp:8000` and `serve.py` over `localhost`.
+The APK runs the web build in the system **WebView**, the wrapped-web audio path the spec flags as the latency weak point. To get the
+low-latency SharedArrayBuffer path there, the `RunoutIsolation` plugin (native/android-isolation) asks androidx.webkit 1.18 to make the app's own
+origin cross-origin isolated (WebView 153 or later) and adds `Document-Isolation-Policy: isolate-and-credentialless` to its pages. Where that is
+not possible the engine falls back to `postMessage` by itself. Settings > Privacy & about names the path in use, and logcat (tag `Runout`) logs it.
+This has not yet run on a phone. It measures *wrapped-web* feel, **not** native Oboe. For the truest web read, use `adb reverse tcp:8000 tcp:8000`
+and `serve.py` over `localhost`.
 
 ## Sharing with Ebbflow (rhythm feed)
 

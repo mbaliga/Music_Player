@@ -297,7 +297,7 @@ function settingsDeps(devLib) {
     booth: { ringOn: () => { try { return fxPersistMod ? !!fxPersistMod.loadFx(lsOk()).ring : null; } catch { return null; } } },
     deviceMode: deviceMode ? { open: () => import('./devicemode/sheet.js').then((m) => m.openSheet({ settings: deviceMode.settings })).catch(() => {}) } : null,
     privacy: { clearSearches: () => search && search.clearRecents(), secretsInKeystore: () => secureStoreStatus().native },
-    about: { build: (el('buildId') && el('buildId').textContent) || 'build: dev', walkthrough: () => { shell.close(); walkthrough && walkthrough.show(0); } },
+    about: { build: (el('buildId') && el('buildId').textContent) || 'build: dev', audioPath: () => import('./audio-engine-path.js').then((m) => m.audioPathText()), walkthrough: () => { shell.close(); walkthrough && walkthrough.show(0); } },
   };
 }
 
@@ -2023,6 +2023,8 @@ function installLibrary() {
             tapeArt: (t) => makeJacket({ cfg: t.cfg, name: t.name }),
             songCount: () => (library && library.tracks ? library.tracks.length : 0),
             songs: () => (library && library.tracks ? library.tracks.slice(0, 3) : []),
+            // the Songs stack's top card: what is playing now, or the last song played (R3-11)
+            playing: () => { const s = lyricsSong(); return s && s.track && s.track.title ? { track: s.track, now: !!(stage && stage.player && stage.player.playing) || !!(state.mixtapes && state.mixtapes.play && engineOwner() === 'mixtape') } : null; },
             // Records opens the records carousel (the browse screen), not the bare player; the others open their section
             go: (id) => { if (id === 'albums') { shell.go('albums'); if (stage && stage.zoom < 0.5) openLibrary(); } else shell.go(id); },
             // the one action of an empty Library: find the music (the same scan as the turntable's empty card)
