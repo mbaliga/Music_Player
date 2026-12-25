@@ -53,7 +53,7 @@ test('no word is placed over the face: the plate is head / face / foot, and the 
   const { HINTS, AXES, NO_BLEND, plateSub } = await import('../src/fx/ui.js');
   for (const t of Object.values(HINTS)) assert.ok(t.length <= 50, t);
   for (const a of Object.values(AXES)) for (const t of [a.x, a.y]) assert.ok(t.length <= 22, t);
-  for (const t of Object.values(NO_BLEND)) assert.ok((HINTS.scratch + ' · ' + t).length <= 56, t);   // measured: two lines at the 154 px landscape foot
+  for (const t of Object.values(NO_BLEND)) assert.ok(t.length <= 42, t);   // measured: two lines at the 154 px landscape foot
   assert.equal(plateSub({ beat: { bpm: 117.53 }, sliceMs: 128.2 }), '117.5 BPM · 128 ms loop');
   assert.equal(plateSub({ beat: { bpm: 120, fixed: true }, sliceMs: 125 }), 'Steady beat · 125 ms loop');
   assert.equal(plateSub({ analysing: true }), 'Finding the tempo…');

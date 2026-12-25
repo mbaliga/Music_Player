@@ -92,7 +92,8 @@ export const HINTS = Object.freeze({
   repeat: 'Slide in: shorter · out: longer · spin: faster',
   stutter: 'Slide in: faster · out: slower',
 });
-export const NO_BLEND = Object.freeze({ cd: 'BLEND: vinyl only', vinyl: 'BLEND: on the Turntable' });
+// with no platter to scratch, the scratch hint says why BLEND is off instead (two lines at most on the narrowest plate)
+export const NO_BLEND = Object.freeze({ cd: 'Hit a pad · BLEND is for vinyl only', vinyl: 'Hit a pad · BLEND needs a playing record' });
 export const AXES = Object.freeze({
   bandpass: { x: '↔ LOW ◂ BAND ▸ HIGH', y: '↕ WIDE ◂ Q ▸ NARROW' },
   echo: { x: '↔ DRY ◂ MIX ▸ WET', y: '↕ SHORT ◂ TAIL ▸ LONG' },
@@ -617,7 +618,7 @@ export function mountFxSection(root, deps) {
     const subTxt = why ? '' : plateSub({ analysing: ctl.tempoState === 'analysing', beat: ctl.beat, sliceMs: m === 'repeat' || m === 'stutter' ? o.sliceMs : null, tempo: needsTempo(m) });
     if (pSub.textContent !== subTxt) pSub.textContent = subTxt;
     const ax = AXES[m];
-    const hint = ax ? '' : [HINTS[m] || '', m === 'scratch' && !api.hasPlatter ? NO_BLEND[api.host.view() === 'cd' ? 'cd' : 'vinyl'] : ''].filter(Boolean).join(' · ');
+    const hint = ax ? '' : m === 'scratch' && !api.hasPlatter ? NO_BLEND[api.host.view() === 'cd' ? 'cd' : 'vinyl'] : HINTS[m] || '';
     if (footHint.textContent !== hint) footHint.textContent = hint;
     axX.textContent = ax ? ax.x : ''; axY.textContent = ax ? ax.y : '';
     footHint.hidden = !!ax; axX.hidden = !ax; axY.hidden = !ax;
