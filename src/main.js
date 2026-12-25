@@ -1578,6 +1578,7 @@ const coverTapPlays = () => { try { return settings.store.get('playback.coverTap
 let libBtnSync = () => {};
 let libShown = false;       // the library was opened for the user by a scan this session
 let userScan = false;       // a scan the user asked for (Scan chip, empty-state button, Allow)
+let scanFromRecords = null; // R4-20: a scan the user started inside the Records library: { wasEmpty }; it ends there, not on the Library home
 let pickHintOn = false;     // the first-run 'Pick an album' nudge is armed; it shows only while nothing is selected (the demo is still on the platter)
 function syncPickHint() { if (tlib && tlib.setPickHint) tlib.setPickHint(pickHintOn && platterIsDemo() ? 'Pick an album' : null); }
 const markPicked = () => { pickHintOn = false; try { lsSet(LS.picked, 1); } catch { /* */ } tlib && tlib.setPickHint && tlib.setPickHint(null); };
@@ -1641,8 +1642,19 @@ function agoText(ms) {
 // After a scan: say what was found, and (the first time, until the user has picked something) land on the stacks, the app's home, so the
 // music is the first thing they see: Records, Mixtapes and Songs (R1-08). The carousel waits behind the Records stack, on the first album.
 function announceLibrary(explicit) {
+  // R4-20: a scan started inside the Records library (its empty card, or the toolbar's Scan / Rescan) ends in Records: on the first scanned
+  // album when the library was empty before, else on the album already in front; the Library home is for a scan started anywhere else
+  const from = scanFromRecords; scanFromRecords = null;
   const n = library.tracks.length;
   if (!n) return;
+  if (from && shell && shell.current === 'albums') {
+    libShown = true;
+    if (from.wasEmpty) tlib.focus(0, { animate: false });
+    if (stage.zoom <= 0.5) openLibrary();
+    if (from.wasEmpty && !lsGet(LS.picked)) { pickHintOn = true; syncPickHint(); }
+    if (explicit) toast(foundToast(libraryNumbers()), 4500, { again: true });
+    return;
+  }
   const land = !libShown && !lsGet(LS.picked) && shell && (shell.current === 'albums' || shell.current === 'library') && !engineOwner()
     && !stage.player.playing && !document.querySelector('.wt-overlay:not(.hidden)');
   if (land) {
@@ -1917,6 +1929,7 @@ async function scanLibrary() {
   if (scanning) return;
   scanning = true;
   userScan = true;
+  scanFromRecords = shell && shell.current === 'albums' && stage && stage.zoom > 0.5 ? { wasEmpty: !libHasAlbums() } : null;
   syncEmptyRecords();
   try {
     if (deviceLibrary.isAvailable()) {   // Android app: the toolbar's Scan means "scan the phone" (permission first, never a folder picker)
