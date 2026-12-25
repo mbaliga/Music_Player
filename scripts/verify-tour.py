@@ -202,6 +202,19 @@ def set_theme(page, want):
     sel = f'[data-part="theme-sky"][data-v="{other}"]'
     if page.locator(sel).count(): page.click(sel)
 
+def open_tape(page, name):
+    """The Mixtapes Stack is a crate: a tap on the popped tape plays it, a tap on another brings it up first (tapped where no other case covers it)."""
+    sel = f'#pageMixtapes .tc-case[aria-label^="Mixtape: {name}"]'
+    for _ in range(3):
+        if page.locator('.tp:not(.hidden)').count(): break
+        if page.locator(sel + '.popped').count(): page.locator(sel + '.popped').first.tap()
+        else:
+            xy = page.evaluate("""(s) => { const c = document.querySelector(s); if (!c) return null; const r = c.getBoundingClientRect();
+              for (let y = r.top + 4; y < r.bottom; y += 6) for (let x = r.left + 4; x < r.right; x += 6) { const e = document.elementFromPoint(x, y); if (e && c.contains(e)) return [x, y]; } return null; }""", sel)
+            if xy: page.touchscreen.tap(xy[0], xy[1])
+        page.wait_for_timeout(700)
+    page.wait_for_selector('.tp:not(.hidden)')
+
 def zoom_to_library(page, T, w, h):
     T.pinch(w / 2, h / 2, 90, 20); page.wait_for_timeout(1300)
     return pstate(page)['z']
@@ -830,7 +843,7 @@ def tour(b, w, h, tag, landscape=False):
         page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(600)
         check(page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); return !!s && !s.hidden && s.querySelectorAll('.shelf-tile').length; })()") == 7, f'{tag}: pinching out past the carousel opens the albums grid')
         shot(page, 'shelf-grid')
-        page.click('#pageAlbums .shelf-rungs .hy-cell:nth-child(4)'); page.wait_for_timeout(400)
+        page.click('#pageAlbums .shelf-rungs [data-rung="list"]'); page.wait_for_timeout(400)
         check(page.evaluate("document.querySelectorAll('#pageAlbums .shelf-row').length") == 7, f'{tag}: the list rung lists every album')
         shot(page, 'shelf-list')
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
@@ -985,10 +998,7 @@ def tour(b, w, h, tag, landscape=False):
         add('Blip One'); add('Blip Two'); page.locator('.pk-sidebtn').nth(1).tap(); add('Blip Three'); add('Blip Four')
         page.tap('.ed-bar .sv'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(700)
         # stop the vinyl so the tape has the sound
-        card = page.locator('.cs-card[aria-label^="Mixtape: Blips"]').first
-        card.tap(); page.wait_for_timeout(700)
-        if page.locator('.tp:not(.hidden)').count() == 0: card.tap()
-        page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1800)
+        open_tape(page, 'Blips'); page.wait_for_timeout(1800)
         # the player's look is Pocket by default (.sk-walkman); every look marks the side in the deck with [data-side][data-on="true"] and its
         # keys with [data-key] (.down while pressed / latched), and spells FLIP TAPE in [data-part=side-msg]
         side = lambda: page.evaluate("""() => { const l = document.querySelector('.tp [data-side][data-on="true"]'); return l ? l.getAttribute('data-side') : ''; }""")
@@ -1589,15 +1599,12 @@ def phase_journey(b, w=412, h=915):
         m = [x for x in json.loads(page.evaluate('localStorage.getItem("runout.mixtapes")'))['mixtapes'] if x['name'] == 'Journey Mix']
         check(len(m) == 1 and len(m[0]['sides']['A']) == 2, f'{tag}: the tape is saved with its two songs')
         shot(page, 'mixtape-shelf')
-        card = page.locator('.cs-card[aria-label^="Mixtape: Journey Mix"]').first
-        card.tap(); page.wait_for_timeout(700)
-        if page.locator('.tp:not(.hidden)').count() == 0: card.tap()
-        page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(2500)
+        open_tape(page, 'Journey Mix'); page.wait_for_timeout(2500)
         want = tone_of('Orchard Hum', 'Orchard Song 2')
         hz = dom(page)
         check(is_tone(hz, want), f'{tag}: the tape plays its first real song: dominant {hz} Hz == {want} Hz')
-        np_ = page.inner_text('.tp-np'); song = page.inner_text('.tp-np-song')
-        check('journey mix' in np_.lower() and 'Orchard Song 2' in song, f'{tag}: the upright now-playing block names the tape and song ({np_!r})')
+        np_ = page.inner_text('.tp-np'); song = page.evaluate("document.querySelector('.tp-np-song').textContent")      # the song is said to a screen reader, not printed
+        check('journey mix' in np_.lower() and 'Orchard Song 2' in song, f'{tag}: the upright now-playing block names the tape, and says its song to a screen reader ({np_!r}, {song!r})')
         check(page.evaluate("[...document.querySelectorAll('.tp-np, .tp-np *')].every((e) => getComputedStyle(e).writingMode === 'horizontal-tb' && getComputedStyle(e).transform === 'none')"), f'{tag}: ... and is not rotated')
         shot(page, 'cassette-playing')
         page.evaluate("document.querySelector('.tp .btn-close').click()"); page.wait_for_timeout(600)
