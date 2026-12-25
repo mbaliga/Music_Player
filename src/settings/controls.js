@@ -177,9 +177,12 @@ export function themeSwitch({ isLight, isAuto, setLight, setAuto }) {
   const moonSvg = svgEl('svg', { viewBox: '0 0 24 24', class: 'hy-glyph' });
   moonSvg.append(svgEl('path', { d: 'M20 14A9 9 0 1 1 10 4A7 7 0 0 0 20 14Z', class: 'crescent' }));
   const sunI = h('i', { class: 'sun' }), moonI = h('i', { class: 'moon' }); sunI.append(sunSvg); moonI.append(moonSvg);
-  const wheel = h('span', { class: 'hy-theme-wheel', 'aria-hidden': 'true' }, sunI, moonI);
+  const wheel = h('span', { class: 'hy-theme-wheel' }, sunI, moonI);
+  // the wheel turns inside its own round slot at the capsule's left end, which clips it: the sun sets and the moon rises there and never
+  // pass under the word (review R3-19)
+  const slot = h('span', { class: 'hy-theme-slot', 'aria-hidden': 'true' }, wheel);
   const word = h('span', { class: 'hy-theme-w' });
-  const sky = h('button', { type: 'button', class: 'hy-theme-sky', 'data-part': 'theme-sky', onclick: () => { setLight(!isLight()); paint(); } }, wheel, word);
+  const sky = h('button', { type: 'button', class: 'hy-theme-sky', 'data-part': 'theme-sky', onclick: () => { setLight(!isLight()); paint(); } }, slot, word);
   // Auto: a clock face with two hands (the 7-8 Dec ruling: a still clock when off, a ticking clock when on)
   const clock = svgEl('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' });
   const hourHand = svgEl('path', { d: 'M20 20V12.5', class: 'hand-h' }), minHand = svgEl('path', { d: 'M20 20H28.5', class: 'hand-m' });

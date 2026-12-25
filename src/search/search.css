@@ -18,10 +18,14 @@
 .so-clear[hidden], .so-more[hidden] { display: none; }
 .so-back:focus-visible, .so-clear:focus-visible, .so-chip:focus-visible, .so-more:focus-visible, .so-act:focus-visible, .so-dirbtn:focus-visible, .so-rec-go:focus-visible, .so-rec-x:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 
-.so-chips { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 8px; }
+/* the filters: ONE Hyle choice capsule (.hy-cells, hyle.css) with its seams, on one row. Where six tiles do not fit (360 px), the row
+   scrolls inside the capsule, whose rounded ends clip it; no tile is ever squeezed below its name (review R3-14) */
+.so-chips.hy-cells { flex: none; margin: 4px 12px 8px; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch; scroll-behavior: smooth; --cell-h: 48px; }
+.so-chips.hy-cells::-webkit-scrollbar { display: none; }
 .so-chips[hidden] { display: none; }
-.so-chip { flex: none; min-height: 48px; min-width: 48px; justify-content: center; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink2); background: var(--surface2); border: 1px solid var(--border); border-radius: 22px; cursor: pointer; }
-.so-chip.on { color: var(--on-accent, #111); background: var(--violet); border-color: var(--violet); }
+.so-chips.hy-cells > .so-chip.hy-cell { flex: 1 0 auto; min-width: 48px; flex-direction: row; gap: 5px; white-space: nowrap; font-size: 13px; }
+.so-chips.hy-cells > .so-chip.hy-cell .hy-cell-l { white-space: nowrap; }
 .so-n { font-size: 12px; font-weight: 700; opacity: .8; font-variant-numeric: tabular-nums; }
 .so-n:empty { display: none; }
 .so-status { flex: none; padding: 0 16px 6px; font-size: 12px; color: var(--ink2); }

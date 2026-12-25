@@ -27,6 +27,16 @@
 // called outside a browser.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { mountActs } from './hyle/acts.js';
+
+// Hyle's action keys are drawn, not just boxed (src/hyle/acts.js, review R3-05). Every screen loads this module through main.js, so the
+// drawing starts here, once the page has its body; under plain Node (the tests) there is no document and nothing happens.
+if (typeof document !== 'undefined' && document.documentElement && typeof window !== 'undefined' && !window.__hyActs) {
+  window.__hyActs = true;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountActs(document), { once: true });
+  else mountActs(document);
+}
+
 export const SCHEMA_VERSION = 1;
 
 /** The 8 required color keys, per mode, in schema order. */
