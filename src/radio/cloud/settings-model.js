@@ -163,6 +163,15 @@ export function youCityReady(s) {
   return { ok: true };
 }
 
+/** Does the chosen writer run on this phone? ASOM (127.0.0.1) does, and so does an OpenAI-compatible server on this phone's own loopback
+ *  (llama.cpp and the like); Claude, any other OpenAI-compatible server (on the internet or elsewhere on the home network) and no writer do not. */
+export function writerOnPhone(s) {
+  if (!s || !providerReady(s).ok) return false;
+  if (s.provider === 'asom') return true;
+  if (s.provider !== 'openai') return false;
+  try { return isPhoneHost(new URL(s.openai.baseUrl).hostname); } catch { return false; }
+}
+
 /** One line for a station row: who writes the talk. */
 export function writerLabel(s) {
   if (!providerReady(s).ok) return '';

@@ -268,6 +268,9 @@ test('on air: the lamp lights, Stop appears, the meter moves; off air puts it al
   const k = t.current.key;
   t.setOnAir({ key: k, name: 'X', phase: 'playing' });
   assert.equal(stop.hidden, false); assert.equal(lamp.dataset.on, 'true'); assert.equal(lamp.textContent, 'On air');
+  assert.equal(lamp.dataset.source, 'native', 'an offline show: the radium lamp');
+  t.setOnAir({ key: k, name: 'X', phase: 'playing', provenance: 'cloud' }); assert.equal(lamp.dataset.source, 'cloud', 'from off the phone: the alien diamond');
+  t.setOnAir({ key: k, name: 'X', phase: 'playing', provenance: 'native' }); assert.equal(lamp.dataset.source, 'native');
   assert.equal(t.el.dataset.onair, 'tuned');
   t.setMeter('talk'); assert.equal(meter.dataset.mode, 'talk'); assert.match(meter.getAttribute('aria-label'), /talking/);
   t.setMeter('music'); assert.equal(meter.dataset.mode, 'music');
