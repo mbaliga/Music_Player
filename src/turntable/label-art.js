@@ -7,8 +7,8 @@ export const LABEL_R = 217;
 
 function fit(g, text, maxW, px, weight = 700) {
   let size = px;
-  g.font = `${weight} ${size}px system-ui, "Helvetica Neue", Arial, sans-serif`;
-  while (size > 14 && g.measureText(text).width > maxW) { size -= 2; g.font = `${weight} ${size}px system-ui, "Helvetica Neue", Arial, sans-serif`; }
+  g.font = `${weight} ${size}px Archivo, system-ui, "Helvetica Neue", Arial, sans-serif`;
+  while (size > 14 && g.measureText(text).width > maxW) { size -= 2; g.font = `${weight} ${size}px Archivo, system-ui, "Helvetica Neue", Arial, sans-serif`; }
   let t = text;
   while (t.length > 1 && g.measureText(t).width > maxW) t = t.slice(0, -2) + '…';
   return t;

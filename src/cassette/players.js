@@ -24,7 +24,7 @@ import { createReelDriver } from './reels-driver.js';
 import { allowsGesture } from '../devicemode/guard.js';   // device mode: transport / wind / AUTO / FLIP / eject stay live while locked, the tape tap does not
 
 const NS = 'http://www.w3.org/2000/svg';
-const UI = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const UI = 'Archivo, system-ui, sans-serif';
 
 /** Prefix every id, url(#x) and href="#x" in a markup string. */
 export function nsIds(markup, pfx) {

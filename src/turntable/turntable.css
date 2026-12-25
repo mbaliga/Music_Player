@@ -31,7 +31,7 @@
 .tt-top .ctl:focus-visible .bg, .tt-top .pbtn:focus-visible .bg { stroke: #8E7BFF; stroke-width: 5; }
 /* a keyboard / screen-reader way into the library (pinch and Ctrl+wheel are the gestures) */
 .tt-sr { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; min-height: 48px; padding: 8px 18px; border-radius: 16px; border: 1px solid rgba(255,255,255,.3);
-  background: rgba(20,20,26,.92); color: #eceaff; font: 600 13px system-ui, sans-serif; opacity: 0; pointer-events: none; }
+  background: rgba(20,20,26,.92); color: #eceaff; font: 600 13px Archivo, system-ui, sans-serif; opacity: 0; pointer-events: none; }
 .tt-sr:focus-visible { opacity: 1; pointer-events: auto; outline: 2px solid var(--shell-accent, #8E7BFF); }
 /* the Albums page: the stage fills the card; the drawer hamburger + the small deck-details control float over its top corners */
 #pageAlbums { overflow: hidden; background: #000; }
@@ -63,7 +63,7 @@
   .tt-sheet-close { min-width: 88px; min-height: 48px; font-size: 15px; font-weight: 700; border-radius: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .tt-top .ctl text, .tt-top .ctl .bg, .tt-top .pbtn .bg, .tt-top #tt-playIcon { transition: none; } }
-.cd-libbtn { justify-self: start; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); font: 700 13px system-ui, sans-serif; cursor: pointer; }
+.cd-libbtn { justify-self: start; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); font: 700 13px Archivo, system-ui, sans-serif; cursor: pointer; }
 .cd-libbtn:focus-visible { outline: 2px solid var(--shell-accent, #8E7BFF); outline-offset: 2px; }
 
 /* Landscape: the shell caps its frame at 560 px (docs/SHELL.md); the stage is a 2.21:1 landscape window, so on a landscape phone / tablet the
@@ -75,7 +75,7 @@
 /* ── the readable layer: now playing (a band below the controls, clear of the disc and the arm) and the empty-state card ───────────────────────── */
 .tt-hud { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .tt-now { position: absolute; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 18px; grid-template-areas: "title time" "sub sub" "seek seek"; column-gap: 10px; align-content: end; min-width: 0; color: #f2f2f6;
-  font-family: system-ui, "Helvetica Neue", Arial, sans-serif; -webkit-user-select: none; user-select: none; }
+  font-family: Archivo, system-ui, "Helvetica Neue", Arial, sans-serif; -webkit-user-select: none; user-select: none; }
 .tt-now[hidden], .tt-empty[hidden], .tt-empty-btn[hidden] { display: none; }
 .tt-now-title { grid-area: title; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #f4f4f8; }
 .tt-now-time { grid-area: time; font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; color: #c9c9d2; white-space: nowrap; }
@@ -92,17 +92,17 @@
 .tt-now[data-tight="1"] .tt-now-title { font-size: 14px; }
 .tt-now[data-mode="pick"] .tt-now-title { color: #d9d2ff; }
 .tt-empty { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); width: min(88%, 360px); box-sizing: border-box; padding: 16px 18px 18px; border-radius: 16px; text-align: center;
-  background: rgba(14, 14, 20, .94); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 34px rgba(0, 0, 0, .6); color: #f2f2f6; font-family: system-ui, "Helvetica Neue", Arial, sans-serif; }
+  background: rgba(14, 14, 20, .94); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 10px 34px rgba(0, 0, 0, .6); color: #f2f2f6; font-family: Archivo, system-ui, "Helvetica Neue", Arial, sans-serif; }
 .tt-empty-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
 .tt-empty-body { font-size: 13px; line-height: 1.45; color: #c2c2cc; margin-bottom: 12px; }
-.tt-empty-btn { min-height: 48px; padding: 0 26px; border: 0; border-radius: 24px; background: #8E7BFF; color: #0b0b0e; font: 700 15px system-ui, sans-serif; cursor: pointer; }
+.tt-empty-btn { min-height: 48px; padding: 0 26px; border: 0; border-radius: 24px; background: #8E7BFF; color: #0b0b0e; font: 700 15px Archivo, system-ui, sans-serif; cursor: pointer; }
 .tt-hud[data-live="1"] .tt-empty-btn { pointer-events: auto; }
 .tt-empty-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (orientation: landscape) { .tt-empty { top: 24%; left: 3.5%; transform: none; width: min(44%, 340px); } }   /* over the record, clear of the keys and the display */
 
 /* ── header: the always-visible Library button (the pinch is the gesture; this is the affordance) ───────────────────────────────────────────── */
 #pageAlbums .page-head .tt-lib-btn { height: 48px; min-width: 48px; padding: 0 14px 0 11px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 22px; display: flex; align-items: center; gap: 7px;
-  background: rgba(0, 0, 0, .55); color: #f2f2f6; font: 700 14px system-ui, sans-serif; letter-spacing: .01em; cursor: pointer; filter: none; }
+  background: rgba(0, 0, 0, .55); color: #f2f2f6; font: 700 14px Archivo, system-ui, sans-serif; letter-spacing: .01em; cursor: pointer; filter: none; }
 #pageAlbums .page-head .tt-lib-btn:active { transform: scale(.95); }
 #pageAlbums .page-head .tt-lib-btn:focus-visible { outline: 2px solid var(--shell-accent, #8E7BFF); outline-offset: 2px; }
 #pageAlbums .page-head .tt-lib-btn[data-open="true"] { background: #e6e6ec; color: #0b0b0e; border-color: #fff; }
@@ -124,7 +124,7 @@
 .tt-sheet .trk-nav button { min-width: 56px; min-height: 48px; }
 .tt-sheet .tt-sheet-close { color: var(--ink); border-color: rgba(255,255,255,.25); }
 .tt-filebtn { display: inline-flex; align-items: center; justify-content: center; align-self: flex-start; min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--violet); color: var(--on-accent, #111);
-  font: 700 15px system-ui, sans-serif; cursor: pointer; }
+  font: 700 15px Archivo, system-ui, sans-serif; cursor: pointer; }
 .tt-filebtn:active { transform: scale(.97); }
 .tt-fileinput { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); }
 .tt-filebtn:focus-visible { outline: 2px solid var(--shell-accent, #8E7BFF); outline-offset: 2px; }

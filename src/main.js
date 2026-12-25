@@ -458,7 +458,7 @@ function toast(text, ms = 6000) {
       toastEl = document.createElement('div');
       toastEl.id = 'rtToast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'assertive');
       toastEl.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);transform:translateX(-50%);max-width:min(92vw,420px);z-index:2147483000;'
-        + 'padding:10px 16px;border-radius:12px;background:#1b1b1f;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);'
+        + 'padding:10px 16px;border-radius:12px;background:#1b1b1f;color:#fff;font:600 13px/1.4 Archivo, system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);'
         + 'pointer-events:none;text-align:center;border:1px solid rgba(255,255,255,.18)';
       document.body.appendChild(toastEl);
     }

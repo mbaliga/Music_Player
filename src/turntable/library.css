@@ -142,7 +142,7 @@
 .tl-foot[hidden], .tl-pick[hidden] { display: none; }
 /* first-run nudge: pinned to the bottom of the view, never in the way of a swipe */
 .tl-pick { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); z-index: 310; max-width: calc(100% - 32px); padding: 8px 12px;
-  background: none; color: #b4b4be; font: 500 13px system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  background: none; color: #b4b4be; font: 500 13px Archivo, system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   .tl-pill { transition: none; }
@@ -163,14 +163,14 @@
 
 /* "Play album": a labelled button under the title (UX review: the cover tap was the only way to start an album from here, and it was not discoverable) */
 .tl-playalb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; padding: 0 22px; border: 0; border-radius: 24px; background: #8E7BFF; color: #0b0b0e;
-  font: 700 14px system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  font: 700 14px Archivo, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tl-playalb::before { content: ''; flex: none; border-left: 12px solid currentColor; border-top: 7px solid transparent; border-bottom: 7px solid transparent; margin-right: 2px; }
 .tl-playalb:active { transform: scale(.97); }
 .tl-playalb:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tl-playalb[hidden] { display: none; }
 /* "Make a tape": the second one-tap action under the title (an album becomes a mixtape, side A then B) */
 .tl-maketape { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 4px 0 0 8px; padding: 0 18px; border: 1px solid rgba(255,255,255,.28); border-radius: 24px; background: rgba(255,255,255,.07); color: #f1f1f5;
-  font: 700 14px system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  font: 700 14px Archivo, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .tl-maketape:active { transform: scale(.97); }
 .tl-maketape:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tl-maketape[hidden] { display: none; }

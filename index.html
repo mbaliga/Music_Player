@@ -201,7 +201,7 @@
   .wt-foot { flex: none; }
   .wt-cta { flex: none; margin-top: 14px; }
   .wt-cta[hidden] { display: none; }
-  .wt-scan { min-height: 48px; padding: 0 24px; border-radius: 24px; border: 0; background: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); font: 700 15px system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 10px rgba(142,123,255,0.45); }
+  .wt-scan { min-height: 48px; padding: 0 24px; border-radius: 24px; border: 0; background: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); font: 700 15px Archivo, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 10px rgba(142,123,255,0.45); }
   .wt-scan:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   @media (max-height: 520px) {
     .wt-overlay { padding-top: 12px; padding-bottom: 12px; }
@@ -305,7 +305,7 @@
   .mt-textarea {
     width: 100%; min-height: 200px; resize: vertical; padding: 10px 12px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border); color: var(--ink);
-    font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font: 12px/1.5 "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   .mt-dialog { z-index: 230; }
 
@@ -395,7 +395,7 @@
     width: 100%; min-height: 220px; resize: vertical;
     padding: 10px 12px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border); color: var(--ink);
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-size: 12px; line-height: 1.5;
     -webkit-user-select: text; user-select: text;
   }
@@ -406,7 +406,7 @@
     width: 100%; max-height: 300px; overflow: auto;
     padding: 10px 12px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border); color: var(--ink);
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-size: 12px; line-height: 1.5;
     white-space: pre-wrap; word-break: break-word;
     -webkit-user-select: text; user-select: text;
@@ -475,6 +475,9 @@
     font-weight: 500; text-decoration: underline; padding: 9px 4px;
   }
 </style>
+<!-- Hyle: the design system tokens (generated) and the app on Hyle. Last, so they set the look. -->
+<link rel="stylesheet" href="./src/hyle/tokens.css">
+<link rel="stylesheet" href="./src/hyle/hyle.css">
 </head>
 <body>
 

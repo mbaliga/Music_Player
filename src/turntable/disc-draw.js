@@ -147,7 +147,7 @@ export class DiscPainter {
       ctx.fillStyle = ghost.gap ? '#ffd68c' : '#b9acff'; ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, TAU7); ctx.fill();
       if (ghost.label) {
         ctx.translate(p.x, p.y + 52); if (portrait) ctx.rotate(-Math.PI / 2);
-        ctx.font = '600 24px system-ui, sans-serif';
+        ctx.font = '600 24px Archivo, system-ui, sans-serif';
         const w = ctx.measureText(ghost.label).width + 28;
         ctx.fillStyle = 'rgba(16,16,22,0.88)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
         pill(ctx, -w / 2, -22, w, 44); ctx.fill(); ctx.stroke();

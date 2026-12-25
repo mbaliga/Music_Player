@@ -16,7 +16,7 @@
 //     about: { build: string, walkthrough?() },
 //   }
 import { ACCENT_PRESETS, resolveAccent, onAccent } from '../theme.js';
-import { h, seg, sw } from './controls.js';
+import { h, seg, sw, labelled, tip } from './controls.js';
 import { mountSleep } from '../sleep-ui.js';
 
 function confirmBtn(label, armedLabel, run, { disabled = () => false } = {}) {
@@ -33,7 +33,7 @@ export function mountSettings(host, deps) {
   const { store } = deps;
   const painters = [];
   const reg = (x) => { painters.push(x.paint || x.refresh); return x.el || x; };
-  const row = (label, hint, control, cls = '') => h('div', { class: 'st-row ' + cls }, label ? h('div', { class: 'st-label' }, label) : null, control, hint ? h('div', { class: 'st-hint' }, hint) : null);
+  const row = labelled;
   const group = (title, sub, ...body) => h('details', { class: 'st-group', 'data-group': title.toLowerCase().replace(/[^a-z]+/g, '-') }, h('summary', {}, title, sub ? h('span', { class: 'st-sub' }, sub) : null), h('div', { class: 'st-body' }, ...body));
   const S = (path) => () => store.get(path);
   const T = (path) => (v) => store.set(path, v);
@@ -79,7 +79,7 @@ export function mountSettings(host, deps) {
   const customRow = row('Custom theme', null, h('div', { class: 'st-grow' }, ctStatus,
     h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => ct.open && ct.open() }, 'Import JSON…'), exportBtn, copyBtn, h('button', { type: 'button', class: 'st-btn', onclick: () => { ct.reset && ct.reset(); ctExport.hidden = true; ctPaint(); } }, 'Reset')),
     ctExport, ctMsg));
-  customRow.querySelector('.st-label').after(h('div', { class: 'st-hint' }, 'Paste a theme file to restyle the app. You see a preview before anything changes.'));
+  { const t = tip('Paste a theme file to restyle the app. You see a preview before anything changes.', 'Custom theme'); const lab = customRow.querySelector('.st-label'); lab.append(t.key); lab.after(t.note); }
 
   const layouts = Array.isArray(deps.layouts) ? deps.layouts : [];
   const layoutRow = layouts.length ? row('Turntable layout', 'Albums page.', reg(seg('Turntable layout', layouts.map((l) => ({ value: l.id, label: l.label, sub: l.desc })), S('turntable.layout'), T('turntable.layout')))) : null;
@@ -154,7 +154,7 @@ export function mountSettings(host, deps) {
   if (deps.sleep) mountSleep(sleepHost, deps.sleep);
   const sleepRow = deps.sleep ? row('Sleep timer', 'Fades the music out over the last 10 seconds, then stops it. Works with the screen off.', sleepHost) : null;
   const playback = group('Playback', null, row('Default speed', 'The speed the turntable starts at.', rpm), audiophile, row('When I tap an album cover', 'Play it starts the album at once. Open it loads the album on the platter and leaves it paused.', coverTap), shuffleSw, row('Repeat', 'All plays the album again when it ends; One repeats the track.', repeatSeg), sleepRow,
-    h('div', { class: 'st-row' }, h('div', { class: 'st-label' }, 'More controls'), h('div', { class: 'st-hint' }, 'Fine speed, position and extra record details.'),
+    row('More controls', 'Fine speed, position and extra record details.',
       h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.playback && deps.playback.openDeckDetails && deps.playback.openDeckDetails() }, 'Open Tracks and options'))));
 
   // ── Radio ──
