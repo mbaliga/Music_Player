@@ -298,10 +298,11 @@ export class AudioEngine {
     // Equal-power curves (sin/cos) via value curves: smooth and sample-accurate.
     const N = 64, up = new Float32Array(N), down = new Float32Array(N);
     for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * Math.PI / 2; up[i] = Math.sin(x); down[i] = Math.cos(x); }
-    nx.gain.gain.setValueAtTime(0, now);
+    // A value curve may not share its start time with another event (Chrome throws "overlaps"), so clear both decks' schedules and let
+    // each curve's own first value (0 up, 1 down) set the level at `now`.
+    nx.gain.gain.cancelScheduledValues(now);
     nx.gain.gain.setValueCurveAtTime(up, now, fade);
     prev.gain.gain.cancelScheduledValues(now);
-    prev.gain.gain.setValueAtTime(1, now);
     prev.gain.gain.setValueCurveAtTime(down, now, fade);
     // Start the new deck at the current rate; the old one keeps its own until freed.
     const rate = this._rate || 0;

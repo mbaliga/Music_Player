@@ -154,6 +154,8 @@ export function createStage(host, hooks = {}) {
     // anchored by its BOTTOM edge with a minimum height: at a larger text size the band grows upward instead of laying the seek bar over the artist line
     st.left = r.left.toFixed(1) + 'px'; st.width = w.toFixed(1) + 'px'; st.top = 'auto'; st.height = 'auto'; st.minHeight = h.toFixed(1) + 'px'; st.bottom = Math.max(0, H - (r.top + h)).toFixed(1) + 'px';
     nowEl.dataset.tight = h < 46 ? '1' : '';
+    // a band whose lines need more than its height would grow upward onto the keys: fold it into the one-line layout instead
+    if (!nowEl.dataset.tight && !nowEl.hidden && nowEl.scrollHeight > h + 1) nowEl.dataset.tight = '1';
     // the first-run scan card takes the display's place (geometry.js emptySlot): off the platter, the arm's sweep, the keys and this band
     const e = emptySlot(portrait), q = mapRect(MX, e.x0, e.y0, e.x1, e.y1), es = emptyEl.style;
     es.left = q.left.toFixed(1) + 'px'; es.top = q.top.toFixed(1) + 'px'; es.width = (q.right - q.left).toFixed(1) + 'px'; es.height = (q.bottom - q.top).toFixed(1) + 'px';

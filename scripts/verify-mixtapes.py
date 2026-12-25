@@ -111,7 +111,9 @@ def stored(page):
 # the editor's notes go to the app's one toast (src/ui/toast.js: #rtToast, its words in .rt-toast-msg); a note with Undo is the shared snackbar
 # (.rt-snack). Notes queue one at a time, so each caller names the note it waits for.
 NOTE_JS = """(re) => { const e = document.getElementById('rtToast'); const m = e && !e.hidden && e.querySelector('.rt-toast-msg');
-  const t = m ? m.textContent.trim() : ''; return t && (!re || new RegExp(re, 'i').test(t)) ? t : ''; }"""
+  const ed = [...document.querySelectorAll('.ed .pk-status.note, .ed .tk-note.note')].map((n) => n.textContent.trim()).filter(Boolean);
+  const all = [m ? m.textContent.trim() : '', ...ed].filter(Boolean);   // the mixtape editor shows its notes in its own status line
+  return all.find((t) => !re || new RegExp(re, 'i').test(t)) || ''; }"""
 def toast_text(page, pattern=None, timeout=15000):
     try: t = page.wait_for_function(NOTE_JS, arg=pattern, timeout=timeout).json_value()
     except Exception: t = page.evaluate(NOTE_JS, None) or ''

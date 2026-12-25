@@ -92,16 +92,18 @@ test('Server (OpenAI-compatible): address normalised, models listed as cells, Te
     base.value = 'ftp://nope'; base.dispatch('change');
     assert.equal(base.getAttribute('aria-invalid'), 'true');
     assert.match(host.textContent, /must start with https/);
-    // R1-04: plain http to another machine is refused with one clear line and an https example, and never saved
-    base.value = 'http://192.168.1.20:8080'; base.dispatch('input'); base.dispatch('change');
+    // R1-04: plain http to a public address is refused with one clear line and an https example, and never saved
+    base.value = 'http://llm.example.com'; base.dispatch('input'); base.dispatch('change');
     assert.equal(base.getAttribute('aria-invalid'), 'true');
-    assert.match(host.textContent, /The server needs https.*https:\/\/llm\.example\.com/);
+    assert.match(host.textContent, /needs https.*https:\/\/llm\.example\.com/);
     assert.equal(loadStationSettings(st).openai.baseUrl, '');
+    assert.match(host.textContent, /home Wi-Fi can use http:\/\/, but then its traffic, password included, is not encrypted/);
+    // a server on the home network may use plain http (owner's decision, 25 Dec 2026); a bare home address is http
     base.value = '192.168.1.20:8080'; base.dispatch('input'); base.dispatch('change');
-    assert.equal(loadStationSettings(st).openai.baseUrl, 'https://192.168.1.20:8080/v1', 'a bare address is https');
+    assert.equal(loadStationSettings(st).openai.baseUrl, 'http://192.168.1.20:8080/v1', 'a bare home-network address is http');
     byText(host, 'button', 'List models').click();
     await flush(); await flush();
-    assert.equal(f.calls[0].url, 'https://192.168.1.20:8080/v1/models');
+    assert.equal(f.calls[0].url, 'http://192.168.1.20:8080/v1/models');
     cell(host, 'llama-3.2-3b').click();
     assert.equal(loadStationSettings(st).openai.model, 'llama-3.2-3b');
     assert.equal(byLabel(host, 'Model name').value, 'llama-3.2-3b');

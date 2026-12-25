@@ -58,8 +58,9 @@ test('saveStationSetting refuses unknown paths, unknown writers and bad addresse
   assert.equal(saveStationSetting(st, 'openai.baseUrl', ''), true, 'clearing is fine');
 });
 
-test('normalizeBaseUrl: adds /v1 to a bare host, keeps a given path, drops a trailing slash; a bare address is https except on this phone', () => {
-  assert.equal(normalizeBaseUrl('192.168.1.20:8080'), 'https://192.168.1.20:8080/v1');
+test('normalizeBaseUrl: adds /v1 to a bare host, keeps a given path, drops a trailing slash; a bare address is https except on this phone or the home network', () => {
+  assert.equal(normalizeBaseUrl('192.168.1.20:8080'), 'http://192.168.1.20:8080/v1');
+  assert.equal(normalizeBaseUrl('llm.example.com'), 'https://llm.example.com/v1');
   assert.equal(normalizeBaseUrl('localhost:8080'), 'http://localhost:8080/v1');
   assert.equal(normalizeBaseUrl('http://localhost:11434/'), 'http://localhost:11434/v1');
   assert.equal(normalizeBaseUrl('https://openrouter.ai/api/v1/'), 'https://openrouter.ai/api/v1');
@@ -93,17 +94,19 @@ test('readiness: each writer says what it is missing; You City needs a writer an
   assert.equal(writerLabel(loadStationSettings(st)), 'qwen3-1.7b via ASOM');
 });
 
-test('checkBaseUrl (R1-04): plain http only to this phone; any other machine needs https, said in one line with an https example', () => {
-  for (const ok of ['https://192.168.1.20:8080', 'https://llm.example.com', 'http://127.0.0.1:8080', 'http://localhost:11434', 'http://[::1]:8080']) assert.equal(checkBaseUrl(ok).ok, true, ok);
-  for (const lan of ['http://192.168.1.20:8080', 'http://10.0.0.2:11434', 'http://my-pc.local:1234', 'http://llm.example.com']) {
-    const r = checkBaseUrl(lan);
-    assert.equal(r.ok, false, lan); assert.equal(r.plainHttp, true, lan);
+test('checkBaseUrl (R1-04, owner decision 25 Dec): plain http to this phone and the home network; a public address needs https, said in one line', () => {
+  for (const ok of ['https://192.168.1.20:8080', 'https://llm.example.com', 'http://127.0.0.1:8080', 'http://localhost:11434', 'http://[::1]:8080',
+    'http://192.168.1.20:8080', 'http://10.0.0.2:11434', 'http://172.20.1.4:8080', 'http://my-pc.local:1234', 'http://nas:8080', 'http://[fd12::5]:8080']) assert.equal(checkBaseUrl(ok).ok, true, ok);
+  for (const pub of ['http://llm.example.com', 'http://8.8.8.8:8080', 'http://172.32.0.1:8080', 'http://203.0.113.9']) {
+    const r = checkBaseUrl(pub);
+    assert.equal(r.ok, false, pub); assert.equal(r.plainHttp, true, pub);
     assert.match(r.error, /needs https/); assert.match(r.error, /https:\/\/llm\.example\.com/);
-    assert.equal(normalizeBaseUrl(lan), null, 'refused everywhere, so it is never saved and never tried');
+    assert.equal(normalizeBaseUrl(pub), null, 'refused everywhere, so it is never saved and never tried');
   }
-  assert.equal(saveStationSetting(memStorage(), 'openai.baseUrl', 'http://192.168.1.20:8080'), false);
-  // an address saved by an older build that could never connect loads as "no address", so the panel asks for an https one
-  const st = memStorage({ [SETTINGS_STORE]: JSON.stringify({ provider: 'openai', openai: { baseUrl: 'http://192.168.1.20:8080/v1', model: 'm' } }) });
+  assert.equal(saveStationSetting(memStorage(), 'openai.baseUrl', 'http://llm.example.com'), false);
+  assert.notEqual(saveStationSetting(memStorage(), 'openai.baseUrl', 'http://192.168.1.20:8080'), false);
+  // an address saved by an older build that could never connect loads as "no address", so the panel asks for a working one
+  const st = memStorage({ [SETTINGS_STORE]: JSON.stringify({ provider: 'openai', openai: { baseUrl: 'http://llm.example.com/v1', model: 'm' } }) });
   assert.equal(loadStationSettings(st).openai.baseUrl, '');
   assert.equal(isPhoneHost('LOCALHOST'), true); assert.equal(isPhoneHost('192.168.1.2'), false);
 });

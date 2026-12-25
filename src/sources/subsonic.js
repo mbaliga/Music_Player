@@ -51,14 +51,14 @@ const CODE_TEXT = {
   70: 'The server could not find that item.',
 };
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-export const isLoopbackHost = (host) => LOOPBACK.has(String(host || '').toLowerCase());
+import { isLoopbackHost, isHomeNetworkHost } from '../net/home-network.js';
+export { isLoopbackHost };
 
 /**
  * Check and tidy a server address typed by the owner. Returns
- *   { ok: true, url }                                  a usable https address (or plain http to this device itself), no trailing slash
+ *   { ok: true, url, plainHttp? }                      a usable address, no trailing slash (plainHttp: http:// to a home-network server)
  *   { ok: false, error, plainHttp? }                   why not, in words (plainHttp: it was http:// to another machine)
- * Plain http is refused for any host but 127.0.0.1 / localhost: the Android build only allows https to other machines. An address carrying a
+ * Plain http is allowed only to this phone and to servers on the home network (src/net/home-network.js); public addresses need https. An address carrying a
  * user name or password ("https://me:pw@host") is refused too: the password belongs in its own field, where it never becomes part of a URL.
  */
 export function checkServerUrl(raw) {
@@ -70,12 +70,12 @@ export function checkServerUrl(raw) {
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, error: 'The address must start with https://.' };
   if (u.username || u.password) return { ok: false, error: 'Put the user name and password in their own fields, not in the address.' };
   if (!u.hostname) return { ok: false, error: 'The address has no server name.' };
-  if (u.protocol === 'http:' && !isLoopbackHost(u.hostname)) {
-    return { ok: false, plainHttp: true, error: 'The server needs https: the app reaches other machines only over https, like https://music.example.com. Plain http works only for a server on this phone (http://127.0.0.1:4533).' };
+  if (u.protocol === 'http:' && !isHomeNetworkHost(u.hostname)) {
+    return { ok: false, plainHttp: true, error: 'A server on the internet needs https, like https://music.example.com. Plain http works only for a server on your home Wi-Fi, like http://192.168.1.20:4533.' };
   }
   u.search = ''; u.hash = '';
   const url = u.toString().replace(/\/+$/, '').replace(/\/rest$/i, '');   // "…/rest" pasted from a browser: the client adds it
-  return { ok: true, url };
+  return u.protocol === 'http:' ? { ok: true, url, plainHttp: true } : { ok: true, url };
 }
 
 /** A random salt (hex). Uses crypto.getRandomValues where there is one. */

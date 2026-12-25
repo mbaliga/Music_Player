@@ -105,7 +105,7 @@ test('config: validated, the password kept on the device only, a blank password 
   assert.equal(c.get().password, 'pw');
   assert.equal(JSON.parse(storage.getItem(SERVER_KEY)).password, 'pw');
   assert.equal(createServerConfig({ storage }).configured(), true, 'read back from storage');
-  assert.deepEqual(normalizeConfig({ url: 'http://10.1.1.1', user: 3, password: null, transcode: 'yes' }), { url: '', user: '', password: '', transcode: false });
+  assert.deepEqual(normalizeConfig({ url: 'http://203.0.113.9', user: 3, password: null, transcode: 'yes' }), { url: '', user: '', password: '', transcode: false });
   c.clear(); assert.equal(storage.getItem(SERVER_KEY), null); assert.equal(c.configured(), false);
   const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); }, removeItem: () => {} };
   const b = createServerConfig({ storage: broken });
@@ -217,14 +217,14 @@ test('Settings glue: save validates the address (plain http note), keeps the pas
   await src.sync();
   assert.deepEqual(s.get(), { url: URL0, user: 'me', hasPassword: true, transcode: false });
   assert.ok(!JSON.stringify(s.get()).includes('pw'));
-  const http = s.save({ url: 'http://192.168.0.9:4533' });
-  assert.equal(http.ok, false); assert.equal(http.plainHttp, true); assert.match(http.text, /The server needs https/); assert.match(http.text, /https:\/\/music\.example\.com/);
+  const http = s.save({ url: 'http://music.example.com' });
+  assert.equal(http.ok, false); assert.equal(http.plainHttp, true); assert.match(http.text, /needs https/); assert.match(http.text, /https:\/\/music\.example\.com/);
   assert.equal(cfg.get().url, URL0, 'a refused address is not saved');
   assert.equal(s.save({ url: URL0, user: 'me', password: '' }).ok, true);
   assert.equal(src.tracks().length, 1, 'same server and user: songs stay');
   assert.equal(s.save({ url: 'https://other.example.test' }).ok, true);
   assert.equal(src.tracks().length, 0, 'another server: its old songs leave');
-  assert.equal((await s.test({ url: 'http://10.0.0.1' })).plainHttp, true);
+  assert.equal((await s.test({ url: 'http://203.0.113.9' })).plainHttp, true);
   s.setTranscode(true); assert.equal(s.transcode(), true);
   s.setShown(false); assert.equal(s.shown(), false);
   s.forget(); assert.equal(cfg.configured(), false); assert.equal(src.status.get().phase, 'off');

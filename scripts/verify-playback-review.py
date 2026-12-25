@@ -123,7 +123,7 @@ def main():
         check(page.evaluate('!!document.querySelector(".ai-panel:not(.hidden)")') is False, '6: no big "Nothing to play yet" panel')
         to_section(page, 'mixtapes'); page.click('#mtNew'); time.sleep(0.8)
         page.click('.ed-bar .pl', force=True); time.sleep(0.8)
-        check(page.evaluate("(document.querySelector('#rtToast:not([hidden]) .rt-toast-msg') || {}).textContent") == 'Add songs first' and page.evaluate('!!document.querySelector(".ed-ov")'), '7: Save and play on an empty tape stays in the editor and says "Add songs first"')
+        check(page.evaluate("(document.querySelector('#rtToast:not([hidden]) .rt-toast-msg, .ed .pk-status.note, .ed .tk-note.note') || {}).textContent").strip() == 'Add songs first' and page.evaluate('!!document.querySelector(".ed-ov")'), '7: Save and play on an empty tape stays in the editor and says "Add songs first"')
         check(page.evaluate('localStorage.getItem("runout.mixtapes")') is None, '7: nothing was saved')
         b.close()
     print('FAILED: %d' % len(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)

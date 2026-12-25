@@ -23,7 +23,8 @@ import { h, seg, sw, labelled, tip, capField, themeSwitch } from './controls.js'
 import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
 import { confirmDialog } from '../ui/confirm.js';
-import { LEARNING_NOTE } from '../context/rules.js';   // how Right now learns, said once in its group (R1-39)
+import { LEARNING_NOTE } from '../context/rules.js';
+import { HOME_HTTP_NOTE } from '../net/home-network.js';   // how Right now learns, said once in its group (R1-39)
 
 /** A destructive key that asks first, with the Hyle confirmation pop-up (src/ui/confirm.js): the question, the answer, then run(). */
 function confirmBtn(label, question, answer, run, { disabled = () => false, confirm = confirmDialog } = {}) {
@@ -97,8 +98,8 @@ function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
   const shown = reg(sw('Show my server’s music', 'Off hides the server’s albums and songs without forgetting the server.', () => sv.shown(), (v) => sv.setShown(v)));
   return group('Sources', 'music server',
     h('div', { class: 'st-text' }, 'Play the music on your own Subsonic or Navidrome server next to the songs on this phone. The password stays on this phone.'),
-    h('div', { class: 'st-text', 'data-part': 'https-needed' }, h('b', {}, 'The server needs https, '), 'like https://music.example.com: the app reaches other machines only over https. A server at http://192.168.… on your Wi-Fi needs an https address first (for example Navidrome behind Caddy, or a Tailscale https name).'),
-    row('Server address', 'The address you open your server at, starting with https://. Plain http works only for a server on this phone (127.0.0.1).', h('div', { class: 'st-grow' }, urlF.el)),
+    h('div', { class: 'st-text', 'data-part': 'https-needed' }, h('b', {}, 'A server on the internet needs https, '), 'like https://music.example.com. ', HOME_HTTP_NOTE),
+    row('Server address', 'The address you open your server at, like https://music.example.com or http://192.168.1.20:4533 on your home Wi-Fi.', h('div', { class: 'st-grow' }, urlF.el)),
     row('User name', null, userF.el),
     row('Password', 'Kept on this phone only. Runout sends the server a one-time code made from it, never the password itself.', passF.el),
     h('div', { class: 'st-btns' }, testBtn, syncBtn), result, statusLine,

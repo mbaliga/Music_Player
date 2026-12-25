@@ -33,6 +33,7 @@ export const asomBase = (port) => `http://127.0.0.1:${asomPort(port)}/v1`;
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
+import { isHomeNetworkHost } from '../../net/home-network.js';
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 /** This phone itself: the one place the Android build lets plain http go (its network security config; other hosts need https). */
 export const isPhoneHost = (host) => LOOPBACK.has(String(host || '').toLowerCase());
@@ -49,13 +50,13 @@ export function checkBaseUrl(raw) {
   let u;
   try {
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) u = new URL(s);
-    else { const host = s.split(/[/:]/)[0]; u = new URL(`${isPhoneHost(host) || host.startsWith('[') ? 'http' : 'https'}://${s}`); }
+    else { const host = s.split(/[/:]/)[0]; u = new URL(`${isHomeNetworkHost(host.replace(/^\[|\]$/g, '')) || host.startsWith('[') ? 'http' : 'https'}://${s}`); }
   } catch { return { ok: false, error: 'That is not a web address. Use one like https://llm.example.com or https://api.example.com/v1.' }; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'The address must start with https://.' };
   if (u.username || u.password) return { ok: false, error: 'Put the key in the Key field, not in the address.' };
   if (u.search || u.hash) return { ok: false, error: 'Leave out anything after ? or # in the address.' };
-  if (u.protocol === 'http:' && !isPhoneHost(u.hostname)) {
-    return { ok: false, plainHttp: true, error: 'The server needs https: the app reaches other machines only over https, like https://llm.example.com. Plain http works only on this phone (http://127.0.0.1:8080).' };
+  if (u.protocol === 'http:' && !isHomeNetworkHost(u.hostname)) {
+    return { ok: false, plainHttp: true, error: 'A server on the internet needs https, like https://llm.example.com. Plain http works only for a server on your home Wi-Fi, like http://192.168.1.20:8080.' };
   }
   const path = u.pathname.replace(/\/+$/, '');
   return { ok: true, url: `${u.protocol}//${u.host}${path || '/v1'}` };

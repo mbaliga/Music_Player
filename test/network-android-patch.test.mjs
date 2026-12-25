@@ -27,9 +27,10 @@ test('patching twice changes nothing more', () => {
   assert.equal(patchManifest(once), once);
 });
 
-test('plain http is allowed only to this phone itself', () => {
-  assert.match(NETWORK_CONFIG, /<domain includeSubdomains="false">127\.0\.0\.1<\/domain>/);
-  assert.doesNotMatch(NETWORK_CONFIG, /base-config/);
+test('plain http is allowed by the platform; the app itself keeps it to this phone and the home network (src/net/home-network.js)', () => {
+  assert.match(NETWORK_CONFIG, /<base-config cleartextTrafficPermitted="true">/);
+  assert.match(NETWORK_CONFIG, /<certificates src="system" \/>/, 'user-added CAs are not trusted');
+  assert.match(NETWORK_CONFIG, /home-network\.js/);
 });
 
 test('it refuses a manifest that opens plain http everywhere, or names another config', () => {

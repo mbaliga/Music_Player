@@ -13,6 +13,7 @@ import { h, seg, sw, labelled, tip, capField } from '../../settings/controls.js'
 import { loadStationSettings, saveStationSetting, readSecret, saveSecret, checkBaseUrl, LOCATION_STORE, PHONE_MODELS } from './settings-model.js';
 import { providerFromSettings, anthropicProvider, openAICompatibleProvider, asomProvider, pickHttp, describeError } from './providers.js';
 import { geocodeCity } from './weather.js';
+import { HOME_HTTP_NOTE } from '../../net/home-network.js';
 import { confirmDialog } from '../../ui/confirm.js';
 
 export const fmtSize = (b) => (b == null ? '' : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
@@ -141,7 +142,7 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     }, 'danger');
     panels.openai = {
       el: h('div', { class: 'st-row st-panel' },
-        labelled('Server address', 'An OpenAI-compatible server reached over https: llama.cpp’s llama-server, Ollama or LM Studio running a GGUF model behind https (for example through Caddy or a Tailscale https name), or a hosted API’s base address ending in /v1. Plain http works only for a server on this phone itself, such as llama.cpp in Termux at http://127.0.0.1:8080. Runout adds /v1 to a bare address.', base.el),
+        labelled('Server address', 'An OpenAI-compatible server: llama.cpp’s llama-server, Ollama or LM Studio running a GGUF model, like http://192.168.1.20:8080, or a hosted API’s base address ending in /v1, which needs https://. ' + HOME_HTTP_NOTE + ' Runout adds /v1 to a bare address.', base.el),
         labelled('Model name', 'The model the server should run, as the server names it. "List models" asks the server.', model.el),
         h('div', { class: 'st-btns' }, button('List models', list)), listHost,
         labelled('Key', 'Only if the server asks for one. It is kept on this phone and sent only to this server.', h('div', { class: 'st-hexrow' }, key.el, button('Save', saveKey))),

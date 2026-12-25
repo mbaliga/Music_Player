@@ -190,7 +190,9 @@ def open_records(page):
 # the app's one pop-up note (src/ui/toast.js): #rtToast, its text in .rt-toast-msg. Notes queue one at a time, so a caller that wants a
 # particular note passes a pattern and waits for it to come round; with none, the first note that shows is returned.
 NOTE_JS = """(re) => { const e = document.getElementById('rtToast'); const m = e && !e.hidden && e.querySelector('.rt-toast-msg');
-  const t = m ? m.textContent.trim() : ''; return t && (!re || new RegExp(re, 'i').test(t)) ? t : ''; }"""
+  const ed = [...document.querySelectorAll('.ed .pk-status.note, .ed .tk-note.note')].map((n) => n.textContent.trim()).filter(Boolean);
+  const all = [m ? m.textContent.trim() : '', ...ed].filter(Boolean);   // the mixtape editor shows its notes in its own status line
+  return all.find((t) => !re || new RegExp(re, 'i').test(t)) || ''; }"""
 def note_text(page, pattern=None, timeout=12000):
     try: return page.wait_for_function(NOTE_JS, arg=pattern, timeout=timeout).json_value()
     except Exception: return page.evaluate(NOTE_JS, None) or ''

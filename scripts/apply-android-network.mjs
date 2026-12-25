@@ -5,9 +5,9 @@
 //   node scripts/apply-android-network.mjs [androidDir]        (default ./android)
 //
 // Idempotent; fails loudly (non-zero exit naming the anchor) if the generated project no longer looks like the template.
-//   1. res/xml/network_security_config.xml: plain http is allowed ONLY to this phone itself (127.0.0.1 / localhost), where ASOM serves its
-//      OpenAI-compatible API (127.0.0.1:11435). Everything else stays https-only (the platform default). A llama.cpp / Ollama server elsewhere
-//      on the Wi-Fi needs https, or the owner's decision to open plain http to the local network (not done here).
+//   1. res/xml/network_security_config.xml: plain http is allowed by the platform (Android can't limit it to address ranges), and the app's
+//      own check, src/net/home-network.js, keeps it to this phone (ASOM at 127.0.0.1:11435) and servers on the home network (the owner's
+//      decision, 25 Dec 2026: a Navidrome or llama.cpp / Ollama server on the Wi-Fi). Public addresses still need https.
 //   2. <application android:networkSecurityConfig="@xml/network_security_config">.
 //   3. ACCESS_COARSE_LOCATION (city-level only, no fine location): "Use this phone's location" for You City. The WebView's geolocation asks
 //      for it at the moment it is tapped; nothing asks at launch.
@@ -18,12 +18,14 @@ import { pathToFileURL } from 'node:url';
 export class AnchorError extends Error {}
 
 export const NETWORK_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by scripts/apply-android-network.mjs. Plain http only to this phone itself (ASOM on 127.0.0.1); https everywhere else. -->
+<!-- Written by scripts/apply-android-network.mjs. Plain http is allowed here because Android can't name address ranges; the app's own
+     check (src/net/home-network.js) lets it reach only this phone and servers on the home network. Public addresses need https. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>
 `;
 

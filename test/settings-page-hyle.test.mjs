@@ -56,15 +56,18 @@ test('Appearance: the light/dark capsule with Auto, and the dark ground as a cho
   } finally { uninstall(); }
 });
 
-test('Sources: capsule fields, https said up front with an example, an http LAN address refused in one line; Forget asks first', async () => {
+test('Sources: capsule fields, https said up front with an example, a public http address refused in one line, a home one allowed; Forget asks first', async () => {
   const { host, asked, forgot, setAnswer, uninstall } = mount();
   try {
     const url = host.find((e) => e.getAttribute('aria-label') === 'Server address');
     assert.equal(url.className, 'hy-capf-in'); assert.equal(url.getAttribute('placeholder'), 'https://music.example.com');
-    assert.match(part(host, 'https-needed').textContent, /The server needs https, like https:\/\/music\.example\.com/);
-    url.value = 'http://192.168.1.20:4533'; url.dispatch('input');
+    assert.match(part(host, 'https-needed').textContent, /A server on the internet needs https, like https:\/\/music\.example\.com/);
+    assert.match(part(host, 'https-needed').textContent, /home Wi-Fi can use http:\/\/, but then its traffic, password included, is not encrypted/);
+    url.value = 'http://music.example.com'; url.dispatch('input');
     assert.equal(url.parentNode.getAttribute('data-glyph'), 'alert');
-    assert.match(url.parentNode.parentNode.textContent, /The server needs https/);
+    assert.match(url.parentNode.parentNode.textContent, /needs https/);
+    url.value = 'http://192.168.1.20:4533'; url.dispatch('input');
+    assert.notEqual(url.parentNode.getAttribute('data-glyph'), 'alert', 'a home-network server may use plain http');
     for (const l of ['User name', 'Password']) assert.equal(host.find((e) => e.getAttribute('aria-label') === l).className, 'hy-capf-in');
     byText(host, 'button', 'Forget this server').click(); await flush();
     assert.equal(asked.length, 1); assert.match(asked[0].message, /Forget this server\?/); assert.equal(forgot.length, 0, 'Take me back keeps it');

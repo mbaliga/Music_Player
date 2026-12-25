@@ -38,7 +38,8 @@ test('checkServerUrl: https required except for this device; no credentials in t
   assert.deepEqual(checkServerUrl(' https://x.test/navidrome/rest/ '), { ok: true, url: 'https://x.test/navidrome' });
   assert.deepEqual(checkServerUrl('https://x.test:4533?u=a#b'), { ok: true, url: 'https://x.test:4533' });
   for (const lo of ['http://127.0.0.1:4533', 'http://localhost:4533', 'http://LOCALHOST']) assert.equal(checkServerUrl(lo).ok, true, lo);
-  const plain = checkServerUrl('http://192.168.1.20:4533');
+  for (const home of ['http://192.168.1.20:4533', 'http://10.0.0.2', 'http://nas.local:4533', 'http://jukebox:4533']) assert.deepEqual(checkServerUrl(home), { ok: true, url: home.replace(/\/$/, ''), plainHttp: true }, home);
+  const plain = checkServerUrl('http://203.0.113.9:4533');
   assert.equal(plain.ok, false); assert.equal(plain.plainHttp, true); assert.match(plain.error, /https/);
   assert.equal(checkServerUrl('http://music.example.test').plainHttp, true);
   assert.equal(checkServerUrl('https://me:secret@x.test').ok, false);
@@ -118,7 +119,7 @@ test('errors: unreachable, HTTP errors, non-JSON and timeouts; no URL or token i
   await assert.rejects(createSubsonicClient({ url: URL0, user: 'me', password: 'pw', fetch: html }).ping(), (e) => e.kind === 'format');
   const hang = (_u, init) => new Promise((_r, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted ' + _u))));
   await assert.rejects(createSubsonicClient({ url: URL0, user: 'me', password: 'pw', fetch: hang, timeoutMs: 20 }).ping(), (e) => e.kind === 'timeout' && e.offline && !e.message.includes('http'));
-  await assert.rejects(createSubsonicClient({ url: 'http://10.0.0.2', user: 'me', password: 'pw', fetch: srv.fetch }).ping(), (e) => e.kind === 'address' && /https/.test(e.message));
+  await assert.rejects(createSubsonicClient({ url: 'http://203.0.113.9', user: 'me', password: 'pw', fetch: srv.fetch }).ping(), (e) => e.kind === 'address' && /https/.test(e.message));
 });
 
 test('redactUrl takes the user, token, salt and any password out of a URL', () => {
