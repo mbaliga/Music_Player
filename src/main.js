@@ -85,7 +85,7 @@ import { mountEmptyRecords } from './browse/empty-records.js';                  
 import { toast as showToast } from './ui/toast.js';         // the one pop-up note: queued, polite, placed clear of the controls (R1-06)
 import { mountUpNext } from './shell/upnext.js';                                  // Up next: the record player's queue, to see and edit (R5-04)
 import { playNext as qPlayNext, addToQueue as qAddToQueue, removeUpcoming, moveUpcoming, upcoming } from './shell/upnext-model.js';
-import { openSongMenu, attachLongPress, songMenuOpen, closeSongMenu } from './shell/song-menu.js';   // Play next / Add to queue / Add to tape on any song
+import { openSongMenu, songMenuOpen, closeSongMenu } from './shell/song-menu.js';   // Play next / Add to queue / Add to tape on any song
 
 // The track is mastered for one fixed reference speed. The needle plays it
 // correctly at this RPM (rate = 1). Moving the speed dial above/below it shifts
@@ -1952,8 +1952,7 @@ async function loadAlbumNow(a, index, trackIndex, my) {
 }
 
 // An album the carousel settled on (a swipe, or tlib.focus() from search's "Open album") goes onto the platter, silently. A tape / station that is playing is
-// left alone; CD cases stay shelved until a track is picked.
-// R5-01: a CD case is adopted too (paused, in the CD player), so the record the carousel centres is always the one on the stage when you go back.
+// left alone. R5-01: a CD case is adopted too (paused, in the CD player), so the record the carousel centres is always the one on the stage when you go back.
 let focusAdoptTimer = 0;
 let adoptingId = null;      // the album a silent adopt is decoding right now (a way back meanwhile does not start a second load of it)
 function adoptFocus(index, my = intent) {
