@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mountTurntableLibrary, albumsToCoverflow } from '../src/turntable/library.js';
 import { makeDom } from './support/turntable-fake-dom.mjs';
 import { coverBlobUrl, isTrackedCoverUrl } from '../src/turntable/covers.js';
+import { POOL_SIZE } from '../src/turntable/library-layout.js';
 
 const mk = (i, o = {}) => ({ id: 'a' + i, title: 'Album ' + i, artist: 'Art', kind: i % 4 === 1 ? 'cd' : 'vinyl', coverSeed: i,
   tracks: [{ title: 'one', durationSec: 61 }, { title: 'two', durationSec: null }, { title: 'three', durationSec: 5 }], ...o });
@@ -112,10 +113,10 @@ test('2000 albums: DOM and canvases stay bounded however far the focus travels',
   const before = root.all().length;
   for (const k of [0, 500, 1000, 1999, 3, 1500]) { lib.focus(k, { animate: false }); }
   const nodes = root.all();
-  assert.ok(nodes.length < 130, `${nodes.length} nodes`);
+  assert.ok(nodes.length < 160, `${nodes.length} nodes`);   // a pool of POOL_SIZE covers (three a side, a fading one each side, the centre)
   assert.ok(nodes.length - before < 40, 'no growth with travel');
-  assert.ok(nodes.filter((e) => e.tagName === 'CANVAS').length <= 9);
-  assert.equal(find(root, 'tl-cv').length, 9);
+  assert.ok(nodes.filter((e) => e.tagName === 'CANVAS').length <= POOL_SIZE);
+  assert.equal(find(root, 'tl-cv').length, POOL_SIZE);
   assert.equal(lib.getFocus(), 1500);
 });
 

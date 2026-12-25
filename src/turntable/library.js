@@ -91,7 +91,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     // the caption on the cover (the carousel reference): the album and artist over a soft scrim, shown on the centre cover when the art is a real picture
     const cap = el('span', 'tl-cap', n), capT = el('b', null, cap), capA = el('small', null, cap);
     sp.setAttribute('aria-hidden', 'true'); gl.setAttribute('aria-hidden', 'true'); bd.setAttribute('aria-hidden', 'true'); sh.setAttribute('aria-hidden', 'true'); cap.setAttribute('aria-hidden', 'true');
-    const nd = { el: n, bd, sh, capT, capA, canvas: null, idx: -1, lt: '', lz: -1, ls: -1, lv: false, lcd: null, cur: undefined, p };
+    const nd = { el: n, bd, sh, capT, capA, canvas: null, idx: -1, lt: '', lz: -1, ls: -1, lo: -1, lv: false, lcd: null, cur: undefined, p };
     n.__tl = { kind: 'cv', nd };
     pool.push(nd);
   }
@@ -203,7 +203,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   // ── coverflow ──────────────────────────────────────────────────────────────
   function bind(nd, k) {
     const a = albums[k];
-    nd.idx = k; nd.lt = ''; nd.lz = -1; nd.ls = -1; nd.cur = undefined;
+    nd.idx = k; nd.lt = ''; nd.lz = -1; nd.ls = -1; nd.lo = -1; nd.cur = undefined;
     const cv = cache.get(a, pxSize);
     if (cv && nd.canvas !== cv) {
       if (nd.canvas && nd.canvas.parentNode === nd.el) nd.el.removeChild(nd.canvas);
@@ -230,6 +230,8 @@ export function mountTurntableLibrary(container, deps = {}) {
       if (pose.z !== nd.lz) { nd.lz = pose.z; nd.el.style.zIndex = String(pose.z); }
       const sh = pose.shade.toFixed(2);
       if (sh !== nd.ls) { nd.ls = sh; nd.sh.style.opacity = sh; }
+      const op = pose.opacity >= 1 ? 1 : Math.round(pose.opacity * 100) / 100;   // the cover beyond the third fades in / out as the fan moves
+      if (op !== nd.lo) { nd.lo = op; nd.el.style.opacity = op >= 1 ? '' : String(op); }
       const isCur = k === cur;
       if (nd.cur !== isCur) { nd.cur = isCur; nd.el.setAttribute('aria-selected', String(isCur)); if (isCur) flow.setAttribute('aria-activedescendant', nd.el.id); }
     }

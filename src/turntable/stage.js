@@ -348,7 +348,7 @@ export function createStage(host, hooks = {}) {
   function setLiveUI(on) {
     if (playOvr !== null) on = playOvr;
     if (on === lastLive) return; lastLive = on;
-    playBtn.classList.toggle('live', on);
+    playBtn.classList.toggle('live', on); hud.dataset.playing = on ? '1' : '';
     if (hooks.liveChange) hooks.liveChange(on);
     playIcon.setAttribute('d', on ? 'M-8 -8 H8 V8 H-8 Z' : 'M-7 -9 L10 0 L-7 9 Z');
     playBtn.setAttribute('aria-label', on ? 'Stop' : 'Play'); playLbl.textContent = on ? 'Stop' : 'Play';

@@ -16,14 +16,19 @@ import { unsupportedReason } from '../formats.js';
 
 // ── tunables ─────────────────────────────────────────────────────────────────
 export const LIB_KNOBS = Object.freeze({
-  // The owner's carousel reference (Dec 2026): the centre cover flat, the neighbours turned and packed tight like records in a rack.
-  stepRatio: 0.58,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
-  farRatio: 0.17,        // spacing between covers further out (tight: the far covers overlap, as in the reference)
-  rotateDeg: 58,         // neighbour rotateY
-  scaleDrop: 0.1,        // neighbour scale = 1 - scaleDrop (neighbours stand nearly as tall as the centre cover)
-  shadeMax: 0.55,         // neighbour darkening (the prototype's brightness(.5))
-  perspectivePx: 800,
-  fadeAt: 3.2,           // |offset| beyond which a cover is invisible (and has no DOM node)
+  // The owner's carousel reference (refs/disc-coverflow-reference.jpg): the centre cover flat with its title on or just under it, three covers
+  // on each side turned into depth and overlapping like records in a rack, the whole fan inside the dark tray (R1-13).
+  stepRatio: 0.48,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
+  farRatio: 0.16,        // spacing between covers further out: each shows a strip of about a sixth of a cover
+  rotateDeg: 64,         // neighbour rotateY
+  scaleDrop: 0.12,       // neighbour scale = 1 - scaleDrop
+  shadeMax: 0.45,        // neighbour darkening (an overlay), a little more for each cover further out
+  shadeStep: 0.07,
+  perspectivePx: 700,
+  sideCovers: 3,         // covers fully shown on each side
+  fadeAt: 3.6,           // covers fade out between |offset| sideCovers and fadeAt (no DOM node beyond)
+  trayInset: 8,          // px between the tray and the screen / column edge
+  trayPad: 8,            // px between the outermost cover and the tray's inner edge
   rowMin: 44,            // minimum track-row height (touch target); the prototype's own is 34..48
   dragSlopPx: 6,         // movement before a press becomes a swipe
   easeRate: 11,          // focus eases to its target at 1 - exp-ish: min(1, dt * easeRate)
@@ -33,7 +38,7 @@ export const LIB_KNOBS = Object.freeze({
   wheelIdleMs: 120,
   maxTrackRows: 1000,    // DOM rows rendered per album (a longer album shows the first 1,000; albums.js pages the loose-file records at 250, and Songs lists everything)
   maxText: 200,          // characters of any library string that reach the DOM
-  coverWindow: 3,        // N: covers kept within +-N (+ fade margin) of the focus
+  coverWindow: 4,        // N: covers kept within +-N (+ fade margin) of the focus
 });
 
 // ── layout (the prototype's layoutLib, as a pure function) ───────────────────
@@ -50,12 +55,16 @@ export const LIB_KNOBS = Object.freeze({
 export function libraryLayout({ width, height, portrait } = {}) {
   const pw = Math.max(1, +width || 1), ph = Math.max(1, +height || 1);
   const port = portrait == null ? pw < ph : !!portrait;
-  const cs = Math.round(port ? pw * 0.62 : ph * 0.44);
-  const ct = Math.round(cs * 0.64);
+  // the cover is as large as the prototype's (62% of the width / 44% of the height) but never so large that the fan of three covers a side
+  // leaves the tray: portrait the tray is the screen width, landscape it is the left column (44% of the width)
+  const want = Math.round(port ? pw * 0.62 : ph * 0.44);
+  const room = (port ? pw : pw * 0.44) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
+  const cs = fitCover(want, room);
+  const tbRows = port && pw < 700 ? 2 : 1;
+  const ct = Math.max(Math.round(cs * 0.64), tbRows * 44 + 4);   // room above the cover for the hovering disc, and always for the toolbar
   const fh = ct + cs + Math.round(cs * 0.07);
   const f1 = Math.max(11, Math.min(16, pw / (port ? 26 : 70)));
   const rhProto = Math.round(Math.max(34, Math.min(48, f1 * 3.1)));
-  const tbRows = port && pw < 700 ? 2 : 1;
   return {
     portrait: port, cs, ct, fh,
     mh: Math.round(f1 * 4.4),
@@ -66,6 +75,15 @@ export function libraryLayout({ width, height, portrait } = {}) {
     tbRows, tbH: tbRows * 44,
     tight: pw < 400,                         // narrow: short scan label, tighter chips, no 'Sort' caption
   };
+}
+/** The largest cover size <= want whose fan (sideCovers a side) reaches no further than `room` px from the centre. */
+export function fitCover(want, room) {
+  let cs = Math.max(1, Math.round(want));
+  if (!(room > 0)) return cs;
+  const r = flowHalfWidth(cs) / cs;                  // nearly constant (the perspective is in px): estimate, then step down to be exact
+  cs = Math.min(cs, Math.max(1, Math.floor(room / r)));
+  while (cs > 1 && flowHalfWidth(cs) > room) cs--;
+  return cs;
 }
 
 // ── coverflow geometry ───────────────────────────────────────────────────────
@@ -81,10 +99,25 @@ export function coverPose(o, cs, out) {
   out.rot = -sg * m * K.rotateDeg;
   out.scale = 1 - K.scaleDrop * m;
   out.z = 100 - Math.round(ao * 10);
-  out.shade = K.shadeMax * m;
-  out.opacity = ao > K.fadeAt ? 0 : 1;
+  out.shade = K.shadeMax * m + K.shadeStep * Math.max(0, Math.min(K.sideCovers, ao) - 1);
+  // fully there out to sideCovers, then a fade (a swipe brings the next cover in softly instead of popping it)
+  out.opacity = ao <= K.sideCovers ? 1 : ao >= K.fadeAt ? 0 : (K.fadeAt - ao) / (K.fadeAt - K.sideCovers);
   return out;
 }
+
+/**
+ * Where the cover at offset o lands on screen, horizontally: [left, right] px from the flow's centre, after its CSS transform
+ * (translateX, perspective, rotateY, scale about the cover's centre). Pure; used to fit the fan into its tray.
+ */
+export function coverExtent(o, cs, out = { left: 0, right: 0 }) {
+  const p = coverPose(o, cs, {}), a = p.rot * Math.PI / 180, P = LIB_KNOBS.perspectivePx;
+  const proj = (lx) => { const x = lx * p.scale, xr = x * Math.cos(a), z = -x * Math.sin(a); return p.x + xr * P / (P - z); };
+  const e1 = proj(-cs / 2), e2 = proj(cs / 2);
+  out.left = Math.min(e1, e2); out.right = Math.max(e1, e2);
+  return out;
+}
+/** How far the fan reaches from the centre (the outermost fully shown cover's outer edge), px. */
+export function flowHalfWidth(cs) { return coverExtent(LIB_KNOBS.sideCovers, cs).right; }
 
 /** Inclusive index range that needs a DOM node for fractional `focus` among n albums. Empty: lo > hi. */
 export function visibleRange(focus, n, N = LIB_KNOBS.coverWindow) {
