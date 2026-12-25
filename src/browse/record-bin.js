@@ -25,7 +25,7 @@ export const CARD = Object.freeze({
   // the front sleeve the way a real bin's sleeves do (R4-08). The band is the room above the front card shared out among `bands` sleeves.
   tab: 0.13,         // the band, as a fraction of the card, when no room is given (tests, a file not laid out yet)
   minBand: 0.09,     // the band never closes below this much of the card (a sliver of art still reads)...
-  maxBand: 0.2,      // ...nor opens past this much (on a tall screen the stack stands a little lower instead of thinning out)
+  maxBand: 0.34,     // ...nor opens past this much: a third of a sleeve (near the end of the library the few left behind show more of their art)
   bands: 6,          // sleeves behind the front one that share the room above it (one more fades in at the top as the file moves)
   recede: 0.88,      // each band further back is this much of the one in front of it
   depth: 34,         // px into depth per card
@@ -97,8 +97,8 @@ const leanFactor = (s, h, tilt, P) => { const a = tilt * Math.PI / 180; return M
  */
 export function cardPoses(n, cursor, size, knobs = CARD, room = null) {
   // near the end of the library fewer sleeves stand behind: they share the room among themselves (each band wider, up to maxBand), so the file
-  // still fills the space above the front card (at least three bands' worth, so the last sleeve never stands alone at the top)
-  const out = [], band = cardBand(size, room, knobs, clamp(n - 1 - cursor, 3, knobs.bands));
+  // still fills the space above the front card (shared by at least two, so the last sleeve never stands alone halfway up the screen)
+  const out = [], band = cardBand(size, room, knobs, clamp(n - 1 - cursor, 2, knobs.bands));
   for (let i = 0; i < n; i++) {
     const d = i - cursor;
     if (d < -knobs.ahead || d > knobs.behind) { out.push({ i, visible: false }); continue; }
