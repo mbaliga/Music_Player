@@ -299,14 +299,19 @@ function playerSkin(X) {
 /* skin table: window rectangle, where the cassette sits and how big, which way it is turned */
 export const SKINS = {
   walkman: { name: 'Pocket', note: 'Black shell, brushed-metal keys, the tape in the window', W: WALKMAN.W, H: WALKMAN.H, svg: WALKMAN_SVG, cls: 'sk-walkman', make: walkmanSkin, rot: 0,
-    win: WALKMAN.win, fit: 'body', len: WALKMAN.len, at: WALKMAN.at, out: 1100 },
+    win: WALKMAN.win, fit: 'body', len: WALKMAN.len, at: WALKMAN.at, out: 1100,
+    // landscape (R5-06): the shell comes apart in two, the window and counter in one piece (0..top) and the key rail in the other (rail.y ..
+    // rail.y + rail.h), so the window can take the screen's whole height and the keys stand beside it
+    split: { top: 896, rail: { y: 824, h: 676 } } },
   player: { name: 'Player', note: 'LCD, prev and next, skip', W: 1449, H: 2576, svg: PLAYER_SVG, cls: 'sk-player', make: playerSkin, rot: 90,
     win: { x: 165, y: 80, w: 1150, h: 1630, r: 12 }, fit: 'body', len: 1565, at: [750, 887], out: 1500 },
   deck: { name: 'Deck', note: 'Counter, level meter, wind keys', W: 1568, H: 2352, svg: DECK_SVG, cls: 'sk-deck', make: deckSkin, rot: -90,
     win: { x: 460, y: 168, w: 490, h: 1500, r: 20 }, fit: 'reels', gap: 730, at: [705, 915], out: 1000 },
 };
 export const SKIN_IDS = Object.freeze(['walkman', 'deck', 'player']);
-export const DEFAULT_SKIN = 'walkman';   // the owner's spec: the mixtape player is modelled on a Walkman. Shown as "Pocket": no brand word is printed
+export const DEFAULT_SKIN = 'walkman';
+/** A reel's touch circle is at least this wide on screen (R5-06: a finger circles it to wind). */
+export const MIN_REEL_HIT_PX = 64;   // the owner's spec: the mixtape player is modelled on a Walkman. Shown as "Pocket": no brand word is printed
 
 let uid = 0;
 
@@ -315,7 +320,8 @@ let uid = 0;
  * Returns the handle documented at the top of this file.
  */
 export function mountPlayer(el, opts = {}) {
-  const sk = SKINS[opts.player] || SKINS[DEFAULT_SKIN], u = 'cp' + (++uid) + '-', w = sk.W, hh = sk.H;
+  const sk = SKINS[opts.player] || SKINS[DEFAULT_SKIN], u = 'cp' + (++uid) + '-', w = sk.W;
+  let hh = sk.H;
   const fit = document.createElement('div'); fit.className = 'cp-fit';
   const p = document.createElement('div'); p.className = 'cp ' + sk.cls; p.style.width = w + 'px'; p.style.height = hh + 'px';
   p.innerHTML = '<svg class="cp-art" viewBox="0 0 ' + w + ' ' + hh + '" xmlns="http://www.w3.org/2000/svg">' + nsIds(sk.svg, u) + '</svg>';
@@ -328,8 +334,9 @@ export function mountPlayer(el, opts = {}) {
   const cass = document.createElement('div'); cass.className = 'cp-cass'; flipper.appendChild(cass); p.appendChild(win);
   p.insertAdjacentHTML('beforeend', '<svg class="cp-over" viewBox="0 0 ' + w + ' ' + hh + '" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="' + u + 'gc"><rect x="' + sk.win.x + '" y="' + sk.win.y + '" width="' + sk.win.w + '" height="' + sk.win.h + '" rx="' + sk.win.r + '"/></clipPath><linearGradient id="' + u + 'gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity=".02"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/></linearGradient></defs><g clip-path="url(#' + u + 'gc)"><rect x="' + sk.win.x + '" y="' + sk.win.y + '" width="' + sk.win.w + '" height="' + sk.win.h + '" fill="url(#' + u + 'gl)"/></g></svg>');
 
-  let scale = 1;
+  let scale = 1, artS = 0;
   const outX = sk.out;
+  const sizeHits = () => { if (driver && artS > 0) driver.setHitSize(MIN_REEL_HIT_PX, artS * scale); };
   const pose = (mode) => { cass.style.transform = 'translate(-50%,-50%) translateX(' + (mode === 'in' ? 0 : outX) + 'px) rotate(' + sk.rot + 'deg) scale(' + scale + ')'; };
   const poseNow = (mode) => { cass.style.transition = 'none'; pose(mode); cass.getBoundingClientRect(); cass.style.transition = ''; };
 
@@ -357,6 +364,7 @@ export function mountPlayer(el, opts = {}) {
     const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
     cass.style.left = (sk.at[0] - scale * rx - sk.win.x) + 'px'; cass.style.top = (sk.at[1] - scale * ry - sk.win.y) + 'px';
     cass.style.opacity = 1;
+    sizeHits();
   }
 
   const api = {
@@ -422,7 +430,7 @@ export function mountPlayer(el, opts = {}) {
       if (driver) driver.frame(progress, mul, dt);
       if (now - lastPaint > 66) { lastPaint = now; paint(false); }
     },
-    destroy() { clearTimeout(fade); if (driver) driver.destroy(); if (skin && skin.dispose) skin.dispose(); if (ro) ro.disconnect(); el.textContent = ''; },
+    destroy() { clearTimeout(fade); if (driver) driver.destroy(); if (skin && skin.dispose) skin.dispose(); if (ro) ro.disconnect(); el.textContent = ''; if (railHost) railHost.remove(); },
   };
   const $ = (id) => svg.querySelector('#' + u + id);
   skin = sk.make({ svg, api, state, p, $, url: (id) => 'url(#' + u + id + ')' });
@@ -430,8 +438,44 @@ export function mountPlayer(el, opts = {}) {
   const resize = () => {
     const s = el.clientWidth / w;
     if (!isFinite(s) || s <= 0) return;
+    artS = s;
     p.style.transform = 'scale(' + s + ')'; fit.style.height = (hh * s) + 'px';
+    sizeHits();
   };
+
+  // ── split (landscape, the Pocket shell): the key rail moves into its own picture (api.rail) for the host to place beside the window
+  const sp = sk.split || null;
+  let split = false, railHost = null, railSvg = null, shellRects = null;
+  if (sp) {
+    railHost = document.createElement('div'); railHost.className = 'cp-rail ' + sk.cls;
+    railSvg = document.createElementNS(NS, 'svg');
+    railSvg.setAttribute('class', 'cp-rail-art'); railSvg.setAttribute('viewBox', '0 ' + sp.rail.y + ' ' + w + ' ' + sp.rail.h);
+    railSvg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+    railSvg.innerHTML = '<rect x="0" y="' + sp.rail.y + '" width="' + w + '" height="' + sp.rail.h + '" rx="72" fill="url(#' + u + 'wShell)"/>' +
+      '<rect x="0" y="' + sp.rail.y + '" width="' + w + '" height="' + sp.rail.h + '" rx="72" fill="url(#' + u + 'wSheen)"/>' +
+      '<rect x="2.5" y="' + (sp.rail.y + 2.5) + '" width="' + (w - 5) + '" height="' + (sp.rail.h - 5) + '" rx="70" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="3"/>';
+    railHost.appendChild(railSvg);
+  }
+  const railNodes = () => [svg.querySelector('rect[y="' + WALKMAN.rail.y + '"]'), svg.querySelector('path[d^="M80 ' + (WALKMAN.rail.y + 1.5) + '"]'), $('keys')].filter(Boolean);
+  function setSplit(on) {
+    on = !!on && !!sp;
+    if (on === split) return api;
+    split = on;
+    if (!shellRects) shellRects = [...svg.children].filter((e) => e.tagName === 'rect' && +e.getAttribute('height') >= sk.H - 5).map((e) => [e, +e.getAttribute('height')]);
+    const cut = on ? sk.H - sp.top : 0;
+    for (const [e, h0] of shellRects) e.setAttribute('height', String(h0 - cut));
+    if (on) for (const n of railNodes()) railSvg.appendChild(n);
+    else { const nodes = [...railSvg.children].slice(3); for (const n of nodes) svg.appendChild(n); }
+    hh = on ? sp.top : sk.H;
+    p.style.height = hh + 'px';
+    for (const v of p.querySelectorAll(':scope > svg')) v.setAttribute('viewBox', '0 0 ' + w + ' ' + hh);
+    resize();
+    return api;
+  }
+  api.setSplit = setSplit;
+  Object.defineProperty(api, 'rail', { get: () => (split ? railHost : null) });
+  Object.defineProperty(api, 'aspect', { get: () => w / hh });
+  Object.defineProperty(api, 'canSplit', { get: () => !!sp });
   ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   if (ro) ro.observe(el);
   resize();

@@ -39,6 +39,15 @@ export function createReelDriver({ onWindStart, onWindEnd, onSpinStart, onSpin, 
   let angL = 0, angR = 2.39, angRo = 0;
   let drawnP = -1;
   let rotL = null, rotR = null, rotRo = null;
+  // the reel touch circles: at least the family's own radius, larger when the cassette is drawn small (R5-06: a finger must be able to
+  // circle a reel, so the circle is at least minHitPx across on screen), never so large that the two reels' circles meet
+  let hitPx = 0, unitPx = 0, hitEls = [];
+  const hitR = () => {
+    if (!f) return 0;
+    const span = Math.abs(f.m.right.x - f.m.left.x);
+    const want = hitPx > 0 && unitPx > 0 ? hitPx / 2 / unitPx : 0;
+    return Math.min(Math.max(f.hit, want), 0.46 * span);
+  };
   const stats = { packWrites: 0, tapeWrites: 0, spinWrites: 0 };
 
   function writePacks(p) {
@@ -62,16 +71,17 @@ export function createReelDriver({ onWindStart, onWindEnd, onSpinStart, onSpin, 
       const M = svg.getScreenCTM(); if (!M) return null;
       const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
       const q = pt.matrixTransform(M.inverse()), dx = q.x - m.x, dy = q.y - m.y;
-      return Math.hypot(dx, dy) < SPIN.MIN_R * f.hit ? null : Math.atan2(dy, dx);
+      return Math.hypot(dx, dy) < SPIN.MIN_R * f.hit ? null : Math.atan2(dy, dx);   // the hub's dead centre: the family's radius, not the widened circle
     } catch { return null; }
   }
 
   function addHits(svg) {
     const g = document.createElementNS(NS, 'g');
     g.setAttribute('data-layer', 'reel-hit');
+    hitEls = [];
     for (const side of ['left', 'right']) {
       const m = f.m[side], c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', m.x); c.setAttribute('cy', m.y); c.setAttribute('r', f.hit);
+      c.setAttribute('cx', m.x); c.setAttribute('cy', m.y); c.setAttribute('r', fx(hitR())); hitEls.push(c);
       c.setAttribute('fill', '#000'); c.setAttribute('fill-opacity', '0');
       c.setAttribute('data-hit', side);
       c.style.cursor = 'pointer'; c.style.touchAction = 'none';
@@ -161,6 +171,13 @@ export function createReelDriver({ onWindStart, onWindEnd, onSpinStart, onSpin, 
     /** Snap the packs to p without spinning (insert / seek / static previews). */
     set(p) { if (els && f) writePacks(p); },
     get family() { return f; },
+    /** The reel circles are at least `px` across on screen, the cassette being drawn at `perUnit` px per cassette unit. */
+    setHitSize(px, perUnit) {
+      hitPx = Number(px) || 0; unitPx = Number(perUnit) || 0;
+      const r = fx(hitR()); for (const c of hitEls) c.setAttribute('r', r);
+      return driver;
+    },
+    get hitRadius() { return hitR(); },
     destroy() { els = null; f = null; rotL = rotR = rotRo = null; },
   };
   return driver;

@@ -190,7 +190,7 @@ function covered(doc, win, e, v, cs = (x) => win.getComputedStyle(x)) {
   while (A && A.parentElement && cs(A).pointerEvents === 'none') A = A.parentElement;
   const x = (v.left + v.right) / 2, y = (v.top + v.bottom) / 2;
   let hit = null;
-  try { hit = doc.elementsFromPoint(x, y).find((s) => s !== S.el && !(S.el && S.el.contains(s))); } catch { return false; }
+  try { hit = doc.elementsFromPoint(x, y).find((s) => s !== S.el && !(S.el && S.el.contains(s)) && !(C.el && C.el.contains(s))); } catch { return false; }
   if (!hit || hit === A || A.contains(hit) || hit.contains(A)) return false;
   for (let p = hit; p && p.tagName !== 'BODY' && p.tagName !== 'HTML'; p = p.parentElement) {
     if (p.contains(A)) return false;
@@ -200,7 +200,7 @@ function covered(doc, win, e, v, cs = (x) => win.getComputedStyle(x)) {
 }
 
 /** Rects of every control that can be seen and reached on screen now. */
-function obstaclesFor(doc) {
+function obstaclesFor(doc, raw = false) {
   const win = doc.defaultView || globalThis;
   const out = [];
   const W = win.innerWidth || 400, H = win.innerHeight || 800;
@@ -210,7 +210,7 @@ function obstaclesFor(doc) {
   const cs = (e) => { let v = memo.get(e); if (!v) { v = win.getComputedStyle(e); memo.set(e, v); } return v; };
   for (let i = 0; i < list.length && out.length < 600; i++) {
     const e = list[i];
-    if (e === S.el || (S.el && S.el.contains(e))) continue;
+    if (e === S.el || (S.el && S.el.contains(e)) || (C.el && C.el.contains(e))) continue;
     if (e.closest && e.closest('[inert]')) continue;
     const r = e.getBoundingClientRect();
     if (!(r.width >= 2 && r.height >= 2) || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) continue;   // off screen: cheap out first
@@ -218,7 +218,8 @@ function obstaclesFor(doc) {
     const v = styled ? visibleRect(win, e, cs) : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     if (!v) continue;
     if (styled && covered(doc, win, e, v, cs)) continue;
-    out.push(v);
+    // raw: the control's whole box, also the part a scroller cuts off (a card must not reach under a half-shown list row either)
+    out.push(raw ? { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(W, r.right), bottom: Math.min(H, r.bottom) } : v);
   }
   return out;
 }
@@ -286,7 +287,7 @@ function watch(doc) {
     if (!S.current || !S.el || S.el.hidden) return;
     try {
       const r = S.el.getBoundingClientRect();
-      const hit = obstaclesFor(doc).some((o) => Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1);
+      const hit = obstaclesFor(doc, true).some((o) => Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1);
       if (hit) place(doc);
     } catch { /* placement is best effort */ }
     watch(doc);
@@ -339,9 +340,219 @@ export function toast(message, opts = {}) {
 }
 
 /** The screen changed (another section, search closed): the note on screen has done its job and does not follow the user. */
-export function toastScreenChanged() { if (S.current) endCurrent(); }
+export function toastScreenChanged() { if (S.current) endCurrent(); if (C.el) endCard(); }
+
+// ── a card that belongs to a screen (R5-05) ────────────────────────────────────────────────────────────────────────────────────────
+// An action card ("Tape made: X"  Play  Edit  Undo, src/ui/snackbar.js) is about the screen that made it. pinCard(el, handle) keeps it
+// there: it sits just above the bottom bar (mini player, search key), never over a control or the view switch, and it ends when the
+// person leaves that screen (another section, search, a sheet that closes or opens, the records library folding back to the player).
+//   const s = showSnackbar('Tape made: X.', { actions });  pinCard(lastSnack(document), s);
+// Where no clear room is left above the bottom bar, the page itself makes room: its bottom padding grows by the card's height while the
+// card shows, so the list ends above the card instead of running under it. Only as a last resort (a screen with no room anywhere) does it
+// take the spot that covers least.
+const C = { el: null, handle: null, sig: '', layer: null, lift: null, watchT: 0, doc: null, liftSteps: 0, noLift: false, full: null, short: '' };
+
+/** Which screen the person is looking at, as a string that changes when they leave it. */
+export function screenSig(doc) {
+  const layer = activeLayer(doc);
+  const parts = [layer.kind];
+  if (layer.kind === 'shell') {
+    const pg = layer.root.querySelector('.page:not([hidden])');
+    if (pg) parts.push(pg.id || pg.dataset.section || '', pg.dataset.browse === '1' ? 'browse' : 'player');
+  } else parts.push(layer.root.className || '');
+  const modals = [...doc.querySelectorAll('[aria-modal="true"], dialog[open]')].filter((m) => shown(m) && !(C.el && C.el.contains(m)));
+  for (const m of modals) parts.push('m:' + (m.id || m.className || m.tagName));
+  return parts.join('|');
+}
+
+/** The card's spot: centred just above the bottom bar, `w` wide; and how much control area it covers there. -> { left, top, w, h, overlap } */
+export function cardSpot({ W, bottom, w, h, obstacles = [], gap = GAP, margin = 3 }) {
+  const left = Math.round((W - w) / 2), top = Math.round(bottom - gap - h);
+  const r = { left, right: left + w, top, bottom: top + h };
+  let overlap = 0;
+  for (const o of obstacles) overlap += area(r, { left: o.left - margin, right: o.right + margin, top: o.top - margin, bottom: o.bottom + margin });
+  return { left, top, w, h, overlap };
+}
+
+function cardWidth(W) { return Math.max(200, Math.min(460, W - 24)); }
+
+/** The shell's pages make room for the card: the pages' frame (#shellPages) ends `need` px higher, so every page (a list, the records
+ *  library, the Songs arc) lays itself out in the shorter frame, as it would on a shorter phone, and nothing runs under the card. */
+function liftPage(doc, layer, need) {
+  if (layer.kind !== 'shell') return null;
+  const fr = doc.getElementById('shellPages');
+  if (!fr) return null;
+  const prev = fr.style.getPropertyValue('margin-bottom'), prevP = fr.style.getPropertyPriority('margin-bottom');
+  const set = (px) => { fr.style.setProperty('margin-bottom', Math.max(0, Math.round(px)) + 'px', 'important'); fr.dataset.cardLift = String(Math.max(0, Math.round(px))); };
+  set(need);
+  return { el: fr, need, set, undo() { if (prev) fr.style.setProperty('margin-bottom', prev, prevP); else fr.style.removeProperty('margin-bottom'); delete fr.dataset.cardLift; } };
+}
+
+function dropLift() { if (C.lift) { try { C.lift.undo(); } catch { /* */ } C.lift = null; } }
+
+/** The top of whatever sits at the bottom of the screen under the card's columns (the mini player, the search key), else the screen's
+ *  bottom edge: the card sits right above it. In landscape the centred card clears the corner key and goes down to the edge. */
+function cardFloor(doc, layer, left, right, H) {
+  const bars = layer.kind === 'shell'
+    ? [layer.root.querySelector('.minibar:not([hidden])'), layer.root.querySelector('.page:not([hidden]) .page-search')]
+    : [doc.getElementById('searchKeyFloat')];
+  let floor = H - 10;
+  for (const b of bars) {
+    if (!shown(b)) continue;
+    const r = b.getBoundingClientRect();
+    if (r.top > H * 0.5 && r.right > left - GAP && r.left < right + GAP) floor = Math.min(floor, r.top);
+  }
+  return floor;
+}
+
+/** One row (the words, then Play Edit Undo) where it fits in two lines of words; else the words above the keys. -> height */
+function layoutCard(el) {
+  const msg = el.querySelector('.rt-snack-msg'), keys = [...el.querySelectorAll('.rt-snack-btn')];
+  if (!msg) return el.getBoundingClientRect().height;
+  setStyle(el, 'flex-wrap', 'nowrap'); setStyle(msg, 'flex', '1 1 auto'); setStyle(msg, 'padding-bottom', '10px');
+  for (const k of keys) setStyle(k, 'margin-left', '0');
+  const lh = parseFloat((el.ownerDocument.defaultView || globalThis).getComputedStyle(msg).lineHeight) || 20;
+  const one = msg.getBoundingClientRect().height <= 2 * lh + 22 && msg.scrollWidth <= msg.clientWidth + 1;
+  if (!one) for (const [x, k] of [[el, 'flex-wrap'], [msg, 'flex'], [msg, 'padding-bottom'], ...keys.map((b) => [b, 'margin-left'])]) x.style.removeProperty(k);
+  el.dataset.row = one ? 'one' : 'two';
+  return el.getBoundingClientRect().height;
+}
+
+/** A spot in the lower half of a landscape screen where the card (full width, else narrower down to 300 px) covers no control. */
+function lowClearSpot(doc, el, layer, W, H, w) {
+  const obs = obstaclesFor(doc, true).map((o) => ({ left: o.left - 3, right: o.right + 3, top: o.top - 3, bottom: o.bottom + 3 }));
+  const msg = el.querySelector('.rt-snack-msg'), keys = [...el.querySelectorAll('.rt-snack-btn')];
+  const full = C.full != null ? C.full : (msg ? msg.textContent : '');
+  // the full words at full width, then narrower; then, where only a narrow slot is free, the short words (C.short: "Tape made.") with
+  // the keys a little tighter, so the card still fits beside the screen's keys instead of over them
+  const tries = [...new Set([w, Math.max(300, Math.round(w * 0.8)), 300])].map((cw) => [cw, false]);
+  if (C.short && msg) for (const cw of [300, 280, 260]) tries.push([cw, true]);
+  for (const [cw, short] of tries) {
+    if (cw > W - 16) continue;
+    if (msg) msg.textContent = short ? C.short : full;
+    for (const k of keys) { if (short) { setStyle(k, 'min-width', '52px'); setStyle(k, 'padding', '0 10px'); } else { k.style.removeProperty('min-width'); k.style.removeProperty('padding'); } }
+    setStyle(el, 'width', cw + 'px');
+    const ch = Math.ceil(layoutCard(el)) || 64;
+    const xs = new Set([Math.round((W - cw) / 2), 8, W - 8 - cw]);
+    for (const o of obs) { xs.add(Math.round(o.right + 1)); xs.add(Math.round(o.left - 1 - cw)); }
+    const floorAt = (x) => cardFloor(doc, layer, x, x + cw, H);
+    let best = null;
+    for (const x of xs) {
+      if (x < 8 || x + cw > W - 8) continue;
+      // only right on the bottom edge (or on the bar under it): never up in the screen, over a title or a picture
+      const y = Math.round(floorAt(x) - GAP - ch);
+      const r = { left: x, right: x + cw, top: y, bottom: y + ch };
+      if (y < H * 0.45 || obs.some((o) => o.right > r.left && o.left < r.right && o.bottom > r.top && o.top < r.bottom)) continue;
+      const score = -y * 4 + Math.abs(x + cw / 2 - W / 2);   // lowest first, then nearest the middle
+      if (!best || score < best.score) best = { left: x, top: y, w: cw, h: ch, score };
+    }
+    if (best) { setStyle(el, 'width', best.w + 'px'); layoutCard(el); return best; }
+  }
+  if (msg) msg.textContent = full;
+  for (const k of keys) { k.style.removeProperty('min-width'); k.style.removeProperty('padding'); }
+  return null;
+}
+
+const LIFT_STEPS = 6;
+function placeCard(doc) {
+  const el = C.el, win = doc.defaultView || globalThis;
+  const W = win.innerWidth || 400, H = win.innerHeight || 800;
+  const layer = activeLayer(doc);
+  const w = cardWidth(W), left = Math.round((W - w) / 2);
+  for (const [k, v] of [['position', 'fixed'], ['transform', 'none'], ['right', 'auto'], ['margin', '0'], ['width', w + 'px'], ['max-width', 'none'], ['bottom', 'auto']]) setStyle(el, k, v);
+  const h = Math.ceil(layoutCard(el)) || 64;
+  const put = (sp, where) => { setStyle(el, 'left', sp.left + 'px'); setStyle(el, 'top', sp.top + 'px'); el.dataset.zone = where; };
+  const tryBottom = () => cardSpot({ W, bottom: cardFloor(doc, layer, left, left + w, H), w, h, obstacles: obstaclesFor(doc, true) });
+  // how far the lowest control under the card reaches below its top edge
+  const under = (sp) => Math.max(0, ...obstaclesFor(doc, true).filter((o) => o.bottom > sp.top - 3 && o.top < sp.top + h + 3 && o.right > sp.left - 3 && o.left < sp.left + w + 3).map((o) => o.bottom + 4 - sp.top));
+  // 1. as the screen stands (with the room it already made, if any)
+  let s = tryBottom();
+  const cap = H - s.top + 6 * GAP;   // the page gives up at most what lies from the card's top down, and a list row
+  if (!s.overlap) return put(s, C.lift ? 'lifted' : 'bottom');
+  // 1b. landscape: a short screen gives up less by keeping its layout and taking a clear spot low down (beside the record bin's keys, under
+  //     a column), the card narrower if that is what fits, than by shrinking every page's frame
+  if (W > H && !C.lift) {
+    const low = lowClearSpot(doc, el, layer, W, H, w);
+    if (low) return put(low, 'low');
+    setStyle(el, 'width', w + 'px'); layoutCard(el);
+  }
+  // 2. the page makes room above the bottom bar: by what the lowest control under the card needs. A page may lay itself out a frame
+  //    later (a records library, the Songs arc), so it is checked again on the next frames and lifted further while that still helps.
+  if (!C.noLift && layer.kind === 'shell') {
+    for (let i = 0; i < 3 && C.liftSteps < LIFT_STEPS; i++) {
+      const total = (C.lift ? C.lift.need : 0) + under(s);
+      if (!(total > 0) || total > cap) break;
+      if (!C.lift) C.lift = liftPage(doc, layer, total); else { C.lift.need = total; C.lift.set(total); }
+      if (!C.lift) break;
+      C.liftSteps++;
+      s = tryBottom();
+      if (!s.overlap) return put(s, 'lifted');
+    }
+    if (C.lift && C.liftSteps < LIFT_STEPS && under(s) + C.lift.need <= cap) {
+      put(s, 'lifting');
+      const raf = win.requestAnimationFrame ? (f) => win.requestAnimationFrame(() => win.requestAnimationFrame(f)) : (f) => setTimeout(f, 34);
+      raf(() => { if (C.el === el) { try { placeCard(doc); } catch { /* */ } } });
+      return;
+    }
+    dropLift(); C.noLift = true;
+  }
+  // 3. any clear room in the body (never the header: that holds the view switch and the page's keys)
+  const { top, bottom } = anchorsFor(doc, layer);
+  const f = findSpot({ W, H, sizes: [{ w, h }], obstacles: obstaclesFor(doc, true), top, bottom });
+  if (f && f.where === 'body') return put({ left: Math.round(f.left), top: Math.round(f.top) }, 'body');
+  // 4. last resort: the bottom spot
+  put(tryBottom(), 'least');
+}
+
+function endCard() {
+  clearTimeout(C.watchT);
+  dropLift();
+  const h = C.handle;
+  C.el = null; C.handle = null; C.sig = ''; C.layer = null; C.full = null; C.short = '';
+  if (h && typeof h.dismiss === 'function') { try { h.dismiss(); } catch { /* */ } }
+}
+
+function watchCard(doc) {
+  clearTimeout(C.watchT);
+  C.watchT = setTimeout(() => {
+    if (!C.el) return;
+    if (!C.el.isConnected) { endCard(); return; }        // it ended on its own (timed out, an action pressed)
+    if (screenSig(doc) !== C.sig) { endCard(); return; }  // the person left the screen it belongs to
+    try {
+      const r = C.el.getBoundingClientRect();
+      const hit = obstaclesFor(doc, true).some((o) => Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1);
+      if (hit) placeCard(doc);
+    } catch { /* best effort */ }
+    watchCard(doc);
+  }, 250);
+}
+
+/** The newest action card on screen (the element src/ui/snackbar.js just added). */
+export function lastCard(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc) return null;
+  const all = doc.querySelectorAll('.rt-snack');
+  return all.length ? all[all.length - 1] : null;
+}
+
+/** Keep an action card on the screen that made it (see above). handle: what showSnackbar returned ({ dismiss }). opts.short: shorter words
+ *  ("Tape made.") for a landscape screen whose only free room is a narrow slot. -> handle */
+export function pinCard(el, handle, opts = {}, doc = el && el.ownerDocument) {
+  if (!el || !doc) return handle;
+  if (C.el && C.el !== el) { clearTimeout(C.watchT); dropLift(); C.el = null; C.handle = null; }
+  if (S.current) endCurrent();   // one note at a time: the card is the newer news (a queued note waits for it, see showNext)
+  C.el = el; C.handle = handle || null; C.doc = doc; C.sig = screenSig(doc); C.liftSteps = 0; C.noLift = false;
+  const m0 = el.querySelector('.rt-snack-msg');
+  C.full = m0 ? m0.textContent : null; C.short = String((opts && opts.short) || '');
+  el.dataset.pinned = '1';
+  try { placeCard(doc); } catch { /* the stylesheet's place stands */ }
+  watchCard(doc);
+  return handle;
+}
+
+/** The person left the screen: the pinned card ends with it. (toastScreenChanged calls this too.) */
+export function cardScreenChanged() { if (C.el) endCard(); }
 
 /** Tests only. */
-export function _resetToast() { clearTimeout(S.timer); clearTimeout(S.waitT); clearTimeout(S.watchT); Object.assign(S, { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0, watchT: 0, spot: null }); }
+export function _resetToast() { clearTimeout(C.watchT); dropLift(); Object.assign(C, { el: null, handle: null, sig: '', layer: null, lift: null, watchT: 0, doc: null, liftSteps: 0, noLift: false, full: null, short: '' }); clearTimeout(S.timer); clearTimeout(S.waitT); clearTimeout(S.watchT); Object.assign(S, { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0, watchT: 0, spot: null }); }
 export const _toastState = () => S;
 export const _obstaclesFor = (doc) => obstaclesFor(doc);   // tests and profiling

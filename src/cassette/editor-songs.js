@@ -103,7 +103,7 @@ export function createAddTab(E) {
 
   function sideTitle(side) {
     const r = remaining(E.m, side), info = sideInfo(E.m, side);
-    return [h('b', {}, `Side ${side}`), h('small', {}, isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} · ${info.count} of ${sideSongCap(E.m)} songs` : `${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs`)];
+    return [h('b', {}, `Side ${side}`), h('small', {}, isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} · ${info.count} song${info.count === 1 ? '' : 's'}` : `${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs`)];
   }
   function paintHead() {
     onTape = tapeSides(E.m);
@@ -241,7 +241,7 @@ export function createTracksTab(E) {
     meter.replaceChildren(...refs.map((r, i) => { const d = refSeconds(r); return h('i', { class: 'seg' + (d.est ? ' est' : '') + (i % 2 ? ' alt' : ''), style: { width: (d.sec / total * 100).toFixed(2) + '%' }, title: r.title }); }));
     const r = remaining(E.m, side);
     note.textContent = over ? `Side ${side} is over by ${fmtDur(info.sec - cap)}: remove a song to make room.`
-      : isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} on Long play (no time limit) · ${info.count} of ${sideSongCap(E.m)} songs${info.est ? ' (~ = estimated length)' : ''}`
+      : isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} on Long play (no limits) · ${info.count} song${info.count === 1 ? '' : 's'}${info.est ? ' (~ = estimated length)' : ''}`
       : `${fmtDur(info.sec, info.est)} of ${fmtDur(cap)} · ${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs${info.est ? ' (~ = estimated length)' : ''}`;
     note.classList.toggle('bad', over);
     const f = flash.text();   // a passing note ("Moved … to side B.") takes the line's place for a few seconds
@@ -305,7 +305,7 @@ export function createTracksTab(E) {
       return li;
     }));
     const tot = sideInfo(m, side);
-    list.append(h('li', { class: 'tk-foot' }, h('span', {}, `Side ${side} total`), h('b', {}, fmtDur(tot.sec, tot.est)), h('small', {}, isLongPlay(m) ? `${refs.length} of ${sideSongCap(m)} songs · no time limit` : `of ${fmtDur(sideCapacity(m))} · ${refs.length} of ${sideSongCap(m)} songs`)));
+    list.append(h('li', { class: 'tk-foot' }, h('span', {}, `Side ${side} total`), h('b', {}, fmtDur(tot.sec, tot.est)), h('small', {}, isLongPlay(m) ? `${refs.length} song${refs.length === 1 ? '' : 's'} · no limits` : `of ${fmtDur(sideCapacity(m))} · ${refs.length} of ${sideSongCap(m)} songs`)));
   }
 
   function menuEl(i, r, side) {

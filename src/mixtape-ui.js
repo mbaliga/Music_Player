@@ -34,7 +34,10 @@ import { openEditor, openBack, closeBack } from './cassette/editor.js';
 import { allowsGesture } from './devicemode/guard.js';
 import { trapFocus } from './ui/focus-trap.js';
 import { showSnackbar } from './ui/snackbar.js';
-import { noteName } from './ui/toast.js';                  // a name in a note: whole, or shortened by words (R3-21)
+/** An action card ("Tape made"  Play  Edit  Undo) that belongs to the screen that made it: above the bottom bar, clear of every control,
+ *  gone when the person leaves that screen (src/ui/toast.js pinCard, R5-05). */
+function cardNote(text, opts) { const s = showSnackbar(text, opts); try { pinCard(lastCard(), s, { short: opts && opts.short }); } catch { /* the bar still shows */ } return s; }
+import { noteName, pinCard, lastCard } from './ui/toast.js';   // a name in a note: whole, or shortened by words (R3-21); a card kept on its screen (R5-05)
 import { onAodOutlineMode } from './devicemode/aodhooks.js';
 import { ask, noteScreenChanged } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)
 
@@ -415,8 +418,8 @@ export class MixtapeUI {
     const first = made.tapes[0], many = made.tapes.length > 1;
     const nm = noteName(first.name);   // whole, or shortened by words: the snackbar wraps it to a second line, never cuts it
     const left = made.leftOff ? ` ${made.leftOff} song${made.leftOff === 1 ? '' : 's'} did not fit.` : '';
-    showSnackbar(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
-      ms: 12000,
+    cardNote(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
+      ms: 10000, short: many ? `${made.tapes.length} tapes made.` : 'Tape made.',
       actions: [
         { label: 'Play', onAction: () => { this._go(); this.startPlayback(first); } },
         { label: 'Edit', onAction: () => { this._go(); this.edit(first); } },
@@ -443,8 +446,8 @@ export class MixtapeUI {
     const nm = noteName(m.name);
     const dup = r.duplicates ? ` ${r.duplicates} already on it.` : '', over = r.skipped.length ? ` ${r.skipped.length} did not fit.` : '';
     const msg = r.added ? `Added ${r.added} song${r.added === 1 ? '' : 's'} to ${nm}.${dup}${over}` : `Nothing added to ${nm}.${dup}${over}`;
-    showSnackbar(msg, {
-      ms: 9000,
+    cardNote(msg, {
+      ms: 9000, short: r.added ? `Added ${r.added}.` : 'Nothing added.',
       actions: r.added ? [
         { label: 'Open', onAction: () => { this._go(); this.back(this.byId(id)); } },
         { label: 'Undo', onAction: () => { const j = this.list.findIndex((x) => x.id === id); if (j >= 0) { this.list[j] = m; save(this.list); this.render(); } } },
@@ -537,8 +540,8 @@ export class MixtapeUI {
     if (i < 0) return false;
     const gone = this.list[i], wasSel = this.sel === id;
     this.list = this.list.filter((x) => x.id !== id); if (wasSel) this.sel = null; save(this.list); this.render();
-    showSnackbar(`Deleted “${short}”.`, {
-      action: 'Undo', ms: 9000,
+    cardNote(`Deleted “${short}”.`, {
+      action: 'Undo', ms: 9000, short: 'Tape deleted.',
       onAction: () => {
         if (this.list.some((x) => x.id === gone.id)) return;
         this.list.splice(Math.min(i, this.list.length), 0, gone); if (wasSel) this.sel = gone.id; save(this.list); this.render();
@@ -648,7 +651,11 @@ export class MixtapeUI {
       this.msg);
     this.top = h('header', { class: 'page-head tp-head tp-top' },
       this.backBtn, h('h2', { class: 'page-title tp-title' }, 'Mixtapes'), h('div', { class: 'page-actions' }, this.skinBtn));
-    this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player', 'data-skin': this.skin }, this.top, this.host, this.np, this.listPanel);
+    // landscape: the Pocket shell's key rail stands in its own slot beside the window, under the tape's name (R5-06; players.js setSplit)
+    this.railSlot = h('div', { class: 'tp-rail' });
+    this.root = h('div', { class: 'tp hidden', role: 'dialog', 'aria-label': 'Mixtape player', 'data-skin': this.skin }, this.top, this.host, this.np, this.railSlot, this.listPanel);
+    this._landMq = typeof matchMedia === 'function' ? matchMedia('(orientation: landscape) and (max-height: 600px)') : null;
+    if (this._landMq && this._landMq.addEventListener) this._landMq.addEventListener('change', () => this._applySplit());
     this._syncToggles();
     document.body.append(this.root);
   }
@@ -737,6 +744,18 @@ export class MixtapeUI {
       pl.update({ side: p.tp.side, auto: p.tp.auto, msg: deckMessage(p.tp) });
       pl.insert(cassetteCfg(p.mix, { side: p.tp.side }));
     }
+    this._applySplit();
+  }
+
+  /** A short landscape phone: the shell comes apart so the window (and its reels) takes the screen's height and the keys stand beside it,
+   *  under the tape's name (R5-06). Portrait, and the looks that cannot split, keep the whole shell. */
+  _applySplit() {
+    const pl = this.pl;
+    const on = !!(pl && pl.canSplit && this._landMq && this._landMq.matches);
+    if (pl && pl.canSplit) pl.setSplit(on);
+    if (pl) this.host.style.setProperty('--ar', String(pl.aspect || (SKINS[this.skin].W / SKINS[this.skin].H)));
+    if (on && pl.rail) this.railSlot.replaceChildren(pl.rail); else this.railSlot.replaceChildren();
+    if (on) this.root.dataset.split = '1'; else delete this.root.dataset.split;
   }
 
   /** The deck's eject key: stop the tape, then leave. (Back keeps the tape loaded and playing; the two used to do the same thing.) */

@@ -68,7 +68,7 @@ test('R4-13: a tape names its own length, never "LP"', () => {
   assert.equal(tapeMark(c60), 'C60');
   const lp = withTape(createMixtape({ id: 'b', name: 'y', sides: { A: [song(200)], B: [] }, tape: 'C60' }), 'LP');
   assert.equal(lp.tape.length, 'LP');
-  assert.equal(tapeMark(lp), 'C90', 'a fresh Long play tape draws a 45-minute side');
+  assert.equal(tapeMark(lp), 'C30', 'a 3-minute Long play tape is a C30, never a C90 (R5-11)');
   const long = withTape(createMixtape({ id: 'c', name: 'z', sides: { A: Array.from({ length: 14 }, () => song(240)), B: [] }, tape: 'C60' }), 'LP');
   assert.equal(tapeMark(long), 'C120', 'a 56-minute side has grown the gauge to an hour');
   assert.ok(!/LP/.test(tapeMark(long)));

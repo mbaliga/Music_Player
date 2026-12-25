@@ -44,13 +44,18 @@ test('portrait geometry at 1, 5 and 20 tapes: one stands alone and larger, more 
   assert.ok(Math.abs(g1.cy - (600 - INFO_H.portrait - 20) / 2) < 2, 'one tape sits centred');
 });
 
-test('landscape geometry lays the row flat and keeps the name and keys on one row under the case', () => {
+test('landscape geometry lays the row flat; with room, the case takes the height and the name a column beside it (R5-12)', () => {
   const g = crateGeometry(915, 300);
-  assert.equal(g.landscape, true);
+  assert.equal(g.landscape, true); assert.equal(g.side, true);
   assert.ok(Math.abs(g.back.y) < 0.05 && g.back.x < 0, 'behind = to the left');
-  assert.ok(g.caseH + INFO_H.landscape + 18 <= 300, `case ${g.caseH} + info fits a ${300} px stage`);
-  assert.ok(g.info.y + INFO_H.landscape <= 300 + 1, `info y ${g.info.y}`);
+  assert.ok(g.caseH + 36 <= 300 + 1e-9, `case ${g.caseH} fits the ${300} px stage`);
+  assert.ok(g.info.x >= g.cx + g.caseW / 2 + 19 && g.info.x + g.info.w <= 915 - 12 + 1e-6, `the column stands beside the case, inside the stage (${g.info.x}, ${g.info.w})`);
   assert.ok(g.cy - g.caseH / 2 - g.lift >= 0);
+  // a stage too narrow for a column keeps the old row under the case
+  const n = crateGeometry(430, 200);
+  assert.ok(n.landscape && !n.side, 'narrow: the row under the case');
+  assert.ok(n.caseH + INFO_H.landscape + 18 <= 200, `case ${n.caseH} + info fits a 200 px stage`);
+  assert.ok(n.info.y + INFO_H.landscape <= 200 + 1, `info y ${n.info.y}`);
 });
 
 test('geometry survives nonsense sizes', () => {
