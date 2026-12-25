@@ -115,6 +115,9 @@ body[data-devicemode~="locked"] .tt-sr, body[data-devicemode~="aod"] .tt-sr { di
 body[data-devicemode~="aod"] .dm-key.dm-nudge::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .dm-key.dm-nudge .dm-ring { animation: none; } }
 body:has(.dm-key.dm-nudge) .dm-hint { display: none; }   /* the tag under the key says it; two overlapping cards do not */
+/* the turntable's own chips under the header (Right now, Resume, the sleep countdown) keep the first rows: the tag steps down under them */
+body:has(#pageAlbums:not([hidden]) :is(.rn-mark, .rs-chip, .sl-chip):not([hidden])) .dm-hint { top: calc(env(safe-area-inset-top) + var(--head-h, 56px) + 60px); }
+body:has(#pageAlbums:not([hidden]) .sl-chip:not([hidden])):has(#pageAlbums:not([hidden]) :is(.rn-mark, .rs-chip):not([hidden])) .dm-hint { top: calc(env(safe-area-inset-top) + var(--head-h, 56px) + 112px); }
 
 /* AOD tidy-up: decoration that only collides when everything is drawn as an outline — the empty-state card (an empty rounded rect + a pill),
    the "TONEARM REST" label and the BALIGA engraving that sat under the arm's pivot ring. Nothing here is information. */

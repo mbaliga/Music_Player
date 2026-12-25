@@ -4,9 +4,9 @@ import {
   SECTIONS, BOOTH_LABEL, DEFAULT_SECTION, STORAGE_KEY, ids, labelOf, indexOf, resolveSection, loadSection, saveSection, stepMenu,
 } from '../src/shell/sections.js';
 
-test('the sections in the owner\'s order (the Library stacks first, Songs right after Albums); Booth reads the single label constant', () => {
+test('the sections in the owner\'s order (the Library stacks first, Songs right after the Turntable); Booth reads the single label constant', () => {
   assert.deepEqual(ids(), ['library', 'albums', 'songs', 'mixtapes', 'radio', 'booth', 'settings']);
-  assert.deepEqual(SECTIONS.map((s) => s.label), ['Library', 'Albums', 'Songs', 'Mixtapes', 'Radio', BOOTH_LABEL, 'Settings']);
+  assert.deepEqual(SECTIONS.map((s) => s.label), ['Library', 'Turntable', 'Songs', 'Mixtapes', 'Radio', BOOTH_LABEL, 'Settings']);
   assert.equal(labelOf('booth'), BOOTH_LABEL);
   assert.equal(labelOf('nope'), '');
   assert.equal(new Set(ids()).size, 7);

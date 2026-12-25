@@ -13,7 +13,7 @@
 import { createIndexBuilder, buildIndex, replaceType, indexSize, query, TYPES, SINGULAR } from './index.js';
 import { adaptLibrary, adaptStations, adaptMixtapes } from './adapters.js';
 import { loadRecents, saveRecents, addRecent, removeRecent, clearRecents } from './recents.js';
-import { stepActive, debounceMs, librarySignature, segments, CHIPS, limitsFor } from './view.js';
+import { stepActive, debounceMs, librarySignature, segments, CHIPS, limitsFor, localEmptyNote } from './view.js';
 import { OFFLINE_NOTE, clean } from './directory.js';
 import { trapFocus } from '../ui/focus-trap.js';
 import { toast, toastScreenChanged } from '../ui/toast.js';
@@ -204,7 +204,7 @@ export function createSearchOverlay(deps) {
       const total = indexSize(index);
       if (!any && !recents.length) {
         frag.append(h('div', { class: 'so-empty' }, h('b', {}, 'Search your music and radio'),
-          total ? 'Songs, albums, artists, mixtapes and stations, all on this phone. Try a name, or filter with the chips.' : 'Your library is empty. Scan a folder in Albums, then search it here. The pre-written radio shows are searchable already.'));
+          total ? 'Songs, albums, artists, mixtapes and stations, all on this phone. Try a name, or filter with the chips.' : 'Your library is empty. Scan your music from Records, then search it here. The pre-written radio shows are searchable already.'));
       }
       frag.append(h('div', { class: 'so-tip' }, 'Try an artist, album or song. The chips above narrow it to one kind.'));
       liveEl.textContent = '';
@@ -214,18 +214,23 @@ export function createSearchOverlay(deps) {
         frag.append(header(type, r.counts[type], items.length));
         for (const it of items) { const n = rows.length; const el = rowEl(it, n); rows.push({ el, res: it }); frag.append(el); }
       }
-      if (!any) frag.append(h('div', { class: 'so-empty' }, h('b', {}, `Nothing matches “${r.text.trim().slice(0, 60)}”`), 'Check the spelling, or pick All above.'));
+      // R2-16: "nothing matches" speaks for this phone only, and steps aside once the directory has found stations for these words
+      const dir = { willShow: dirWillShow(r, any), stations: dirState && dirState.q === clean(r.text) && !dirState.busy ? dirState.stations || null : null };
+      const note = any ? null : localEmptyNote(r.text, chip, dir);
+      if (note) frag.append(h('div', { class: 'so-empty' }, h('b', {}, note.title), note.body));
       if (r.fuzzy && any) frag.append(h('div', { class: 'so-tip' }, 'Showing close matches.'));
-      liveEl.textContent = any ? `${r.counts.total} result${r.counts.total === 1 ? '' : 's'}` : 'No results';
+      const found = any ? r.counts.total : (dir.stations ? dir.stations.length : 0);
+      liveEl.textContent = found ? `${found} result${found === 1 ? '' : 's'}` : 'No results';
     }
     // the explicit, user-started network search: only for a typed query, never automatic
-    if (!r.empty && r.tokens.length && (chip === 'all' || chip === 'stations') && (chip === 'stations' || !any || RADIO_LIKE.test(r.text))) frag.append(directoryBlock(r.text));   // not under every query: only for a radio-like query, the Radio chip, or when nothing local matched
+    if (dirWillShow(r, any)) frag.append(directoryBlock(r.text));   // not under every query: only for a radio-like query, the Radio chip, or when nothing local matched
     swapBody(frag);
     clearBtn.hidden = !input.value;
     paintStatus();
     if (!r.empty && bodyEl.querySelector('.so-row')) setActive(0, false);
   }
 
+  const dirWillShow = (r, any) => !r.empty && r.tokens.length > 0 && (chip === 'all' || chip === 'stations') && (chip === 'stations' || !any || RADIO_LIKE.test(r.text));
   const RADIO_LIKE = /\b(fm|am|radio|station|stations|bbc|npr|kexp|live|stream|\d{2,3}[.,]\d)\b/i;
 
 function directoryBlock(text) {
@@ -271,7 +276,7 @@ function directoryBlock(text) {
       const a = lookup && lookup.album(view.id); const tr = lookup ? lookup.albumTracks(view.id) : [];
       title = a ? a.name : 'Album'; sub = a ? [a.artist, a.kind === 'cd' ? 'CD' : 'Vinyl', `${tr.length} song${tr.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') : '';
       ids = tr.map((t) => t.id);
-      frag.append(actionsBar(ids, [{ label: 'Play album', primary: true, run: () => ids.length && act.playTrack(ids[0]).then(done) }, { label: 'Open in Albums', run: () => act.openAlbum(view.id).then((ok) => (ok ? close() : note('Albums could not show this one.'))), show: () => act.has('openAlbum') }]));
+      frag.append(actionsBar(ids, [{ label: 'Play album', primary: true, run: () => ids.length && act.playTrack(ids[0]).then(done) }, { label: 'Open in Records', run: () => act.openAlbum(view.id).then((ok) => (ok ? close() : note('Records could not show this one.'))), show: () => act.has('openAlbum') }]));
       tr.forEach((t, i) => { const n = rows.length; const el = rowEl(recSong(t, { subtitle: `${i + 1}. ${[t.artist].filter(Boolean).join('')}` }), n); rows.push({ el, res: recSong(t) }); frag.append(el); });
       if (!tr.length) frag.append(h('div', { class: 'so-empty' }, 'No songs found for this album.'));
     } else if (view.kind === 'artist') {
@@ -300,7 +305,7 @@ function directoryBlock(text) {
   function rememberQuery() { try { if (remember()) { recents = addRecent(recents, input.value); saveRecents(storage(), recents); } } catch { /* */ } }
   // a passing note ("That station could not be started"): the app's one toast (src/ui/toast.js), placed clear of the chips and rows; it reads itself out
   function note(text) { noteText = text; toast(text, { tone: 'warn' }); }
-  function done(ok) { if (ok) close(); else note('That could not be played here. If the song needs re-linking, open Albums and choose Re-link.'); }
+  function done(ok) { if (ok) close(); else note('That could not be played here. If the song needs re-linking, open Records and choose Re-link.'); }
   async function activate(res) {
     if (!res || res.disabled) { if (res && res.disabled) note(`${res.title}: ${res.note || 'coming soon'}.`); return; }
     rememberQuery();

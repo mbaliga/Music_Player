@@ -128,3 +128,19 @@ export function startNote(target, { learned = 0, of = 0 } = {}) {
   const base = `Right now: ${(target && target.label) || 'for this moment'}`;
   return of > 0 && learned < of * 0.2 ? `${base}. Still learning your songs, so these picks lean on genre.` : base;
 }
+
+// ── the listener's nudge (R2-25): "Calmer" / "More energy" on the Right now card shift the moment's target ─────────────────────────────
+export const NUDGE_STEP = 0.15, NUDGE_MAX = 2;
+/** -NUDGE_MAX .. NUDGE_MAX, whole steps */
+export const clampNudge = (n) => Math.max(-NUDGE_MAX, Math.min(NUDGE_MAX, Math.round(Number(n) || 0)));
+/** The target with the listener's nudge applied: energy moves a step per nudge (a walking or running pace keeps its tempo), and the
+ *  reasons say so, so the card and the note name it. nudge 0 returns the target as it is. */
+export function nudgeTarget(target, nudge) {
+  const n = clampNudge(nudge);
+  if (!target || !n) return target;
+  const energy = Math.round(Math.max(0, Math.min(1, target.energy + n * NUDGE_STEP)) * 100) / 100;
+  const word = n < 0 ? (n === -1 ? 'a little calmer' : 'calmer') : (n === 1 ? 'a little more energy' : 'more energy');
+  const reasons = [...(target.reasons || []), `you asked for ${word}`];
+  const label = reasons.length > 1 ? `${reasons[0]} · ${reasons.slice(1).join(' · ')}` : reasons[0];
+  return { ...target, energy, reasons, label, nudge: n };
+}

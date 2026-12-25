@@ -14,12 +14,12 @@ export const STEPS = [
   },
   {
     title: 'The menu',
-    body: 'Every section lives here. You can also drag in from the left edge.',
+    body: 'Library, Turntable, Mixtapes, Radio. Or drag in from the left edge.',
     target: 'menu',
   },
   {
     title: 'Records',
-    body: 'Flip through your albums and pick one. Drag the disc to scratch.',
+    body: 'Flip through your records, put one on. Drag the disc to scratch.',
     target: 'records',
   },
   {

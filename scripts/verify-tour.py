@@ -174,13 +174,61 @@ def drawer_to(page, sec):
     time.sleep(0.6)
 
 def scan_chip(page):
-    """Scan the generated folder through the coverflow toolbar's Scan chip (the folder-input fallback: no File System Access here)."""
-    with page.expect_file_chooser() as fc: page.click('.tl-scan')
+    """Scan the generated folder through the library's one Scan key: the empty state's "Scan my music" while the library is empty (R2-14),
+    else the toolbar's Scan chip (the folder-input fallback: no File System Access here)."""
+    key = '#emptyRecords .er-scan' if page.evaluate("(() => { const e = document.getElementById('emptyRecords'); return !!e && !e.hidden; })()") else '.tl-scan'
+    if key != '.tl-scan': page.locator(key).scroll_into_view_if_needed()
+    with page.expect_file_chooser() as fc: page.click(key)
     fc.value.set_files(TLIB)
     page.wait_for_function(f'{APP}.albums.length >= 7 && {APP}.albums.every(a => !a.builtin)', timeout=40000)
     page.wait_for_timeout(1500)
     # a first scan with nothing playing lands on the stacks (the Library home, main.js announceLibrary); the Records stack opens the carousel
     if page.evaluate(f'{APP}.shell().current') == 'library': open_records(page)
+
+# R2-14: the empty Records library offers ONE way to scan and the demo second, and nothing in it is cut off by the screen's edge
+EMPTY_JS = """() => { const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]');
+  const scans = ['.tl-scan', '.tl-hint', '#emptyRecords .er-scan'].map((q) => document.querySelector('#pageAlbums ' + q)).filter(vis);
+  const box = document.getElementById('emptyRecords');
+  const keys = [...document.querySelectorAll('#pageAlbums .tl-lib button')].filter(vis);
+  const sc = document.querySelector('#pageAlbums .tl-scroll');
+  const clipped = keys.filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight + 1 && !(sc && sc.scrollHeight > sc.clientHeight + 1); }).map((b) => b.className);
+  return { scans: scans.map((e) => e.className || e.id), card: vis(box), primary: !!box && vis(box.querySelector('.er-scan')) && box.querySelector('.er-scan').classList.contains('primary'),
+    demo: !!box && vis(box.querySelector('.er-demo')) ? box.querySelector('.er-demo').textContent : '', words: box ? box.querySelector('.er-body').textContent : '', clipped }; }"""
+def check_empty_records(page, tag):
+    e = page.evaluate(EMPTY_JS)
+    check(e['card'] and len(e['scans']) == 1 and e['primary'], f'{tag}: the empty Records library has one primary Scan key and no second scan link or chip ({e["scans"]})')
+    check(e['demo'] == 'Try the demo record' and 'records' in e['words'], f'{tag}: it says what Runout does with your music and offers the demo second ({e["demo"]!r})')
+    check(not e['clipped'], f'{tag}: no key of the empty library is cut off by the bottom edge without a way to scroll to it ({e["clipped"]})')
+    for k in ('#emptyRecords .er-scan', '#emptyRecords .er-demo'):
+        page.locator(k).scroll_into_view_if_needed(); page.wait_for_timeout(150)
+        r = page.evaluate("k => { const r = document.querySelector(k).getBoundingClientRect(); return [r.top, r.bottom]; }", k)
+        check(r[0] >= 0 and r[1] <= page.viewport_size['height'] + 1, f'{tag}: {k.split()[-1]} can be brought fully on screen ({r[0]:.0f}-{r[1]:.0f})')
+    page.evaluate("document.querySelector('#pageAlbums .tl-scroll') && (document.querySelector('#pageAlbums .tl-scroll').scrollTop = 0)")
+
+# R2-05: what of the turntable a screen reader or the Tab key can reach while the records library covers it
+STAGE_EXPOSED_JS = """() => { const host = document.getElementById('ttStage'); const lib = host && host.querySelector('.tt-lib');
+  const F = 'button, [tabindex]:not([tabindex="-1"]), [role="slider"], [role="button"], a[href], input, select, textarea';
+  const out = [];
+  for (const e of host ? host.querySelectorAll(F) : []) {
+    if (lib && lib.contains(e)) continue;
+    if (e.closest('[inert], [aria-hidden="true"]')) continue;
+    if (!e.getClientRects().length && !e.classList.contains('tt-sr')) continue;
+    out.push(e.getAttribute('aria-label') || e.id || e.className.baseVal || e.className || e.tagName);
+  }
+  const cd = document.getElementById('cdView');
+  if (cd && !cd.closest('[inert]') && !cd.inert && getComputedStyle(cd).display !== 'none') for (const e of cd.querySelectorAll('button')) if (e.getClientRects().length) out.push('cd:' + (e.getAttribute('aria-label') || e.textContent));
+  return out; }"""
+def tab_walk_stage(page, n=40):
+    """Tab from the top of the page; the focus stops that land on the turntable's own keys while the library covers it (R2-05)."""
+    page.evaluate("document.activeElement && document.activeElement.blur && document.activeElement.blur()")
+    bad = []
+    for _ in range(n):
+        page.keyboard.press('Tab')
+        d = page.evaluate("""() => { const a = document.activeElement, host = document.getElementById('ttStage'); if (!a || !host) return null;
+          const lib = host.querySelector('.tt-lib'); const inStage = host.contains(a) && !(lib && lib.contains(a)); const cd = document.getElementById('cdView');
+          return (inStage || (cd && cd.contains(a))) ? (a.getAttribute('aria-label') || a.id || 'stage control') : null; }""")
+        if d: bad.append(d)
+    return bad
 
 def open_records(page):
     """From the Library home (the stacks): the Records stack opens the records carousel."""
@@ -828,6 +876,9 @@ def tour(b, w, h, tag, landscape=False):
         z = zoom_to_library(page, T, w, h)
         check(z == 1 and page.evaluate("getComputedStyle(document.querySelector('.tl-lib')).pointerEvents") != 'none', f'{tag}: pinch in zooms out to the library (z {z})')
         shot(page, 'library-empty')
+        check_empty_records(page, tag)
+        ex = page.evaluate(STAGE_EXPOSED_JS)
+        check(not ex, f'{tag}: with the records library open no turntable key is left for TalkBack or Tab under it ({ex})')
         scan_chip(page)
         A = page.evaluate(f'{APP}.albums.map(a => [a.title, a.kind, a.tracks.length])')
         names = [a[0] for a in A]
@@ -858,6 +909,8 @@ def tour(b, w, h, tag, landscape=False):
         # the first rung past the carousel: in portrait the card file (sleeves stacked into depth, each with its letter tab)
         cf = page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); const f = s && s.querySelector('.rbin-file'); return s && !s.hidden && f ? { rung: s.dataset.rung, cards: f.querySelectorAll('.rbin-sl').length, cap: f.querySelector('.rbin-cap-t').textContent } : null; })()")
         check(cf and cf['rung'] == 'bin' and cf['cards'] >= 5, f'{tag}: pinching out past the carousel opens the card file ({cf})')
+        hid = page.evaluate("(() => { const l = document.querySelector('#ttStage .tt-lib'); return !!l && !!l.closest('[inert]'); })()")
+        check(hid and not page.evaluate(STAGE_EXPOSED_JS), f'{tag}: under the card file the carousel and the turntable are both out of TalkBack and Tab (R2-05)')
         shot(page, 'card-file')
         bx, by = center(page, '#pageAlbums .rbin')[:2]
         c0 = page.evaluate("document.querySelector('.rbin').getAttribute('aria-activedescendant')")
@@ -1266,6 +1319,21 @@ def tour(b, w, h, tag, landscape=False):
         if page.locator('.sg-rightnow').count():
             page.click('.sg-rightnow'); page.wait_for_timeout(2500)
             shot(page, 'right-now')
+            # R2-03: the record wears the playing song's own album and the display shows its number on that album, never the demo label / queue place
+            rec = page.evaluate(f"{APP}.record()"); title = page.evaluate(f"(() => {{ const q = {APP}.state.queue; return q ? q.items[q.index].title : null; }})()")
+            want = next(((al[1], i) for al in ALBUMS for i, t in enumerate(al[7]) if t[0] == title), None)
+            check(bool(rec) and rec['rightNow'] and want is not None and rec['label'] and want[0] in rec['label']['title'] and rec['trackIndex'] == want[1] and rec['painted'],
+                  f'{tag}: a Right now song plays on its own album\'s label with its own track number ("{title}" -> {want}; record {rec})')
+            rn = page.evaluate("(() => { const m = document.getElementById('rightNowMark'); return m && !m.hidden ? m.textContent : null; })()")
+            check(bool(rn) and rn.startswith('Right now'), f'{tag}: the Right now mark stays on the player while its queue plays ({rn!r}) (R2-25)')
+            if rn:
+                page.click('#rightNowMark'); page.wait_for_selector('#rightNowCard:not([hidden])', timeout=3000)
+                rs = page.evaluate("[...document.querySelectorAll('#rightNowCard .rn-reasons li')].map((e) => e.textContent)")
+                check(len(rs) >= 1 and page.locator('#rightNowCard .rn-calmer').is_visible() and page.locator('#rightNowCard .rn-more').is_visible(), f'{tag}: a tap on the mark shows why ({rs}) and offers Calmer / More energy')
+                shot(page, 'right-now-card')
+                page.click('#rightNowCard .rn-calmer'); page.wait_for_timeout(1200)
+                check('calmer' in page.evaluate("document.getElementById('rightNowMark').textContent").lower(), f'{tag}: Calmer re-picks and the mark says so')
+                page.click('#rightNowCard .rn-close'); page.wait_for_timeout(300)
             sn = page.evaluate("(() => { const s = [...document.querySelectorAll('.rt-snack, #rtToast')].find((e) => e.offsetParent !== null || getComputedStyle(e).display !== 'none'); const a = document.getElementById('pageAlbums'); if (!s || !a || a.hidden || a.dataset.lib === '1') return null; return s.getBoundingClientRect().bottom; })()")
             check(sn is None or sn < h * 0.4, f'{tag}: on the turntable a pop-up note sits under the header, clear of the deck keys (bottom {sn})')
         page.evaluate(f"{APP}.songs().setLayout('arc')"); page.wait_for_timeout(300)
@@ -1425,6 +1493,7 @@ def tour_landscape(b):
         T.pinch(w / 2, h / 2, 120, 25); page.wait_for_timeout(1400)
         check(pstate(page)['z'] == 1, f'{tag}: pinch to the library')
         shot(page, 'library')
+        check_empty_records(page, tag)
         # the record bin: scan the test library, pinch out past the carousel, run a finger along the bin, take a record out
         scan_chip(page); page.wait_for_timeout(800)
         page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(700)
@@ -1665,16 +1734,35 @@ def phase_journey(b, w=412, h=915):
         shot(page, 'playing-real-track')
     step('pick + play', s_pick)
 
+    MINI_JS = """() => { const m = document.querySelector('#shell .minibar'); if (!m || m.hidden || !m.getClientRects().length) return null;
+      const r = m.getBoundingClientRect(); return { title: m.querySelector('.minibar-title').textContent, sub: m.querySelector('.minibar-sub').textContent,
+      pause: !!m.querySelector('.minibar-toggle:not([hidden])'), next: !!m.querySelector('.minibar-next:not([hidden])'), bottom: r.bottom, top: r.top }; }"""
     def s_toggle():
         pr0 = page.evaluate("document.getElementById('btnLibrary').dataset.open")
         page.tap('#btnLibrary'); page.wait_for_timeout(1300)
         lab1 = page.inner_text('#btnLibrary'); on = pstate(page)['z'] == 1
-        check(pr0 == 'false' and on and 'player' in lab1.lower(), f'{tag}: Library opens the shelf and the button becomes "{lab1.strip()}"')
+        pressed = page.evaluate("document.getElementById('btnLibrary').getAttribute('aria-pressed')")
+        check(pr0 == 'false' and on and lab1.strip() == 'Records' and pressed == 'true', f'{tag}: Records opens the records library and keeps its one name, shown pressed ("{lab1.strip()}", pressed {pressed}) (R2-11)')
         check(is_tone(dom(page), chosen['hz']), f'{tag}: the same real track keeps playing while the library is open')
+        playing_title = lambda: page.evaluate(f"(() => {{ const q = {APP}.state.queue; return q ? q.items[q.index].title : null; }})()")   # the 9 s fixtures move on to the next song
+        mb = page.evaluate(MINI_JS)
+        check(bool(mb) and mb['title'] == playing_title() and mb['title'].startswith('Tide Table') and mb['pause'] and mb['next'] and mb['bottom'] <= h + 1, f'{tag}: over the records carousel the mini bar says what plays, with pause and next ({mb}) (R2-04)')
+        ex = page.evaluate(STAGE_EXPOSED_JS)
+        check(not ex, f'{tag}: the turntable under the carousel is out of the screen-reader tree ({ex}) (R2-05)')
+        tw = tab_walk_stage(page)
+        check(not tw, f'{tag}: Tab never lands on a hidden turntable key while the carousel is up ({tw}) (R2-05)')
         shot(page, 'library-while-playing')
-        page.tap('#btnLibrary'); page.wait_for_timeout(1300)
+        page.mouse.move(w * 0.5, h * 0.45); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(700)
+        rung = page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); return s && !s.hidden ? s.dataset.rung : null; })()")
+        mb2 = page.evaluate(MINI_JS)
+        check(rung is not None and bool(mb2) and mb2['title'] == playing_title(), f'{tag}: one rung further out ({rung}) the mini bar still shows ({mb2}) (R2-04)')
+        page.keyboard.press('Escape'); page.wait_for_timeout(600)
+        page.click('#shell .minibar .minibar-main'); page.wait_for_timeout(1300)
+        check(pstate(page)['z'] == 0 and page.evaluate(MINI_JS) is None, f'{tag}: a tap on the mini bar over the records goes back to the player, where the bar steps aside (R2-04)')
         lab2 = page.inner_text('#btnLibrary'); off = pstate(page)['z'] == 0
-        check(off and 'records' in lab2.lower(), f'{tag}: Player brings the turntable back and the button reads "{lab2.strip()}"')
+        check(off and lab2.strip() == 'Records' and page.evaluate("document.getElementById('btnLibrary').getAttribute('aria-pressed')") == 'false', f'{tag}: back on the turntable the Records key reads "{lab2.strip()}", not pressed')
+        lib_out = page.evaluate("(() => { const l = document.querySelector('#ttStage .tt-lib'); return !!l && !!l.closest('[inert]'); })()")
+        check(lib_out and page.evaluate("!document.querySelector('#tt-playBtn').closest('[inert]')"), f'{tag}: with the player showing, the library is the part out of the Tab order (R2-05)')
     step('library/player toggle', s_toggle)
 
     def s_settings_sheet():
@@ -1685,6 +1773,16 @@ def phase_journey(b, w=412, h=915):
         check('Tracks and options' in (page.get_attribute('#deckSheet', 'aria-label') or '') and 'tide table 3' in t.lower() and 'tidal' in t.lower(), f'{tag}: it shows the album on the platter and its tracks')
         check(not re.search(r'deck details|feel knob|latency', t.split('Advanced')[0], re.I), f'{tag}: no developer wording above the Advanced fold')
         shot(page, 'turntable-settings')
+        # R2-18: every heading in the sheet is one micro-label style, and scrolled to its end no control sits under the round search key
+        hs = page.evaluate("[...document.querySelectorAll('#deckSheet .section-title, #deckSheet #ttPlayModeHost .st-row > .st-label')].filter(e => e.getClientRects().length).map(e => { const c = getComputedStyle(e); return [e.textContent.trim(), c.textTransform, c.fontSize, c.fontWeight]; })")
+        styles = {tuple(x[1:]) for x in hs}
+        check(len(hs) >= 3 and len(styles) == 1, f'{tag}: the sheet\'s headings share one style ({hs})')
+        page.evaluate("document.getElementById('deckSheet').scrollTop = 1e6"); page.wait_for_timeout(300)
+        under = page.evaluate("""() => { const k = [...document.querySelectorAll('.page:not([hidden]) .page-search')].find(e => e.getClientRects().length); if (!k) return null; const K = k.getBoundingClientRect();
+          return [...document.querySelectorAll('#deckSheet button, #deckSheet [role=button], #deckSheet [role=radio], #deckSheet summary, #deckSheet input, #deckSheet label')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect();
+            return Math.min(r.right, K.right) - Math.max(r.left, K.left) > 2 && Math.min(r.bottom, K.bottom) - Math.max(r.top, K.top) > 2; }).map(e => e.textContent.trim().slice(0, 20) || e.getAttribute('aria-label')); }""")
+        check(under == [], f'{tag}: scrolled to its end, nothing in Tracks and options sits under the search key ({under})')
+        page.evaluate("document.getElementById('deckSheet').scrollTop = 0")
         page.tap('.tt-sheet-close'); page.wait_for_timeout(400)
         check(page.evaluate("document.getElementById('deckSheet').hidden"), f'{tag}: Close returns to the player')
     step('turntable settings', s_settings_sheet)
@@ -1727,6 +1825,8 @@ def phase_journey(b, w=412, h=915):
         res = page.evaluate(PLAY_KEYS_JS, rows_sel)
         check(res['rows'] >= 1, f'{tag}: a station search shows results first ({res["rows"]} rows)')
         check(res['rows'] >= 1 and not res['bad'], f'{tag}: every result has a visible Play button of >= 44 x 44 px (first {res["sample"]}; failing {res["bad"][:4]})')
+        nm = page.evaluate("[...document.querySelectorAll('.so-empty')].filter(e => e.getClientRects().length).map(e => e.textContent)")
+        check(not nm, f'{tag}: with stations found, nothing says "nothing matches" above them ({nm}) (R2-16)')
         shot(page, 'radio-search')
         page.keyboard.press('Escape'); page.wait_for_timeout(300)
     step('radio search', s_radio)

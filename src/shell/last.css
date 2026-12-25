@@ -88,3 +88,32 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 .rt-toast[data-tone="error"] .rt-toast-badge { display: inline-flex; border-radius: 4px; background: var(--hy-color-feedback-danger, #e5564b); }
 @keyframes rtToastIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rt-toast { animation: none; } }
+
+/* ── the empty Records library (R2-14, src/browse/empty-records.js): one line on what Runout does, one primary Scan key, the demo record as
+   the second choice. While it shows, the full library's scan chip row, its underlined hint and the cover's keys step aside, so there is one
+   way to scan and nothing to clip; it flows in the library's scrolling column, which scrolls in landscape. ── */
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-bar,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-hint,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-flip,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-playalb,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-maketape { display: none !important; }
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-meta { min-height: 0; padding-bottom: 4px; }
+#pageAlbums .er-box { box-sizing: border-box; max-width: 380px; margin: 4px auto 0; padding: 0 20px calc(var(--rt-key-zone) + env(safe-area-inset-bottom, 0px)); text-align: center;
+  color: var(--tl-ink, #ece8e4); font-family: var(--hy-font-family-sans, Archivo, system-ui, sans-serif); }
+#pageAlbums .er-box[hidden] { display: none; }
+#pageAlbums .er-title { margin: 6px 0 6px; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; }
+#pageAlbums .er-body { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: var(--tl-ink-2, rgba(236, 232, 228, .68)); text-wrap: pretty; }
+#pageAlbums .er-box .hy-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0 0 10px; }
+/* landscape: the card stands beside the cover (right of the tray's centre, clear of the round search key), so the Scan key is on the first
+   screen instead of below the fold */
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; text-align: left;
+  left: calc(50% + var(--cs, 160px) / 2 + 28px); right: max(calc(var(--rt-key-zone) + 12px), env(safe-area-inset-right, 0px)); max-width: 360px;
+}
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-body { margin-bottom: 12px; font-size: 14px; }
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box .hy-btn { min-height: 44px; margin-bottom: 8px; }
+
+/* ── Tracks and options (R2-18): the sheet's last rows scroll clear of the round search key, and every heading in it is the same micro-label
+   ("Repeat" was set as a sentence-case row label between PLAY ORDER and SLEEP TIMER) ── */
+#deckSheet > .panel { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+#deckSheet #ttPlayModeHost > .st-row > .st-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }

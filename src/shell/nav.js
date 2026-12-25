@@ -8,7 +8,7 @@ import {
   DRAWER, openOffset, progress, cardScale, rubberBand, velocityFromSamples, settleTarget, classifyMove, springStep, isSettled,
 } from './drawer.js';
 import { drawerMayStart } from './arbitration.js';
-import { SECTIONS, HOME_SECTION, loadSection, saveSection, resolveSection, stepMenu, isBrowse } from './sections.js';
+import { SECTIONS, HOME_SECTION, loadSection, saveSection, resolveSection, stepMenu, isBrowse, labelOf } from './sections.js';
 import { toastScreenChanged } from '../ui/toast.js';
 import { dismissConfirm } from '../ui/confirm.js';
 import { logoSvg } from './logo.js';
@@ -16,7 +16,7 @@ import { pickNowPlaying, miniBarVisible } from './nowplaying.js';
 import { allowsGesture } from '../devicemode/guard.js';
 
 const PAGE_MS = 300;   // the new page's slide/fade-in; the card's spring runs alongside (≈ 250-320 ms end to end)
-const OVERLAYS = '.wt-overlay:not(.hidden), .theme-overlay:not(.hidden), .tp:not(.hidden), .mt-dialog, .ed-ov, .bk-ov, .ed, .search-ov:not(.hidden)';
+const OVERLAYS = '.wt-overlay:not(.hidden), .theme-overlay:not(.hidden), .tp:not(.hidden), .mt-dialog, .ed-ov, .bk-ov, .ed, .search-ov:not(.hidden), .rn-card:not([hidden])';
 const GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M18.02 10.53 L20.69 10.63 L20.69 13.37 L18.02 13.47 L17.30 15.22 L19.11 17.18 L17.18 19.11 L15.22 17.30 L13.47 18.02 L13.37 20.69 L10.63 20.69 L10.53 18.02 L8.78 17.30 L6.82 19.11 L4.89 17.18 L6.70 15.22 L5.98 13.47 L3.31 13.37 L3.31 10.63 L5.98 10.53 L6.70 8.78 L4.89 6.82 L6.82 4.89 L8.78 6.70 L10.53 5.98 L10.63 3.31 L13.37 3.31 L13.47 5.98 L15.22 6.70 L17.18 4.89 L19.11 6.82 L17.30 8.78Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const SEARCH = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -283,7 +283,9 @@ export function createShell(opts = {}) {
   const miniToggle = mini.querySelector('.minibar-toggle'), miniNext = mini.querySelector('.minibar-next'), miniPrev = mini.querySelector('.minibar-prev');
   const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M8 6v12M16 6v12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
   const ICON_PLAY = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-  miniMain.addEventListener('click', () => { if (np) go(np.home); });
+  // a tap names the place the music comes from: its section, or, when that section is showing a browse view over its player (the records
+  // carousel over the turntable), back to the player itself (R2-04)
+  miniMain.addEventListener('click', () => { if (!np) return; if (np.home === cur && browsingOver.has(cur)) { npActions.show && npActions.show(np.source); return; } go(np.home); });
   miniStop.addEventListener('click', () => npActions.stop && npActions.stop());
   miniToggle.addEventListener('click', () => { if (np && npActions.toggle) npActions.toggle(np.source); });
   miniPrev.addEventListener('click', () => { if (np && npActions.prev) npActions.prev(np.source); });
@@ -291,13 +293,13 @@ export function createShell(opts = {}) {
   /** sources = { radio, mixtape, album } each null | {title, sub, playing?, canNext?, canPrev?}; actions = { stop?(), toggle?(source), prev?(source), next?(source) }. */
   function setNowPlaying(sources, actions = {}) { np = pickNowPlaying(sources); npActions = actions; updateMini(); }
   function updateMini() {
-    const vis = miniBarVisible(np, cur);
+    const vis = miniBarVisible(np, cur, browsingOver.has(cur));
     mini.hidden = !vis;
     card.dataset.mini = String(vis);
     if (vis) {
       miniTitle.textContent = np.title; miniSub.textContent = np.sub;
       mini.dataset.source = np.source; mini.dataset.playing = String(np.playing);
-      miniMain.setAttribute('aria-label', `Now playing ${np.title}. Open ${np.home}`);
+      miniMain.setAttribute('aria-label', `Now playing ${np.title}. Open ${np.home === cur && browsingOver.has(cur) ? 'the player' : labelOf(np.home)}`);
       miniStop.hidden = !(np.source === 'radio' && npActions.stop);
       const canToggle = np.source !== 'radio' && !!npActions.toggle;
       miniToggle.hidden = !canToggle;
@@ -308,7 +310,15 @@ export function createShell(opts = {}) {
   }
 
   // ── browse screens: Back to the stacks in the top-left spot ─────────────────────────────────────────────────────────────
-  function setBrowsing(id, on) { const pg = pages[id]; if (!pg) return; if (on) pg.dataset.browse = '1'; else delete pg.dataset.browse; }
+  // A section that is not a browse screen by default (Albums: the player) becomes one while its library is up over the player: the mini bar
+  // then shows there too, since the player that says what plays is covered (R2-04).
+  const browsingOver = new Set();
+  function setBrowsing(id, on) {
+    const pg = pages[id]; if (!pg) return;
+    if (on) pg.dataset.browse = '1'; else delete pg.dataset.browse;
+    if (!isBrowse(id)) { if (on) browsingOver.add(id); else browsingOver.delete(id); }
+    updateMini();
+  }
 
   // ── the search key over the body-level players (cassette deck, lyrics sheet): the same key in the same corner ────────────
   if (opts.onSearch && !document.getElementById('searchKeyFloat')) {

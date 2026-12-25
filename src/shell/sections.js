@@ -5,13 +5,19 @@
 // title, the walkthrough and the now-playing bar all read this constant.
 export const BOOTH_LABEL = 'Booth';
 
+// ── ONE NAME PER PLACE (R2-11) ──────────────────────────────────────────────────────────────────────────────────────────────
+// Library = the home, the three stacks. Records = the records stack and everything it opens (carousel, card file, grid, list, the header
+// key that opens them). Turntable = the player that records and CDs play on (the 'albums' section; a CD shows the CD player inside it).
+// Albums / songs / artists stay the words for the THINGS (search results, a stack's counts), never for a place.
+export const PLACE = Object.freeze({ home: 'Library', records: 'Records', player: 'Turntable' });
+
 /** Menu order. `home` = the section a now-playing source returns to. HOME_SECTION is where Back always returns (the owner's stacks).
  *  `browse`: a browse screen (the crate, the tuner, the songs arc and their grids and lists). Its header's top-left key is Back to the
  *  stacks instead of the menu (the menu stays one edge-drag away). Albums is a browse screen only while its carousel is open (main.js). */
 export const HOME_SECTION = 'library';
 export const SECTIONS = Object.freeze([
-  Object.freeze({ id: 'library', label: 'Library', sub: 'Your stacks' }),   // home: Records, Mixtapes and Songs as stacks; Back always returns here
-  Object.freeze({ id: 'albums', label: 'Albums' }),
+  Object.freeze({ id: 'library', label: PLACE.home, sub: 'Your stacks' }),   // home: Records, Mixtapes and Songs as stacks; Back always returns here
+  Object.freeze({ id: 'albums', label: PLACE.player, sub: 'Records and CDs' }),   // the player: the records library opens over it (main.js)
   Object.freeze({ id: 'songs', label: 'Songs', sub: 'Every song', browse: true }),   // the flat A-Z list of everything on the phone
   Object.freeze({ id: 'mixtapes', label: 'Mixtapes', browse: true }),
   Object.freeze({ id: 'radio', label: 'Radio', browse: true }),
