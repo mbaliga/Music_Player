@@ -13,6 +13,7 @@ gap drop = next track 0:00, flick = next / previous, an album plays on across th
 swipe), CD routing, pinch zoom, display modes, reduced motion, the drawer arbitration with the stage.
 """
 import json, math, os, re, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(ROOT, 'scripts/verify-canned-radio.py')).read()
 src = src[:src.index('def run():')]
@@ -79,8 +80,8 @@ def rect(page, sel):
     return page.evaluate(f'(() => {{ const r = document.querySelector("{sel}").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})()')
 def rgb_of(page, sel, prop):
     v = page.evaluate(f'getComputedStyle(document.querySelector("{sel}")).{prop}')
-    m = re.findall(r'[\d.]+', v or '')
-    return tuple(float(x) for x in m[:3]) if len(m) >= 3 else (0.0, 0.0, 0.0)
+    c = vc.css_rgb(v)                          # rgb(), color(srgb 0-1 ...) from Hyle's color-mix tokens, oklch(): read as 0-255
+    return c if c is not None else (0.0, 0.0, 0.0)
 def _lin(c):
     c = c / 255
     return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
@@ -136,9 +137,10 @@ def ux_idle(page, tag, w, h):
 
 def ux_library_button(page, tag):
     tap(page, '#btnLibrary'); page.wait_for_timeout(1300)
-    check(st(page)['z'] == 1 and page.text_content('#btnLibrary').strip() == 'Player' and page.get_attribute('#btnLibrary', 'data-open') == 'true', f'{tag}: the Records button opens the records carousel and turns into "Player"')
+    # R2-11: one name per place: the key keeps its name "Records" and says it is open with aria-pressed (it no longer renames itself "Player")
+    check(st(page)['z'] == 1 and page.text_content('#btnLibrary').strip() == 'Records' and page.get_attribute('#btnLibrary', 'aria-pressed') == 'true' and page.get_attribute('#btnLibrary', 'data-open') == 'true', f'{tag}: the Records button opens the records carousel, keeps its name and reads as pressed')
     tap(page, '#btnLibrary'); page.wait_for_timeout(1300)
-    check(st(page)['z'] == 0 and page.text_content('#btnLibrary').strip() == 'Records', f'{tag}: and brings the player back')
+    check(st(page)['z'] == 0 and page.text_content('#btnLibrary').strip() == 'Records' and page.get_attribute('#btnLibrary', 'aria-pressed') == 'false', f'{tag}: and a second press brings the player back (not pressed)')
 
 def ux_now_playing(page, tag, w, h, title, artist, album):
     now = page.evaluate("""(() => { const g = (s) => document.querySelector(s); const n = g('.tt-now'); return { hidden: n.hidden, title: g('.tt-now-title').textContent, sub: g('.tt-now-sub').textContent, time: g('.tt-now-time').textContent }; })()""")
@@ -171,7 +173,7 @@ def tap(page, sel):
 
 def scan_library(page):
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(600)
-    with page.expect_file_chooser() as fc: page.click('.tl-scan')
+    with page.expect_file_chooser() as fc: vc.click_scan(page)
     fc.value.set_files(TT_LIB)
     page.wait_for_function(f'{APP}.albums.length >= 4 && {APP}.albums.every(a => !a.builtin)', timeout=30000)
     page.wait_for_timeout(1500)

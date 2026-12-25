@@ -12,6 +12,7 @@ next / previous. Asserts: dominant frequency == that track's tone, the display /
 Usage: python3 scripts/verify-real-playback.py [outdir]     CHROME=/path/to/chrome overrides the browser.
 """
 import json, os, re, socket, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 from playwright.sync_api import sync_playwright
 import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
@@ -174,7 +175,7 @@ def run_source(b, source, sab=True):
         pg.evaluate("""async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }""")
     else:
         pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-        with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+        with pg.expect_file_chooser() as fc: vc.click_scan(pg)
         fc.value.set_files(TMP)
     wait_library(pg, 2)
     st = state(pg)
@@ -223,7 +224,7 @@ def run_fast_play(b, source):
         pg.evaluate("""async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }""")
     else:
         pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-        with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+        with pg.expect_file_chooser() as fc: vc.click_scan(pg)
         fc.value.set_files(TMP)
     pg.wait_for_function('window.__rt.app().shelf.length >= 2', timeout=30000)
     albums_home(pg)
@@ -298,7 +299,7 @@ def make_review_library():
 def scan_dir(pg, path, n):
     albums_home(pg)
     pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-    with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+    with pg.expect_file_chooser() as fc: vc.click_scan(pg)
     fc.value.set_files(path)
     pg.wait_for_function(f'window.__rt.app().shelf.length >= {n}', timeout=120000); pg.wait_for_timeout(1200)
     albums_home(pg)
@@ -441,7 +442,7 @@ def run_review(b):
     # Booth right after the scan (the first 700 ms) never starts the demo
     ctx, pg, errs = open_app(b, 'folder')
     pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-    with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+    with pg.expect_file_chooser() as fc: vc.click_scan(pg)
     fc.value.set_files(RV)
     pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=60000)
     to_section(pg, 'booth'); pg.wait_for_timeout(5000); s = snap(pg); d = pg.evaluate('window.__dom()')

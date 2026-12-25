@@ -17,6 +17,7 @@ AudioEngine.musicBus (before any FX node) to prove the FX hub is sample-transpar
 NOT a substitute for the on-device checks (touch feel, CPU / battery, WebView latency with FX on, ring performance).
 """
 import json, math, os, random, struct, sys, tempfile, time, wave
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 import numpy as np
 from playwright.sync_api import sync_playwright
 import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
@@ -39,7 +40,7 @@ def check(ok, msg):
 def scan_albums(page, folder, n=2):
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(800)
     with page.expect_file_chooser() as fc:
-        page.click('.tl-scan')
+        vc.click_scan(page)
     fc.value.set_files(folder)
     page.wait_for_function('n => window.__rt.app().albums.filter(a => !a.builtin).length >= n', arg=n, timeout=30000)
     page.wait_for_timeout(900)

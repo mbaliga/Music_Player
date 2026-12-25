@@ -14,6 +14,7 @@ Scenarios (each prints ok/FAIL lines; screenshots go to <outdir>/shots at 360x78
 Usage: python3 scripts/verify-integration.py [outdir] [scenario letters]      CHROME=/path/to/chrome   (needs ffmpeg + numpy)
 """
 import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from basics_common import ROOT, CH, TAP, serve, Checker, READY, settle_dom, near, SONGS_LIST_INIT, SONGS_LIST_GO
 from playwright.sync_api import sync_playwright
@@ -326,7 +327,7 @@ def scenario_C(b, URL):
     exp = pg.evaluate('window.__expect'); edge = pg.evaluate('window.__edge')
     # the user's own scan: the Scan chip on the library
     pg.evaluate('window.__rt.setZ(1)'); pg.wait_for_timeout(900)
-    pg.click('.tl-scan'); toast = ''
+    vc.click_scan(pg); toast = ''
     t0 = time.time()
     while time.time() - t0 < 60:
         tx = pg.evaluate("(() => { const t = document.getElementById('rtToast'), m = t && !t.hidden && t.querySelector('.rt-toast-msg'); return m ? m.textContent : ''; })()")   # the app's one toast: its words in .rt-toast-msg while it shows

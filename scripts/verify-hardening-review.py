@@ -13,6 +13,7 @@ Usage:  python3 scripts/verify-hardening-review.py [A B C D E F]       Exits non
   F  (9) no "Resume <show>" banner while that show is on air; it is back after Stop
 """
 import base64, os, shutil, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 from playwright.sync_api import sync_playwright
 import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
@@ -145,7 +146,7 @@ def test_D(p):
     def scan():
         if section(pg) != 'albums': goto(pg, 'albums')      # a first scan lands on the Library stacks (R1-08)
         pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(600)
-        with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+        with pg.expect_file_chooser() as fc: vc.click_scan(pg)
         fc.value.set_files(os.path.join(TMP, 'folder', 'Music')); pg.wait_for_timeout(4000)
     def rows(): return pg.evaluate("window.__rt.app().library.tracks.map(t => [t.title, t.path, t.id])")
     scan(); r1 = rows()
