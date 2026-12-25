@@ -34,6 +34,7 @@ import { openEditor, openBack, closeBack } from './cassette/editor.js';
 import { allowsGesture } from './devicemode/guard.js';
 import { trapFocus } from './ui/focus-trap.js';
 import { showSnackbar } from './ui/snackbar.js';
+import { noteName } from './ui/toast.js';                  // a name in a note: whole, or shortened by words (R3-21)
 import { onAodOutlineMode } from './devicemode/aodhooks.js';
 import { ask, noteScreenChanged } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)
 
@@ -394,7 +395,7 @@ export class MixtapeUI {
     this._touchRecent(this.sel);
     save(this.list); this.render();
     const first = made.tapes[0], many = made.tapes.length > 1;
-    const nm = first.name.length > 26 ? first.name.slice(0, 25).trimEnd() + '…' : first.name;
+    const nm = noteName(first.name);   // whole, or shortened by words: the snackbar wraps it to a second line, never cuts it
     const left = made.leftOff ? ` ${made.leftOff} song${made.leftOff === 1 ? '' : 's'} did not fit.` : '';
     showSnackbar(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
       ms: 12000,
@@ -421,7 +422,7 @@ export class MixtapeUI {
     const r = appendToTape(m, tracks);
     const i = this.list.findIndex((x) => x.id === id);
     if (r.added) { this.list[i] = r.mixtape; this._touchRecent(id); save(this.list); this.render(); }
-    const nm = m.name.length > 24 ? m.name.slice(0, 23) + '…' : m.name;
+    const nm = noteName(m.name);
     const dup = r.duplicates ? ` ${r.duplicates} already on it.` : '', over = r.skipped.length ? ` ${r.skipped.length} did not fit.` : '';
     const msg = r.added ? `Added ${r.added} song${r.added === 1 ? '' : 's'} to ${nm}.${dup}${over}` : `Nothing added to ${nm}.${dup}${over}`;
     showSnackbar(msg, {
@@ -511,7 +512,7 @@ export class MixtapeUI {
     const m0 = this.byId(id);
     if (!m0) return false;
     const name = m0.name || 'Untitled tape';
-    const short = name.length > 28 ? name.slice(0, 27) + '…' : name;
+    const short = noteName(name);
     const ok = await ask({ message: `Delete the tape “${short}”?`, confirm: 'Delete tape', cancel: 'Take me back', danger: true });
     if (!ok) return false;
     const i = this.list.findIndex((x) => x.id === id);
