@@ -19,6 +19,7 @@
 //     confirm?: confirmDialog-shaped ({ message, confirm }) -> Promise<boolean>; defaults to src/ui/confirm.js (tests pass a stub)
 //   }
 import { ACCENT_PRESETS, resolveAccent, onAccent } from '../theme.js';
+import { cellPath } from '../hyle/cell.js';
 import { h, seg, sw, labelled, tip, capField, themeSwitch } from './controls.js';
 import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
@@ -26,6 +27,19 @@ import { confirmDialog } from '../ui/confirm.js';
 import { LEARNING_NOTE } from '../context/rules.js';
 import { HOME_HTTP_NOTE } from '../net/home-network.js';
 import { secureStoreStatus } from '../net/secure-store.js';   // how Right now learns, said once in its group (R1-39)
+
+/** One accent swatch's drawing: the Hyle cell of its name, a ring of the same cell for the chosen one, and a check (aria-hidden). */
+const SVGNS = 'http://www.w3.org/2000/svg';
+export function swatchCell(name) {
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('viewBox', '-6 -6 74 70'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false'); svg.setAttribute('class', 'st-sw-svg');
+  const d = cellPath(name, 62, 58);
+  const ring = document.createElementNS(SVGNS, 'path'); ring.setAttribute('d', d); ring.setAttribute('class', 'st-sw-ring'); ring.setAttribute('transform', 'translate(31 29) scale(1.17) translate(-31 -29)');
+  const cell = document.createElementNS(SVGNS, 'path'); cell.setAttribute('d', d); cell.setAttribute('class', 'st-sw-cell');
+  const tick = document.createElementNS(SVGNS, 'path'); tick.setAttribute('d', 'M20 30L28 38L43 21'); tick.setAttribute('class', 'st-sw-tick');
+  svg.append(ring, cell, tick);
+  return svg;
+}
 
 /** A destructive key that asks first, with the Hyle confirmation pop-up (src/ui/confirm.js): the question, the answer, then run(). */
 function confirmBtn(label, question, answer, run, { disabled = () => false, confirm = confirmDialog } = {}) {
@@ -158,7 +172,13 @@ export function mountSettings(host, deps) {
   hexF.el.classList.add('hex');
   const hex = hexF.input; hex.setAttribute('maxlength', '7');
   const hexMsg = h('div', { class: 'st-hint', 'aria-live': 'polite' });
-  const sws = ACCENT_PRESETS.map((a) => h('button', { type: 'button', class: 'st-sw', role: 'radio', 'data-id': a.id, 'aria-label': a.label, title: a.label, style: `--sw:${a.hex};--sw-ink:${onAccent(a.hex)}`, onclick: () => { store.set('appearance.accent', a.id); hexF.clear(); hexMsg.textContent = ''; } }));
+  // each accent is a Hyle cell (R4-18): its own odd five-to-seven-sided shape, drawn from its name (src/hyle/cell.js), the same face Hyle's
+  // page gives that name. Chosen = the cell ringed in ink with a check in its contrast colour (a shape cue, not the colour alone).
+  const sws = ACCENT_PRESETS.map((a) => {
+    const b = h('button', { type: 'button', class: 'st-sw', role: 'radio', 'data-id': a.id, 'aria-label': a.label, title: a.label, style: `--sw:${a.hex};--sw-ink:${onAccent(a.hex)}`, onclick: () => { store.set('appearance.accent', a.id); hexF.clear(); hexMsg.textContent = ''; } });
+    b.append(swatchCell(a.label));
+    return b;
+  });
   swatches.append(...sws);
   const accentPaint = () => {
     const cur = store.get('appearance.accent');

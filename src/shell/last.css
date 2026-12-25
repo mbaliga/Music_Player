@@ -30,6 +30,9 @@ body[data-search-float="1"] #shell .page .page-search { visibility: hidden; }   
 }
 /* every page's last row scrolls clear of the key (with the mini player up, shell.css pads for the bar, which sits on the key's row) */
 #shell #card:not([data-mini="true"]) .page:not(#pageAlbums) { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, 0px)); }
+/* except the Songs arc in landscape (R4-07): the dial on the left takes the full height and the list stops short of the key's column
+   (songs.css), so nothing passes under the key and a short landscape phone keeps its height for the songs */
+#shell #card:not([data-mini="true"]) #pageSongs:has(> #songsHost > .sa[data-orient="landscape"]:not([hidden])) { padding-bottom: var(--safe-bottom, 0px); }
 /* the mini player stops short of the key, wherever it shows */
 #shell #card[data-mini="true"] .minibar { right: var(--rt-key-zone); }
 body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
@@ -122,4 +125,11 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 #pageAlbums #deckSheet { z-index: 350; }
 #shell:has(#pageAlbums:not([hidden]) #deckSheet:not([hidden])) .minibar { visibility: hidden; }   /* the sheet is the playing record's own page: the bar would only cover its last rows */
 #deckSheet > .panel { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+/* R4-14: on a phone the sheet is a full page with the round search key in its corner. Its bottom band is the key's: the rows scroll
+   under a band in the sheet's own colour (its top edge a short fade), so no cell, row or line ever sits under the key, at any scroll */
+@media (max-width: 700px), (max-height: 520px) {
+  #deckSheet:not([hidden])::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: auto;
+    height: calc(var(--rt-key-zone) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 0%, transparent), var(--surface) 14px); }
+}
 #deckSheet #ttPlayModeHost > .st-row > .st-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }

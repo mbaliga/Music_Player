@@ -140,6 +140,11 @@
 .sa-cat { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sa-meta { flex: none; font-family: var(--ui-mono); font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .sa-val { min-width: 0; font-family: var(--ui-font); font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+/* the value under the pointer with its own count beside it (R4-16): "A  12 songs"; the heading above carries the whole count */
+.sa-valrow { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.sa-valrow > .sa-val { flex: 0 1 auto; }
+.sa-valn { flex: none; font-family: var(--ui-mono); font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sa-readtop .hy-info { flex: none; width: 44px; height: 44px; margin: -12px -6px -12px -10px; }
 .sa-play { flex: none; min-width: 112px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent); font: 600 15px/1 var(--ui-font); cursor: pointer; white-space: nowrap; }
 .sa-play[hidden] { display: none; }
 .sa-play:focus-visible, .sa-row:focus-visible, .sa-morebtn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
@@ -180,8 +185,23 @@
 .sa[data-orient="landscape"] .sa-dial { order: -1; height: auto; width: clamp(192px, 30vw, 248px); --sa-fade: 24px;
   -webkit-mask-image: linear-gradient(180deg, transparent, var(--hy-color-palette-field-void) var(--sa-fade), var(--hy-color-palette-field-void) calc(100% - var(--sa-fade)), transparent);
   mask-image: linear-gradient(180deg, transparent, var(--hy-color-palette-field-void) var(--sa-fade), var(--hy-color-palette-field-void) calc(100% - var(--sa-fade)), transparent); }
+/* landscape (R4-07): the list gets the height. The "Songs" heading row goes (the page header names it; its "i" moves into the readout's
+   top line), the readout is ONE band (the heading and the value on the left, Play all on the right), the rows are 48 px, and the list
+   stops short of the round search key's column on the right, so with the page's bottom band given back (last.css) no row ever passes under
+   the key. At 780 x 360 that is five rows. */
 .sa[data-orient="landscape"] .sa-main { padding-left: 4px; }
-.sa[data-orient="landscape"] .sa-val { font-size: 24px; }
+.sa[data-orient="landscape"] .sa-head { display: none; }
+.sa[data-orient="landscape"] .sa-note.hy-note { margin: 4px 0; }
+.sa[data-orient="landscape"] .sa-read { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 0 12px; padding: 6px 2px 6px; }
+.sa[data-orient="landscape"] .sa-readtop { grid-column: 1; grid-row: 1; justify-content: flex-start; gap: 8px; align-items: center; min-height: 20px; }
+.sa[data-orient="landscape"] .sa-readtop .sa-meta { margin-left: auto; }
+.sa[data-orient="landscape"] .sa-valrow { grid-column: 1; grid-row: 2; }
+.sa[data-orient="landscape"] .sa-play { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.sa[data-orient="landscape"] .sa-val { font-size: 22px; }
+.sa[data-orient="landscape"] .sa-list { margin-right: calc(var(--rt-key-zone, 76px) - 12px); }
+.sa[data-orient="landscape"] .sa-row { min-height: 48px; }
+.sa[data-orient="landscape"] .sa-secbtn { min-height: 44px; }
+.sa[data-orient="landscape"] .sa-sect { padding-top: 6px; }
 .sa-svg { position: absolute; left: 0; top: 0; display: block; overflow: hidden; pointer-events: none; }
 .sa-knob { position: absolute; inset: 0; z-index: 1; outline: none; }
 .sa-knob:focus-visible { box-shadow: inset 0 0 0 2px var(--violet); border-radius: 16px; }

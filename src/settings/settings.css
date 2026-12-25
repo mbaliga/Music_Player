@@ -43,10 +43,17 @@
 .st-switch[aria-checked="true"] .st-track { background: var(--violet); border-color: var(--violet); }
 .st-switch[aria-checked="true"] .st-track::after { transform: translateX(20px); background: var(--on-accent, #111); }
 
-.st-swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); justify-items: center; gap: 8px; }
-.st-sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); background: var(--sw); cursor: pointer; padding: 0; position: relative; }
-.st-sw[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw); }
-.st-sw[aria-checked="true"]::after { content: ''; position: absolute; left: 14px; top: 8px; width: 9px; height: 17px; border-right: 3px solid var(--sw-ink); border-bottom: 3px solid var(--sw-ink); transform: rotate(40deg); }
+.st-swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); justify-items: center; gap: 8px; }
+/* the accents are Hyle cells (R4-18): each its own odd shape from its name (page.js swatchCell), a 48 px key around it. Chosen: the cell is
+   ringed in ink (the same shape, a size larger) and carries a check in its contrast colour, so it reads without colour too. */
+.st-sw { width: 44px; height: 48px; border: 0; border-radius: 12px; background: none; cursor: pointer; padding: 0; position: relative; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.st-sw-svg { display: block; width: 44px; height: 42px; overflow: visible; pointer-events: none; }
+.st-sw-cell { fill: var(--sw); stroke: color-mix(in srgb, var(--ink) 22%, transparent); stroke-width: 1; }
+.st-sw-ring { fill: none; stroke: var(--ink); stroke-width: 2.5; vector-effect: non-scaling-stroke; opacity: 0; }
+.st-sw-tick { fill: none; stroke: var(--sw-ink); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.st-sw[aria-checked="true"] .st-sw-ring, .st-sw[aria-checked="true"] .st-sw-tick { opacity: 1; }
+.st-sw:active .st-sw-svg { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) { .st-sw:active .st-sw-svg { transform: none; } }
 .st-btn { min-height: 44px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
 .st-btn.primary { background: var(--violet); border-color: var(--violet); color: var(--on-accent, #111); }
 .st-btn:disabled { opacity: .5; cursor: default; }

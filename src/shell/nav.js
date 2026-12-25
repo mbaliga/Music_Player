@@ -291,7 +291,16 @@ export function createShell(opts = {}) {
   miniPrev.addEventListener('click', () => { if (np && npActions.prev) npActions.prev(np.source); });
   miniNext.addEventListener('click', () => { if (np && npActions.next) npActions.next(np.source); });
   /** sources = { radio, mixtape, album } each null | {title, sub, playing?, canNext?, canPrev?}; actions = { stop?(), toggle?(source), prev?(source), next?(source) }. */
-  function setNowPlaying(sources, actions = {}) { np = pickNowPlaying(sources); npActions = actions; updateMini(); }
+  function setNowPlaying(sources, actions = {}) {
+    np = pickNowPlaying(sources); npActions = actions; updateMini();
+    // what plays, on the shell itself (data-now-playing="album|mixtape|radio", empty when nothing plays): the Library home's Songs stack
+    // says "Playing" from it whatever the player (vinyl, CD, tape, Right now; R4-15). A change is announced once, as rt-nowplaying.
+    const now = np && np.playing ? np.source : '';
+    if ((shell.dataset.nowPlaying || '') !== now) {
+      shell.dataset.nowPlaying = now;
+      try { shell.dispatchEvent(new CustomEvent('rt-nowplaying', { detail: { source: now } })); } catch { /* no CustomEvent */ }
+    }
+  }
   function updateMini() {
     const vis = miniBarVisible(np, cur, browsingOver.has(cur));
     mini.hidden = !vis;
