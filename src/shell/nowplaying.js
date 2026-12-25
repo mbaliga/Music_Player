@@ -9,7 +9,7 @@ import { HOME_OF } from './sections.js';
 export function pickNowPlaying(sources) {
   for (const source of ['radio', 'mixtape', 'album']) {
     const s = sources && sources[source];
-    if (s && s.title) return { source, home: HOME_OF[source], title: String(s.title), sub: s.sub ? String(s.sub) : '', playing: s.playing !== false, canNext: !!s.canNext, canPrev: !!s.canPrev };
+    if (s && s.title) return { source, home: HOME_OF[source], title: String(s.title), sub: s.sub ? String(s.sub) : '', playing: s.playing !== false, canNext: !!s.canNext, canPrev: !!s.canPrev, provenance: s.provenance === 'cloud' ? 'cloud' : 'native' };
   }
   return null;
 }

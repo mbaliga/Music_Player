@@ -91,6 +91,8 @@ export class RadioUI {
   _storage() { try { return window.localStorage; } catch { return null; } }
   _commit(model) { this.store = model; saveModel(this._storage(), model); }
   _cfg() { return loadStationSettings(this._storage()); }
+  /** Hyle's provenance of what is on air ('native' | 'cloud', src/radio/provenance.js), for the mini bar's mark; null when nothing is. */
+  provenance() { return this.station ? stationProvenance(this.station, this._cfg()) : null; }
 
   mount(pane) {
     this.pane = pane;

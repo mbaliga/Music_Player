@@ -2448,7 +2448,7 @@ function refreshNowPlaying() {
   const src = {};
   if (radio && radio.station) {
     const ph = radio.session?.state?.phase;
-    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
+    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error', provenance: radio.provenance ? radio.provenance() : 'cloud' };   // an error is not "on air": the bar's dot goes grey; the mark is radium for an on-phone show, alien off it
   }
   const p = state.mixtapes && state.mixtapes.play;
   if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };

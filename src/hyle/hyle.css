@@ -385,8 +385,9 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 /* the playing mark is Hyle's on-device mark: a radium disc (the music is the phone's own files) */
 .minibar-sub::before { background: var(--hy-color-provenance-native); box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-native) 60%, transparent); }
 .minibar-stop { background: transparent; }
-/* radio comes from the internet: Hyle's cloud mark, an alien-cyan diamond. Stopped or failed: a plain grey dot */
-.minibar[data-source="radio"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
+/* what comes from off the phone (an internet stream, a show written by a cloud model): Hyle's cloud mark, an alien-cyan diamond; an offline show or an
+   on-phone writer keeps the round radium mark above (src/radio/provenance.js). Stopped or failed: a plain grey dot */
+.minibar[data-provenance="cloud"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
   box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
 .minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
 
