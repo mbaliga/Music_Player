@@ -145,34 +145,34 @@ function anchorsFor(doc, layer) {
 }
 
 /** The part of el's box that can be seen: cut by the viewport and by every ancestor that clips (scrollers, overflow: hidden). */
-function visibleRect(win, el) {
+function visibleRect(win, el, cs = (e) => win.getComputedStyle(e)) {
   const W = win.innerWidth || 400, H = win.innerHeight || 800;
   const r = el.getBoundingClientRect();
   let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(W, r.right), y1 = Math.min(H, r.bottom);
   for (let p = el.parentElement; p && p.tagName !== 'BODY' && p.tagName !== 'HTML' && x1 > x0 && y1 > y0; p = p.parentElement) {
-    const cs = win.getComputedStyle(p);
-    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+    const st = cs(p);
+    if (st.overflowX !== 'visible' || st.overflowY !== 'visible') {
       const q = p.getBoundingClientRect();
-      if (cs.overflowX !== 'visible') { x0 = Math.max(x0, q.left); x1 = Math.min(x1, q.right); }
-      if (cs.overflowY !== 'visible') { y0 = Math.max(y0, q.top); y1 = Math.min(y1, q.bottom); }
+      if (st.overflowX !== 'visible') { x0 = Math.max(x0, q.left); x1 = Math.min(x1, q.right); }
+      if (st.overflowY !== 'visible') { y0 = Math.max(y0, q.top); y1 = Math.min(y1, q.bottom); }
     }
-    if (cs.position === 'fixed') break;
+    if (st.position === 'fixed') break;
   }
   return x1 - x0 >= 2 && y1 - y0 >= 2 ? { left: x0, top: y0, right: x1, bottom: y1 } : null;
 }
 
 /** Something else is drawn over the control (an open sheet or overlay): a finger cannot reach it, so the note may cover it. */
-function covered(doc, win, e, v) {
+function covered(doc, win, e, v, cs = (x) => win.getComputedStyle(x)) {
   if (typeof doc.elementsFromPoint !== 'function') return false;
   let A = e;
-  while (A && A.parentElement && win.getComputedStyle(A).pointerEvents === 'none') A = A.parentElement;
+  while (A && A.parentElement && cs(A).pointerEvents === 'none') A = A.parentElement;
   const x = (v.left + v.right) / 2, y = (v.top + v.bottom) / 2;
   let hit = null;
   try { hit = doc.elementsFromPoint(x, y).find((s) => s !== S.el && !(S.el && S.el.contains(s))); } catch { return false; }
   if (!hit || hit === A || A.contains(hit) || hit.contains(A)) return false;
   for (let p = hit; p && p.tagName !== 'BODY' && p.tagName !== 'HTML'; p = p.parentElement) {
     if (p.contains(A)) return false;
-    if (win.getComputedStyle(p).position === 'fixed') return true;   // a layer drawn over it that does not hold it
+    if (cs(p).position === 'fixed') return true;   // a layer drawn over it that does not hold it
   }
   return false;
 }
@@ -181,17 +181,21 @@ function covered(doc, win, e, v) {
 function obstaclesFor(doc) {
   const win = doc.defaultView || globalThis;
   const out = [];
+  const W = win.innerWidth || 400, H = win.innerHeight || 800;
   const list = doc.querySelectorAll(INTERACTIVE);
+  const styled = typeof win.getComputedStyle === 'function';
+  const memo = new Map();   // one pass reads each ancestor's style once
+  const cs = (e) => { let v = memo.get(e); if (!v) { v = win.getComputedStyle(e); memo.set(e, v); } return v; };
   for (let i = 0; i < list.length && out.length < 600; i++) {
     const e = list[i];
     if (e === S.el || (S.el && S.el.contains(e))) continue;
     if (e.closest && e.closest('[inert]')) continue;
     const r = e.getBoundingClientRect();
-    if (!(r.width >= 2 && r.height >= 2)) continue;
+    if (!(r.width >= 2 && r.height >= 2) || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) continue;   // off screen: cheap out first
     if (e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
-    const v = typeof win.getComputedStyle === 'function' ? visibleRect(win, e) : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    const v = styled ? visibleRect(win, e, cs) : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     if (!v) continue;
-    if (typeof win.getComputedStyle === 'function' && covered(doc, win, e, v)) continue;
+    if (styled && covered(doc, win, e, v, cs)) continue;
     out.push(v);
   }
   return out;
@@ -264,7 +268,7 @@ function watch(doc) {
       if (hit) place(doc);
     } catch { /* placement is best effort */ }
     watch(doc);
-  }, 200);
+  }, 300);
 }
 
 function showNext() {
@@ -318,3 +322,4 @@ export function toastScreenChanged() { if (S.current) endCurrent(); }
 /** Tests only. */
 export function _resetToast() { clearTimeout(S.timer); clearTimeout(S.waitT); clearTimeout(S.watchT); Object.assign(S, { doc: null, el: null, msgEl: null, badgeEl: null, current: null, queue: [], recent: new Map(), timer: 0, waitT: 0, watchT: 0, spot: null }); }
 export const _toastState = () => S;
+export const _obstaclesFor = (doc) => obstaclesFor(doc);   // tests and profiling
