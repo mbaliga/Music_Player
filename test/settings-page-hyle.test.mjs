@@ -94,3 +94,14 @@ test('Radio: You and You City lead the group (no switch); the clears and the voi
     assert.equal(asked.length, 6);
   } finally { uninstall(); }
 });
+
+test('Right now: its group says how it learns (LEARNING_NOTE), so early picks that lean on genre are not a surprise', async () => {
+  const { LEARNING_NOTE } = await import('../src/context/rules.js');
+  const rightNow = { native: () => false, play() {}, request: async () => 'granted', openHealthSettings() {} };
+  const { host, uninstall } = mount({ rightNow });
+  try {
+    const note = part(host, 'right-now-learning');
+    assert.ok(note, 'the learning note is in the Right now group');
+    assert.equal(note.textContent, LEARNING_NOTE);
+  } finally { uninstall(); }
+});

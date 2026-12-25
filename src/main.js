@@ -186,7 +186,7 @@ async function boot() {
   const bb = installBackButton({ deviceMode, home: 'library', getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
   bb.registry.register('lyrics', { order: 88, isOpen: () => !!(lyricsPanel && lyricsPanel.isOpen), close: () => lyricsPanel.close() });   // Back closes the lyrics sheet first
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
-  bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout === 'list' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the full list zooms back in to the arc
+  bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout !== 'arc' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the grid or the list zooms back in, a rung at a time, to the arc
   updateLatencyReadout();
   showBuildId();
 }
@@ -369,7 +369,7 @@ async function playRightNow() {
     const picks = R.pickQueue(tracks, F.featuresOf(rightNow.store), target, { n: 8, exclude: new Set(rightNow.played.slice(-40)) });
     if (!picks.length) { toast('No playable songs found for Right now.'); return false; }
     const ok = await playOrdered(picks, { section: 'albums' });
-    if (ok) { rightNow.q = state.queue; rightNow.target = target; toast(`Right now: ${target.label}`); }
+    if (ok) { rightNow.q = state.queue; rightNow.target = target; toast(R.startNote(target, R.learnedCount(tracks, rightNow.store))); }   // says when early picks lean on genre
     return ok;
   } finally { rightNow.busy = false; }
 }
@@ -1589,7 +1589,7 @@ function syncEmpty() {
   stage.setEmpty({
     show, title: 'Demo record',
     body: native ? (library.hidden.total ? `${libraryNumbers().hiddenText.replace('Hidden by your Settings: ', '')} are hidden. Change that in Settings > Library, or scan your phone again.` : 'Scan your phone to play your own music.') : 'Scan a music folder to play your own music.',
-    button: native ? 'Scan phone' : 'Choose music folder',
+    button: native ? 'Scan phone' : 'Choose folder',   // short: the empty card's key sits beside the deck's own keys
   });
 }
 let scanBusy = false, scanWasEmpty = false;

@@ -23,6 +23,7 @@ import { h, seg, sw, labelled, tip, capField, themeSwitch } from './controls.js'
 import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
 import { confirmDialog } from '../ui/confirm.js';
+import { LEARNING_NOTE } from '../context/rules.js';   // how Right now learns, said once in its group (R1-39)
 
 /** A destructive key that asks first, with the Hyle confirmation pop-up (src/ui/confirm.js): the question, the answer, then run(). */
 function confirmBtn(label, question, answer, run, { disabled = () => false, confirm = confirmDialog } = {}) {
@@ -276,6 +277,7 @@ export function mountSettings(host, deps) {
     const health = permSw('context.health', 'Use heart rate and steps from Health Connect', 'Reads your latest heart rate and today\u2019s steps (a watch syncs them every few minutes). Read only; nothing leaves the phone.', 'health', 'Health Connect did not give Runout access. You can change that in Health Connect.');
     const learn = reg(sw('Learn my music while charging', 'Measures the tempo and energy of songs you have not played yet, one at a time, only while the phone charges with Runout open.', S('context.learn'), T('context.learn')));
     rightNowGroup = group('Right now', 'songs for this moment', h('div', { class: 'st-text' }, 'Right now picks songs for the time of day, your battery, headphones or speaker, and, if you allow it, your walking pace and heart rate. Start it from Songs.'),
+      h('div', { class: 'st-hint', 'data-part': 'right-now-learning' }, LEARNING_NOTE),
       pace, health, learn, note,
       h('div', { class: 'st-btns' },
         h('button', { type: 'button', class: 'st-btn primary', onclick: () => rn.play() }, 'Play Right now'),
