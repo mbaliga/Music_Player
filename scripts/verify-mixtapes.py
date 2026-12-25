@@ -72,7 +72,7 @@ def boot(b, w, h, blob=None, reduced=False):
     ctx.add_init_script(init); ctx.add_init_script(BUS_HOOK)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/index.json' not in m.text and '404' not in m.text else None)
+    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/index.json' not in m.text and '404' not in m.text else None)
     page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
     page.wait_for_timeout(500)

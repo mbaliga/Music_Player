@@ -13,6 +13,7 @@ Measured, never read from app state:
   * the same without SharedArrayBuffer (postMessage path)
 Usage: python3 scripts/verify-long-tracks.py [outdir]     CHROME=/path/to/chrome overrides the browser.   Needs ffmpeg + numpy."""
 import json, math, os, random, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 import numpy as np
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -78,7 +79,7 @@ def open_app(b, URL, sab=True):
     ctx.route('**/__fx/*', fx)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL)
     pg.wait_for_function('window.__rt && window.__rt.app && window.__rt.app().state && window.__rt.app().state.engine', timeout=30000)
     pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")

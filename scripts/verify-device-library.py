@@ -131,7 +131,10 @@ try:
         pg.click('#pageLibrary .stk[data-section="albums"]'); pg.wait_for_timeout(1300)
         check(pg.evaluate('window.__rt.app().stage.zoom') == 1, 'the Records stack opens the records carousel')
         nudge = pg.evaluate('(() => { const e = document.querySelector(".tl-pick"); return e && !e.hidden ? e.textContent : null; })()')
-        check(nudge == 'Pick an album', f'the "Pick an album" nudge is up ({nudge!r})')
+        # the nudge is first-run STATE, not an instruction: it shows while the demo is still on the platter, and goes once the focused album
+        # has been put on the platter (main.js scheduleAdopt / syncPickHint: "Pick an album" would then read as an instruction)
+        plat = pg.evaluate("(() => { const a = window.__rt.app(), s = a.state; const f = a.albums[a.tlib.getFocus()]; return { demo: s.albumId === 'builtin:test-pressing' || !!(a.albums.find((x) => x.id === s.albumId) || {}).builtin, on: s.albumId, focused: f && f.id }; })()")
+        check((nudge == 'Pick an album') == plat['demo'] and (plat['demo'] or plat['on'] == plat['focused']), f'"Pick an album" shows exactly while the demo is on the platter; otherwise the focused album is the one on it (nudge {nudge!r}, {plat})')
         pg.screenshot(path=os.path.join(OUT, '03b-library-after-scan.png'))
         chip = pg.evaluate('document.querySelector(".tl-scan").innerText.trim().toLowerCase()')
         foot = pg.evaluate('document.querySelector(".tl-foot").textContent')

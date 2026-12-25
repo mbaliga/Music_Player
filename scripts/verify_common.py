@@ -140,3 +140,13 @@ def songs_filter(pg, text):
 
 def songs_sort(pg, key):
     songs_tools(pg); pg.click(f'.sg-sort[data-sort="{key}"]')
+
+
+def to_records(page, timeout=5000):
+    """a first scan with nothing playing lands on the Library home (the stacks, R1-08): from there open the Records stack; elsewhere go
+    through the app's shell. Leaves the Turntable page (section 'albums') on screen."""
+    cur = page.evaluate('window.__rt.app().shell().current')
+    if cur == 'albums': return
+    if cur == 'library': open_records_from_library(page, timeout)
+    else: page.evaluate("window.__rt.app().shell().go('albums')"); page.wait_for_function("window.__rt.app().shell().current === 'albums'", timeout=timeout)
+    page.wait_for_timeout(600)

@@ -95,10 +95,17 @@ def lib(n=3, sec=30):
 
 def test_A(p):
     import json
-    url = 'http://127.0.0.1:1/x.mp3'   # never reached: only the state "a station is on" matters
+    # a station that FAILS owns nothing (main.js engineOwner: the Booth works again), so the station must really play: its stream is a local
+    # tone, served to the page through a route (a home-network http address, which the app allows)
+    url = 'http://127.0.0.1:1/x.mp3'
+    stream = os.path.join(TMP, 'stream.mp3'); mk(stream, 520, 60, title='Local FM')
     store = {'v': 1, 'favs': [{'k': 'radio-browser|rb:1', 'type': 'radio-browser', 'id': 'rb:1', 'at': 1, 'snap': {'name': 'Local FM', 'streamUrl': url, 'streamUrls': [url], 'tags': [], 'country': '', 'codec': 'MP3', 'bitrate': 128}}], 'recents': [], 'last': None}
     b, pg = page(p, lib(), extra_init="if(!localStorage.getItem('seedr')){localStorage.setItem('seedr','1');localStorage.setItem('runout.radio.v1',%s)}" % json.dumps(json.dumps(store)))
-    goto(pg, 'radio'); tune_play(pg, 'radio-browser|rb:1'); pg.wait_for_timeout(800)      # the seeded favourite
+    body = open(stream, 'rb').read()
+    pg.context.route('http://127.0.0.1:1/**', lambda r: r.fulfill(status=200, body=body, headers={'Content-Type': 'audio/mpeg', 'Access-Control-Allow-Origin': '*', 'Accept-Ranges': 'none'}))
+    goto(pg, 'radio'); tune_play(pg, 'radio-browser|rb:1'); pg.wait_for_timeout(1500)      # the seeded favourite
+    on = pg.evaluate("(() => { const r = window.__rt.app().radio(); return !!(r && r.station); })()")
+    check(on, f'[A] setup: the station plays (on {on})')
     goto(pg, 'booth'); pg.wait_for_selector('.fx-idle .fx-go', state='attached', timeout=15000); pg.wait_for_timeout(600)
     visible = pg.evaluate("(() => { const b = document.querySelector('.fx-idle .fx-go'); return !!(b && b.getBoundingClientRect().width && !b.hidden); })()")
     check(visible, '[A] the Booth shows its "Open Radio" button while a station is on')
