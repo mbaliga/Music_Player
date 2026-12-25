@@ -5,41 +5,57 @@
 > **Constellation** · `state: seeded` · public · [registry: `Personal-Tracker/CONSTELLATION.md`](https://github.com/mbaliga/Personal-Tracker/blob/main/CONSTELLATION.md)
 > "Runout" — tactile vinyl audio instrument for web/mobile (SharedArrayBuffer + AudioWorklet, sub-30ms scrub).
 
-A music player for your own files that you operate with your hands: a **turntable** whose disc is the playhead (drag it to scratch, drag the arm to
-seek, hold the label to brake), a **cassette** stack for mixtapes, a **radio** dial (internet stations and pre-written offline shows) and a **booth**
-of performance effects. It plays local audio only; nothing is streamed from a service and nothing leaves the phone unless you tap an internet-radio row.
+A music player for your own music that you operate with your hands: a **turntable** whose disc is the playhead (drag it to scratch, drag the arm
+to seek, hold the label to brake), a **stack of cassette jackets** for mixtapes, a **radio tuner** (internet stations, pre-written offline shows and
+the AI "You" stations) and a **booth** of performance effects. It plays the music on the phone and, if you add one, your own Navidrome / Subsonic
+server. The network is used only for what you turn on: internet radio, lyrics lookup (LRCLIB), your music server, and the You stations' writer
+when you give it a key or a server.
 
-This is **v0, "prove the feel"**: the one milestone gate is whether a hand-scrub feels like it is *on* the sound (target under 30 ms, ceiling 50 ms).
-That gate is **owner-verified on a phone and has not been passed yet**; everything below is verified in desktop Chromium only unless it says otherwise.
-See [`STATE.md`](STATE.md) for the short status and [`HANDOFF.md`](HANDOFF.md) for the full current-state handoff (section map, architecture, what is
-verified, the prioritised on-device checklist, open owner decisions).
+This is the **beta candidate** (branch `claude/beta-build`). Everything below is verified in desktop Chromium and node only unless it says
+otherwise; **nothing has been run on a phone by us yet**, so touch feel, audio latency, battery and the native plugins are unproven.
+See [`STATE.md`](STATE.md) for the short status and the known gaps, and [`HANDOFF.md`](HANDOFF.md) for the older full handoff (architecture, the
+on-device checklist, owner decisions).
 
 ## The app in one screen map
 
-Five sections, a rounded page pulled aside from the left edge (the menu button, top left, or a drag from the screen edge) over a list of names:
+A rounded page pulled aside from the left edge (the menu key, top left, or a drag from the edge) over the menu. One name per place:
+**Library** is the home, **Records** is the records library and everything it opens, **Turntable** is the player records and CDs play on.
 
-| Section | What it is | Docs |
+| Menu | What it is | Docs |
 |---|---|---|
-| **Albums** | The vinyl player: stage with a disc, a linear tonearm, a dot display, Play/Stop, 33/45/78 and − / +. Pinch in and it becomes the **library** (a coverflow of albums, the track list below; CDs open a CD player). | [`docs/TURNTABLE.md`](docs/TURNTABLE.md), [`docs/TURNTABLE_LIBRARY.md`](docs/TURNTABLE_LIBRARY.md) |
-| **Mixtapes** | A stack (or spines) of cassettes. A phone-first editor (tape length C30/C60/C90, sides A and B, search, drag to reorder, 37 styles), suggested tapes, two player skins with AUTO and FLIP. | [`docs/MIXTAPES.md`](docs/MIXTAPES.md) |
-| **Radio** | A dial of public Radio Browser stations, six **pre-written offline shows** (hosts talk between your songs), favourites, recents; an experimental offline "You Radio" behind a flag. | [`docs/RADIO_ARCHITECTURE.md`](docs/RADIO_ARCHITECTURE.md) |
+| **Library** | The home: three stacks, Records, Mixtapes and Songs. Back always returns here. | [`docs/SHELL.md`](docs/SHELL.md) |
+| **Turntable** | The player: a disc whose grooves thicken and thin with the music, a linear tonearm, a dot display (track number or EQ), Play/Stop, 33/45/78 and − / +, Previous / Next, a seek bar. The **Records** key (or a pinch) opens the records library over it: a carousel whose sleeves turn over to their printed tracklist, then one pinch out a card file (portrait) or a record bin (landscape), a grid and a list. A CD album plays in a CD player view. | [`docs/TURNTABLE.md`](docs/TURNTABLE.md), [`docs/TURNTABLE_LIBRARY.md`](docs/TURNTABLE_LIBRARY.md) |
+| **Songs** | Every song: an arc dial along the bottom edge (left in landscape) with All / Genre / Artist / Year spokes, then a list. **Right now** plays songs picked for the moment (time, pace, heart rate, battery, headphones). | [`docs/SONGS.md`](docs/SONGS.md), [`docs/RIGHT_NOW.md`](docs/RIGHT_NOW.md) |
+| **Mixtapes** | A stack of cassette jackets (the chosen tape popped out), spines, grid and list. A phone-first editor (Long play or C30 to C120, sides A and B, 37 looks, pens and inks), suggested tapes, one-tap tapes from an album, two deck skins with AUTO and FLIP. | [`docs/MIXTAPES.md`](docs/MIXTAPES.md) |
+| **Radio** | A tuner dial with its tiles: public Radio Browser stations, six pre-written offline shows, and the **You** and **You City** stations, which write a show for you between your songs (with your own Claude key, an OpenAI-compatible server or a GGUF model through llama.cpp / Ollama, or ASOM on the phone) and let you **call in**. | [`docs/RADIO_ARCHITECTURE.md`](docs/RADIO_ARCHITECTURE.md) |
 | **Booth** (working name) | Beat repeat, stutter, blend scratch, band pass, reverb/delay on a touch pad. | [`docs/FX.md`](docs/FX.md) |
-| **Settings** | Theme (Dark / OLED black / Light / custom JSON), accent, text size, reduced motion, library, playback, radio, booth, device mode, privacy. | [`docs/SETTINGS.md`](docs/SETTINGS.md) |
+| **Settings** | Theme (Dark / OLED black / Light / custom), accent, library, playback, **Sources** (a Navidrome / Subsonic server), Right now, radio (keys kept in the phone's secure storage), booth, device mode, privacy. | [`docs/SETTINGS.md`](docs/SETTINGS.md) |
 
-Across sections: **Search** (the magnifier in every header, Ctrl/Cmd+K or `/`: songs, albums, artists, mixtapes, stations; offline) — [`docs/SEARCH.md`](docs/SEARCH.md);
-the **lock key** (padlock, top right of every page: frozen face, keep-awake, dim always-on display) — [`docs/DEVICE_MODE.md`](docs/DEVICE_MODE.md);
-the **phone library** (Android app only: scans the phone's own audio through MediaStore; the web build keeps the folder picker) — [`docs/DEVICE_LIBRARY.md`](docs/DEVICE_LIBRARY.md);
-the navigation shell — [`docs/SHELL.md`](docs/SHELL.md).
+On every screen: the round **search** key, bottom right (or Ctrl/Cmd+K, `/`: songs, albums, artists, mixtapes, stations; offline) —
+[`docs/SEARCH.md`](docs/SEARCH.md); the **mini bar** with what plays, pause and next, wherever its player is not on screen; **lyrics and karaoke**
+from the lyrics key in each header — [`docs/LYRICS.md`](docs/LYRICS.md); the **lock key** (frozen face, keep-awake, dim always-on display) —
+[`docs/DEVICE_MODE.md`](docs/DEVICE_MODE.md). The Android app scans the phone's own audio (MediaStore); the web build keeps the folder picker —
+[`docs/DEVICE_LIBRARY.md`](docs/DEVICE_LIBRARY.md).
+
+## Built, not built, known gaps (beta, 25 Dec 2026)
+
+- **Built:** everything in the table above, in the browser; the Android plugins (phone library, device display, step sensor and Health Connect,
+  call-in recording, secure storage, the playback service) are built by the CI workflow (`.github/workflows/android.yml`); none has run on a phone.
+- **Not built:** downloading and running a model inside Runout (the model list exists; a GGUF model runs through llama.cpp / Ollama on your
+  network, or through ASOM) (review R2-02); an expressive radio voice (the jockey speaks with the phone's own text-to-speech) (R2-13); Right now's
+  learning in the background with the screen off.
+- **Known gaps:** beta builds are signed with a throwaway key until the release-key secrets are found, so an update needs an uninstall (R2-01);
+  nothing has been run on a phone (the on-device list is `HANDOFF.md` §6).
 
 ## Run it
 
 ```bash
 python3 serve.py            # http://localhost:8000  (sets COOP/COEP so SharedArrayBuffer works)
-npm test                    # node:test, no dependencies: 1,225 tests (1,224 pass), 1 skipped
+npm test                    # node:test, no dependencies: 1,682 tests on 25 Dec 2026 (1,681 pass, 1 skipped)
 npm run build:web           # stages index.html + src + assets + content/stations into www/ (what the APK ships)
 ```
 
-The app boots with a synthesized **Demo record** (no copyrighted audio is bundled). Scan your music with the **Scan** button, or the **Library** button on the Albums page (pinch in works too): a browser asks for a folder, the Android app scans the phone (after a permission card). Drop a file onto the page, or use Turntable settings > Add music file, for a single file.
+The app boots with a synthesized **Demo record** (no copyrighted audio is bundled). Scan your music with **Scan my music** in the empty Records library (the Records key on the Turntable, or a pinch): a browser asks for a folder, the Android app scans the phone (after a permission card). Drop a file onto the page, or use Tracks and options > Add music file, for a single file.
 Opening `index.html` over `file://` works but degrades to a `postMessage` audio path; measure the latency gate on the SharedArrayBuffer path.
 
 ### Verify (desktop Chromium with real touch events and real audio)
@@ -89,7 +105,7 @@ src/model.js          Portable model layer, PURE: spiral geometry, 1-DOF platter
 src/worklet.js        AudioWorklet that OWNS the read loop (one float readPosition, Catmull-Rom interpolation, any rate incl. negative).
 src/control-layout.js Lock-free Float64 SharedArrayBuffer layout shared with the worklet (constants duplicated in worklet.js).
 src/audio-engine.js   The SWAPPABLE engine behind a stable interface (load / setRate / seek / setPlaying / position).
-src/turntable/        The Albums stage (SVG + canvas) and the coverflow library; pure geometry / camera / arm / spiral / state modules.
+src/turntable/        The Turntable stage (SVG + canvas) and the records carousel; pure geometry / camera / arm / spiral / state modules.
 src/main.js           Wires input -> platter physics -> engine -> stage; owns the audio; the sections hang off the shell (src/shell/).
 ```
 

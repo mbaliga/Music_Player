@@ -1,6 +1,6 @@
 # Right now: songs for this moment
 
-**Where:** the "Right now" chip in Songs, or Settings > Right now > Play Right now. It plays a queue on the Albums stage (the record shows one band per song).
+**Where:** the "Right now" chip in Songs, or Settings > Right now > Play Right now. It plays a queue on the turntable (the record shows one band per song; each song wears its own album's label and the display shows its number on that album).
 
 **What it reads** (`src/context/signals.js`; every reading optional, a missing one is ignored, never guessed):
 - time of day; battery level and charging; audio output (headphones, Bluetooth, speaker): always, no permission.
@@ -11,8 +11,12 @@
 
 **Songs' tempo and energy** (`src/context/features.js`): measured from the 60 s excerpt the app keeps of every decoded song (playing, gapless decode-ahead), and by "Learn my music while charging" (default on: one song at a time while charging with the app on screen). Stored in `localStorage['runout.features.v1']`. A song never measured is guessed from its genre words and weighed less.
 
+**On screen while it plays** (`src/shell/rightnow-mark.js`): a "Right now · Morning · walking" mark sits under the turntable's header for as long as the Right now queue is on the platter, and the mini bar's line reads "Right now · 3 of 8" on every other screen. A tap on the mark opens a card: each reason on its own line, how many songs have been measured so far, and two keys, **Calmer** and **More energy**. A nudge moves the target energy by 0.15 a step (two steps each way at most; a walking or running pace keeps its tempo), re-picks the songs that have not started at once, and adds "you asked for ..." to the reasons. A new Right now starts from no nudge.
+
 **While it plays:** at every new song the readings are taken again. If the situation changed (activity, energy by 0.2, tempo by 12 bpm, battery rule) the songs that have not started are re-picked; near the end 6 more are added. The playing song and the one already decoded ahead stay.
 
 **Native:** `native/android-signals/DeviceSignalsPlugin.java`, installed by `scripts/apply-android-signals.mjs` in CI: ACTIVITY_RECOGNITION, health.READ_HEART_RATE, health.READ_STEPS, and the VIEW_PERMISSION_USAGE alias Android 14 requires before it shows the Health Connect dialog (it opens the app; a Play release needs a privacy-policy screen there and Google's health-permissions declaration).
+
+**Not built:** learning in the background. Songs are measured while they play, and by "Learn my music while charging" only while Runout is open on screen; an Android WorkManager job that measures them while charging with the screen off is still to be written (native code: `native/android-signals/` and its apply script).
 
 **Not verified:** compiled only by CI; never run on a phone. Check on the RedMagic: the two permission dialogs, the step sensor's cadence while walking with the screen off, Health Connect readings from the watch, the re-pick when you start running.

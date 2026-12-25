@@ -13,6 +13,8 @@ one large and dark, the others small and grey, the old header buttons in the foo
 | `src/shell/arbitration.js` | pure: who owns a press (drawer or page). |
 | `src/shell/sections.js` | the registry (`SECTIONS`, `BOOTH_LABEL`), persistence of the last section, menu keyboard stepping. |
 | `src/shell/nowplaying.js` | pure: which source the mini bar describes, and whether it shows. |
+| `src/shell/playing-album.js` | pure: the album a playing song wears on the record and its number on that album, for album and mixed queues (R2-03). |
+| `src/shell/rightnow-mark.js` | DOM: the Right now mark on the Turntable and its card (reasons, Calmer / More energy) (R2-25). |
 | `src/shell/nav.js` | DOM: builds headers + hamburgers, menu, pointer gestures, spring loop, keyboard, focus trap, lazy section mounting, mini bar. |
 | `src/shell/booth.js` | the one-line mount point of Workstream X's FX component (placeholder until then). |
 | `src/shell/shell.css`, `pages.css` | shell look (tokens at the top) and page layouts. |
@@ -36,7 +38,7 @@ Menu order: **Albums, Mixtapes, Radio, Booth, Settings** (Settings last, with a 
 * **Booth** - Workstream X's FX component, lazy, mounted into `#boothHost`.
 
 Sections stay mounted (hidden) after the first visit, so a radio session, a mixtape or a half-typed search survives section changes.
-The **mini bar** (bottom of the card, every section except the source's own) shows what plays from any source; tap the title (a chevron says so) = go to its home section. Radio gets a Stop button; albums and mixtapes get play / pause and next (44 px each; `createShell().setNowPlaying(sources, { stop, toggle(source), next(source) })`, wired in `main.js` `miniActions`). A source paused from the bar stays on it (offering Play) until something else plays. While the bar shows, pages end above it (`.card[data-mini] .page` padding; the Albums stage and CD view get a bottom inset).
+The **mini bar** (bottom of the card, every section except the source's own, and the Turntable's own section while the Records library covers the player: `setBrowsing('albums', true)`, R2-04) shows what plays from any source; tap the title (a chevron says so) = go to its home section, or, over the Records library, back to the player (`miniActions.show`). Radio gets a Stop button; albums and mixtapes get play / pause and next (44 px each; `createShell().setNowPlaying(sources, { stop, toggle(source), next(source) })`, wired in `main.js` `miniActions`). A source paused from the bar stays on it (offering Play) until something else plays. While the bar shows, pages end above it (`.card[data-mini] .page` padding; the Albums stage and CD view get a bottom inset).
 
 ## Chrome (`chrome.css`)
 
@@ -95,3 +97,10 @@ the name; "Booth" is a working name.)
 
 `node --test` (unit), `python3 scripts/verify-shell.py [outdir]` (Chromium + touch via CDP; needs ffmpeg and `python3 serve.py 8321`).
 `verify-canned-radio.py`, `verify-you-radio.py`, `verify-radio-layout.py` navigate with `to_section()` (hamburger -> drawer item).
+
+
+## One name per place (R2-11)
+
+`sections.js` `PLACE`: **Library** (the home, the stacks), **Records** (the records stack, the library over the player on every rung, the header key that opens it: it keeps its name and shows that it is open by fill and `aria-pressed`), **Turntable** (the player section, `id: 'albums'`; a CD plays in its CD view). *Albums*, *songs* and *artists* name things (search results, counts), never a place.
+
+While the Records library is up, the turntable's own controls are `inert` (out of TalkBack and the Tab order); while the player shows, the library is (`syncStageInert` in `main.js`, R2-05). A rung past the carousel (`#pageAlbums.shelf-open`) makes the whole stage inert.
