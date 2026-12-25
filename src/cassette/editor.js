@@ -23,7 +23,7 @@ import { note, noteUndo, noteScreenChanged } from './shared-ui.js';   // the app
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
   createMixtape, NEW_TAPE_STYLE_ID, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
-  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur,
+  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur, tapeMark,
   TAPES, TAPE_IDS, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
 } from '../mixtape.js';
 import { createPicker } from '../mixtape-pick.js';
@@ -57,7 +57,7 @@ export function openBack({ mixtape: m, onPlay, onEdit }) {
   let flat = 0;
   for (const side of ['A', 'B']) {
     if (!m.sides[side].length && side === 'B') continue;
-    if (m.sides.B.length || side === 'B') items.push(h('li', { class: 'bk-sidehead' }, `Side ${side} · ${m.tape.length}`));
+    if (m.sides.B.length || side === 'B') items.push(h('li', { class: 'bk-sidehead' }, `Side ${side} · ${tapeMark(m)}`));
     if (!m.sides[side].length) items.push(h('li', { style: { opacity: '.55' } }, 'No songs yet'));
     m.sides[side].forEach((t, i) => {
       const idx = flat++;
@@ -67,7 +67,7 @@ export function openBack({ mixtape: m, onPlay, onEdit }) {
   const card = h('div', { class: 'bk-card' },
     h('div', { class: 'bk-top' }, h('b', {}, m.name), h('span', {}, year + '©'), globe),
     h('ol', { class: 'bk-list' }, ...items),
-    h('div', { class: 'bk-side' }, m.name, ' · ', m.tape.length, h('br'), 'mixtape copy'),
+    h('div', { class: 'bk-side' }, m.name, ' · ', tapeMark(m), h('br'), 'mixtape copy'),
     barcodeSvg(m.id + m.name),
     h('div', { class: 'bk-foot' }, h('span', { class: 'id' }, 'MX—#' + num), h('p', {}, blurb + '. Best played in order, start to finish.'),
       h('small', {}, 'All rights reserved © ' + (m.author || 'You') + '   Since ' + year)));
@@ -138,7 +138,10 @@ export function openEditor(ctx) {
   const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, ...TABS.map(([id, label]) => (tabBtns[id] = h('button', { type: 'button', role: 'tab', id: 'edtab-' + id, onclick: () => api.goTab(id) }, label))));
   const panels = {};
   const panel = h('div', { class: 'ed-panel' });
-  const ed = h('div', { class: 'ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': isNew ? 'New mixtape' : 'Edit mixtape' }, bar, top, tabs, panel, live);
+  // the round search key (R4-17), bottom-right as on every page and last in the tab order. In the editor, search means finding songs for the
+  // tape: it opens Add with its search field focused (the app's search would open under this full-screen editor)
+  const searchKey = h('button', { type: 'button', class: 'ed-search rt-search-key', 'aria-label': 'Search your library for songs to add', title: 'Search', onclick: () => { goTab('add'); addTab.focusSearch(); } }, icon(ICONS.search, { size: 22 }));
+  const ed = h('div', { class: 'ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': isNew ? 'New mixtape' : 'Edit mixtape' }, bar, top, tabs, panel, live, searchKey);
   const ov = h('div', { class: 'ed-ov' }, ed);
   document.body.appendChild(ov); edEl = ov;
   // modal: the app shell behind is inert (screen readers + Tab can't reach it) and focus is trapped in the editor until it closes

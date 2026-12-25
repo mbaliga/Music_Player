@@ -17,7 +17,7 @@ import {
   STORAGE_KEY, cassetteCfg, resolveTracks, tapeProgress, locateTape, estimateTapeSeconds,
   serializeMixtape, parseImport, serializeCollection, parseCollection, newMixtapeId,
   isFutureCollection, collectionVersion, MIXTAPE_VERSION, withAutoReverse, withRefDuration, withDurations,
-  sideOfFlat, flatIndex, sideRefs, cleanDur, suggestName, songCount,
+  sideOfFlat, flatIndex, sideRefs, cleanDur, suggestName, songCount, tapeMark,
 } from './mixtape.js';
 import { tapesFromTracks, appendToTape, albumTapeName, quickMixPick, quickMixName } from './mixtape-quick.js';
 import { createTransport, reduce as tpReduce, runMode, deckMessage } from './cassette/transport.js';
@@ -113,9 +113,25 @@ function fillDurations(durations) {
   return durations.map((d) => (d > 0 && isFinite(d) ? d : mean)).slice(0, n);
 }
 
-/** "C60 · A 7 · B 5" for the shelf. */
+/** R4-11: a one-line row of chips shows only the chips that fit whole. The row wraps and is one chip high (cassette.css); every chip that wrapped
+ *  onto the clipped second line is marked data-off (hidden: out of the tab order and the screen reader). Re-fitted whenever the row's width changes. */
+export function fitChipRow(row) {
+  const fit = () => {
+    const kids = [...row.children];
+    if (!kids.length) return;
+    for (const k of kids) k.removeAttribute('data-off');
+    if (typeof getComputedStyle === 'function' && /column/.test(getComputedStyle(row).flexDirection)) return;   // the short-landscape column scrolls instead (cassette.css)
+    const top = kids[0].offsetTop;
+    for (const k of kids) if (k.offsetTop > top + 2) k.setAttribute('data-off', '');
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(row);
+  else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fit);
+  return fit;
+}
+
+/** "C60 · A 7 · B 5" for the shelf (a Long play tape names the length it has reached, never "LP": tapeMark). */
 export function tapeMeta(m) {
-  return `${m.tape.length} · A ${m.sides.A.length} · B ${m.sides.B.length}`;
+  return `${tapeMark(m)} · A ${m.sides.A.length} · B ${m.sides.B.length}`;
 }
 /** The plain-words line under a tape on the shelf: "C60 tape · Side A 7 songs · Side B 0 songs". */
 export function tapeCaption(m) {
@@ -246,7 +262,7 @@ export class MixtapeUI {
   _crateItems() {
     return this.list.slice().reverse().map((m) => {
       const n = songCount(m);
-      return { id: m.id, cfg: cassetteCfg(m), name: m.name || 'Untitled tape', length: m.tape.length,
+      return { id: m.id, cfg: cassetteCfg(m), name: m.name || 'Untitled tape', length: tapeMark(m),
         meta: `${n} song${n === 1 ? '' : 's'} · ${m.tape.length === 'LP' ? 'Long play' : m.tape.length}` };
     });
   }
@@ -343,11 +359,13 @@ export class MixtapeUI {
   _suggestRow() {
     const list = this._suggestions();
     if (!list.length) return null;
+    const row = h('div', { class: 'mt-sug-row' }, ...list.map((sg) => h('div', { class: 'mt-sug-chip' },
+        h('button', { class: 'mt-sug-open', type: 'button', 'aria-label': `Suggested tape ${sg.name}: ${suggestionBlurb(sg)}. Opens it as a draft`, title: suggestionBlurb(sg), onclick: () => this._openSuggestion(sg) },
+          ico(IC.plus, 16), h('b', {}, sg.name)))));
+    fitChipRow(row);
     return h('section', { class: 'mt-sug mt-sug-line', 'aria-label': 'Suggested tapes' },
       h('span', { class: 'mt-sug-head', 'aria-hidden': 'true' }, 'Try'),
-      h('div', { class: 'mt-sug-row' }, ...list.map((sg) => h('div', { class: 'mt-sug-chip' },
-        h('button', { class: 'mt-sug-open', type: 'button', 'aria-label': `Suggested tape ${sg.name}: ${suggestionBlurb(sg)}. Opens it as a draft`, title: suggestionBlurb(sg), onclick: () => this._openSuggestion(sg) },
-          ico(IC.plus, 16), h('b', {}, sg.name))))),
+      row,
       h('button', { class: 'mt-sug-hide', type: 'button', 'aria-label': 'Hide suggested tapes', title: 'Hide suggestions (switch them back on in Settings)', onclick: () => { ls.set(SUGGEST_KEYS.enabled, '0'); this.render(); } }, ico(IC.close, 18)));
   }
   _openSuggestion(sg) {

@@ -2,11 +2,11 @@
 
 Short status. The full handoff (section map, architecture, verified vs not, on-device checklist, open decisions) is `HANDOFF.md`; the overview is `README.md`.
 
-## Where we are (beta candidate, 25 Dec 2026, branch `claude/beta-build`, review round 3)
+## Where we are (beta candidate, 25 Dec 2026, branch `claude/beta-build`, review round 4)
 
 **Beta candidate, not yet run on a phone.** Runout is a daily music player built round three objects: the **Turntable** (records and CDs),
 **Mixtapes** (a stack of cassette jackets) and the **Radio** tuner, behind a pull-aside menu whose home is the **Library** (three stacks: Records,
-Mixtapes, Songs). Three independent review rounds (25 Dec) were each fixed by parallel teams; the reviews are in the review pack, not in the repo.
+Mixtapes, Songs). Four independent review rounds (25 Dec) were each fixed by parallel teams; the reviews are in the review pack, not in the repo.
 
 What is built (desktop Chromium and node; Android plugins built by CI):
 - **Turntable**: the disc's grooves drawn from the music itself (every track), scratch / reverse / brake, the linear tonearm, dot display, seek bar;
@@ -19,8 +19,9 @@ What is built (desktop Chromium and node; Android plugins built by CI):
   through llama.cpp / Ollama, or ASOM; weather from Open-Meteo at a rounded position), **calling in**; keys kept in the phone's secure storage
   (Android Keystore).
 - **Lyrics and karaoke** (tags, `.lrc`, LRCLIB; vocal cut), **Navidrome / Subsonic** (Settings > Sources; plain http only to the home network),
-  search, the lock key and always-on display, the rhythm feed for Ebbflow, **Booth** (its touch plate keeps every word above and below the face,
-  never over a ring or the knob, R3-16).
+  search, the lock key and always-on display, the rhythm feed for Ebbflow, **Booth** (its touch plate keeps every word beside the face, never
+  over a ring or the knob, R3-16; the big pad scratches the platter and Blend works on any vinyl record, R4-03; the plate and the effect pads
+  are on screen when it opens, portrait and landscape down to 780 x 360, R4-04 / R4-07; opening it never starts playback, R4-05).
 
 Not built: downloading and running a model inside Runout (R3-07); an expressive radio voice (R3-06); Right now learning with Runout closed
 (an Android WorkManager job, R3-18); traffic on You City, because no source covers the listener's city without an account, a key or payment
@@ -31,9 +32,8 @@ means an uninstall that wipes tapes, settings and keys: R2-01, R3-02); the expre
 ASOM; background learning; whether Booth stays and its name; and **a real phone test**: gesture feel, scrub latency on the shipped audio path,
 WebView audio, the native plugins, TalkBack and battery are unproven (`HANDOFF.md` §6 is the on-device list).
 
-Tests: `npm test` runs 1,707 tests (25 Dec 2026, review round 3, the Booth / radio context / docs branch before the round's merge): 1,706 pass,
-1 skipped, 0 fail. The count grows with each fix round; take the current one from the CI run. CI (`.github/workflows/android.yml`) runs the same
-suite before it builds the APK.
+Tests: `npm test` runs the whole suite, over 1,700 tests (one skipped), none failing. The count grows with each fix round, so this file gives no
+exact number: take it from the CI run. CI (`.github/workflows/android.yml`) runs the same suite before it builds the APK.
 
 ## History (older rounds, kept for the record)
 

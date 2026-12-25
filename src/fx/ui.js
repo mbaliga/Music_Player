@@ -9,13 +9,16 @@
 //     FX rack      six effects, each a button with an on / live LED (scratch, blend, beat repeat, stutter, filter, echo)
 //     XY plate     the touch surface: concentric slice zones (repeat, stutter) or an XY grid (filter, echo) with a lit puck and axis labels;
 //                  beside it a blend fader and a level meter
+//     pad grid     eight performance pads (effect + beat): hold to play, or tap to latch when Latch is on
 //     switches     latch, light ring, half / double tempo, restart-after-release
 //     knobs        beat (stepped), gate, delay / room: drag a knob up or down to turn it
-//     pad grid     eight performance pads (effect + beat): hold to play, or tap to latch when Latch is on
-//   Idle states (no record on the deck, or a radio / mixtape owns the engine) show a plain message and a button that goes there.
+//   (landscape: the plate on the left, its words beside it over the fader and meter, then the deck strip over the rack and the pads; fx.css)
+//   Idle states (no record on the deck, the record stopped, or a radio / mixtape owns the engine) show a plain message and a button: Play for a
+//   stopped record (the Booth never starts playback by itself, R4-05), else one that goes where the record or the owner is.
 //
 //   deps = { engine: {ctx, musicBus, setFx(p)}, host: { getTrack, envelope, hasRecord, nowPlaying, durationSec, positionSec, nominalRate,
-//            omegaNominal, sampleRate, blocked, view, geom }, resume(): Promise, stage?: Element (platter stage for the light ring + HUD),
+//            omegaNominal, sampleRate, blocked, view, geom, scratch?: { begin(angle), move(angle), end() } }, resume(): Promise,
+//            hasPlatter?: () => boolean (read live), play?: () => void, stage?: Element (platter stage for the light ring + HUD),
 //            close?: () => void, goto?: (sectionId) => void, haptic?: (ms) => void }
 //   platter = { wantsPlatter, grabsPlatter, pointerDown(p, surface, t), pointerMove(p, t), pointerUp(), rateFor(rate) }: what a shell
 //   wires to its platter's pointer events and rate (optional: the pad inside the section works without it).
@@ -87,13 +90,17 @@ const PADS = [
 // The plate's words sit in the bands above and below the touch face, never on it (R3-16), and each fits two lines at the narrowest plate
 // (the 184 px landscape plate): the hint says what the finger does, the axis lines name across (↔) and up (↕) for the XY effects.
 export const HINTS = Object.freeze({
-  scratch: 'Hit a pad or pick an effect',
-  blend: 'Scratch on the Turntable: the song plays under it',
+  scratch: 'Drag round to scratch · hold an effect pad',
+  blend: 'Drag round to scratch: the song plays under it',
   repeat: 'Slide in: shorter · out: longer · spin: faster',
   stutter: 'Slide in: faster · out: slower',
 });
 // with no platter to scratch, the scratch hint says why BLEND is off instead (two lines at most on the narrowest plate)
-export const NO_BLEND = Object.freeze({ cd: 'Hit a pad · BLEND is for vinyl only', vinyl: 'Hit a pad · BLEND needs a playing record' });
+export const NO_BLEND = Object.freeze({ cd: 'Hold an effect pad · no BLEND on a CD', vinyl: 'Hold an effect pad · BLEND needs a record' });
+// the first-visit tip: says what the two touch surfaces do without saying where they sit (portrait and landscape place them differently, R4-04)
+export const TIP_TEXT = 'Hold an effect pad to play it while the record spins. Drag round the big pad to scratch.';
+// the plate's cover while the record on the deck is stopped (R4-05): the Booth never starts it; Play does, on the listener's press
+export const STOPPED = Object.freeze({ vinyl: 'The record is stopped', cd: 'The CD is stopped', sub: 'The effects play on a spinning record. Nothing plays until you press Play.', go: 'Play' });
 export const AXES = Object.freeze({
   bandpass: { x: '↔ LOW ◂ BAND ▸ HIGH', y: '↕ WIDE ◂ Q ▸ NARROW' },
   echo: { x: '↔ DRY ◂ MIX ▸ WET', y: '↕ SHORT ◂ TAIL ▸ LONG' },
@@ -124,8 +131,10 @@ function adaptDeps(d) {
   const blocked = () => { const b = rawBlocked(); return b ? (b in BLOCK ? `${BLOCK[b].text} ${BLOCK[b].hint}` : String(b)) : null; };
   const rawTrack = () => (h.getTrack ? h.getTrack() : null);
   return {
-    engine: e, stage: d.stage || null, close: d.close || null, storage: d.storage, hasPlatter: !!d.hasPlatter,
-    goto: d.goto || null, haptic: d.haptic || null,
+    engine: e, stage: d.stage || null, close: d.close || null, storage: d.storage,
+    // read live (R4-03): a record put on the platter after the Booth opened, or a switch to the CD player, changes it
+    hasPlatter: typeof d.hasPlatter === 'function' ? () => { try { return !!d.hasPlatter(); } catch { return false; } } : () => !!d.hasPlatter,
+    goto: d.goto || null, haptic: d.haptic || null, play: d.play || null,
     resume: d.resume || (() => e.resume()),
     host: {
       getTrack: () => { const t = rawTrack(); return t && (t.channels || t.tempoFeed) ? t : null; },
@@ -142,6 +151,7 @@ function adaptDeps(d) {
       nominalRate: h.nominalRate || (() => 1),
       omegaNominal: h.omegaNominal || (() => (2 * Math.PI * (100 / 3)) / 60),
       sampleRate: sr, blocked, blockedRaw: rawBlocked, view: h.view || (() => 'vinyl'), geom: h.geom || (() => null),
+      scratch: h.scratch || null,   // { begin(angle) -> bool, move(angle), end() }: the big pad turns the record on the platter (scratch, blend)
     },
   };
 }
@@ -179,10 +189,12 @@ export function mountFxSection(root, deps) {
   const tipStore = () => { try { return api.storage !== undefined ? api.storage : localStorage; } catch { return null; } };
   const tipSeen = () => { try { const st = tipStore(); return !!st && st.getItem(TIP_KEY) === '1'; } catch { return false; } };
   const tip = h('div', { class: 'fx-tip', role: 'note' },
-    h('span', {}, 'Hold a pad at the bottom to play an effect while the record spins. The big pad scratches the record: drag on it.'),
+    h('span', {}, TIP_TEXT),
     h('button', { class: 'hy-btn primary fx-tip-ok', type: 'button', 'data-lock-ok': true, onclick: () => dismissTip() }, 'Got it'));
-  function dismissTip() { tip.remove(); try { const st = tipStore(); if (st) st.setItem(TIP_KEY, '1'); } catch { /* private window: it will show again */ } }
-  if (tipSeen()) root.replaceChildren(screen); else root.replaceChildren(tip, screen);
+  // the tip stands in the deck strip's place until it is dismissed (R4-04): it never pushes the plate or the pads below the fold
+  function dismissTip() { tip.remove(); screen.classList.remove('has-tip'); try { const st = tipStore(); if (st) st.setItem(TIP_KEY, '1'); } catch { /* private window: it will show again */ } }
+  root.replaceChildren(screen);
+  if (!tipSeen()) { screen.classList.add('has-tip'); }
 
   // ── stage overlay: light ring + HUD (only when a shell passes a platter stage) ───────────────────────────────────────
   const stage = api.stage;
@@ -210,11 +222,9 @@ export function mountFxSection(root, deps) {
   const rack = h('div', { class: 'fx-rack fx-panel', role: 'listbox', 'aria-label': 'FX rack: choose an effect' },
     ...RACK.map((r) => {
       const info = modeInfo(r.id);
-      const cd = api.host.view() === 'cd';
-      const noBlend = r.id === 'blend' && !api.hasPlatter;
-      const b = h('button', { class: 'fx-row', type: 'button', role: 'option', 'data-id': r.id, 'data-lock-ok': true, 'aria-selected': 'false', 'aria-disabled': noBlend ? 'true' : null, title: info.desc,
+      const b = h('button', { class: 'fx-row', type: 'button', role: 'option', 'data-id': r.id, 'data-lock-ok': true, 'aria-selected': 'false', title: info.desc,
         onclick: () => {
-          if (noBlend) { note(cd ? 'Blend scratch needs a vinyl record: a CD has no scratch.' : 'Blend scratch needs the platter, which is on the Turntable.'); return; }
+          if (r.id === 'blend' && !api.hasPlatter()) { note(api.host.view() === 'cd' ? 'Blend scratch needs a vinyl record: a CD has no scratch.' : 'Blend scratch needs a record on the platter.'); return; }
           haptic(6); ctl.setMode(r.id); api.resume().catch(() => {});
         } },
         rackIcon(r.id), h('span', { class: 'fx-row-t' }, r.name), null);
@@ -237,12 +247,13 @@ export function mountFxSection(root, deps) {
   const footHint = h('div', { class: 'fx-hint', 'aria-hidden': 'true' });
   const idleIcon = h('div', { class: 'fx-idle-ic', 'aria-hidden': 'true' }, h('i'));
   const idleT = h('div', { class: 'fx-idle-t' }), idleS = h('div', { class: 'fx-idle-s' });
-  const idleBtn = h('button', { class: 'hy-btn primary fx-btn fx-go', type: 'button', onclick: () => goIdle() });
+  const idleBtn = h('button', { class: 'hy-btn primary fx-btn fx-go', type: 'button', onclick: () => (idleKind === 'stopped' ? playIdle() : goIdle()) });
   const idle = h('div', { class: 'fx-idle hidden', role: 'status', 'aria-live': 'polite' }, idleIcon, idleT, idleS, idleBtn);
   // the plate: a band of words above (division, rate, LIVE, tempo and loop), the square touch face, a band below (what the finger does, or
   // the two axes); no word is ever drawn over the face's rings or the knob (R3-16)
+  const plateHead = h('div', { class: 'fx-plate-head' }, h('div', { class: 'fx-plate-top' }, h('div', { class: 'fx-readout', 'aria-live': 'off' }, pDiv, pPct), pLive), pSub);
   const plate = h('div', { class: 'fx-plate', 'data-lock-surface': true },
-    h('div', { class: 'fx-plate-head' }, h('div', { class: 'fx-plate-top' }, h('div', { class: 'fx-readout', 'aria-live': 'off' }, pDiv, pPct), pLive), pSub),
+    plateHead,
     h('div', { class: 'fx-face' }, pad),
     h('div', { class: 'fx-plate-foot' }, footHint, axX, axY), flash, idle);
 
@@ -254,18 +265,37 @@ export function mountFxSection(root, deps) {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k];
     if (d) { e.preventDefault(); e.stopPropagation(); ctl.nudge(d[0], d[1], performance.now()); }
   };
+  // Scratch and Blend (R4-03): the big pad is the record. A turn of the finger round its centre turns the record on the platter (the app's own
+  // platter physics, through host.scratch); in Blend the song keeps playing under the scratch at the blend mix.
+  let scratching = false, scrAng = 0;
+  const padAngle = (p) => { const S = padSurface(); return Math.atan2(p.y - S.cy, p.x - S.cx); };
+  function endScratch() { if (!scratching) return; scratching = false; padKey = ''; try { api.host.scratch && api.host.scratch.end(); } catch { /* */ } }
   on(pad, 'pointerdown', async (e) => {
     if (padPtr !== null || idleKind || !allowsGesture('fx-pad')) return;
     e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* */ } padPtr = e.pointerId;
     const id = e.pointerId, p = { x: e.clientX, y: e.clientY };
     try { await api.resume(); } catch { /* */ }
-    if (ctl.mode === 'scratch' || ctl.mode === 'blend') { if (padPtr === id) note(ctl.mode === 'blend' ? HINTS.blend : 'Pick an effect in the rack, or hit a pad.'); return; }
+    if (padPtr !== id) return;
+    if (ctl.mode === 'scratch' || ctl.mode === 'blend') {
+      const sc = api.host.scratch;
+      const cd = api.host.view() === 'cd';
+      if (!sc || !api.hasPlatter() || !sc.begin((scrAng = padAngle(p)))) { note(cd ? 'A CD has no record to scratch: hold an effect pad.' : 'Put a record on the platter to scratch it.'); return; }
+      scratching = true; if (tip.isConnected) dismissTip();
+      if (ctl.mode === 'blend') ctl.pointerDown(p, padSurface(), performance.now());   // the song under the scratch: the worklet's second head
+      haptic(8);
+      return;
+    }
     ctl.pointerDown(p, padSurface(), performance.now());
     haptic(10);
     if (padPtr !== id) ctl.pointerUp();                       // lifted while the audio woke up: a short blip, never a stuck effect
   });
-  on(pad, 'pointermove', (e) => { if (e.pointerId === padPtr) ctl.pointerMove({ x: e.clientX, y: e.clientY }, performance.now()); });
-  const padUp = (e) => { if (e.pointerId === padPtr) { padPtr = null; ctl.pointerUp(); } };
+  on(pad, 'pointermove', (e) => {
+    if (e.pointerId !== padPtr) return;
+    const p = { x: e.clientX, y: e.clientY };
+    if (scratching) scrAng = padAngle(p);
+    ctl.pointerMove(p, performance.now());
+  });
+  const padUp = (e) => { if (e.pointerId === padPtr) { padPtr = null; endScratch(); ctl.pointerUp(); } };
   on(pad, 'pointerup', padUp); on(pad, 'pointercancel', padUp); on(pad, 'lostpointercapture', padUp);
   on(pad, 'keydown', keyPad);
   on(pad, 'keyup', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !ctl.state.latch) { e.preventDefault(); e.stopPropagation(); ctl.keyUp(); } });
@@ -394,17 +424,28 @@ export function mountFxSection(root, deps) {
       padBtns.push(b); return b;
     }));
 
-  screen.append(deck, rack, plate, side, switches, knobRow, padGrid);
+  if (screen.classList.contains('has-tip')) screen.append(tip);
+  // On a landscape phone the plate's words go to the top of the column beside the face (fx.css), so the face gets the screen's whole height
+  // less the hint band (R4-07); in portrait they are back above the face.
+  const LAND = '(orientation: landscape) and (max-height: 640px)';
+  const landQ = typeof matchMedia === 'function' ? matchMedia(LAND) : null;
+  const placeHead = () => { const land = !!(landQ && landQ.matches); if (land && plateHead.parentNode !== side) side.prepend(plateHead); else if (!land && plateHead.parentNode !== plate) plate.prepend(plateHead); };
+  if (landQ) { placeHead(); const f = () => placeHead(); if (landQ.addEventListener) { landQ.addEventListener('change', f); cleanup.push(() => landQ.removeEventListener('change', f)); } }
+  screen.append(deck, rack, plate, side, padGrid, switches, knobRow);
 
   // ── idle / blocked ──────────────────────────────────────────────────────────────────────────────────────────────────
   let idleKind = '', idleGo = null;
   function goIdle() { if (!allowsGesture('section-nav')) return; if (idleGo && api.goto) api.goto(idleGo); else if (api.close) api.close(); }   // a locked device has a fixed face: no navigation from the Booth
+  function playIdle() { if (api.play) { haptic(8); Promise.resolve(api.play()).catch(() => {}); } }   // the stopped plate's Play: the listener's own press (R4-05)
   function setIdle(kind) {
     if (kind === idleKind) return;
     idleKind = kind; screen.classList.toggle('is-idle', !!kind); idle.classList.toggle('hidden', !kind);
     if (!kind) return;
     if (kind === 'norecord') { idleT.textContent = 'Nothing on the deck'; idleS.textContent = 'Play a record on the Turntable first. The Booth works on whatever is spinning.'; idleBtn.textContent = 'Go to the Turntable'; idleGo = 'albums'; idleBtn.hidden = !(api.goto || api.close); }
+    else if (kind === 'stopped') { idleT.textContent = STOPPED[api.host.view() === 'cd' ? 'cd' : 'vinyl']; idleS.textContent = api.play ? STOPPED.sub : 'Press Play on the Turntable: the effects play on a spinning record.'; idleBtn.textContent = STOPPED.go; idleGo = null; idleBtn.hidden = !api.play; }
     else { const b = BLOCK[kind]; idleT.textContent = b.text; idleS.textContent = b.hint; idleBtn.textContent = b.label; idleGo = b.go; idleBtn.hidden = !api.goto; }
+    idle.dataset.kind = kind;
+    endScratch();
     if (ctl.engaged) ctl.release();
   }
 
@@ -499,7 +540,7 @@ export function mountFxSection(root, deps) {
     const R = s / 2;
     const fa = eng ? hold.angle : null;
     const div = hold.engaged && hold.div ? hold.div : curDivFor(m);
-    const key = ringSignature(st, R, R, R * FACE.ring, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}|${pal() && palKey}`;
+    const key = ringSignature(st, R, R, R * FACE.ring, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}|${scratching ? scrAng.toFixed(2) : ''}|${pal() && palKey}`;
     if (key === padKey) return;
     padKey = key;
     const g = padG, p = pal();
@@ -548,6 +589,12 @@ export function mountFxSection(root, deps) {
     } else {
       g.strokeStyle = withAlpha(p.lit, 0.08);
       for (let r = R * 0.2; r < R * 0.95; r += R * 0.15) { g.beginPath(); g.arc(R, R, r, 0, Math.PI * 2); g.stroke(); }
+    }
+    // scratching: the finger's place on the record, a lit spoke from the centre (the record's own label mark)
+    if (scratching && (m === 'scratch' || m === 'blend')) {
+      const ex = R + Math.cos(scrAng) * R * 0.86, ey = R + Math.sin(scrAng) * R * 0.86;
+      g.strokeStyle = col; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(R + Math.cos(scrAng) * R * 0.12, R + Math.sin(scrAng) * R * 0.12); g.lineTo(ex, ey); g.stroke();
+      g.fillStyle = p.lit; g.beginPath(); g.arc(ex, ey, Math.max(5, R * 0.06), 0, Math.PI * 2); g.fill();
     }
     // light ring (radial modes, or while held)
     if (radial || eng) drawRing(g, s, s, R, R, R * FACE.ring, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, clear: false, accent: p.violet, lit: p.lit });
@@ -599,9 +646,30 @@ export function mountFxSection(root, deps) {
       disc.style.setProperty('--spin', `${np && np.rpm ? 60 / np.rpm : 1.8}s`);
     }
   }
+  // a record on the deck that is not turning: the plate says so and offers Play (R4-05). A stop shorter than ~0.4 s (a track change, the arm
+  // lowering) is not shown; on arrival it shows at once.
+  // BLEND follows the platter live (R4-03): selectable whenever a vinyl record is on it; on the CD player it is off and a chosen Blend falls back to Scratch
+  let platterOn = null;
+  function syncPlatter() {
+    const on = api.hasPlatter();
+    if (on === platterOn) return;
+    platterOn = on;
+    const b = rackBtns.find((x) => x.dataset.id === 'blend');
+    if (b) { if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }
+    if (!on && ctl.mode === 'blend' && api.host.view() === 'cd') ctl.setMode('scratch');
+  }
+  let stopT = 0;
+  function isStopped(now) {
+    const np = api.host.nowPlaying();
+    if (!np || np.playing || np.busy) { stopT = 0; return false; }   // a record change or a track loading between songs is not a stop
+    if (!stopT) stopT = now;
+    return now - stopT >= 400 || !shown || idleKind === 'stopped';
+  }
   function refresh() {
-    const kind = ctl.blockedReason ? (api.host.blockedRaw() in BLOCK ? api.host.blockedRaw() : 'radio') : !api.host.hasRecord() ? 'norecord' : '';
+    const now = performance.now();
+    const kind = ctl.blockedReason ? (api.host.blockedRaw() in BLOCK ? api.host.blockedRaw() : 'radio') : !api.host.hasRecord() ? 'norecord' : isStopped(now) ? 'stopped' : '';
     setIdle(kind);
+    syncPlatter();
     const o = ctl.out.readout, m = ctl.mode, why = ctl.blockedReason;
     rackBtns.forEach((b) => {
       const sel = b.dataset.id === m; b.setAttribute('aria-selected', String(sel));
@@ -618,7 +686,7 @@ export function mountFxSection(root, deps) {
     const subTxt = why ? '' : plateSub({ analysing: ctl.tempoState === 'analysing', beat: ctl.beat, sliceMs: m === 'repeat' || m === 'stutter' ? o.sliceMs : null, tempo: needsTempo(m) });
     if (pSub.textContent !== subTxt) pSub.textContent = subTxt;
     const ax = AXES[m];
-    const hint = ax ? '' : m === 'scratch' && !api.hasPlatter ? NO_BLEND[api.host.view() === 'cd' ? 'cd' : 'vinyl'] : HINTS[m] || '';
+    const hint = ax ? '' : m === 'scratch' && !api.hasPlatter() ? NO_BLEND[api.host.view() === 'cd' ? 'cd' : 'vinyl'] : HINTS[m] || '';
     if (footHint.textContent !== hint) footHint.textContent = hint;
     axX.textContent = ax ? ax.x : ''; axY.textContent = ax ? ax.y : '';
     footHint.hidden = !!ax; axX.hidden = !ax; axY.hidden = !ax;
@@ -657,6 +725,7 @@ export function mountFxSection(root, deps) {
     const dt = lastT ? Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)) : 0.016; lastT = now;
     const tr = api.host.getTrack();
     if (tr !== lastTrack) { lastTrack = tr; handle.onTrack(); }          // a record / tape was loaded by someone else: nothing survives it
+    if (scratching) { try { api.host.scratch.move(scrAng); } catch { /* */ } }   // once a frame: a resting finger reads as a held, still record
     ctl.tick(dt, now);
     frameN++;
     if (!aod && frameN % 2 === 0) { drawStageRing(now); drawWave(); drawPad(now); drawMeter(now, dt * 2); refresh(); if (frameN % 16 === 0) refreshDeck(); }
@@ -665,8 +734,8 @@ export function mountFxSection(root, deps) {
   const setOverlays = (v) => { ringCv.style.display = v ? '' : 'none'; if (!v) hud.classList.add('hidden'); };
   const handle = {
     controller: ctl, bus,
-    onShow() { if (shown) return; shown = true; lastT = 0; ringKey = ''; padKey = ''; waveKey = ''; ensureAnalyser(); if (api.host.getTrack() !== lastTrack) { lastTrack = api.host.getTrack(); handle.onTrack(); } setOverlays(true); refresh(); refreshDeck(); raf = requestAnimationFrame(loop); },
-    onHide() { if (!shown) return; shown = false; cancelAnimationFrame(raf); ctl.release(); held = null; owner = null; padBtns.forEach((b) => b.classList.remove("down")); setOverlays(false); dropAnalyser(); },
+    onShow() { if (shown) return; shown = true; lastT = 0; ringKey = ''; padKey = ''; waveKey = ''; stopT = 0; platterOn = null; ensureAnalyser(); if (api.host.getTrack() !== lastTrack) { lastTrack = api.host.getTrack(); handle.onTrack(); } setOverlays(true); refresh(); refreshDeck(); raf = requestAnimationFrame(loop); },
+    onHide() { if (!shown) return; shown = false; cancelAnimationFrame(raf); endScratch(); padPtr = null; ctl.release(); held = null; owner = null; padBtns.forEach((b) => b.classList.remove("down")); setOverlays(false); dropAnalyser(); },
     /** device mode AOD: no ring / wave / plate / meter drawing while on (the controller keeps ticking; nothing is released) */
     setAod(on) { aod = !!on; ringKey = ''; waveKey = ''; padKey = ''; screen.classList.toggle('is-aod', aod); },   // `on` here is the argument, not the listener helper
     onTrack() { ctl.onTrack(); waveKey = ''; lastDeck = ''; refreshDeck(); refresh(); },
@@ -679,7 +748,7 @@ export function mountFxSection(root, deps) {
       rateFor: (r) => ctl.rateFor(r),
     },
     unmount() {
-      shown = false; cancelAnimationFrame(raf); clearTimeout(flashTimer);
+      shown = false; cancelAnimationFrame(raf); clearTimeout(flashTimer); endScratch();
       unsub(); ctl.dispose(); dropAnalyser();
       for (const f of cleanup.splice(0)) f();
       ringCv.remove(); hud.remove(); root.replaceChildren(); root.classList.remove('fx-root');
@@ -687,7 +756,7 @@ export function mountFxSection(root, deps) {
     },
   };
   try { globalThis.__runoutFx = handle; } catch { /* test hook only */ }
-  if (ctl.mode === 'blend' && !api.hasPlatter) ctl.setMode('scratch');   // Blend scratch needs the platter
+  syncPlatter();
   if (ctl.mode !== 'scratch') ctl.ensureTempo();
   refresh(); refreshDeck();
   return handle;

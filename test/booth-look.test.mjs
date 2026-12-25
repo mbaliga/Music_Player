@@ -12,7 +12,7 @@ const wordPx = (w, px = 12, track = 0.03) => [...w].reduce((n, c) => n + (CAP_EM
 // the switch cell's inner width (fx.css): portrait 5 a row in (width - 24 screen padding - 2 border - 8 panel padding - 12 gaps) / 5, less
 // 2 border + 4 padding; landscape the strip under the plate and the 60 px side column (plate 184 at 915 x 412, 5 cells, 1 px padding)
 const cellPortrait = (vw) => (vw - 24 - 2 - 8 - 12) / 5 - 6;
-const cellLandscape = ((184 + 6 + 60) - 2 - 6 - 12) / 5 - 4;
+const cellLandscape = ((160 + 6 + 96) - 2 - 6 - 12) / 5 - 4;   // R4-07: the strip under the narrowest landscape face (160 at 780 x 360) and the 96 px side column
 
 test('the switch names are at most two short words and each word fits its cell at 360, 412 and landscape (no "TEMP / O", "RESTA / RT")', () => {
   for (const [id, { l, s }] of Object.entries(SWITCH_LABELS)) {

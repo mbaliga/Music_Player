@@ -250,6 +250,13 @@ export function sideGaugeSec(m, side) {
   return Math.max(LP_GAUGE_MIN_SEC, (Math.floor(used / LP_GAUGE_STEP_SEC) + 1) * LP_GAUGE_STEP_SEC);
 }
 export const sideRefs = (m, side) => m.sides[side === 'B' ? 'B' : 'A'];
+/** What a tape says it is on its spine and its case, as a real cassette does: a C-tape its own length (C60), a Long play tape the length its
+ *  drawn gauge has reached on its longer side, both sides counted (C90 at the start, C120 once a side passes 45 min…). Never "LP": in Runout
+ *  that marks a vinyl album (R4-13). */
+export function tapeMark(m) {
+  if (!isLongPlay(m)) return m.tape.length;
+  return `C${Math.round((2 * Math.max(sideGaugeSec(m, 'A'), sideGaugeSec(m, 'B'))) / 60)}`;
+}
 
 /** { sec, est, count } — est is true when any song on the side has no real duration yet. */
 export function sideInfo(m, side) {
