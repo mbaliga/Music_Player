@@ -18,6 +18,7 @@ import { classifyArmFlick } from '../tonearm.js';
 import { paintLabel } from './label-art.js';
 import { allowsGesture } from '../devicemode/guard.js';
 import { createSeekBar } from '../ui/seekbar.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
+import { accentNow } from './palette.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const BRAKE_R = 217;   // inside the label = palm brake (hold); disc-frame units (scaled with the disc size)
@@ -518,7 +519,7 @@ export function createStage(host, hooks = {}) {
       for (const k of ['b78', 'b33', 'b45']) { const on = k === 'b' + id; ctl[k].classList.toggle('on', on); ctl[k].setAttribute('aria-pressed', String(on)); }
       dirty = true;
     },
-    setGhost(g) { ghost = g; dirty = true; kick(); },
+    setGhost(g) { if (g && !ghost) painter.accent = accentNow(); ghost = g; dirty = true; kick(); },
     setDrop(s) { drop = s == null ? null : { s, t: 0, t0: performance.now() }; kick(); },
     /**
      * A different record is going onto the platter (state.js 'changeRecord'): the arm parks, this record lifts off and slides away, the mat waits

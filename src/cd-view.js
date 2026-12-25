@@ -17,6 +17,7 @@
 import { CD_KNOBS, segmentArcs, hitTest, formatTime } from './cd.js';
 import { DiscPainter } from './turntable/disc-draw.js';
 import { DISP } from './turntable/geometry.js';
+import { HY, rgba } from './turntable/palette.js';
 
 // the turntable keys' glyphs (stage-svg.js): previous / next bars + triangles, Play triangle, a Pause pair
 const KEY_SVG = (d) => `<svg class="cd-key-ico" viewBox="-20 -20 40 40" width="22" height="22" aria-hidden="true" focusable="false"><path d="${d}" fill="currentColor"/></svg>`;
@@ -275,8 +276,8 @@ export class CdView {
   }
 }
 
-const INK = '#ece8e4';                  // Hyle ink.pure: the display's lit dots, the rings' marks
-const INK_DIM = 'rgba(236,232,228,.78)';
+const INK = HY.ink;                     // Hyle ink.pure: the display's lit dots, the rings' marks
+const INK_DIM = rgba(HY.ink, 0.78);
 
 /** The CD's buttons become the turntable's keys: the same glyphs, Play with a label (styled in turntable.css under .cd-view). */
 export function dressKeys(els) {
