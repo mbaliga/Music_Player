@@ -211,7 +211,7 @@ export function openEditor(ctx) {
     btn.setAttribute('aria-pressed', String(side === s));
     btn.setAttribute('aria-label', `Side ${s}: ${fmtDur(info.sec, info.est)} of ${fmtDur(cap)}, ${info.count} songs. ${side === s ? 'Selected' : 'Select'}`);
     btn.classList.toggle('on', side === s); btn.classList.toggle('over', over);
-    btn.classList.toggle('full', !over && (r.sec < 30 || r.slots === 0));
+    btn.classList.toggle('full', !over && ((!isLongPlay(m) && r.sec < 30) || r.slots === 0));   // Long play is never full for time: it moves up a cassette
   }
   function paintTop() {
     paintGauge(gA, 'A'); paintGauge(gB, 'B');
@@ -263,7 +263,7 @@ export function openEditor(ctx) {
         m = withTape(m, id); changed(); announce(`${id} tape`);
       } }, h('b', {}, t.name), h('small', {}, t.minutes ? `${t.minutes / 2}+${t.minutes / 2} min` : 'no limit'));
     }));
-    caps.textContent = isLongPlay(m) ? `Long play has no time limit: a side takes up to ${sideSongCap(m)} songs, however long they run. The tape counter just keeps a plausible length.`
+    caps.textContent = isLongPlay(m) ? `Long play has no limits: a side takes as many songs as you like, however long they run. The tape wears the smallest real cassette that holds them (now a ${tapeMark(m)}).`
       : `A ${m.tape.length} side holds ${fmtDur(sideCapacity(m))} and at most ${sideSongCap(m)} songs, like the real tape. A song that does not fit is refused, never squeezed. Songs with an unknown length count as ~4:00 until they have played once. Long play has no limits.`;
     autoSw.setAttribute('aria-checked', String(!!m.autoReverse)); autoSw.classList.toggle('on', !!m.autoReverse);
     manage.replaceChildren(...[

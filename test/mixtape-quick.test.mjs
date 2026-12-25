@@ -19,7 +19,7 @@ test('an album becomes ONE tape: side A first, B takes the rest, every cap respe
 });
 
 test('too many songs for one tape: several tapes, "Name 1/2", still nothing dropped; caps come from the constants', () => {
-  const perTape = 2 * MAX_SONGS_PER_SIDE_LP;   // a list that no C-tape holds becomes a Long play tape (99 a side); only 198+ songs need a second tape
+  const perTape = 2 * MAX_SONGS_PER_SIDE_LP;   // a list that no C-tape holds becomes a Long play tape (2,500 a side); only 5,000+ songs need a second tape
   const r = tapesFromTracks(album(perTape * 2 + 3, { durationSec: 30 }), { name: 'Big', ids });
   assert.ok(r.tapes.length >= 2);
   assert.equal(r.used + r.leftOff, perTape * 2 + 3);

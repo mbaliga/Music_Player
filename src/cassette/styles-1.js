@@ -102,7 +102,8 @@ import { Cassette } from './core.js';
       return h.path('M70 354L136 258L200 354Z', '#2F3E9E') + R(560, 302, 160, 56, A) + h.circle(716, 246, 18, '#27B3A4') +
         h.circle(98, 196, 12, 'none', { stroke: '#1B2146', sw: 4 }) + R(268, 322, 120, 8, '#1B2146', { op: 0.85 }) + R(268, 338, 84, 8, '#27B3A4');
     },
-    print: function (c) { return t(708, 348, '90', { size: 48, weight: 700, anchor: 'end', fill: '#FFFFFF' }); }
+    // the printed length is the tape's own (cfg.mark 'C30' -> '30'); a running-time mark or none prints nothing rather than a wrong '90' (R5-11)
+    print: function (c) { var mk = /^C(\d{2,3})$/.exec(String((c.cfg && c.cfg.mark) || '')); return mk ? t(708, 348, mk[1], { size: 48, weight: 700, anchor: 'end', fill: '#FFFFFF' }) : ''; }
   });
 
   /* 9-17. Opaque label shells --------------------------------------------------- */
