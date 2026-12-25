@@ -70,7 +70,7 @@ export function serverStatusText(st) {
 function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
   const cur = () => { try { return sv.get(); } catch { return { url: '', user: '', hasPassword: false }; } };
   // the address is the one field the group cannot work without: Hyle's mandatory mark (the violet asterisk in the badge) until it is filled
-  const urlF = capField({ label: 'Server address', inputmode: 'url', placeholder: 'https://music.example.com', autocomplete: 'off', required: true,
+  const urlF = capField({ label: 'Server address', inputmode: 'url', placeholder: 'music.example.com', autocomplete: 'off', required: true,
     check: (v) => { const c = sv.checkUrl(v); return c.ok ? null : c.error; } });
   const userF = capField({ label: 'User name', placeholder: 'User name', autocomplete: 'username' });
   const passF = capField({ label: 'Password', type: 'password', placeholder: 'Password', autocomplete: 'current-password', saved: () => !!cur().hasPassword });

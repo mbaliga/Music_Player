@@ -480,9 +480,9 @@ body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(en
 .hy-capf-hint[hidden] { display: none; }
 /* a field with its key beside it (Save, Find): the field takes the room, the key keeps its word */
 .st-hexrow { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
-.st-hexrow > .hy-capf { flex: 1 1 180px; }
+.st-hexrow > .hy-capf { flex: 1 1 180px; min-width: min(100%, 180px); }   /* never narrower than its hint: the key wraps under it instead */
 .st-hexrow > .st-btn { flex: none; --hy-ah: var(--hy-h); min-height: var(--hy-h); }
-.st-hexrow > .hy-capf.hex { flex: 0 1 172px; }
+.st-hexrow > .hy-capf.hex { flex: 0 1 172px; min-width: min(100%, 172px); }
 
 /* ── light, dark and Auto (src/settings/controls.js themeSwitch; Hyle theme.ts): the sun sets as the moon rises; Auto is fused beside ── */
 .hy-theme { position: relative; display: inline-flex; gap: 4px; align-self: flex-start; }

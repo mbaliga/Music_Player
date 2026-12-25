@@ -60,7 +60,7 @@ test('Sources: capsule fields, https said up front with an example, a public htt
   const { host, asked, forgot, setAnswer, uninstall } = mount();
   try {
     const url = host.find((e) => e.getAttribute('aria-label') === 'Server address');
-    assert.equal(url.className, 'hy-capf-in'); assert.equal(url.getAttribute('placeholder'), 'https://music.example.com');
+    assert.equal(url.className, 'hy-capf-in'); assert.equal(url.getAttribute('placeholder'), 'music.example.com');
     assert.match(part(host, 'https-needed').textContent, /A server on the internet needs https, like https:\/\/music\.example\.com/);
     assert.match(part(host, 'https-needed').textContent, /home Wi-Fi can use http:\/\/, but then its traffic, password included, is not encrypted/);
     url.value = 'http://music.example.com'; url.dispatch('input');
