@@ -110,7 +110,7 @@ function createAiYouSession(station, env = {}, loadHost, loadCore, loadCloud) {
   let inner = null, panelEl = null, unmount = null, mod = null;
   let gen = 0;
   const set = (s) => { state = s; cb(state); };
-  const mountPanel = () => { try { if (inner && panelEl && mod && mod.mountYouPanel) { unmount && unmount(); unmount = mod.mountYouPanel(panelEl, inner, { onStop: () => api.stop() }); } } catch { /* the panel is optional */ } };
+  const mountPanel = () => { try { if (inner && panelEl && mod && mod.mountYouPanel) { unmount && unmount(); unmount = mod.mountYouPanel(panelEl, inner, { onStop: () => api.stop(), stationName: station.type === AI_TYPE_YOU_CITY ? 'You City' : 'You' }); } } catch { /* the panel is optional */ } };
   const api = {
     usesEngine: true,
     onChange(fn) { cb = fn; },

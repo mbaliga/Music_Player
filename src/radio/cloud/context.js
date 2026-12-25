@@ -2,6 +2,10 @@
 // weather where the listener is (Open-Meteo, weather.js) and, for You City, the city itself as a place fact. Weather is fetched at most
 // every 20 minutes; a failed fetch marks the weather service 'down' for that snapshot, so the writer is told not to talk about it and
 // the grounding verifier rejects any weather talk that slips through.
+//
+// Calls (src/radio/call): when the listener calls in, the show adds the call's facts to that one break (call.said, call.question,
+// call.asked, trk.request: src/radio/call/facts.js; the transcript only, never the audio). `callFactIds` names the context facts the host
+// may also use when answering a caller: the weather where they are, and for You City the city itself.
 
 import { fetchWeather, weatherFacts } from './weather.js';
 
@@ -22,6 +26,7 @@ export function createCloudContext({ base, getLocation, focus = 'you', stationNa
   return {
     name: `cloud-context-${focus}`,
     playableCount: base.playableCount,
+    callFactIds: focus === 'city' ? CALL_CONTEXT_IDS.city : CALL_CONTEXT_IDS.you,
     async getSnapshot(args = {}) {
       const snap = await base.getSnapshot(args);
       let loc = null; try { loc = getLocation(); } catch { loc = null; }
@@ -41,6 +46,9 @@ export function createCloudContext({ base, getLocation, focus = 'you', stationNa
     },
   };
 }
+
+/** Context facts a host may use in the answer to a caller (besides the call's own facts). */
+export const CALL_CONTEXT_IDS = Object.freeze({ you: ['weather.now', 'time.weekday'], city: ['place.city', 'weather.now', 'time.weekday'] });
 
 /** The Director's extra break purposes for the cloud stations and the facts behind each (director.js reads these). */
 export const CLOUD_PURPOSES = Object.freeze({

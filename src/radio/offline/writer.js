@@ -21,6 +21,7 @@ import { validateMarkup } from '../core/markup.js';
 import { BANK } from './bank.js';
 import { HOSTS } from './context.js';
 import { cleanTitle, cleanArtist, cleanAlbum } from './pronounce.js';
+import { callReplyScript, callQuestionScript } from '../call/reply.js';
 
 export const WORDS_PER_SEC = 2.6; // system voices at rate 1; calibrated on-device later
 
@@ -181,6 +182,14 @@ export function createTemplateWriter({ seed = 1, bank = BANK, recentIds = () => 
       const budgetSec = (slot.talk && slot.talk.budgetSec) || 12;
       const maxWords = Math.max(6, Math.floor(budgetSec * WORDS_PER_SEC * 0.9));
       const purpose = String((slot.talk && slot.talk.purpose) || '').toLowerCase();
+      // a listener's call (src/radio/call): the host answers it by name of the request; a ring asks one short question
+      if (purpose === 'call' || purpose === 'call_question') {
+        const sc = purpose === 'call' ? callReplyScript({ slot, facts, seed: s + idx }) : callQuestionScript({ slot, seed: s + idx });
+        lastSpeaker = sc.utterances[sc.utterances.length - 1].speaker;
+        calls.push({ slotId: slot.slotId, kinds: [purpose] });
+        if (calls.length > 200) calls.shift();
+        return sc;
+      }
 
       // which kinds, in order
       let kinds;

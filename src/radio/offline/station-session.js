@@ -7,6 +7,10 @@
 // It plays through the app's existing AudioEngine (via env.aiHost, supplied by main.js), so it must NOT mute the vinyl
 // bus the way a streamed station does; radio-player.js checks `usesEngine`.
 //
+// Calls (src/radio/call): `call` is the call sheet's door into the show: submit() a call (the clip and its transcript; a request that
+// names a song or an artist in the library is matched with the app's search and queued next), cancel() it, and the ring policy
+// (the station may call the listener: Settings > Radio, off by default; schedule.js ringVerdict) runs at the show's breaks.
+//
 // NO NETWORK: nothing in src/radio/offline touches fetch/XMLHttpRequest/WebSocket (test/radio-offline asserts it).
 // All persistence is local: play history (play-history.js), station memory (core memory.js), voice choice (voice.js).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -20,6 +24,12 @@ import { createSystemVoice, webSpeechBackend, capacitorBackend, resolveCapacitor
 import { createDuckController } from './ducking.js';
 import { createShowRunner } from './show-runner.js';
 import { loadHistory, saveHistory } from './play-history.js';
+import { createCallQueue, ringVerdict, loadCallLog, saveCallLog } from '../call/schedule.js';
+import { matchRequest, extractRequest } from '../call/request.js';
+import { getCallInPlugin, phoneInCall } from '../call/native.js';
+import { clipFromBlob } from '../call/capture.js';
+import { loadStationSettings } from '../cloud/settings-model.js';
+import { mulberry32, hashSeed } from '../core/util.js';
 
 export const LOCATION_KEY = 'runout.radio.offline.location.v1';
 
@@ -88,8 +98,27 @@ export function createOfflineSession(station, env = {}) {
   let voiceInit = null;
   const speechReady = () => Promise.race([voiceInit || Promise.resolve(), new Promise((r) => timers.setTimeout(r, 700))]);
 
+  // ── calls ──
+  const calls = createCallQueue();
+  let callLog = loadCallLog(storage);
+  let sheetOpen = false;
+  let callSeq = 0;
+  const callNative = env.callNative !== undefined ? env.callNative : getCallInPlugin(g);
+  const ringRng = mulberry32(hashSeed(`ring|${now()}|${env.seed ?? 1}`));   // the chance a break rings: seeded, never Math.random
+  const random = env.random || ringRng;
+  const isHidden = env.isHidden || (() => { try { return typeof document !== 'undefined' && !!document.hidden; } catch { return false; } });
+  const callMe = env.callMe || (() => { try { return loadStationSettings(storage).callMe === true; } catch { return false; } });
+  async function shouldRing({ showMs, nowMs, speechOn, background }) {
+    const input = { enabled: callMe(), nowMs, showStartMs: nowMs - showMs, log: callLog, background: background || isHidden(), speechOn, busy: calls.state !== 'idle' || sheetOpen, roll: random() };
+    let v = ringVerdict(input);
+    if (v.ok && await phoneInCall(callNative)) v = ringVerdict({ ...input, inPhoneCall: true });
+    if (v.ok && isHidden()) v = { ok: false, why: 'background' };
+    if (v.ok) { callLog = { ...callLog, lastRingAt: now() }; saveCallLog(storage, callLog); }
+    return v.ok;
+  }
+
   const runner = createShowRunner({
-    now, timers, context, director, writer, voice, player: host, duck, seed: env.seed ?? 1,
+    now, timers, context, director, writer, voice, player: host, duck, seed: env.seed ?? 1, calls, shouldRing,
     getTrack: (id) => host.getTracks().find((t) => t.id === id) || null,
     getHistory: () => history, setHistory: (h) => { history = h; saveHistory(storage, h); },
     getMemory: () => memory, setMemory: (m) => { memory = m; saveMemory(storage, m); },
@@ -116,5 +145,35 @@ export function createOfflineSession(station, env = {}) {
     saveVoices() { saveVoicePrefs(storage, voice.hosts()); runner.voiceChanged(); },
     setLocation(loc) { return saveLocation(storage, loc); },
     getLocation: () => loadLocation(storage),
+    /** The call sheet's door into the show (src/radio/call/sheet.js). */
+    call: {
+      get state() { return runner.callState; },
+      get pending() { const c = runner.pendingCall; return c ? { id: c.id, request: c.request || null } : null; },
+      plugin: callNative,
+      canClip: !!(host.audioContext),
+      setSheetOpen(b) { sheetOpen = !!b; },
+      /** duck the music while the listener talks; -> release() */
+      holdForRecording() { const h = duck ? duck.hold('call-rec') : null; return () => { if (duck && h) duck.release(h); }; },
+      /** recorded Blob -> a clip ready for air (trimmed, level-matched, at most 20 s), or null */
+      async makeClip(blob) { try { return await clipFromBlob(blob, host.audioContext ? host.audioContext() : null); } catch { return null; } },
+      /** What would this transcript request? (the sheet shows it before sending) */
+      match(transcript) { try { return matchRequest(transcript, host.getTracks(), { avoidIds: runner.playedIds.slice(-20) }); } catch { return null; } },
+      /**
+       * Put a call on air. { transcript, clip|null, direction: 'in'|'out', question?, airNow? } -> { ok, id, request, asked, replaced }
+       * The request (if the words name a song or artist in the library) becomes the next song.
+       */
+      submit({ transcript = '', clip = null, direction = 'in', question = '', airNow = false } = {}) {
+        const text = String(transcript || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+        if (!text && !clip) return { ok: false, id: null, request: null, asked: null, replaced: false };
+        const request = text ? this.match(text) : null;
+        const ask = !request && text ? extractRequest(text) : null;
+        const asked = ask ? ask.tokens.join(' ').slice(0, 80) : null;
+        const id = `c${now().toString(36)}${(++callSeq).toString(36)}`;
+        const r = runner.takeCall({ id, transcript: text, clip, request: request ? { trackId: request.trackId, title: request.title, artist: request.artist } : null, asked, direction: direction === 'out' ? 'out' : 'in', question: String(question || '').slice(0, 140) }, { airNow });
+        if (r.ok && direction !== 'out') { callLog = { ...callLog, lastCallInAt: now() }; saveCallLog(storage, callLog); }
+        return { ok: r.ok, id: r.ok ? id : null, request: r.ok ? request : null, asked: r.ok ? asked : null, replaced: !!r.replaced };
+      },
+      cancel(id) { return runner.cancelCall(id); },
+    },
   };
 }
