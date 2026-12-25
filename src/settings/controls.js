@@ -164,7 +164,7 @@ export function neck(r, apart, hold) {
  * round clock beside it: pressed, the phone decides, the minute hand ticks round (and its face is ringed in the accent ink, so it reads
  * without motion too), and the neck between the two is full; off, the clock stands still and the neck thins to a thread.
  */
-export function themeSwitch({ isLight, isAuto, setLight, setAuto }) {
+export function themeSwitch({ isLight, isAuto, setLight, setAuto, part = 'theme' }) {   // part: the data-part prefix (the drawer's copy is 'drawer-theme', so a hook finds the Settings one)
   const svgEl = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
   const neckPath = svgEl('path', {});
   const neckSvg = svgEl('svg', { class: 'hy-theme-neck', 'aria-hidden': 'true' }); neckSvg.append(neckPath);
@@ -180,12 +180,12 @@ export function themeSwitch({ isLight, isAuto, setLight, setAuto }) {
   // pass under the word (review R3-19)
   const slot = h('span', { class: 'hy-theme-slot', 'aria-hidden': 'true' }, wheel);
   const word = h('span', { class: 'hy-theme-w' });
-  const sky = h('button', { type: 'button', class: 'hy-theme-sky', 'data-part': 'theme-sky', onclick: () => { setLight(!isLight()); paint(); } }, slot, word);
+  const sky = h('button', { type: 'button', class: 'hy-theme-sky', 'data-part': part + '-sky', onclick: () => { setLight(!isLight()); paint(); } }, slot, word);
   // Auto: a clock face with two hands (the 7-8 Dec ruling: a still clock when off, a ticking clock when on)
   const clock = svgEl('svg', { viewBox: '0 0 40 40', 'aria-hidden': 'true' });
   const hourHand = svgEl('path', { d: 'M20 20V12.5', class: 'hand-h' }), minHand = svgEl('path', { d: 'M20 20H28.5', class: 'hand-m' });
   clock.append(svgEl('circle', { cx: '20', cy: '20', r: '14.5', class: 'face' }), hourHand, minHand, svgEl('circle', { cx: '20', cy: '20', r: '1.9', class: 'pin' }));
-  const auto = h('button', { type: 'button', class: 'hy-theme-auto', 'data-part': 'theme-auto', 'aria-label': 'Auto: follow the phone’s light or dark setting', onclick: () => { setAuto(!isAuto()); paint(); } }, clock);
+  const auto = h('button', { type: 'button', class: 'hy-theme-auto', 'data-part': part + '-auto', 'aria-label': 'Auto: follow the phone’s light or dark setting', onclick: () => { setAuto(!isAuto()); paint(); } }, clock);
   const el = h('div', { class: 'hy-theme', role: 'group', 'aria-label': 'Light or dark' }, neckSvg, sky, auto);
   let turns = -1;
   function paint() {

@@ -70,6 +70,7 @@ test('R6-15 / R6-13 / R6-22: the drawer mounts the same sun/moon capsule; its pr
     const sw = s.drawerTheme();
     assert.ok(sw && host.children[0] === sw.el, 'the capsule is mounted in the drawer');
     assert.equal(sw.el.getAttribute('aria-label'), 'Light or dark');
+    assert.equal(sw.sky.getAttribute('data-part'), 'drawer-theme-sky', 'the Settings capsule keeps the theme-sky hook to itself');
     const note = host.children[1];
     assert.equal(note.textContent, LIGHT_NOTE); assert.ok(note.hidden);
     const seen = [];

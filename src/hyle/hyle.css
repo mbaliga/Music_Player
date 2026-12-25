@@ -715,3 +715,14 @@ body .rt-snack .rt-snack-btn:focus-visible { outline-color: var(--hy-deck-accent
 #shell .tl-lib:not(.tl-empty) .tl-bar:has(> .tl-tools:not([hidden])) .tl-row1 > .tl-scan { position: absolute; z-index: 1; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; }
 #shell .tl-lib:not(.tl-empty) .tl-tools { position: relative; padding-bottom: 72px; }
 #shell .tl-lib:not(.tl-empty) .tl-tools::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 64px; height: 1px; background: var(--tl-hair); }
+/* the mixtape editor is a dark object in every theme (tokens.css: the deck), so the capsules drawn in it take the deck's roles */
+:root[data-theme="light"] .ed { --hy-ground: var(--hy-deck-ground); --hy-control: var(--hy-deck-control); --hy-field: #1e1e1e; --hy-pressed: var(--hy-deck-pressed);
+  --hy-edge: #74747f; --hy-ink: var(--hy-deck-ink); --hy-ink-2: var(--hy-deck-ink-2); --hy-ink-3: var(--hy-deck-ink-3);
+  --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }
+/* a landscape phone has little height and the pop-over little width: the two capsules stand alone (their options say what they are; each
+ * group keeps its name for TalkBack), and the foot is tighter, so the pop-over stays clear of the round search key in the corner */
+#shell .tl-lib.tl-landscape .tl-tools { padding: 10px 12px 62px; }
+#shell .tl-lib.tl-landscape .tl-tools .tl-row::before { display: none; }
+#shell .tl-lib.tl-landscape .tl-tools .tl-row + .tl-row { margin-top: 8px; }
+#shell .tl-lib.tl-landscape:not(.tl-empty) .tl-tools::after { bottom: 56px; }
+#shell .tl-lib.tl-landscape:not(.tl-empty) .tl-bar:has(> .tl-tools:not([hidden])) .tl-row1 > .tl-scan { bottom: 7px; }

@@ -39,7 +39,7 @@ export function initSettings({ win = window, doc = document, storage = safeStora
   try {
     const host = doc.getElementById && doc.getElementById('drawerTheme');
     if (host && doc.createElement) {
-      drawerTheme = themeSwitch({ isLight: () => shown() === 'light', isAuto, setLight, setAuto });
+      drawerTheme = themeSwitch({ isLight: () => shown() === 'light', isAuto, setLight, setAuto, part: 'drawer-theme' });
       drawerNote = doc.createElement('p'); drawerNote.className = 'drawer-note'; drawerNote.setAttribute('role', 'status'); drawerNote.hidden = true; drawerNote.textContent = LIGHT_NOTE;
       host.replaceChildren(drawerTheme.el, drawerNote);
     }
