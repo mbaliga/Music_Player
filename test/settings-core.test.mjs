@@ -131,3 +131,11 @@ test('fresh install is dark (soft); a saved oled / light choice survives', () =>
   }
   assert.equal(createSettingsStore({ storage: mem({ 'runout.theme': 'dark' }) }).get('appearance.theme'), 'oled');   // pre-settings install that chose the old dark
 });
+test('playback.tapeClicks: off by default, mirrored to the key the cassette deck reads, and read back from it', () => {
+  const st = mem(); const s = createSettingsStore({ storage: st });
+  assert.equal(s.get('playback.tapeClicks'), false);
+  assert.equal(s.set('playback.tapeClicks', true), true); assert.equal(st.m.get('runout.cassette.clicks'), '1');
+  assert.equal(s.set('playback.tapeClicks', false), true); assert.equal(st.m.get('runout.cassette.clicks'), '0');
+  const old = mem({ 'runout.cassette.clicks': '1' });
+  assert.equal(createSettingsStore({ storage: old }).get('playback.tapeClicks'), true, 'a click switched on before Settings had it stays on');
+});

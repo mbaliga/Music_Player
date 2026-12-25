@@ -656,7 +656,7 @@ export class MixtapeUI {
 
   _buzz(ms) { buzz(ms, { enabled: this.haptics }); }
 
-  /** A short soft key click (off unless the Click chip is on). A tiny noise burst; never throws. */
+  /** A short soft key click (off unless Settings > Playback > Click sounds on tape keys is on). A tiny noise burst; never throws. */
   _click() {
     if (!this.clicks) return;
     try {

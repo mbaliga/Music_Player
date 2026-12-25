@@ -17,7 +17,7 @@ Search is described in `docs/SEARCH.md`.
 
 ## Storage: `runout.settings.v1`
 
-One versioned blob, `{ v: 1, appearance: { theme, accent, reduceMotion }, haptics, turntable: { discSize: '12'|'10'|'7'|'4' }, playback: { defaultRpm, audiophile, coverTap: 'play'|'open' }, privacy: { rememberSearches } }`.
+One versioned blob, `{ v: 1, appearance: { theme, accent, reduceMotion }, haptics, turntable: { discSize: '12'|'10'|'7'|'4' }, playback: { defaultRpm, audiophile, coverTap: 'play'|'open', shuffle, repeat, tapeClicks }, privacy: { rememberSearches } }`.
 Unknown keys are dropped, bad values fall back to the default per field, a different version reads as "no blob" (defaults + old keys), every storage call is try/caught.
 
 Three preferences already had keys that other code reads directly. They stay in step by **write-through** (a change here also writes the old key) and **read-through**
@@ -27,6 +27,7 @@ Three preferences already had keys that other code reads directly. They stay in 
 |---|---|---|
 | `appearance.theme` | `runout.theme` (`dark`/`light`) | an old `dark` was the OLED black palette, so it migrates to `oled`; `dark` and `oled` both write `dark` to the old key; if the old key says light while the blob says dark (or the reverse) the old key wins. |
 | `haptics` | `runout.cassette.haptics` (`1`/`0`) | MixtapeUI reads it; main.js also sets `state.mixtapes.haptics` live. |
+| `playback.tapeClicks` | `runout.cassette.clicks` (`1`/`0`) | Settings > Playback > Click sounds on tape keys (off by default); MixtapeUI reads the key at each AUTO / FLIP press. |
 
 You and You City have no setting: they are always on the dial. `runout.flag.radio.ai` is now only a developer kill switch (`'0'` turns them off; src/radio/flag.js), and Settings never writes it.
 

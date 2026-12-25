@@ -33,6 +33,7 @@ export const FIELDS = Object.freeze({
   'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it
   'playback.shuffle':      { type: 'bool', default: false },
   'playback.repeat':       { type: 'enum', values: ['off', 'all', 'one'], default: 'off' },
+  'playback.tapeClicks':   { type: 'bool', default: false },   // a soft click on the cassette deck's keys (mirrored to runout.cassette.clicks, which MixtapeUI reads)
   'lyrics.online':         { type: 'bool', default: true },    // look lyrics up on LRCLIB when a song carries none (title, artist, album and length are sent)
   'context.activity':      { type: 'bool', default: false },   // Right now: live walking pace from the step sensor (asks for Physical activity)
   'context.health':        { type: 'bool', default: false },   // Right now: heart rate + steps from Health Connect (asks Health Connect)
@@ -77,6 +78,7 @@ export const LEGACY = Object.freeze([
     read: (raw, cur, ctx) => (raw === 'light' ? 'light' : raw === 'dark' ? (ctx && ctx.hadBlob && modeOf(cur) === 'dark' ? cur : 'oled') : undefined),   // an old 'dark' was the OLED black palette (kept for people who chose it before the soft Dark default)
     write: (v) => modeOf(v) },
   { path: 'haptics', key: 'runout.cassette.haptics', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
+  { path: 'playback.tapeClicks', key: 'runout.cassette.clicks', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
 ]);
 
 const safeGet = (st, k) => { try { return st ? st.getItem(k) : null; } catch { return null; } };
