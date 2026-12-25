@@ -3,8 +3,8 @@
 // test/cd.test.mjs). A CD is deliberately NOT vinyl-like: there is no scrub and
 // no pitch bend. You skip. The disc carries two rings you can tap:
 //   • the SEGMENT ring (outer): one arc per track, tap = jump to that track;
-//   • the PROGRESS ring (inner): the current track unrolled around the disc,
-//     tap = seek to that point (a CD "skip", with a tiny mute in main.js).
+//   • the PROGRESS ring (inner): hit-tested here, but the CD view no longer draws or uses it (R6: one progress control, the seek bar
+//     under the disc; the Nov ruling keeps any progress line off the display's edge).
 // Angles run clockwise from 12 o'clock, in radians, 0..TAU.
 // ─────────────────────────────────────────────────────────────────────────────
 

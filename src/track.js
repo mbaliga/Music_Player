@@ -91,9 +91,11 @@ export function synthesizeTrack(sampleRate, seconds = 24) {
 // ── decoded-size guard ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The engine decodes a WHOLE file to Float32 (a 100 MB FLAC is ~500 MB of PCM, plus the engine's packed copy while loading), which on a phone is an
 // out-of-memory kill, not an error. The guard estimates the decoded size from the duration BEFORE decoding and refuses with a plain message.
-// maxBytes is where a track stops being decoded whole: callers that opt in (allowWindowed) then play WAV / FLAC / MP3 from windows of the file
-// (src/windowed, docs/WINDOWED.md; bounded memory, no length limit below 3 hours). Other formats above it, and callers that do not opt in, are refused.
+// maxBytes is where a track stops being decoded whole: callers that opt in (allowWindowed) then play it from windows of the file (WAV, FLAC, MP3,
+// M4A / AAC, Ogg Vorbis / Opus / FLAC: src/windowed, docs/WINDOWED.md; bounded memory, no length limit below 3 hours). A file that cannot be
+// windowed (WebM, a fragmented MP4 ...) above it, and callers that do not opt in, are refused with a reason that names the format.
 export const DECODE_LIMITS = { maxBytes: 250e6, preloadBytes: 120e6 };   // whole-decode limit / "do not decode-ahead above this" (tunable; docs/TURNTABLE.md memory)
+export const LONG_FORMAT_TEXT = 'this kind of file cannot play past about 10 minutes';   // a long file in a format that cannot be windowed (fits a 70-character note)
 export class TooLongError extends Error { constructor(m) { super(m || 'too long to load'); this.name = 'TooLongError'; this.tooLong = true; } }
 /** estimated decoded Float32 bytes of a file of `durationSec` at `sampleRate`, `channels` wide (mono stays mono in memory) */
 export const decodedBytes = (durationSec, sampleRate, channels = 2) => Math.max(0, durationSec) * sampleRate * channels * 4;
@@ -105,15 +107,16 @@ export async function loadFile(file, audioContext, { copy = true, durationSec = 
   let dur = Number(durationSec) > 0 ? Number(durationSec) : 0;
   if (!dur) { try { dur = (await (await import('./tags.js')).readFileTags(file)).durationSec || 0; } catch { dur = 0; } }
   const tooBig = dur && decodedBytes(dur, audioContext.sampleRate, 2) > maxBytes && decodedBytes(dur, audioContext.sampleRate, 1) > maxBytes / 2;
-  // A long file (or a big one whose length the tags did not give): ask the windowed source, which reads the real length from the container.
-  if (allowWindowed && (tooBig || (!dur && file.size > 8e6))) {
+  // A long file (or one whose length the tags did not give: a raw .aac, a low-bitrate Opus file is long in few bytes): ask the windowed source,
+  // which reads the real length from the container, BEFORE decoding anything (a whole decode that is then refused has already spent the memory).
+  if (allowWindowed && (tooBig || (!dur && file.size > 512 * 1024))) {
     const { openWindowedSource } = await import('./windowed/source.js');
     const src = await openWindowedSource(file, audioContext);      // throws a tooLong error above the 3 hour guard; null = a format that cannot be windowed
     if (src && (tooBig || decodedBytes(src.frames / audioContext.sampleRate, audioContext.sampleRate, src.channels) > maxBytes))
       return { windowed: src, channels: null, frames: src.frames, name: file.name.replace(/\.[^.]+$/, '') };
     if (src) src.close();
   }
-  if (tooBig) throw new TooLongError(allowWindowed ? 'too long to load (only WAV, FLAC and MP3 can be longer than about 10 minutes)' : undefined);
+  if (tooBig) throw new TooLongError(allowWindowed ? LONG_FORMAT_TEXT : undefined);
   let arr = await file.arrayBuffer();
   const buf = await audioContext.decodeAudioData(arr);
   arr = null;   // the encoded bytes are free as soon as the decode returned (decodeAudioData detaches them); do not keep a reference

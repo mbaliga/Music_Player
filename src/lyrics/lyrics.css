@@ -67,7 +67,24 @@ body:has(> .tp:not(.hidden)) .ly-ov { z-index: 125; }
 .ly-k2 span { font-size: var(--hy-font-size-xl); font-weight: var(--hy-font-weight-medium); color: var(--ink2); line-height: 1.3; }
 .ly-k3 span { font-size: var(--hy-font-size-lg); font-weight: var(--hy-font-weight-regular); color: color-mix(in srgb, var(--ink) 55%, transparent); line-height: 1.3; }
 
-/* foot: where the words came from, and (karaoke) how loud the singer stays */
+/* foot: Previous / Play-Pause / Next (R6-08), where the words came from, and (karaoke) how loud the singer stays.
+   The keys are the turntable's (the CD player's keys, turntable.css .cd-key): hard keys with Hyle's large radius, Play the wide key filled with
+   the accent and its word beside the glyph, the lit (ink) key while the song plays. The word and the glyph change too, so the state never rests on colour. */
+.ly-trans { width: 100%; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.ly-trans[hidden] { display: none; }
+.ly-tk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-width: 56px; height: 52px; padding: 0 12px;
+  border: 2px solid var(--border); border-radius: var(--hy-radius-lg); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--hy-font-size-sm);
+  font-weight: var(--hy-font-weight-semibold); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ly-tk-ico { display: block; flex: none; }
+.ly-tk.ly-play { min-width: 104px; height: 56px; padding: 0 16px; background: var(--violet); border-color: transparent; color: var(--on-accent); }
+.ly-tk.ly-play.live { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.ly-tk:active { background: var(--surface2); }
+.ly-tk.ly-play:active { background: color-mix(in srgb, var(--violet) 86%, var(--hy-color-palette-field-void)); }
+.ly-tk:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.ly-tk:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .ly-tk:not(:disabled):hover { border-color: var(--ink2); } }
+/* the shortest landscape phones: the keys keep 48 px but the row stays one line */
+@media (orientation: landscape) and (max-height: 430px) { .ly-tk { height: 48px; } .ly-tk.ly-play { height: 48px; } .ly-foot { padding-top: 6px; padding-bottom: 8px; } }
 .ly-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px 12px; border-top: 1px solid var(--border); }
 .ly-src { flex: 1; min-width: 160px; font-size: var(--hy-font-size-xs); line-height: var(--hy-font-lineHeight-normal); color: var(--ink2); }
 .ly-vocals { display: none; align-items: center; gap: 10px; }

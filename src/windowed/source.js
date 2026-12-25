@@ -1,6 +1,6 @@
 // source.js — a long audio file as a WINDOWED SOURCE: decode(startFrame, endFrame) -> the PCM of just that part (at the AudioContext rate).
 //
-//   const src = await openWindowedSource(file, ctx)     null when the file cannot be windowed (Ogg, M4A ...: the caller falls back)
+//   const src = await openWindowedSource(file, ctx)     null when the file cannot be windowed (WebM, ALAC, a fragmented MP4 ...: the caller says so)
 //   src.frames                  logical length at the context rate
 //   src.decode(a, b)            -> { start, end, channels: [Float32Array...] }  covering at least [a, b) unless the file ends first
 //   src.envelope                Float32Array(1024), filled in as windows are decoded (0.35 until measured); src.onEnvelope() fires after each fill
@@ -37,8 +37,15 @@ export async function openWindowedSource(file, ctx) {
       const w = await locate(reader, info, Math.floor(a / ratio), Math.ceil(b / ratio));
       const u = w.bytes; const ab = u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer : u.slice().buffer;
       const buf = await ctx.decodeAudioData(ab);
-      const skip = Math.round(w.skipSamples * ratio), start = Math.round(w.startSample * ratio);
-      const len = Math.max(1, Math.min(buf.length - skip, Math.round((w.endSample - w.startSample) * ratio)));
+      let skip, start, len;
+      if (w.alignEnd) {     // MP4 / ADTS / Ogg: the output ends at endSample; whatever the decoder primed or dropped at its start sits before startSample
+        const end = Math.round(w.endSample * ratio);
+        let outStart = Math.round((w.decodedEnd != null ? w.decodedEnd : w.endSample) * ratio) - buf.length;
+        if (w.anchor) {     // Ogg's last window: placed by a short decode from the same first page (containers.js: the end trim is the decoder's choice)
+          try { const ab = await ctx.decodeAudioData(w.anchor.bytes.slice().buffer); outStart = Math.round(w.anchor.end * ratio) - ab.length; } catch { /* keep the end-aligned guess */ }
+        }
+        start = Math.max(outStart, Math.round(w.startSample * ratio)); skip = start - outStart; len = Math.max(1, end - start);
+      } else { skip = Math.round(w.skipSamples * ratio); start = Math.round(w.startSample * ratio); len = Math.max(1, Math.min(buf.length - skip, Math.round((w.endSample - w.startSample) * ratio))); }
       const channels = [];
       for (let c = 0; c < buf.numberOfChannels; c++) channels.push(buf.getChannelData(c).slice(skip, skip + len));
       fillEnvelope(start, channels, len);
