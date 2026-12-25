@@ -79,7 +79,7 @@ body[data-devicemode~="aod"] *, body[data-devicemode~="aod"] *::before, body[dat
   border-color: var(--dm-line) !important; caret-color: transparent;
   color: transparent !important; -webkit-text-fill-color: transparent !important;
 }
-body[data-devicemode~="aod"] :is(.page, .stage, .nowline, .shelf, .minibar, .tp-host, .fx-pad, .fx-row, .fx-tog, .fx-knob, .fx-fader, .fx-perf, .radio-now, .dial-card, .alb-card):not(.hidden) { outline: 1px solid var(--dm-line); outline-offset: -1px; }
+body[data-devicemode~="aod"] :is(.page, .stage, .nowline, .shelf, .minibar, .tp-host, .fx-pad, .fx-row, .fx-tog, .fx-knob, .fx-fader, .fx-perf, .tuner-glass, .alb-card):not(.hidden) { outline: 1px solid var(--dm-line); outline-offset: -1px; }
 body[data-devicemode~="aod"] :is(canvas, img, video, picture, svg image, svg foreignObject) { visibility: hidden !important; }
 /* (the Albums stage still subscribes to the outline hook, but its circles are not shown: they cut through the clock, review R1-36) */
 body[data-devicemode~="aod"] :is(.tt-bot, .tt-libbg, .tt-lib, #tt-dispHit) { visibility: hidden !important; }
