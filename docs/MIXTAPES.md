@@ -57,7 +57,10 @@ Files
 that cost real use (a heuristics review found songs being refused on a C60). So **Long play** is the default for new
 tapes, "add to mixtape" and one-tap creation, and the C-lengths stay as an opt-in for people who want the real
 constraint. The cassette art still looks like a tape on Long play: `sideGaugeSec(m, side)` gives the gauge / tape counter
-a finite plausible length (45 min, growing in 15-minute steps with the songs on the side).
+a finite plausible length (45 min, growing in 15-minute steps with the songs on the side). What a tape says it is (its jacket spine, the
+shelf's meta line, the back of its case) is `tapeMark(m)`: a C-tape its own length, a Long play tape the length its gauge has reached on its
+longer side, both sides counted (C90 at first, C120 once a side passes 45 minutes…). Never "LP": in Runout that badge marks a vinyl album (R4-13).
+The words stay "Long play" where a tape is described in a sentence.
 One-tap tapes (`tapesFromTracks`) are Long play always, in the even A|B split; a draft no C-tape holds ("add to mixtape" of a long list) becomes C120, else Long play, instead of dropping songs (`pickTape` in `src/mixtape-suggest.js`). A list of more than 198 songs makes several tapes.
 Exported constants (src/mixtape.js): `LONG_PLAY`, `DEFAULT_TAPE` (= `'LP'`), `MAX_SONGS_PER_SIDE_LP` (99),
 `MAX_SONGS_PER_SIDE_C` (40; `MAX_SONGS_PER_SIDE` is the same value, kept for old imports), `TAPES[id].{sideSec, maxSongs}`;

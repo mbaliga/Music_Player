@@ -26,9 +26,9 @@ A rounded page pulled aside from the left edge (the menu key, top left, or a dra
 | **Library** | The home: three stacks, Records, Mixtapes and Songs. Back always returns here. | [`docs/SHELL.md`](docs/SHELL.md) |
 | **Turntable** | The player: a disc whose grooves thicken and thin with the music, a linear tonearm, a dot display (track number or EQ), Play/Stop, 33/45/78 and − / +, Previous / Next, a seek bar. The **Records** key (or a pinch) opens the records library over it: a carousel whose sleeves turn over to their printed tracklist, then one pinch out a card file (portrait) or a record bin (landscape), a grid and a list. A CD album plays in a CD player view. | [`docs/TURNTABLE.md`](docs/TURNTABLE.md), [`docs/TURNTABLE_LIBRARY.md`](docs/TURNTABLE_LIBRARY.md) |
 | **Songs** | Every song: an arc dial along the bottom edge (left in landscape) with All / Genre / Artist / Year spokes, then a list. **Right now** plays songs picked for the moment (time, pace, heart rate, battery, headphones). | [`docs/SONGS.md`](docs/SONGS.md), [`docs/RIGHT_NOW.md`](docs/RIGHT_NOW.md) |
-| **Mixtapes** | A stack of cassette jackets (the chosen tape popped out), spines, grid and list. A phone-first editor (Long play or C30 to C120, sides A and B, 37 looks, pens and inks), suggested tapes, one-tap tapes from an album, two deck skins with AUTO and FLIP. | [`docs/MIXTAPES.md`](docs/MIXTAPES.md) |
+| **Mixtapes** | A stack of cassette jackets (the chosen tape popped out), spines, grid and list. A phone-first editor (Long play or C30 to C120, sides A and B, 37 looks, pens and inks; a Long play tape's spine says the length it has grown to, C90 and up, never LP, which marks vinyl), suggested tapes, one-tap tapes from an album, two deck skins with AUTO and FLIP. | [`docs/MIXTAPES.md`](docs/MIXTAPES.md) |
 | **Radio** | A tuner dial with its tiles: public Radio Browser stations, six pre-written offline shows, and the **You** and **You City** stations, which write a show for you between your songs (with your own Claude key, an OpenAI-compatible server or a GGUF model through llama.cpp / Ollama, or ASOM on the phone) and let you **call in**. | [`docs/RADIO_ARCHITECTURE.md`](docs/RADIO_ARCHITECTURE.md) |
-| **Booth** (working name) | Beat repeat, stutter, blend scratch, band pass, reverb/delay on a touch pad. | [`docs/FX.md`](docs/FX.md) |
+| **Booth** (working name) | Beat repeat, stutter, band pass and reverb/delay on effect pads and a touch pad; the big pad scratches the record on the platter, and blend scratch keeps the song playing under it. Opening it never starts the music: a stopped record shows a Play key. | [`docs/FX.md`](docs/FX.md) |
 | **Settings** | Theme (Dark / OLED black / Light / custom), accent, library, playback, **Sources** (a Navidrome / Subsonic server), Right now, radio (keys kept in the phone's secure storage), booth, device mode, privacy. | [`docs/SETTINGS.md`](docs/SETTINGS.md) |
 
 On every screen: the round **search** key, bottom right (or Ctrl/Cmd+K, `/`: songs, albums, artists, mixtapes, stations; offline) —
@@ -37,7 +37,7 @@ from the lyrics key in each header — [`docs/LYRICS.md`](docs/LYRICS.md); the *
 [`docs/DEVICE_MODE.md`](docs/DEVICE_MODE.md). The Android app scans the phone's own audio (MediaStore); the web build keeps the folder picker —
 [`docs/DEVICE_LIBRARY.md`](docs/DEVICE_LIBRARY.md).
 
-## Built, not built, waiting on the owner (beta, 25 Dec 2026, review round 3)
+## Built, not built, waiting on the owner (beta, 25 Dec 2026, review round 4)
 
 - **Built:** everything in the table above, in the browser; the Android plugins (phone library, device display, step sensor and Health Connect,
   call-in recording, secure storage, the playback service) are built by the CI workflow (`.github/workflows/android.yml`); none has run on a phone.
@@ -68,7 +68,7 @@ from the lyrics key in each header — [`docs/LYRICS.md`](docs/LYRICS.md); the *
 
 ```bash
 python3 serve.py            # http://localhost:8000  (sets COOP/COEP so SharedArrayBuffer works)
-npm test                    # node:test, no dependencies: 1,707 tests on 25 Dec 2026, review round 3 (1,706 pass, 1 skipped)
+npm test                    # node:test, no dependencies; over 1,700 tests, the exact count is in each CI run's log (CI runs the same suite)
 npm run build:web           # stages index.html + src + assets + content/stations into www/ (what the APK ships)
 ```
 

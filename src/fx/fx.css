@@ -20,26 +20,31 @@
   --fx-hi: color-mix(in srgb, var(--fx-lit) 7%, transparent); --fx-hair: color-mix(in srgb, var(--fx-lit) 14%, transparent);
   --fx-glow: color-mix(in srgb, var(--violet) 22%, transparent);
   --c: var(--violet);
-  display: flex; flex-direction: column; min-height: 0; }
+  display: flex; flex-direction: column; min-height: 0;
+  container-type: size; container-name: fx; }   /* the Booth sizes its touch face from the room it is given (cqh / cqw), not from the window */
 
 /* the instrument is a player surface (.hy-deck, dark in every theme): its chosen fill is the accent as the dark surfaces draw it */
 .fx-screen { --fx-on: var(--hy-accent-ink); --fx-on-ink: var(--hy-on-accent-ink); }
 
-/* first-visit coachmark (dismissed for good: runout.boothTip) */
-.fx-tip { flex: none; display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--fx-glow); border: 1px solid var(--violet); color: var(--ink); font-size: 13px; line-height: 1.4; }
+/* first-visit coachmark (dismissed for good: runout.boothTip). It stands in the deck strip's cell until it is dismissed (R4-04), so it never
+   pushes the touch face or the effect pads below the fold; the deck strip comes back with "Got it" (what plays is on the mini bar meanwhile) */
+.fx-tip { grid-area: deck; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--fx-glow); border: 1px solid var(--violet); color: var(--ink); font-size: 13px; line-height: 1.35; }
 .fx-tip span { flex: 1 1 auto; min-width: 0; }
 .fx-tip-ok { flex: none; min-width: 64px; min-height: 48px; white-space: nowrap; }   /* the look is Hyle's primary key (.hy-btn.primary) */
-@media (orientation: landscape) and (max-height: 640px) { .fx-tip { margin: 4px 10px 0; padding: 2px 4px 2px 12px; font-size: 12px; } .fx-tip-ok { min-height: 48px; } }
+.fx-screen.has-tip .fx-deck { display: none; }
 
 /* ── layout: one grid, portrait first ───────────────────────────────────────────────────────────────────────────────────── */
+/* Portrait (R4-04): what the Booth is for comes first and is all on screen when it opens: the deck strip (or the first-visit tip), the rack,
+   the touch plate with MIX / LEVEL, then the effect pads. The switches and knobs follow below. The touch face is as large as the room
+   left after those (--fx-fixed: the screen's padding, deck, rack, the plate's two bands of words, the pads and three gaps) allows. */
 .fx-screen {
-  --gap: 7px; --fx-pad: 12px; --fx-fixed: 477px;
-  --plate: clamp(190px, min(calc(100vh - var(--head-h, 56px) - var(--safe-top, 0px) - var(--fx-fixed)), calc(min(100vw, 560px) - 24px - 92px - 8px)), 420px);   /* 92 = the side panel: MIX / LEVEL at 12 px, ~42 px a column */
-  flex: 1 1 auto; min-height: 0; display: grid; gap: var(--gap); align-content: start; grid-auto-rows: max-content;
+  --gap: 7px; --fx-pad: 12px; --fx-fixed: 452px; --fx-side: 92px;
+  --plate: clamp(150px, min(calc(100cqh - var(--fx-fixed) - var(--safe-bottom, 0px)), calc(min(100cqw, 560px) - 2 * var(--fx-pad) - var(--fx-side) - var(--gap))), 420px);   /* 92 = the side panel: MIX / LEVEL at 12 px, ~42 px a column */
+  flex: 1 1 auto; min-height: 0; display: grid; gap: var(--gap); align-content: start;
   padding: 10px var(--fx-pad) calc(14px + var(--safe-bottom, 0px));
   grid-template-columns: var(--plate) minmax(0, 1fr);
-  grid-template-areas: "deck deck" "rack rack" "plate side" "sw sw" "knobs knobs" "pads pads";
-  grid-template-rows: repeat(5, max-content) minmax(max-content, 1fr);
+  grid-template-areas: "deck deck" "rack rack" "plate side" "pads pads" "sw sw" "knobs knobs";
+  grid-template-rows: repeat(6, max-content);
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; position: relative;
 }
 .fx-deck { grid-area: deck; } .fx-rack { grid-area: rack; } .fx-plate { grid-area: plate; } .fx-side { grid-area: side; }
@@ -64,6 +69,7 @@
 
 /* ── deck strip ───────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .fx-deck { padding: 7px 10px 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fx-deck .fx-cap { display: none; }   /* the panel's name (aria-label) says DECK: the strip keeps its height for the touch face */
 .fx-deck-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fx-deck-id { flex: 1; min-width: 0; }
 .fx-deck-t { font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
@@ -74,7 +80,7 @@
 .fx-bpm-v { font-size: 20px; font-weight: 700; color: var(--hy-deck-accent-ink); }
 .fx-bpm-u { font-family: var(--ui-font); font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--fx-glass-ink2); white-space: nowrap; }
 .fx-bpm.fixed .fx-bpm-v { color: var(--fx-glass-ink); }
-.fx-wave { width: 100%; height: 24px; display: block; border-radius: 9px; background: var(--fx-glass); box-shadow: inset 0 1px 3px var(--fx-shade-deep); }
+.fx-wave { width: 100%; height: 18px; display: block; border-radius: 9px; background: var(--fx-glass); box-shadow: inset 0 1px 3px var(--fx-shade-deep); }
 .fx-disc { flex: none; width: 36px; height: 36px; border-radius: 50%; position: relative; background: repeating-radial-gradient(circle at 50% 50%, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px); box-shadow: 0 0 0 1px var(--fx-hair), 0 2px 6px var(--fx-shade-deep); }
 .fx-disc i { position: absolute; inset: 11px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--hy-control-groove) 0 2px, var(--violet) 2.5px); }
 .fx-disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, var(--fx-hair), transparent 25%, transparent 50%, color-mix(in srgb, var(--fx-lit) 10%, transparent) 55%, transparent 75%); }
@@ -191,19 +197,19 @@
 /* ── pad grid ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .fx-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(48px, 1fr); gap: 6px; padding: 6px; max-height: 260px; }
 .fx-perf {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 46px; min-width: 0; border-radius: 12px; border: 1px solid var(--border);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-height: 48px; min-width: 0; padding: 0 2px; border-radius: 12px; border: 1px solid var(--border);
   background: linear-gradient(180deg, var(--surface2), var(--surface)); color: var(--ink); font: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden;
   box-shadow: 0 3px 0 var(--fx-shade), inset 0 1px 0 var(--fx-hi); transition: transform .06s, box-shadow .06s;
   -webkit-tap-highlight-color: transparent;
 }
 .fx-perf::before { content: ''; position: absolute; inset: 0; background: var(--c); opacity: 0; transition: opacity .08s; }
 .fx-perf.sel::before { opacity: .17; }
-.fx-perf.down, .fx-perf.live { transform: translateY(3px); box-shadow: 0 0 0 transparent, 0 0 22px -2px var(--c), inset 0 0 0 2px var(--c); }
+.fx-perf.down, .fx-perf.live { transform: translateY(3px); background: var(--c); box-shadow: 0 0 0 transparent, 0 0 22px -2px var(--c), inset 0 0 0 2px var(--c); }   /* the fill is the pad's own background, so its contrast ink is read against the accent */
 .fx-perf.down::before, .fx-perf.live::before { opacity: .88; }
 .fx-perf > * { position: relative; }
-.fx-perf-l { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--ink2); max-width: 100%; }
-.fx-perf-v { font-size: 17px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.fx-perf .fx-led { position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; }
+.fx-perf-l { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--ink2); max-width: 100%; line-height: 1.1; }
+.fx-perf-v { font-size: 17px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fx-perf .fx-led { order: -1; width: 6px; height: 6px; margin-bottom: 3px; }   /* in the flow above the name: it never crowds a long name (STUTTER at 360) */
 /* a pressed pad is filled with the accent: the words take the accent's contrast ink (Hyle's contrast text on a fill) */
 .fx-perf.down .fx-perf-l, .fx-perf.live .fx-perf-l, .fx-perf.down .fx-perf-v, .fx-perf.live .fx-perf-v, .fx-perf.down .fx-led, .fx-perf.live .fx-led { color: var(--on-accent); }
 
@@ -217,39 +223,46 @@
 /* ── narrow portrait (360): the rack and switches keep 12 px names; the switch names lose a little tracking so RING / LATCH stay one word ── */
 @media (max-width: 380px) { .fx-tog { letter-spacing: .01em; } .fx-row .fx-row-t { letter-spacing: .03em; } .fx-perf-l { letter-spacing: .04em; } }
 
-/* ── landscape phones: plate on the left, everything else beside it ──────────────────────────────────────────────────────── */
+/* ── landscape phones (R4-04, R4-07): the touch face on the left as tall as the room allows; its words (division, rate, LIVE) sit at the top of the
+   column beside it, over MIX / LEVEL (ui.js moves .fx-plate-head there), so only the hint band is under the face; to the right the deck strip
+   (or the first-visit tip) over the rack and the effect pads side by side. All of that is on screen above the mini bar from 780 x 360 up; the
+   switches and knobs follow below. The face: the screen's height less its padding and the hint band, and never so wide that the rack (three
+   ~62 px chips a row) and the pads (four ~70 px a row) lose their width. ─────────────────────────────────────────────────────────────────── */
 @media (orientation: landscape) and (max-height: 640px) {
   .fx-screen {
-    --gap: 6px; --plate: clamp(170px, min(calc(100vh - var(--head-h, 56px) - 28px - 92px - 76px), calc(min(100vw, 560px) - 376px)), 330px);   /* 92 = the bands of words above and below the face (52 + 40), 76 = the mini bar under the Booth; 376 = padding 20 + side 60 + gaps 12 + a rack of six >= 48 px chips (6 x 48 + 5 x 2 + 6 = 304) */
+    --gap: 6px; --fx-side: 96px; --fx-rackw: 196px; --fx-padsw: 290px;
+    --plate: clamp(120px, min(calc(100cqh - 16px - 38px - var(--safe-bottom, 0px)), calc(100cqw - 20px - var(--fx-side) - 3 * var(--gap) - var(--fx-rackw) - var(--fx-padsw))), 330px);
     padding: 8px 10px calc(8px + var(--safe-bottom, 0px));
-    grid-template-columns: var(--plate) 60px minmax(0, 1fr);
-    grid-template-areas: "plate side deck" "plate side rack" "plate side knobs" "sw sw pads";
-    grid-template-rows: max-content max-content max-content minmax(max-content, 1fr); align-content: stretch;
+    grid-template-columns: var(--plate) var(--fx-side) minmax(var(--fx-rackw), 2fr) minmax(var(--fx-padsw), 3fr);
+    grid-template-areas: "plate side deck deck" "plate side rack pads" "sw sw knobs knobs";
+    grid-template-rows: max-content max-content max-content; align-content: start;
   }
   .fx-plate { width: var(--plate); align-self: start; }
-  .fx-side { align-self: stretch; padding: 6px 2px; }
-  .fx-deck { padding: 6px 8px; gap: 4px; }
-  .fx-wave { height: 16px; }
+  .fx-side { align-self: stretch; padding: 6px 4px; grid-template-rows: max-content minmax(0, 1fr); row-gap: 6px; }
+  .fx-side > .fx-plate-head { grid-column: 1 / -1; }
+  .fx-deck { padding: 6px 8px; gap: 4px; align-self: start; }
+  .fx-wave { height: 14px; }
   .fx-disc { width: 28px; height: 28px; } .fx-disc i { inset: 9px; }
   .fx-deck-t { font-size: 12px; } .fx-deck-s { font-size: 12px; } .fx-bpm { min-width: 48px; padding: 3px 6px; gap: 2px; } .fx-bpm-v { font-size: 16px; }
-  /* six effects in one row when the column is wide enough (a 12 px SCRATCH needs ~56 px), else three a row */
-  .fx-rack { padding: 3px; gap: 2px; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
-  .fx-side .fx-f-name { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .08em; }   /* the 60 px side panel: the 12 px names run up the column */
-  /* the Booth sits under the mini bar: keep the last row of pads clear of it when it is showing */
-  .card[data-mini="true"] .fx-screen { padding-bottom: calc(76px + var(--safe-bottom, 0px) + 8px); }   /* + the mini bar's height: the last row of pads scrolls fully clear of it */
+  .fx-tip { align-self: start; font-size: 12px; padding: 2px 2px 2px 10px; }
+  .fx-rack { padding: 3px; gap: 2px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: end; }   /* the rack and the pads end level with the face; the deck strip tops it */
   .fx-row { min-height: 48px; padding: 4px 0; gap: 3px; } .fx-row .fx-row-t { font-size: 12px; letter-spacing: 0; }
-  /* the switches span the plate and the side column (~250 px): the short names (LATCH, RING, ½×, 2×, SNAP / BACK) */
+  /* the switches span the plate and the side column: the short names (LATCH, RING, ½×, 2×, SNAP / BACK) */
   .fx-tog { min-height: 48px; gap: 3px; padding: 4px 1px 3px; letter-spacing: 0; } .fx-tog .l { display: none; } .fx-tog .s { display: inline; } .fx-switches { padding: 3px; gap: 3px; }
   .fx-knobs { padding: 3px 2px 3px; } .fx-k-svg { width: 38px; height: 38px; } .fx-k-owner { display: none; } .fx-k-name { font-size: 12px; letter-spacing: .04em; } .fx-k-out { font-size: 12px; min-width: 40px; padding: 1px 3px; }
-  .fx-perf .fx-led { display: none; }
   .fx-switches { align-self: start; }
-  .fx-pads { max-height: none; padding: 5px; gap: 5px; grid-auto-rows: minmax(48px, 1fr); }
-  .fx-perf { min-height: 48px; border-radius: 9px; } .fx-perf-v { font-size: 14px; } .fx-perf-l { font-size: 12px; letter-spacing: .02em; }
-  /* the narrow landscape plate: the rate (or the stutter's gate) takes the second line, under the division, so the division and LIVE always
-     fit; the tempo is on the deck strip's display beside it, so the tempo / loop line is left out and the whole plate fits above the mini bar */
-  .fx-plate-head { min-height: 52px; padding: 7px 8px 3px 10px; gap: 0; } .fx-psub { display: none; } .fx-plate-top { height: 42px; align-items: flex-start; } .fx-div { font-size: 24px; } .fx-div.sm { font-size: 12px; line-height: 24px; letter-spacing: 0; }
-  .fx-readout { flex-wrap: wrap; row-gap: 0; } .fx-pct { flex-basis: 100%; font-size: 14px; line-height: 18px; min-height: 18px; }
-  .fx-live { letter-spacing: .08em; padding: 3px 6px; } .fx-plate-foot { height: 42px; padding: 3px 8px 5px; } .fx-ax { letter-spacing: .02em; }
+  .fx-pads { max-height: none; padding: 5px; gap: 5px; grid-auto-rows: 48px; align-self: end; }
+  .fx-perf { min-height: 48px; border-radius: 9px; } .fx-perf-v { font-size: 14px; } .fx-perf-l { font-size: 12px; letter-spacing: 0; }
+  /* the plate's words in the side column: the division (or the effect's name) over the rate, then the ARMED / LIVE badge; the tempo is on the
+     deck strip's display, so the tempo / loop line is left out */
+  .fx-plate-head { min-height: 0; padding: 7px 6px 7px; gap: 4px; border-radius: 12px; background: var(--fx-glass); color: var(--fx-glass-ink); box-shadow: inset 0 1px 3px var(--fx-shade-deep); }
+  .fx-psub { display: none; }
+  .fx-plate-top { height: auto; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .fx-readout { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; }
+  .fx-div { font-size: 22px; } .fx-div.sm { font-size: 12px; line-height: 1.25; letter-spacing: 0; }
+  .fx-pct { font-size: 12px; line-height: 16px; min-height: 16px; }
+  .fx-live { letter-spacing: .06em; padding: 3px 6px; }
+  .fx-plate-foot { height: 38px; padding: 3px 8px 5px; } .fx-ax { letter-spacing: .02em; }
   .fx-idle { gap: 5px; padding: 10px; } .fx-idle-ic { display: none; } .fx-idle-t { font-size: 14px; } .fx-idle-s { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-row.live .fx-ic, .fx-disc.spin { animation: none; }

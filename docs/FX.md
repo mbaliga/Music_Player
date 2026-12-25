@@ -11,9 +11,13 @@ the first time the section is shown, never at boot). It first lived as the last 
 replaced the library overlay with the drawer; the component was built to be placement-independent, so only the mount line changed.
 
 The Booth screen has no platter, so **the FX pad is the touch surface** (a round pad with the same gestures and its own light ring). That also
-makes FX work the same for vinyl and CD tracks. **Blend scratch needs the platter** (you scratch it), so it is greyed out unless the shell passes
-`hasPlatter: true` and forwards the platter's pointer events and rate to `handle.platter` (see the contract below); the worklet and controller
-support is built and tested.
+makes FX work the same for vinyl and CD tracks. **The big pad is the record** (R4-03): in Scratch and Blend a turn of the finger round its centre turns
+the record on the platter through `host.scratch` (`begin(angle)`, `move(angle)` once a frame while held, `end()`), which drives the app's own platter
+physics exactly as a finger on the Turntable does; in Blend the worklet's second head keeps the song playing under the scratch at the MIX amount.
+Blend needs a vinyl record on the platter, so the shell passes `hasPlatter` as a **function read live** (`main.js boothDeps()`: a vinyl view with a
+record and no tape or station owning the engine); BLEND turns on and off as a record goes on or the CD player takes over (a chosen Blend falls back
+to Scratch on a CD). **Opening the Booth never starts playback** (R4-05): if the record is stopped, the plate says so with a Play key (`deps.play`,
+the listener's own press); with the demo on the platter and real albums on the shelf, the focused album goes on the platter stopped.
 
 ## Component contract (for the shell)
 
@@ -26,7 +30,7 @@ const fx = mountFxSection(container, deps);   // -> { unmount, onShow, onHide, o
 `deps` (everything optional except `engine`): `engine` (the `AudioEngine`: `ctx`, `musicBus`, `setFx`, `position`, `frames`, `sampleRate`),
 `storage` (localStorage-like, for the saved mode), `blocked()` (or `host.blocked()`), returning `'radio'`, `'mixtape'`, another reason string or null,
 `host` with `getTrack, nominalRate, omegaNominal, sampleRate, blocked` (and optionally `envelope, durationSec, positionSec, view, geom`; missing
-ones are derived from the engine), `resume()`, `hasPlatter` (enables Blend scratch), `stage` (platter stage element: adds the ring and HUD over it),
+ones are derived from the engine), `resume()`, `hasPlatter()` (read live: enables Blend scratch), `play()` (the stopped plate's Play key), `host.scratch` (the big pad turns the platter), `stage` (platter stage element: adds the ring and HUD over it),
 `close` (the idle button's fallback), `goto(sectionId)` (the idle / blocked button), `haptic(ms)`; `host` may also give `hasRecord()` and `nowPlaying()`. The component makes no assumption about where it sits, lays out in any container (checked at 360 x 780), keeps all CSS
 under `.fx-` (`src/fx/fx.css`, loaded lazily) and runs its own animation loop between `onShow()` and `onHide()`. It notices a new track by itself
 (`host.getTrack()` identity). `onHide()` releases any held effect and stops the loop; `unmount()` removes everything and the bus chain.
@@ -73,9 +77,13 @@ and custom themes; the displays are always dark glass like a real unit, the face
 * **Empty states:** no record on the deck shows "Nothing on the deck. Play a record on Albums first." with a **Go to Albums** button; a radio station or
   mixtape owning the engine shows what is playing and an **Open Radio / Open Mixtapes** button (`deps.goto(sectionId)`). The instrument stays visible,
   dimmed, behind it. `deps.host.hasRecord()` / `nowPlaying()` feed this and the deck strip.
-* **Layout:** portrait is one column (deck, rack, plate with fader and meter, switches, knobs, pads) that fits 360 x 780 without scrolling (the plate takes
-  the height that is left, up to the column width); landscape phones put the plate on the left and the rest beside it (checked at 915 x 412; the shell
-  frame is capped at 560 px wide). Touch targets are 44 px or more in portrait.
+* **Layout (R4-04, R4-07):** on arrival everything the Booth is for is on screen above the mini bar, at 360 x 780, 412 x 915 and every
+  landscape phone down to 780 x 360. Portrait: deck strip, rack, the plate with MIX / LEVEL beside it, the eight effect pads; the switches and knobs
+  follow below. The face is sized from the room the Booth is given (`.fx-root` is a size container: `--plate` uses `100cqh` less `--fx-fixed`, the
+  rest of the column). Landscape: the face on the left as tall as the screen less its hint band (160 px at 780 x 360, 226 px at 915 x 412); the
+  plate's words (division, rate, LIVE) move to the top of the column beside it, over MIX / LEVEL (both written level, never turned on their side);
+  to the right the deck strip over the rack (three a row) and the pads (four a row) side by side. The first-visit tip stands in the deck strip's
+  place until "Got it", so it never pushes the controls down. Touch targets are 48 px or more.
 * **Lock seams (device mode):** rack, switches, knobs and fader carry `data-lock-ok` and stay live while locked; the plate and the pads are gestures
   (`allowsGesture('fx-pad')`: frozen unless "Allow the FX pad while locked"); `registerLockFace('booth', ...)` in `src/devicemode/default-faces.js` names the
   selectors; `setAod(on)` (the AOD subscriber) stops every canvas.

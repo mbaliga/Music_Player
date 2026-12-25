@@ -166,6 +166,12 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .ed button{font:inherit;color:inherit}
 .ed button:focus-visible,.ed input:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
 .ed .sp{flex:1}
+/* the round search key (R4-17): the shell's key, same size and corner, over the editor; it opens Add with the search field focused */
+.ed .ed-search{position:absolute;right:max(var(--rt-key-inset,12px),env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;box-sizing:border-box;width:var(--rt-key,56px);height:var(--rt-key,56px);margin:0;padding:0;display:grid;place-items:center;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  background:var(--hy-control-surface-raised,var(--surface2));color:var(--hy-color-text-primary,var(--ink));border:1px solid var(--hy-color-border-strong,var(--border));box-shadow:inset 0 1.5px 0 var(--hy-control-rim-soft,transparent),0 8px 24px var(--cs-shadow,rgba(0,0,0,.45))}
+.ed .ed-search svg{display:block;width:22px;height:22px}
+.ed .ed-search:active{transform:scale(.94)}
+.ed[data-tab="add"] .ed-search{display:none}   /* on Add the search field itself is on screen: the key would only cover the list's add keys */
 .ed-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .ed .hidden,.ed-panel > .hidden{display:none!important}
 
@@ -307,7 +313,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .pk-addall:disabled{background:var(--cs-surface2);color:var(--cs-ink2);cursor:default}
 .pk-empty{padding:28px 18px;text-align:center;color:var(--cs-ink2);font-size:14px;line-height:1.5}
 .pk-empty .pk-scan{display:block;margin:14px auto 0;min-height:48px;padding:0 26px;border:0;border-radius:999px;background:var(--cs-accent);color:var(--cs-on-accent);font:600 15px var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer}
-.pk-bar{display:flex;align-items:center;gap:8px;flex:none;padding:8px 2px calc(8px + env(safe-area-inset-bottom));font-size:13px}
+.pk-bar{display:flex;align-items:center;gap:8px;flex:none;padding:8px calc(var(--rt-key,56px) + 14px) calc(8px + env(safe-area-inset-bottom)) 2px;font-size:13px}   /* its keys stay clear of the round search key (R4-17) */
 .pk-bar span{flex:1;color:var(--cs-ink2)}
 .pk-go{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700;cursor:pointer}
 .pk-clear{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-weight:500;cursor:pointer}
@@ -393,12 +399,13 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 /* ── suggested tapes: ONE quiet line at the end of the page (the owner's tapes are the hero) ─────────── */
 .mt-sug-line{display:flex;align-items:center;gap:8px;margin:8px 0 0;min-height:48px}
 .mt-sug-line .mt-sug-head{flex:none;font:500 12px/1 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);padding-left:2px}
-.mt-sug-line .mt-sug-row{flex:1 1 auto;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
-  -webkit-mask-image:linear-gradient(90deg,black calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,black calc(100% - 28px),transparent);padding-right:24px}
-.mt-sug-line .mt-sug-row::-webkit-scrollbar{display:none}
-.mt-sug-line .mt-sug-chip{flex:none;scroll-snap-align:start;border:0;border-radius:999px;background:none}
-.mt-sug-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 10px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 13.5px/1 var(--ui-font,Archivo,system-ui,sans-serif);white-space:nowrap;cursor:pointer}
-.mt-sug-open b{font-weight:500}
+/* R4-11: only whole suggestions show. The chips wrap, the row is one chip high, so a chip that does not fit goes to a second line that is
+   clipped (and mixtape-ui.js marks it hidden, so it is out of the tab order and the screen reader too); a chip is never cut through its name */
+.mt-sug-line .mt-sug-row{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;height:44px;overflow:hidden}
+.mt-sug-line .mt-sug-chip{flex:none;max-width:100%;border:0;border-radius:999px;background:none}
+.mt-sug-line .mt-sug-chip[data-off]{visibility:hidden}
+.mt-sug-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:0 16px 0 10px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 13.5px/1 var(--ui-font,Archivo,system-ui,sans-serif);white-space:nowrap;cursor:pointer}
+.mt-sug-open b{font-weight:500;min-width:0;white-space:normal;line-height:1.15;text-align:left}   /* a name wider than the whole row (the only chip shown) wraps onto two lines inside its chip */
 .mt-sug-open svg{flex:none;color:var(--hy-accent-ink)}
 .mt-sug-hide{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
 .mt-sug-open:focus-visible,.mt-sug-hide:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
@@ -409,7 +416,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
   #pageMixtapes .mt-crate-on > .mt-sug-line{display:grid;grid-template-columns:1fr 44px;grid-template-rows:auto minmax(0,1fr);align-items:center;gap:4px 4px;margin:0;align-self:stretch;min-height:0;contain:size}   /* size containment: the column takes the crate's height, never sets it */
   #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-head{grid-column:1;grid-row:1}
   #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-hide{grid-column:2;grid-row:1}
-  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-row{grid-column:1 / span 2;grid-row:2;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y proximity;max-height:100%;min-height:0;padding:0 0 18px;-webkit-mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent)}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-row{grid-column:1 / span 2;grid-row:2;flex-direction:column;flex-wrap:nowrap;height:auto;align-items:stretch;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y proximity;max-height:100%;min-height:0;padding:0 0 18px;-webkit-mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent)}
   #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-open{width:100%;box-sizing:border-box;white-space:normal;text-align:left;line-height:1.2;padding:6px 14px 6px 10px}
 }
 

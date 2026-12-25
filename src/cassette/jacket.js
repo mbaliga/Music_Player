@@ -100,7 +100,7 @@ function watchSpine(el, forms, fam) {
 }
 
 /**
- * Build a jacket. item = { cfg, name?, length? ('C60', 'LP' …) }. opts.tape === false leaves the cassette out (a cheap stand-in).
+ * Build a jacket. item = { cfg, name?, length? ('C60', 'C90' …: tapeMark, never 'LP') }. opts.tape === false leaves the cassette out (a cheap stand-in).
  * -> the .cj element (not yet in the document; call Cassette.refit() once it is, so the label text fits).
  */
 export function makeJacket(item, opts = {}) {

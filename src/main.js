@@ -2079,8 +2079,7 @@ function installLibrary() {
       },
       booth: {
         // Lazy: Workstream X's FX component (src/shell/booth.js has the one-line mount point). deps are what it can use of the app.
-        // The Booth works on the record on the platter: entering it puts the needle down if the deck was stopped (the old deck was
-        // always spinning, so the effects always had something to chew on).
+        // The Booth works on the record on the platter, but entering it never starts it (R4-05): a stopped record shows a Play key there.
         async mount(host) {
           const c = (await mountBooth(host.querySelector('#boothHost'), boothDeps())) || {};
           return { ...c, onShow() { boothShown(); c.onShow && c.onShow(); } };
@@ -2194,23 +2193,11 @@ function parkTapeUnderStation() {
 }
 
 function boothShown() {
+  // Opening the Booth never starts playback (R4-05): a surprise sound in a quiet room. If the platter still holds the demo while the library has real
+  // albums, the focused album goes on the platter STOPPED (the same silent adopt the shelf does); the Booth then says the record is stopped and offers Play.
   const pl = stage.player;
   if (pl.playing || pl.starting || !state.vinylOwned || engineOwner() || state.view !== 'vinyl') return;
-  if (!libLoaded || platterIsDemo()) {   // the demo is for an empty library only: with real albums (or while they are still restoring) put the focused one on the platter first
-    const my = newIntent();
-    (async () => {
-      if (!libLoaded) await whenLibraryReady();
-      if (my !== intent) return;
-      if (platterIsDemo() && !(await adoptFocusedAlbum(my))) return;
-      if (my !== intent) return;
-      if (pl.playing || pl.starting || !state.vinylOwned || engineOwner() || state.view !== 'vinyl') return;   // a CD took the platter, or something else started
-      stage.setDisplay({ lit: true });
-      stage.dispatch({ type: pl.frozenS > FINISHED ? 'play' : 'toggle', s: 0 });
-    })();
-    return;
-  }
-  stage.setDisplay({ lit: true });
-  stage.dispatch({ type: pl.frozenS > FINISHED ? 'play' : 'toggle', s: 0 });
+  if (!libLoaded || platterIsDemo()) scheduleAdopt();
 }
 
 // the last album the player had, put back on the carousel after a restart (files need re-linking before it can play)
@@ -2357,9 +2344,36 @@ function showBuildId() {
 // What the Booth (FX) component may use of the app. `blocked()` is the reason the engine is owned by a radio or mixtape session
 // (null when free); the component shows a plain message and stays disabled while it is set.
 function boothDeps() {
+  const pl = () => (stage ? stage.player : null);
+  // The Booth's big pad scratches the record on the platter (R4-03): the finger's turn drives the platter physics exactly as a finger on the
+  // Turntable does (touchingPlatter + fingerOmega). The frame loop only overwrites fingerOmega from the Turntable's own pointer
+  // (stage.scratchAngle() is null otherwise), so the Booth feeds it once a frame while it holds the record.
+  let scr = null;
+  const scratch = {
+    begin(angle) {
+      if (state.view !== 'vinyl' || !state.track || engineOwner()) return false;
+      state.engine.resume(); state.touchingPlatter = true; state.fingerOmega = 0; state.prevFingerAngle = angle;
+      scr = { a: angle, t: performance.now() };
+      return true;
+    },
+    move(angle) {   // once a frame while held (a resting finger reads 0 and the record stops under it)
+      if (!scr || !state.touchingPlatter) return;
+      const now = performance.now(), dt = clamp((now - scr.t) / 1000, 0.001, 0.05);
+      state.fingerOmega = clamp(angleDelta(scr.a, angle) / dt, -40, 40);
+      state.prevFingerAngle = angle; scr = { a: angle, t: now };
+    },
+    end() { if (!scr) return; scr = null; state.touchingPlatter = false; state.fingerOmega = 0; },   // the motor reclaims, as on the Turntable
+  };
   return {
     engine: state.engine,
     storage: (() => { try { return window.localStorage; } catch { return null; } })(),
+    // Blend scratch needs a vinyl record on the platter (a CD has none): read live, so a record put on after the Booth opened turns it on
+    hasPlatter: () => state.view === 'vinyl' && !!state.track && !engineOwner(),
+    // Play / Pause on the deck strip and the stopped plate: only ever the listener's own press (the Booth never starts anything by itself)
+    play: async () => {
+      if (state.view === 'cd') { await state.engine.resume(); cdToggle(); return; }
+      await onToggle();
+    },
     host: {
       getTrack: () => state.track,
       nominalRate: () => rateFromOmega(omegaNominal(state.rpm), REFERENCE_RPM),
@@ -2368,13 +2382,16 @@ function boothDeps() {
       blocked: () => engineOwner(),
       envelope: () => (state.track ? state.envelope || null : null),
       hasRecord: () => !!state.track,
+      view: () => state.view,
+      scratch,
       // the deck strip: what is on the platter / CD player right now (null when nothing is loaded)
       nowPlaying: () => {
         if (!state.track) return null;
         const q = state.queue, cd = state.view === 'cd';
         const it = q && q.items && q.items[q.index];
+        const p = pl();
         return { title: (it && it.title) || state.track.name || 'Untitled', sub: q && q.items ? `track ${q.index + 1} of ${q.items.length}` : '', kind: cd ? 'cd' : 'vinyl', rpm: cd ? 0 : state.rpm,
-          playing: cd ? !!state.cdPlaying : !!(stage && stage.player.playing) };
+          playing: cd ? !!state.cdPlaying : !!(p && (p.playing || p.starting)) };
       },
     },
     blocked: () => engineOwner(),
