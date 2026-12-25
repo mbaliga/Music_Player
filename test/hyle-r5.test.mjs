@@ -22,7 +22,7 @@ test('R5-13: in the light theme the records library (data-browse) takes the them
   for (const v of ['--tt-ground: var(--th-card)', '--tl-ink: var(--th-ink)', '--tl-face: var(--th-surface2)', '--ink: var(--th-ink)', '--hy-accent-ink: var(--accent-ink-light)'])
     assert.ok(b.includes(v), v);
   assert.match(b, /\.card:has\(#pageAlbums\[data-browse="1"\]:not\(\[hidden\]\)\) \.minibar/, 'the mini player over the library follows too');
-  assert.match(hyle, /#pageAlbums\[data-browse="1"\] :is\(\.tl-cv, \.rbin-tab\) \{[^}]*--tl-ink: var\(--hy-color-palette-ink-pure\)/, 'sleeves and jewel cases stay dark objects');
+  assert.match(hyle, /#pageAlbums\[data-browse="1"\] :is\(\.tl-cv, \.rbin-tab, \.tl-sleeve\) \{[^}]*--tl-ink: var\(--hy-color-palette-ink-pure\)/, 'sleeves and jewel cases stay dark objects');
   // the player itself is untouched: no rule turns #pageAlbums light without data-browse
   assert.ok(!/data-theme="light"\][^{]*#pageAlbums(?!\[data-browse)[^{]*\{[^}]*--th-/.test(b.replace(/#pageAlbums\[data-browse="1"\]/g, '')), 'only the browse state is relit');
 });

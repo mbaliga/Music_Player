@@ -596,8 +596,9 @@ body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(en
 :root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .dm-key[aria-pressed="true"] .dm-thumb { color: var(--accent-ink-light); }
 :root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .tl-tools { box-shadow: 0 10px 28px rgba(30, 32, 40, .18); }
 :root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-search { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 24px rgba(30, 32, 40, .16); }
-/* the covers and the bin's index tabs are objects (sleeves, jewel cases, card tabs), drawn in their own dark materials whatever the theme */
-:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] :is(.tl-cv, .rbin-tab) {
+/* the covers, the sleeve's printed back and the bin's index tabs are objects (sleeves, jewel cases, card tabs), drawn in their own dark
+ * materials whatever the theme */
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] :is(.tl-cv, .rbin-tab, .tl-sleeve) {
   --tl-ink: var(--hy-color-palette-ink-pure); --tl-ink-2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 70%, transparent);
   --tl-face: var(--hy-control-surface); --ink: #ece8e4; }
 :root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head .tt-lib-btn[data-open="true"] { background: var(--th-ink); border-color: var(--th-ink); color: var(--th-card); }
@@ -625,3 +626,16 @@ body .rt-snack .rt-snack-btn:focus-visible { outline-color: var(--hy-deck-accent
 /* ── R5-20: a key that cannot act now is the dormant form (no drawing), so the room its round part kept is given back: the name stands
  * centred in the dashed box (Sources' Test sat right of centre, the lens's room empty on its left) ── */
 :is(.hy-btn, .st-btn):disabled[data-hy-act] { padding: 0 18px; margin: 0; }
+
+/* ── R5-19's light sweep found three words below 4.5:1 (3:1 large) in the light theme ──
+ * Songs' add key and the playing title wore the accent fill (2.9:1 on a light tile): as words they take the accent ink. The tuner's
+ * "Offline show" took .hy-label's page ink (light-theme grey on the dark station display): it is the display's own quiet ink. Search's
+ * scope counts were faded to .8 (3.9:1 on a light chip): full strength. */
+:root[data-theme="light"] :is(.sg-add, .sg-item.on .sg-title) { color: var(--hy-accent-ink); }
+.tuner .tuner-kind.hy-label, .tuner-kind.hy-label { color: var(--screen-dim, var(--ink2)); }
+:root[data-theme="light"] .so-n { opacity: 1; }
+/* The Songs dial is a dark object in every theme (its face is drawn dark): its chosen spoke takes the deck's accent roles, as every player
+ * surface does, and an unchosen spoke is set lighter (500), so the chosen one's weight (800) tells it too, not only its fill (R5-19's
+ * landscape light sweep: the light theme's darker accent ink sat 2.5:1 on the dark face). */
+.sa-dial { --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }
+.sa-dial .sa-spoke:not(.on) { font-weight: 500; }
