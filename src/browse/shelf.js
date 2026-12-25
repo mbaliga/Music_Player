@@ -7,13 +7,15 @@
 //
 //   const shelf = mountShelf(pageEl, { id: 'albums', title: 'Albums', bespokeLabel: 'Carousel', items: () => [...], art, onPick, onLeave });
 //   shelf.open('grid')   shelf.close()   shelf.refresh()   shelf.isOpen   shelf.rung
-//   item = { key, title, sub?, mark? }       art(item, size: 'tile' | 'row') -> Node      onPick(item, index)      onLeave() — zoomed back in
+//   item = { key, title, sub?, mark? }       art(item, size: 'tile' | 'row') -> Node      onPick(item, index, rungKey)      onLeave() — zoomed back in
+//   extraRungs: [{ key, label, mount(body, { items, art, onPick }) -> { destroy } }]   a page's own views, between its bespoke one and the grid
 import { createLadder, ZoomCursor, attachPinchLadder } from '../vendor/zoom-ladder/index.js';
 
 /** The shared rungs, most zoomed-in first. Index 0 is the page's own bespoke view: stepping onto it closes the shelf. */
-export function shelfLadder(bespokeLabel = 'Shelf') {
+export function shelfLadder(bespokeLabel = 'Shelf', extra = []) {
   return createLadder([
     { key: 'bespoke', kind: 'BESPOKE', label: bespokeLabel },
+    ...extra.map((r) => ({ key: r.key, kind: 'BESPOKE', label: r.label, payload: { mount: r.mount } })),   // a page's own second view (Albums: the record bin / card file)
     { key: 'grid', kind: 'GRID', payload: { minTile: 148 }, label: 'Grid' },
     { key: 'grid-small', kind: 'GRID', payload: { minTile: 96 }, label: 'Small grid' },
     { key: 'list', kind: 'LIST', label: 'List' },
@@ -37,6 +39,8 @@ export const RUNG_ICONS = Object.freeze({
   grid: svg('<rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/>'),
   'grid-small': svg('<rect x="3.5" y="3.5" width="4.5" height="4.5" rx=".8"/><rect x="9.75" y="3.5" width="4.5" height="4.5" rx=".8"/><rect x="16" y="3.5" width="4.5" height="4.5" rx=".8"/><rect x="3.5" y="9.75" width="4.5" height="4.5" rx=".8"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx=".8"/><rect x="16" y="9.75" width="4.5" height="4.5" rx=".8"/><rect x="3.5" y="16" width="4.5" height="4.5" rx=".8"/><rect x="9.75" y="16" width="4.5" height="4.5" rx=".8"/><rect x="16" y="16" width="4.5" height="4.5" rx=".8"/>'),
   list: svg('<path d="M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11"/>'),
+  // the record bin / card file: sleeves standing in their crate, one leaning out
+  bin: svg('<path d="M3 13.5h18v6.5H3z"/><path d="M6 13.5V8M8.5 13.5V8M14 13.5V8.5M16.5 13.5V8M19 13.5V8.5"/><rect x="9.5" y="4" width="4.5" height="9.5" rx=".6" transform="rotate(-10 11.75 8.75)"/>'),
 });
 /** The icon for rung `key` of the shelf `id` (the bespoke rung takes the page's own icon). */
 export const rungIcon = (id, key) => (key === 'bespoke' ? RUNG_ICONS[id] || RUNG_ICONS.bespoke : RUNG_ICONS[key] || RUNG_ICONS.bespoke);
@@ -47,9 +51,10 @@ const store = {
 };
 
 export function mountShelf(page, opts) {
-  const { id, title, bespokeLabel, items, art, onPick, onLeave } = opts;
+  const { id, title, bespokeLabel, items, art, onPick, onLeave, extraRungs = [] } = opts;
   const doc = page.ownerDocument;
-  const ladder = shelfLadder(bespokeLabel);
+  const ladder = shelfLadder(bespokeLabel, extraRungs);
+  let custom = null;   // the mounted view of a page's own extra rung (destroyed on the next render)
   const cursor = new ZoomCursor(ladder, { startIndex: rememberedRung(ladder, store.get(id)) });
   const el = (tag, cls, ...kids) => { const e = doc.createElement(tag); if (cls) e.className = cls; for (const k of kids) if (k != null) e.append(k); return e; };
 
@@ -75,6 +80,12 @@ export function mountShelf(page, opts) {
     const r = ladder.rungs[cursor.index];
     root.dataset.rung = r.key;
     const list = items() || [];
+    if (custom) { try { custom.destroy(); } catch { /* */ } custom = null; }
+    if (r.payload && typeof r.payload.mount === 'function') {
+      body.replaceChildren();
+      custom = r.payload.mount(body, { items: list, art, onPick: (it, i) => onPick && onPick(it, i, r.key) });
+      paintRungs(); return;
+    }
     const isList = r.kind === 'LIST';
     const wrap = el(isList ? 'ol' : 'div', isList ? 'shelf-list' : 'shelf-grid');
     if (!isList) wrap.style.setProperty('--shelf-min', (r.payload && r.payload.minTile || 148) + 'px');
@@ -106,7 +117,7 @@ export function mountShelf(page, opts) {
     render(); body.scrollTop = 0;
     (rungBtns[cursor.index]).focus({ preventScroll: true });
   }
-  function close() { if (!open) return; open = false; root.hidden = true; page.classList.remove('shelf-open'); }
+  function close() { if (!open) return; open = false; root.hidden = true; page.classList.remove('shelf-open'); if (custom) { try { custom.destroy(); } catch { /* */ } custom = null; } }
 
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); if (onLeave) onLeave(); } });
 
@@ -119,6 +130,7 @@ export function mountShelf(page, opts) {
     open: openAt, close, refresh() { if (open) render(); },
     get isOpen() { return open; },
     get rung() { return ladder.rungs[cursor.index].key; },
+    get view() { return custom; },
     el: root, ladder,
     destroy() { detach(); root.remove(); },
   };

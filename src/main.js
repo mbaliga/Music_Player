@@ -58,6 +58,7 @@ import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
 import { specForAlbum, paintCover } from './turntable/covers.js';
 import { mountShelf } from './browse/shelf.js';
+import { mountRecordBin } from './browse/record-bin.js';   // Albums: the record bin (landscape) / card file (portrait) rung
 import { mountStacks } from './browse/stacks.js';       // the Library home: Records, Mixtapes and Songs as stacks (Back returns here)
 import { makeJacket } from './cassette/jacket.js';
 import { cassetteCfg } from './mixtape.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
@@ -1640,6 +1641,7 @@ const indexOfAlbum = (id) => albums.findIndex((a) => a.id === id);
 
 // ── the Albums shelf: pinch out past the carousel for a grid, a smaller grid, then a list; pinch back in for the carousel ──
 let albumShelf = null;
+let takeRecordOut = null;   // a cover tapped in the carousel, or a sleeve taken out of the bin: the record goes onto the player (wireLibrary sets it)
 const foreignShelfBlocked = () => !!document.querySelector('.ed-ov, .dm-sheet');
 function albumArt(a, size) {
   const px = size === 'row' ? 112 : 360;
@@ -1654,8 +1656,14 @@ function ensureAlbumShelf() {
     id: 'albums', title: 'Albums', bespokeLabel: 'Carousel',
     items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null, a.unavailable ? 'Server offline' : a.remote ? 'Server' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
     art: (it, size) => albumArt(it.album, size),
-    onPick: (it, i) => { albumShelf.close(); tlib.focus(i, { animate: false }); stage.dispatch({ type: 'zoomTo', z: 1 }); adoptFocusSoon(i); },
+    onPick: (it, i, rung) => {
+      albumShelf.close(); tlib.focus(i, { animate: false });
+      if (rung === 'bin' && takeRecordOut) { takeRecordOut(it.key); return; }   // out of the bin and onto the player
+      stage.dispatch({ type: 'zoomTo', z: 1 }); adoptFocusSoon(i);
+    },
     onLeave: () => { stage.dispatch({ type: 'zoomTo', z: 1 }); },
+    // the rung next to the carousel: a record bin in landscape, a card file in portrait (src/browse/record-bin.js)
+    extraRungs: [{ key: 'bin', label: 'Record bin', mount: (body, ctx) => mountRecordBin(body, { ...ctx, startIndex: Math.max(0, tlib.getFocus()) }) }],
   });
   return albumShelf;
 }
@@ -1754,7 +1762,7 @@ function wireLibrary() {
   tlib.on('selectTrack', (albumId, trackIndex) => playAlbumTrack(albumId, trackIndex));
   // tap the centre cover: back to the player, and PLAY the album (UX review: a cover tap that only loaded read as broken, while row taps and search results play).
   // Settings > Playback > coverTap is the switch: 'open' restores "a cover tap only loads the album".
-  tlib.on('tapCover', async (albumId) => {
+  tlib.on('tapCover', takeRecordOut = async (albumId) => {   // also a sleeve taken out of the record bin / card file (ensureAlbumShelf)
     const ai = indexOfAlbum(albumId);
     const a = albums[ai];
     if (coverTapPlays() && a && !a.builtin && !foreignPlaying()) {
