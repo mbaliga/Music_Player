@@ -78,10 +78,16 @@ try:
                 pg.evaluate(GO); pg.wait_for_selector('.sg-item'); pg.click('.sg-selbtn'); pg.wait_for_timeout(200)
                 pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(400)
                 check(pg.evaluate("document.querySelector('.sg-selbtn').getAttribute('aria-pressed')") == 'false' and pg.evaluate("window.__rt.app().shell().current") == 'songs', 'Back exits select mode first, staying on Songs')
+                # then Back walks the zoom ladder in, a rung at a time (list -> grid -> arc), staying on Songs; the list opened here straight from
+                # the remembered view, so the grid may or may not be on the way (backTo in songs-view.js)
+                walked = []
+                for _ in range(2):
+                    pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
+                    walked.append((pg.evaluate("window.__rt.app().shell().current"), pg.evaluate("window.__rt.app().songs().layout")))
+                    if walked[-1][1] == 'arc': break
+                check(all(sec == 'songs' for sec, _ in walked) and walked[-1][1] == 'arc' and [l for _, l in walked] in (['arc'], ['grid', 'arc']), f'Back zooms the list back in to the arc (through the grid at most), staying on Songs ({walked})')
                 pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
-                check(pg.evaluate("window.__rt.app().shell().current") == 'songs' and pg.evaluate("window.__rt.app().songs().layout") == 'arc', 'second Back zooms the list back in to the arc, staying on Songs')
-                pg.evaluate('window.__runoutBack()'); pg.wait_for_timeout(500)
-                check(pg.evaluate("window.__rt.app().shell().current") == 'library', 'third Back leaves Songs for the Library stacks')
+                check(pg.evaluate("window.__rt.app().shell().current") == 'library', 'the next Back leaves Songs for the Library stacks')
             check(not errs, f'{tag}: no console/page errors ({errs[:2]})')
             ctx.close()
 

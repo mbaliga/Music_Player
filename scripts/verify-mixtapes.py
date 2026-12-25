@@ -77,9 +77,17 @@ def boot(b, w, h, blob=None, reduced=False):
     page.wait_for_timeout(500)
     return ctx, page, errs
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def to_section(page, sec):
     if page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
-    page.click('.page:not([hidden]) .hamburger')
+    open_menu(page)
     page.click(f'.drawer-item[data-section="{sec}"]')
     page.wait_for_function('s => { const p = document.querySelector(`.page[data-section="${s}"]`); return p && !p.hidden }', arg=sec)
     time.sleep(0.6)
@@ -100,11 +108,16 @@ def blob_v3_old():
 def stored(page):
     return json.loads(page.evaluate('localStorage.getItem("runout.mixtapes")') or 'null')
 
-def toast_text(page):
-    page.wait_for_selector('.ed-toast:not(.hidden)', timeout=3000)
-    whole = page.inner_text('.ed-toast')
+# the editor's notes go to the app's one toast (src/ui/toast.js: #rtToast, its words in .rt-toast-msg); a note with Undo is the shared snackbar
+# (.rt-snack). Notes queue one at a time, so each caller names the note it waits for.
+NOTE_JS = """(re) => { const e = document.getElementById('rtToast'); const m = e && !e.hidden && e.querySelector('.rt-toast-msg');
+  const t = m ? m.textContent.trim() : ''; return t && (!re || new RegExp(re, 'i').test(t)) ? t : ''; }"""
+def toast_text(page, pattern=None, timeout=15000):
+    try: t = page.wait_for_function(NOTE_JS, arg=pattern, timeout=timeout).json_value()
+    except Exception: t = page.evaluate(NOTE_JS, None) or ''
+    whole = page.evaluate("(document.getElementById('rtToast') || {}).textContent || ''")
     if 'null' in whole or 'undefined' in whole: fails.append('a toast printed a stray null/undefined: ' + whole)
-    return page.inner_text('.ed-toast span')
+    return t
 
 def search(page, text):
     page.fill('.pk-q', text); page.wait_for_timeout(350)
@@ -116,18 +129,35 @@ def add_search_result(page, title):
 def gauges(page):
     return page.eval_on_selector_all('.ed-gauge', 'els => els.map(e => e.innerText.replace(/\\n+/g, " | "))')
 
+# The player's looks: Pocket (.sk-walkman, the default), Deck (.sk-deck) and Player (.sk-player); "Look" steps through them in that order.
+# Pocket and Deck mark their keys with [data-key] (.down while pressed / latched), the side in the deck with [data-side][data-on="true"], and
+# spell FLIP TAPE in [data-part=side-msg]; the Player look has named keys and an LCD side letter.
 def deck_playing(page):
-    """The deck's PLAY key is latched down while the tape is really playing (the analyser keeps its last block when idle, so rms is only trusted while playing)."""
-    return page.evaluate("document.querySelector('.sk-deck .key[data-key=play]').classList.contains('down')")
+    """The PLAY key is latched down while the tape is really playing (the analyser keeps its last block when idle, so rms is only trusted while playing)."""
+    return page.evaluate("document.querySelector('.tp [data-key=play]').classList.contains('down')")
 
 def side_state(page):
-    """-> (side letter lit, auto engaged) from whichever skin is mounted."""
+    """-> (side letter lit, auto engaged) from whichever look is mounted."""
     return page.evaluate("""() => {
-      const deck = document.querySelector('.sk-deck .side-panel');
-      if (deck) { const lit = [...deck.querySelectorAll('text[data-side]')].find(t => t.getAttribute('fill') === '#ffb347');
-        return [lit ? lit.getAttribute('data-side') : '', document.querySelector('.sk-deck .side-key[data-key=auto]').classList.contains('down')]; }
+      const lit = document.querySelector('.tp [data-side][data-on="true"]'), auto = document.querySelector('.tp [data-key=auto]');
+      if (auto) return [lit ? lit.getAttribute('data-side') : '', auto.classList.contains('down')];
       const a = document.querySelector('.sk-player [aria-label^="Auto-reverse"]'), l = document.querySelector('.sk-player [id$="sideLetter"]');
       return [l ? l.textContent : '', !!a && a.classList.contains('down')]; }""")
+
+def skin(page): return page.evaluate("document.querySelector('.tp').dataset.skin")
+
+def open_tape(page, name):
+    """The Stack view is a crate: a tap on the popped tape plays it, a tap on another brings it up first (tapped where no other case covers it)."""
+    sel = f'#pageMixtapes .tc-case[aria-label^="Mixtape: {name}"]'
+    for _ in range(3):
+        if page.locator('.tp:not(.hidden)').count(): break
+        if page.locator(sel + '.popped').count(): page.locator(sel + '.popped').first.tap()
+        else:
+            xy = page.evaluate("""(s) => { const c = document.querySelector(s); if (!c) return null; const r = c.getBoundingClientRect();
+              for (let y = r.top + 4; y < r.bottom; y += 6) for (let x = r.left + 4; x < r.right; x += 6) { const e = document.elementFromPoint(x, y); if (e && c.contains(e)) return [x, y]; } return null; }""", sel)
+            if xy: page.touchscreen.tap(xy[0], xy[1])
+        page.wait_for_timeout(700)
+    page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1500)
 
 def run_viewport(b, w, h):
     tag = f'{w}x{h}'
@@ -139,23 +169,23 @@ def run_viewport(b, w, h):
 
     # ── migration: a v3 tape is shown, with its tape length and counts on the strip
     check(page.locator('.cs-card').count() == 1, f'{tag}: the v3 tape is on the shelf')
-    meta = page.inner_text('.cs-meta')
-    check(meta.startswith('C60') and 'A 2' in meta and 'B 0' in meta, f'{tag}: strip shows tape + side counts ({meta})')
+    meta = page.inner_text('#pageMixtapes .tc-meta')
+    check(meta == '2 songs · C60' and page.inner_text('#pageMixtapes .tc-name') == 'Old Road Trip', f'{tag}: the crate names the tape and says its songs and tape ({meta})')
     check(page.locator('.mt-sug').count() == 1, f'{tag}: the Suggested tapes row is on the page')
     names = page.eval_on_selector_all('.mt-sug-open b', 'els => els.map(e => e.textContent)')
     print('     suggestions:', names)
     check(len(names) >= 2, f'{tag}: at least two suggested tapes from the library ({names})')
     shot(page, 'shelf-with-suggestions')
 
-    # ── a suggestion opens a DRAFT in the editor; nothing is saved until Save
-    page.locator('.mt-sug-create').first.tap(); page.wait_for_selector('.ed'); page.wait_for_timeout(500)
+    # ── a suggestion (one quiet line of named keys) opens a DRAFT in the editor; nothing is saved until Save
+    page.locator('.mt-sug-open').first.tap(); page.wait_for_selector('.ed'); page.wait_for_timeout(500)
     before = len(stored(page)['mixtapes'])
     check(page.locator('.tk-row').count() >= 5, f'{tag}: the suggestion is pre-filled ({page.locator(".tk-row").count()} songs on side A)')
     shot(page, 'editor-suggestion-draft')
     page.click('#ed-back'); page.wait_for_selector('.ed-warn'); page.click('.ed-warn .dc'); page.wait_for_timeout(300)
     check(len(stored(page)['mixtapes']) == before, f'{tag}: discarding a suggested draft saves nothing')
-    page.locator('.mt-sug-x').first.tap(); page.wait_for_timeout(300)
-    check(page.locator('.mt-sug-open').count() == len(names) - 1, f'{tag}: a suggestion can be dismissed')
+    page.locator('.mt-sug-hide').first.tap(); page.wait_for_timeout(300)
+    check(page.locator('.mt-sug').count() == 0 and page.evaluate("localStorage.getItem('runout.mixtapes.suggest') === '0'"), f'{tag}: × hides the suggestions line (Settings brings it back)')
 
     # ── create a tape end to end
     page.tap('#mtNew'); page.wait_for_selector('.ed'); page.wait_for_timeout(500)
@@ -179,10 +209,10 @@ def run_viewport(b, w, h):
     # three different albums: Night Shift (4 songs = 14:46 fits C30 side A), then a fifth song is refused
     search(page, 'night shift')
     page.locator('.pk-addall').first.tap(); page.wait_for_timeout(300)
-    t = toast_text(page); check('Added 4 songs to side A' in t, f'{tag}: add whole album -> {t}')
+    t = toast_text(page, '^Added'); check('Added 4 songs to side A' in t, f'{tag}: add whole album -> {t}')
     g = gauges(page); check('14:46 / 15:00' in g[0], f'{tag}: gauge A after the album ({g[0]})')
     add_search_result(page, 'Glass Hours')
-    t = toast_text(page); check(t == 'Side A has 0:14 left; this song is 3:43.', f'{tag}: refusal names the reason ({t})')
+    t = toast_text(page, 'left; this song is'); check(t == 'Side A has 0:14 left; this song is 3:43.', f'{tag}: refusal names the reason ({t})')
     shot(page, 'editor-refusal')
     check(page.locator('.pk-rowbtn', has_text='Glass Hours').count() == 1 and 'A' not in page.locator('.pk-rowbtn', has_text='Glass Hours').first.locator('.pk-act').inner_text(), f'{tag}: a refused song is not marked on tape')
     # switch to side B and add from the two other albums
@@ -194,7 +224,7 @@ def run_viewport(b, w, h):
     g = gauges(page); check('B' in g[1] and '3 songs' in g[1], f'{tag}: side B has three songs from three albums ({g[1]})')
     # the row shows an "already on tape" marker, and tapping it again does not double-add
     page.locator('.pk-rowbtn', has_text='Hoppípolla').first.tap(); page.wait_for_timeout(200)
-    t = toast_text(page); check('already on side B' in t, f'{tag}: already-on-tape is refused ({t})')
+    t = toast_text(page, 'already on side'); check('already on side B' in t, f'{tag}: already-on-tape is refused ({t})')
     # multi-select
     search(page, '')
     page.tap('.pk-sel-toggle'); page.locator('.pk-albmain', has_text='Orchard Hum').first.tap(); page.wait_for_timeout(250)
@@ -222,12 +252,12 @@ def run_viewport(b, w, h):
     shot(page, 'editor-tracks-side-b')
     # menu: move to side A is refused when A is full, with the reason
     page.locator('.tk-dots').first.tap(); page.locator('.tk-menu button', has_text='Move to side A').tap(); page.wait_for_timeout(250)
-    t = toast_text(page); check('Side A has' in t, f'{tag}: moving across into a full side is refused ({t})')
+    t = toast_text(page, '^Side A has'); check('Side A has' in t, f'{tag}: moving across into a full side is refused ({t})')
     # remove with undo
     n0 = page.locator('.tk-row').count()
     page.locator('.tk-dots').last.tap(); page.locator('.tk-menu .rm').tap(); page.wait_for_timeout(250)
     check(page.locator('.tk-row').count() == n0 - 1, f'{tag}: remove takes a song off')
-    page.locator('.ed-toast button', has_text='Undo').tap(); page.wait_for_timeout(250)
+    page.locator('.rt-snack .rt-snack-btn', has_text='Undo').tap(); page.wait_for_timeout(250)
     check(page.locator('.tk-row').count() == n0, f'{tag}: Undo puts it back')
     # flip the preview with a tap
     prev = page.inner_text('.ed-sidelabel'); page.tap('.ed-tape'); page.wait_for_timeout(500)
@@ -237,7 +267,7 @@ def run_viewport(b, w, h):
     # ── style
     page.tap('#edtab-style'); page.wait_for_timeout(700)
     shot(page, 'editor-style')
-    check(page.locator('.ed-sty').count() == 37, f'{tag}: 37 cassette types ({page.locator(".ed-sty").count()})')
+    check(page.locator('.ed-sty').count() == 38, f'{tag}: 38 cassette types, Pocket included ({page.locator(".ed-sty").count()})')
     page.locator('.ed-sty').nth(5).tap(); page.locator('.ed-pens button').nth(1).tap(); page.locator('.ed-dots-row button').nth(3).tap()
     page.wait_for_timeout(300)
 
@@ -250,13 +280,14 @@ def run_viewport(b, w, h):
     check(mt['name'] == 'Café Road <b>Mix</b>' and page.locator('.cs-card[aria-label*="<b>"]').count() >= 1, f'{tag}: a hostile title stays plain text')
     check(page.evaluate('!document.querySelector(".cs-card b, .ed b[data-x]")'), f'{tag}: no HTML was injected from the title')
     shot(page, 'shelf-stack')
-    metas = page.eval_on_selector_all('.cs-meta', 'els => els.map(e => e.textContent)'); check(any('C30 · A 4 · B 3' in x for x in metas), f'{tag}: strips: {metas}')
-    page.click('#mtBar .mt-view-btn:has-text("Spines")'); page.wait_for_timeout(500); shot(page, 'shelf-spines')
+    lab = page.get_attribute('#pageMixtapes .tc-case[aria-label^="Mixtape: Café Road"]', 'aria-label') or ''
+    check(lab.endswith('7 songs · C30'), f'{tag}: the crate names the new tape with its songs and tape ({lab!r})')
+    page.click('.mt-view-cell[data-view="spines"]'); page.wait_for_timeout(500); shot(page, 'shelf-spines')
     # spines: the badge no longer sits on the tape name; every spine has a caption line and a visible 44px menu button
     check(page.locator('.cs-meta').count() == 0, f'{tag}: spines carry no overlapping badge')
     caps = page.eval_on_selector_all('.cs-rowmain .cs-cap', 'els => els.map(e => e.textContent)')
     check(any('Side A 4 songs' in c and 'Side B 3 songs' in c for c in caps), f'{tag}: spines say what is on each side in words ({caps})')
-    page.click('#mtBar .mt-view-btn:has-text("Stack")'); page.wait_for_timeout(400)
+    page.click('.mt-view-cell[data-view="stack"]'); page.wait_for_timeout(400)
     # reload: persisted
     page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)'); page.wait_for_timeout(1200)
     to_section(page, 'mixtapes')
@@ -275,27 +306,27 @@ def run_viewport(b, w, h):
     check(blips['autoReverse'] is True, f'{tag}: auto-reverse defaults on for a new tape')
     check([len(blips['sides']['A']), len(blips['sides']['B'])] == [2, 2], f'{tag}: the short tape has two songs a side ({[r["title"] for r in blips["sides"]["A"]]} | {[r["title"] for r in blips["sides"]["B"]]})')
 
-    def open_player(name):
-        card = page.locator(f'.cs-card[aria-label^="Mixtape: {name}"]').first
-        card.tap(); page.wait_for_timeout(700)
-        if page.locator('.tp:not(.hidden)').count() == 0: card.tap()      # the first tap only brought it to the top of the stack
-        page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1500)
-    open_player('Blips')
+    open_tape(page, 'Blips')
+    check(skin(page) == 'walkman', f'{tag}: the player opens in its default look, Pocket ({skin(page)})')
     check(page.evaluate('window.__rms()') > 0.01, f'{tag}: the tape plays real audio (rms {page.evaluate("window.__rms()"):.3f})')
-    check(side_state(page) == ['A', True], f'{tag}: deck shows SIDE A with AUTO engaged {side_state(page)}')
-    shot(page, 'player-deck-auto-on-side-a')
+    check(side_state(page) == ['A', True], f'{tag}: the deck shows SIDE A with AUTO engaged {side_state(page)}')
+    shot(page, 'player-pocket-auto-on-side-a')
     # AUTO on: the end of side A flips by itself and side B plays
-    page.wait_for_function('() => { const d = document.querySelector(".sk-deck .side-panel"); if (!d) return false; const l = [...d.querySelectorAll("text[data-side]")].find(t => t.getAttribute("fill") === "#ffb347"); return l && l.getAttribute("data-side") === "B"; }', timeout=25000)
-    page.wait_for_timeout(300); shot(page, 'player-deck-auto-flipped-to-b')
+    page.wait_for_function('''() => { const l = document.querySelector('.tp [data-side][data-on="true"]'); return !!l && l.getAttribute("data-side") === "B"; }''', timeout=25000)
+    page.wait_for_timeout(300); shot(page, 'player-pocket-auto-flipped-to-b')
     check(side_state(page)[0] == 'B', f'{tag}: AUTO on -> side B is in the deck after side A ran out')
     page.wait_for_timeout(2500)
     check(page.evaluate('window.__rms()') > 0.01, f'{tag}: playback carried on into side B (rms {page.evaluate("window.__rms()"):.3f})')
     # side B ends: stops and offers rewind
-    page.wait_for_function("() => !document.querySelector('.sk-deck .key[data-key=play]').classList.contains('down')", timeout=25000)
+    page.wait_for_function("() => !document.querySelector('.tp [data-key=play]').classList.contains('down')", timeout=25000)
     check(not deck_playing(page), f'{tag}: the end of side B stops (the deck stops playing)')
-    shot(page, 'player-deck-end-of-b')
-    # skins: the Player skin with AUTO
+    shot(page, 'player-pocket-end-of-b')
+    # looks: Look steps Pocket -> Deck -> Player -> Pocket; each keeps the tape's side and AUTO
     page.locator('.tp-look').tap(); page.wait_for_timeout(1700)
+    check(skin(page) == 'deck' and side_state(page)[1] is True, f'{tag}: Look turns to the Deck, AUTO still engaged ({skin(page)}, {side_state(page)})')
+    shot(page, 'player-skin-deck')
+    page.locator('.tp-look').tap(); page.wait_for_timeout(1700)
+    check(skin(page) == 'player', f'{tag}: ... then to the Player ({skin(page)})')
     shot(page, 'player-skin-player')
     check(side_state(page) == ['A', True] or side_state(page)[1] is True, f'{tag}: the Player skin has the AUTO key engaged {side_state(page)}')
     shot(page, 'player-skin-player-auto-on')
@@ -311,28 +342,29 @@ def run_viewport(b, w, h):
     page.locator('.sk-player [aria-label^="Flip the tape"]').click(); page.wait_for_timeout(900)
     check(side_state(page)[0] == s0, f'{tag}: ...and back ({side_state(page)[0]})')
     page.locator('.tp-look').tap(); page.wait_for_timeout(1700)
+    check(skin(page) == 'walkman', f'{tag}: ... and back to Pocket ({skin(page)})')
     # AUTO off via the key: persisted on the mixtape and as the default
-    page.locator('.sk-deck .side-key[data-key=auto]').click(); page.wait_for_timeout(400)
+    page.locator('.tp [data-key=auto]').click(); page.wait_for_timeout(400)
     check(side_state(page)[1] is False, f'{tag}: pressing AUTO releases the latch')
     check([m for m in stored(page)['mixtapes'] if m['name'] == 'Blips'][0]['autoReverse'] is False, f'{tag}: AUTO off is persisted on the mixtape')
     check(page.evaluate('localStorage.getItem("runout.cassette.auto")') == '0', f'{tag}: ...and as the default for new tapes')
-    shot(page, 'player-deck-auto-off')
+    shot(page, 'player-pocket-auto-off')
     # FLIP back to A (manual), play: starts side A from its beginning (it ran out earlier)
-    page.locator('.sk-deck .side-key[data-key=flip]').click(); page.wait_for_timeout(120); shot(page, 'player-deck-flip-midway'); page.wait_for_timeout(700)
+    page.locator('.tp [data-key=flip]').click(); page.wait_for_timeout(120); shot(page, 'player-pocket-flip-midway'); page.wait_for_timeout(700)
     check(side_state(page)[0] == 'A', f'{tag}: FLIP turns the tape to side A')
-    page.locator('.sk-deck .key[data-key=play]').click(); page.wait_for_timeout(2200)
+    page.locator('.tp [data-key=play]').click(); page.wait_for_timeout(2200)
     check(page.evaluate('window.__rms()') > 0.01, f'{tag}: Play after FLIP plays side A (rms {page.evaluate("window.__rms()"):.3f})')
     # AUTO off: the end of side A stops with "Flip tape"
-    page.wait_for_function('() => { const t = [...document.querySelectorAll(".sk-deck .side-panel text")].find(x => x.textContent === "FLIP TAPE" && x.getAttribute("font-size") === "50"); return !!t; }', timeout=20000)
+    page.wait_for_function('() => { const t = document.querySelector(".tp [data-part=side-msg]"); return !!t && t.textContent === "FLIP TAPE"; }', timeout=20000)   # it blinks: polled
     page.wait_for_timeout(300)
     check(not deck_playing(page), f'{tag}: AUTO off -> the end of side A stops')
-    shot(page, 'player-deck-flip-tape')
+    shot(page, 'player-pocket-flip-tape')
     check(side_state(page)[0] == 'A', f'{tag}: still on side A, waiting for FLIP')
-    page.locator('.sk-deck .key[data-key=play]').click(); page.wait_for_timeout(600)
+    page.locator('.tp [data-key=play]').click(); page.wait_for_timeout(600)
     check(not deck_playing(page) and side_state(page)[0] == 'A', f'{tag}: Play does nothing until the tape is flipped')
-    page.locator('.sk-deck .side-key[data-key=flip]').click(); page.wait_for_timeout(900)
+    page.locator('.tp [data-key=flip]').click(); page.wait_for_timeout(900)
     check(side_state(page)[0] == 'B', f'{tag}: FLIP -> side B')
-    page.locator('.sk-deck .key[data-key=play]').click(); page.wait_for_timeout(2200)
+    page.locator('.tp [data-key=play]').click(); page.wait_for_timeout(2200)
     check(page.evaluate('window.__rms()') > 0.01, f'{tag}: Play starts side B from its beginning (rms {page.evaluate("window.__rms()"):.3f})')
     # the revealed tracklist shows the CURRENT side's songs with the other side one tap away
     page.locator('.cp-win').click(position={'x': 40, 'y': 40}); page.wait_for_timeout(400)
@@ -341,7 +373,7 @@ def run_viewport(b, w, h):
     shot(page, 'player-tracklist-side-b')
     page.locator('.tp-side', has_text='Side A').tap(); page.wait_for_timeout(250)
     lst = page.eval_on_selector_all('.tp-songs li', 'els => els.map(e => e.textContent)'); check('Blip One' in lst[0], f'{tag}: the other side is one tap away ({lst})')
-    page.locator('.btn-close').tap(); page.wait_for_timeout(500)
+    page.locator('.tp .btn-close').tap(); page.wait_for_timeout(500)
 
     # ── reload: sides / auto persist, the second boot of the player works
     page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)'); page.wait_for_timeout(1000)
@@ -482,16 +514,17 @@ def run_ux(b, w, h):
     small = lambda sel: page.evaluate("""(s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [(e.id || e.className || e.tagName).toString().slice(0, 28), Math.round(r.width), Math.round(r.height)]; }).filter((x) => x[1] < 44 || x[2] < 44)""", sel)
     # ── shelf bar: labelled, no jargon, every target >= 44 px
     check(page.locator('#mtBar .sort-chip:has-text("Edit")').count() == 0 and page.locator('.pk-sel-toggle').count() == 0, f'{tag}: no stray Edit chip in the shelf bar')
-    check([t.strip() for t in page.eval_on_selector_all('.mt-view-btn', 'els => els.map(e => e.textContent)')] == ['Stack', 'Spines'], f'{tag}: the view toggle is Stack | Spines')
-    check(not small('#mtBar button, .mt-view-btn, .mt-sug button, .cs-more'), f'{tag}: shelf targets (+New, Import, view toggle, suggestions, tape menu) are >= 44 px ({small("#mtBar button, .mt-view-btn, .mt-sug button, .cs-more")[:4]})')
-    # ── suggestions: a real cassette preview and a clear Create
-    chips = page.locator('.mt-sug-chip').count()
-    check(chips >= 2 and page.evaluate("[...document.querySelectorAll('.mt-sug-chip')].every((c) => c.querySelector('.mt-sug-prev svg'))"), f'{tag}: every suggestion shows a cassette preview ({chips})')
-    check(all(t.strip() == 'Create' for t in page.eval_on_selector_all('.mt-sug-create', 'els => els.map(e => e.textContent)')), f'{tag}: every suggestion has a Create button')
+    check([t.strip() for t in page.eval_on_selector_all('.mt-view-cell', 'els => els.map(e => e.textContent)')] == ['Stack', 'Spines'], f'{tag}: the view switch is Stack | Spines')
+    SHELF_KEYS = '#mtBar button, .mt-view-cell, .mt-sug button, #pageMixtapes .tc-key, #pageMixtapes .tc-pill'
+    check(not small(SHELF_KEYS), f'{tag}: shelf targets (+New, Import, view switch, suggestions, Edit look, tape menu) are >= 44 px ({small(SHELF_KEYS)[:4]})')
+    # ── suggestions: one quiet line of named keys, each opening a draft
+    chips = page.locator('.mt-sug-open').count()
+    names = page.eval_on_selector_all('.mt-sug-open', 'els => els.map((e) => [e.textContent.trim(), e.getAttribute("aria-label") || ""])')
+    check(chips >= 2 and all(n_ and n_ in a and 'draft' in a for n_, a in names), f'{tag}: every suggestion is a named key that says it opens a draft ({names[:3]})')
     shot(page, 'shelf')
-    # ── the per-tape menu: the visible ⋯ button and a long press both open it; Edit lives there
-    trap_check(page, tag, 'tape menu', '.cs-more', lambda: page.keyboard.press('Enter'), '.mt-menu')
-    page.locator('.cs-more').first.tap(); page.wait_for_selector('.mt-menu')
+    # ── the per-tape menu: the ⋯ key beside the popped tape and a long press both open it; Edit lives there
+    trap_check(page, tag, 'tape menu', '#pageMixtapes .tc-key', lambda: page.keyboard.press('Enter'), '.mt-menu')
+    page.locator('#pageMixtapes .tc-key').first.tap(); page.wait_for_selector('.mt-menu')
     items = page.eval_on_selector_all('.mt-menu-item b', 'els => els.map(e => e.textContent)')
     check(items[:1] == ['Play'] and 'Edit tape' in items and 'Export' in items, f'{tag}: the tape menu offers Play / Edit / Export ({items})')
     check(not small('.mt-menu button'), f'{tag}: menu rows are >= 44 px')
@@ -524,31 +557,26 @@ def run_ux(b, w, h):
     page.tap('#ed-back'); page.wait_for_timeout(400)
     if page.locator('.ed-warn').count(): page.tap('.ed-warn .dc'); page.wait_for_timeout(300)
     # ── the player
-    card = page.locator('.cs-card[aria-label^="Mixtape: Road Songs"]').first
-    card.tap(position={'x': 120, 'y': 8}); page.wait_for_timeout(700)
-    if page.locator('.tp:not(.hidden)').count() == 0: card.tap(position={'x': 120, 'y': 8})
-    page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1800)
+    open_tape(page, 'Road Songs'); page.wait_for_timeout(300)
     shot(page, 'player')
+    # the now-playing block prints the tape's NAME and its side only (the owner's rule); the song is said to a screen reader, not shown
     np_ = page.inner_text('.tp-np')
-    check('road songs' in np_.lower() and 'side a' in np_.lower(), f'{tag}: the tape name and side are printed upright ({np_[:40]!r})')
-    song = page.inner_text('.tp-np-song'); art = page.inner_text('.tp-np-artist'); tm = page.inner_text('.tp-np-time'); nx = page.inner_text('.tp-np-next')
-    check(song == 'Harbor Lights' and art == 'Mara Quill', f'{tag}: now playing shows the song and artist ({song!r}, {art!r})')
-    check('/' in tm and 'Side A' in tm, f'{tag}: elapsed / side length and the side ({tm!r})')
-    check(nx.startswith('Next: Paper Moon'), f'{tag}: next up ({nx!r})')
+    check(page.inner_text('.tp-np-tape') == 'Road Songs' and page.inner_text('.tp-np-side') == 'Side A', f'{tag}: the tape name and side are printed upright ({np_[:40]!r})')
+    said = page.evaluate("document.querySelector('.tp-np-song').textContent")
+    check(said.startswith('Now playing Harbor Lights by Mara Quill, side A, song 1 of 3') and page.get_attribute('.tp-np-song', 'aria-live') == 'polite', f'{tag}: the song under the head is said to a screen reader ({said!r})')
+    check('Harbor Lights' not in np_, f'{tag}: ... and is not printed on screen')
     check(page.evaluate("[...document.querySelectorAll('.tp-np, .tp-np *')].every((e) => getComputedStyle(e).writingMode === 'horizontal-tb' && (getComputedStyle(e).transform === 'none'))"), f'{tag}: the now-playing text is not rotated')
-    page.wait_for_timeout(1200)
-    tm2 = page.inner_text('.tp-np-time'); check(tm2 != tm, f'{tag}: the elapsed time advances ({tm!r} -> {tm2!r})')
-    labels = [t.strip() for t in page.eval_on_selector_all('.tp-chip, .tp-back, .tp-songs-btn', 'els => els.map(e => e.textContent)')]
-    for want in ['Back', 'Songs', 'Auto-flip: On', 'Click sounds: Off', 'Vibration:']:
+    labels = [t.strip() for t in page.eval_on_selector_all('.tp-top button, .tp-songs-btn', 'els => els.map(e => e.textContent)')]
+    for want in ['Back', 'Songs', 'Look: Pocket']:
         check(any(want in l for l in labels), f'{tag}: a control is labelled "{want}" ({labels})')
-    check(not any(l in ('Deck', 'Player', 'Haptics', 'Click') for l in labels), f'{tag}: the old jargon chips are gone')
+    check(not any(x in l for l in labels for x in ('Auto-flip', 'Click sounds', 'Vibration', 'Haptics')), f'{tag}: AUTO and FLIP are the deck\'s own keys and the sound / vibration switches live in Settings: no chips for them ({labels})')
     check(acc_name_ok(page, '.tp-back') == 'ok' and acc_name_ok(page, '.tp-songs-btn') == 'ok', f'{tag}: Back / Songs accessible names start with their visible text ({acc_name_ok(page, ".tp-back")}, {acc_name_ok(page, ".tp-songs-btn")})')
-    check(not small('.tp-chip, .tp-back, .tp-songs-btn'), f'{tag}: every player control is >= 44 px ({small(".tp-chip, .tp-back, .tp-songs-btn")})')
+    check(not small('.tp-top button, .tp-songs-btn'), f'{tag}: every player control is >= 44 px ({small(".tp-top button, .tp-songs-btn")})')
     rect = lambda sel: page.evaluate('(s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }', sel)
     lock = rect('.dm-key-float')
     hit = lambda a, b2: a and b2 and not (a[2] <= b2[0] or b2[2] <= a[0] or a[3] <= b2[1] or b2[3] <= a[1])
     if lock:
-        for sel in ['.tp-np-next', '.tp-np-time', '.tp-np-song', '.tp-np-artist', '.tp-songs-btn', '.tp-back', '.tp-ctl', '.tp-look']:
+        for sel in ['.tp-np-tape', '.tp-np-side', '.tp-songs-btn', '.tp-back', '.tp-look']:
             # text blocks are measured by their text, not their (full-width) box
             r_ = page.evaluate("""(s) => { const e = document.querySelector(s); const g = document.createRange(); g.selectNodeContents(e); const r = (s.startsWith('.tp-np-') ? g : e).getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; }""", sel)
             check(not hit(r_, lock), f'{tag}: the lock key does not cover {sel}')
@@ -563,20 +591,21 @@ def run_ux(b, w, h):
     shot(page, 'player-songs')
     page.tap('.tp-songs-btn'); page.wait_for_timeout(250)
     check(page.evaluate("document.querySelector('.tp-list').classList.contains('hidden')"), f'{tag}: ... and the same button closes it')
-    # side flip + auto-flip toggles reflect state
-    page.tap('.tp-auto'); page.wait_for_timeout(250)
-    check('Off' in page.inner_text('.tp-auto') and page.get_attribute('.tp-auto', 'aria-pressed') == 'false', f'{tag}: Auto-flip toggles off ({page.inner_text(".tp-auto")!r})')
-    page.tap('.tp-auto'); page.wait_for_timeout(200)
-    page.tap('.tp-flip'); page.wait_for_timeout(1500)
-    check('Side B' in page.inner_text('.tp-np-time') and page.inner_text('.tp-np-song') == 'Salt and Ember', f'{tag}: Flip side shows side B and its song ({page.inner_text(".tp-np-time")!r})')
+    # the deck's own AUTO key latches and says so; FLIP turns the tape and the block follows
+    page.locator('.tp [data-key=auto]').click(); page.wait_for_timeout(250)
+    check(page.get_attribute('.tp [data-key=auto]', 'aria-pressed') == 'false', f'{tag}: AUTO lets go (aria-pressed false)')
+    page.locator('.tp [data-key=auto]').click(); page.wait_for_timeout(200)
+    check(page.get_attribute('.tp [data-key=auto]', 'aria-pressed') == 'true', f'{tag}: ... and latches again')
+    page.locator('.tp [data-key=flip]').click(); page.wait_for_timeout(1500)
+    said = page.evaluate("document.querySelector('.tp-np-song').textContent")
+    check(page.inner_text('.tp-np-side') == 'Side B' and 'Salt and Ember' in said, f'{tag}: FLIP shows side B and says its song ({page.inner_text(".tp-np-side")!r}, {said!r})')
     shot(page, 'player-side-b')
     page.tap('.tp-back'); page.wait_for_timeout(500)
     check(page.locator('.tp:not(.hidden)').count() == 0, f'{tag}: Back closes the player')
     # ── wide: the shelf uses the width
     if w >= 700:
-        xs = page.evaluate("[...document.querySelectorAll('.cs-cell')].map((e) => Math.round(e.getBoundingClientRect().x))")
-        check(len(set(xs)) >= 2, f'{tag}: wide screens lay the tapes out in columns ({xs})')
-        page.locator('.mt-view-btn', has_text='Spines').tap(); page.wait_for_timeout(400)
+        check(page.locator('#pageMixtapes .tc.tc-wide').count() == 1, f'{tag}: a wide screen lays the crate out wide')
+        page.locator('.mt-view-cell[data-view="spines"]').tap(); page.wait_for_timeout(400)
         xs = page.evaluate("[...document.querySelectorAll('.cs-row')].map((e) => Math.round(e.getBoundingClientRect().x))")
         check(len(set(xs)) >= 2, f'{tag}: ... and the spines too ({xs})')
         shot(page, 'spines-wide')
@@ -589,10 +618,8 @@ def run_reduced(b):
         'sides': {'A': [{'title': 'Blip One', 'artist': 'Tiny Tapes', 'album': 'Short Cuts'}, {'title': 'Blip Two', 'artist': 'Tiny Tapes', 'album': 'Short Cuts'}], 'B': [{'title': 'Blip Three', 'artist': 'Tiny Tapes', 'album': 'Short Cuts'}, {'title': 'Blip Four', 'artist': 'Tiny Tapes', 'album': 'Short Cuts'}]}}]}
     ctx, page, errs = boot(b, 360, 780, blob, reduced=True)
     scan(page); to_section(page, 'mixtapes'); page.wait_for_timeout(500)
-    card = page.locator('.cs-card').first; card.tap(); page.wait_for_timeout(700)
-    if page.locator('.tp:not(.hidden)').count() == 0: card.tap()
-    page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1500)
-    page.locator('.sk-deck .side-key[data-key=flip]').click(); page.wait_for_timeout(120)
+    open_tape(page, 'Blips')
+    page.locator('.tp [data-key=flip]').click(); page.wait_for_timeout(120)
     check(side_state(page)[0] == 'B', 'reduced motion: FLIP swaps the side at once (no animation to wait for)')
     check(page.evaluate('document.querySelector(".cp-flip").getAnimations().length') == 0, 'reduced motion: no flip animation runs')
     ctx.close()
@@ -624,10 +651,10 @@ def run_5k(b):
     page.tap('#edtab-add'); page.wait_for_timeout(400)
     for i in range(3): page.locator('.pk-addall').nth(i).tap(); page.wait_for_timeout(250)
     page.locator('.pk-addall').nth(3).tap(); page.wait_for_timeout(300)
-    t = toast_text(page); check('40 songs' in t or 'did not fit' in t, f'5k: the fourth album only partly fits ({t})')
+    t = toast_text(page, 'did not fit|40 songs', timeout=25000); check('40 songs' in t or 'did not fit' in t, f'5k: the fourth album only partly fits ({t})')
     g = gauges(page); check('40 songs' in g[0] or '0 left' in g[0], f'5k: side A holds at most 40 songs ({g[0]})')
     page.locator('.pk-addall').nth(4).tap(); page.wait_for_timeout(250)
-    t = toast_text(page); check('40 songs' in t, f'5k: the 41st song is refused for count, not time ({t})')
+    t = toast_text(page, '40 songs', timeout=25000); check('40 songs' in t, f'5k: the 41st song is refused for count, not time ({t})')
     page.screenshot(path=f'{SHOTS}/5k-cap.png')
     errs2 = [e for e in errs]
     ctx.close()

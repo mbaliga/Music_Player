@@ -35,11 +35,12 @@ with sync_playwright() as p:
         check(pg.evaluate('s => !document.querySelector(`.page[data-section="${s}"]`).hidden', sec), f'section {sec} opens')
     pg.evaluate('document.querySelector(".page:not([hidden]) .hamburger").click()'); time.sleep(0.6)
     pg.evaluate('document.querySelector(\'.drawer-item[data-section="radio"]\').click()'); time.sleep(1.5)
-    cards = pg.locator('.dial-card[data-station]').count()
-    check(cards >= 1, f'canned radio dial lists stations ({cards})')
+    time.sleep(1.0)
+    cards = pg.locator('.tuner .tn-st[data-kind="offline"]').count()      # the Radio tab is a tuner: the pre-written shows are marks on its band
+    check(cards >= 1, f'the radio tuner marks the pre-written shows ({cards})')
     if cards:
-        try: pg.evaluate('document.querySelector(".dial-card[data-station]").click()'); time.sleep(3)
-        except Exception as e: check(False, f'dial tap: {str(e)[:80]}')
+        try: pg.evaluate("window.__rt.app().radio().tuner.tuneTo('canned|meridian-91-5', { animate: false }); document.querySelector('.tuner-play').click()"); time.sleep(3)
+        except Exception as e: check(False, f'tuner play: {str(e)[:80]}')
     r = pg.evaluate("""async () => { try { const { AudioEngine } = await import('./src/audio-engine.js'); const e = new AudioEngine(); await e.init(); return 'ok'; } catch (e) { return String(e); } }""")
     check(r == 'ok', f'AudioEngine.init() loads the worklet under the CSP ({r})')
     pg.evaluate("(() => { const x = document.createElement('script'); x.textContent = '1'; document.head.appendChild(x); })()"); time.sleep(0.4)
@@ -52,7 +53,7 @@ with sync_playwright() as p:
 # ── phase 2: the playback UI (seek bar, stage sheets, sleep chip, resume chip, shuffle/repeat, notify rationale, snackbar) on a mocked phone library,
 # still WITHOUT bypass_csp. Nothing here uses wait_for_function with a string (that evals): it polls with evaluate().
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from basics_common import device_script, PLAYBACK_MOCK, READY
+from basics_common import device_script, PLAYBACK_MOCK, READY, BACK_TO_ALBUMS
 def poll(pg, expr, timeout=30):
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -76,6 +77,7 @@ with sync_playwright() as p:
     check(poll(pg, '(' + READY + ')'), 'phase 2: the app boots under the CSP with the mocked phone library')
     pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
     check(poll(pg, 'window.__rt.app().shelf.length >= 1'), 'phase 2: the library scan fills the shelf')
+    pg.evaluate(BACK_TO_ALBUMS); time.sleep(0.5)      # a first scan lands on the Library stacks: the playback UI lives on Albums
     pg.evaluate('window.__rt.setZ(0)'); time.sleep(1.5)
     PLAYJS = "document.getElementById('tt-playBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))"
     pg.evaluate(PLAYJS); time.sleep(1.5)
@@ -96,6 +98,7 @@ with sync_playwright() as p:
     time.sleep(2.0)
     pg.reload(); poll(pg, '(' + READY + ')'); time.sleep(0.5)
     pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }"); poll(pg, 'window.__rt.app().shelf.length >= 1'); time.sleep(2.5)
+    pg.evaluate(BACK_TO_ALBUMS); time.sleep(0.5)
     check(pg.evaluate("(() => { const c = document.getElementById('resumeChip'); return !!c && !c.hidden && getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().height > 0; })()"), 'phase 2: the Resume chip shows after a reload (styled, visible)')
     # the notification rationale (native, permission not yet decided): the first Play asks one line before the OS dialog
     pg.evaluate(PLAYJS); time.sleep(1.5)

@@ -159,9 +159,17 @@ PLAY_KEYS_JS = r"""(sel) => {
   return out;
 }"""
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def drawer_to(page, sec):
     if page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
-    page.click('.page:not([hidden]) .hamburger'); page.click(f'.drawer-item[data-section="{sec}"]')
+    open_menu(page); page.click(f'.drawer-item[data-section="{sec}"]')
     page.wait_for_function('s => { const p = document.querySelector(`.page[data-section="${s}"]`); return p && !p.hidden }', arg=sec)
     time.sleep(0.6)
 
@@ -171,10 +179,59 @@ def scan_chip(page):
     fc.value.set_files(TLIB)
     page.wait_for_function(f'{APP}.albums.length >= 7 && {APP}.albums.every(a => !a.builtin)', timeout=40000)
     page.wait_for_timeout(1500)
+    # a first scan with nothing playing lands on the stacks (the Library home, main.js announceLibrary); the Records stack opens the carousel
+    if page.evaluate(f'{APP}.shell().current') == 'library': open_records(page)
+
+def open_records(page):
+    """From the Library home (the stacks): the Records stack opens the records carousel."""
+    page.click('#pageLibrary .stk[data-section="albums"]')
+    page.wait_for_function(f"{APP}.shell().current === 'albums' && {APP}.stage.zoom > 0.5", timeout=5000); page.wait_for_timeout(900)
+
+# the app's one pop-up note (src/ui/toast.js): #rtToast, its text in .rt-toast-msg. Notes queue one at a time, so a caller that wants a
+# particular note passes a pattern and waits for it to come round; with none, the first note that shows is returned.
+NOTE_JS = """(re) => { const e = document.getElementById('rtToast'); const m = e && !e.hidden && e.querySelector('.rt-toast-msg');
+  const t = m ? m.textContent.trim() : ''; return t && (!re || new RegExp(re, 'i').test(t)) ? t : ''; }"""
+def note_text(page, pattern=None, timeout=12000):
+    try: return page.wait_for_function(NOTE_JS, arg=pattern, timeout=timeout).json_value()
+    except Exception: return page.evaluate(NOTE_JS, None) or ''
+
+# the light / dark capsule (Settings > Appearance, src/settings/controls.js themeSwitch): its data-v names the theme on show, so a press
+# on it turns to the other one. 'light' or 'dark' (Dark gives the Dark ground setting: Soft or OLED black).
+def set_theme(page, want):
+    other = 'dark' if want == 'light' else 'light'
+    sel = f'[data-part="theme-sky"][data-v="{other}"]'
+    if page.locator(sel).count(): page.click(sel)
+
+def open_tape(page, name):
+    """The Mixtapes Stack is a crate: a tap on the popped tape plays it, a tap on another brings it up first (tapped where no other case covers it)."""
+    sel = f'#pageMixtapes .tc-case[aria-label^="Mixtape: {name}"]'
+    for _ in range(3):
+        if page.locator('.tp:not(.hidden)').count(): break
+        if page.locator(sel + '.popped').count(): page.locator(sel + '.popped').first.tap()
+        else:
+            xy = page.evaluate("""(s) => { const c = document.querySelector(s); if (!c) return null; const r = c.getBoundingClientRect();
+              for (let y = r.top + 4; y < r.bottom; y += 6) for (let x = r.left + 4; x < r.right; x += 6) { const e = document.elementFromPoint(x, y); if (e && c.contains(e)) return [x, y]; } return null; }""", sel)
+            if xy: page.touchscreen.tap(xy[0], xy[1])
+        page.wait_for_timeout(700)
+    page.wait_for_selector('.tp:not(.hidden)')
 
 def zoom_to_library(page, T, w, h):
     T.pinch(w / 2, h / 2, 90, 20); page.wait_for_timeout(1300)
     return pstate(page)['z']
+
+# the Radio tab is a tuner (src/radio/tuner.js): one band of stations, one Play key under the needle, Stop beside it while a show is on air.
+# A station is tuned by its key ('canned|<id>', 'ai|you', ...) through the tuner itself, or by a preset key, then Play starts it.
+def radio_ready(page):
+    drawer_to(page, 'radio')
+    page.wait_for_function(f'{APP}.radio() && {APP}.radio().tuner && document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=10000)
+def radio_tune(page, key):
+    ok = page.evaluate(f"(k) => {APP}.radio().tuner.tuneTo(k, {{ animate: false }})", key); page.wait_for_timeout(300)
+    return ok
+def radio_stop(page):
+    """Stop whatever is on air with the set's Stop key: a pre-written show signs off at the first press and stops at the second."""
+    for _ in range(2):
+        if page.evaluate(f'!{APP}.radio() || !{APP}.radio().station') or page.locator('.radio-stop:visible').count() == 0: break
+        page.click('.radio-stop'); page.wait_for_timeout(600)
 
 def step(name, fn):
     try: fn()
@@ -786,7 +843,7 @@ def tour(b, w, h, tag, landscape=False):
         page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(600)
         check(page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); return !!s && !s.hidden && s.querySelectorAll('.shelf-tile').length; })()") == 7, f'{tag}: pinching out past the carousel opens the albums grid')
         shot(page, 'shelf-grid')
-        page.click('#pageAlbums .shelf-rungs .hy-cell:nth-child(4)'); page.wait_for_timeout(400)
+        page.click('#pageAlbums .shelf-rungs [data-rung="list"]'); page.wait_for_timeout(400)
         check(page.evaluate("document.querySelectorAll('#pageAlbums .shelf-row').length") == 7, f'{tag}: the list rung lists every album')
         shot(page, 'shelf-list')
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
@@ -877,8 +934,7 @@ def tour(b, w, h, tag, landscape=False):
     step('search', s_search)
 
     # ── 5. Mixtapes ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    def toast():
-        page.wait_for_selector('.ed-toast:not(.hidden)', timeout=3000); return page.inner_text('.ed-toast')
+    def toast(): return note_text(page, '^Added')      # the editor's notes go to the app's one toast (#rtToast)
     def gauges(): return page.eval_on_selector_all('.ed-gauge', 'els => els.map(e => e.innerText.replace(/\\n+/g, " | "))')
     def stored(): return json.loads(page.evaluate('localStorage.getItem("runout.mixtapes")') or 'null')
     def s_mix_build():
@@ -942,13 +998,12 @@ def tour(b, w, h, tag, landscape=False):
         add('Blip One'); add('Blip Two'); page.locator('.pk-sidebtn').nth(1).tap(); add('Blip Three'); add('Blip Four')
         page.tap('.ed-bar .sv'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(700)
         # stop the vinyl so the tape has the sound
-        card = page.locator('.cs-card[aria-label^="Mixtape: Blips"]').first
-        card.tap(); page.wait_for_timeout(700)
-        if page.locator('.tp:not(.hidden)').count() == 0: card.tap()
-        page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(1800)
-        side = lambda: page.evaluate("""() => { const d = document.querySelector('.sk-deck .side-panel'); const l = d && [...d.querySelectorAll('text[data-side]')].find(t => t.getAttribute('fill') === '#ffb347'); return l ? l.getAttribute('data-side') : ''; }""")
-        auto = lambda: page.evaluate("document.querySelector('.sk-deck .side-key[data-key=auto]').classList.contains('down')")
-        playing = lambda: page.evaluate("document.querySelector('.sk-deck .key[data-key=play]').classList.contains('down')")
+        open_tape(page, 'Blips'); page.wait_for_timeout(1800)
+        # the player's look is Pocket by default (.sk-walkman); every look marks the side in the deck with [data-side][data-on="true"] and its
+        # keys with [data-key] (.down while pressed / latched), and spells FLIP TAPE in [data-part=side-msg]
+        side = lambda: page.evaluate("""() => { const l = document.querySelector('.tp [data-side][data-on="true"]'); return l ? l.getAttribute('data-side') : ''; }""")
+        auto = lambda: page.evaluate("document.querySelector('.tp [data-key=auto]').classList.contains('down')")
+        playing = lambda: page.evaluate("document.querySelector('.tp [data-key=play]').classList.contains('down')")
         check(playing() and rms(page) > 0.005 and side() == 'A' and auto(), f'{tag}: the tape plays side A with AUTO on (rms {rms(page):.3f})')
         shot(page, 'cassette-side-a')
         # the Albums Play/Stop key must act on the tape that owns the engine, never show a stale platter (UX review item 1)
@@ -960,18 +1015,18 @@ def tour(b, w, h, tag, landscape=False):
         check(not playing() and lbl() == 'Play' and paused, f'{tag}: Stop on the stage pauses the tape (paused {paused}, label {lbl()!r})')
         tt_click(); page.wait_for_timeout(900)
         check(playing() and lbl() == 'Stop' and rms(page) > 0.005, f'{tag}: Play on the stage resumes the tape')
-        page.wait_for_function('() => { const d = document.querySelector(".sk-deck .side-panel"); if (!d) return false; const l = [...d.querySelectorAll("text[data-side]")].find(t => t.getAttribute("fill") === "#ffb347"); return l && l.getAttribute("data-side") === "B"; }', timeout=30000)
+        page.wait_for_function('() => { const l = document.querySelector(\'.tp [data-side][data-on="true"]\'); return !!l && l.getAttribute("data-side") === "B"; }', timeout=30000)
         page.wait_for_timeout(500)
         check(side() == 'B' and playing(), f'{tag}: AUTO on: the end of side A flips to side B and keeps playing')
         shot(page, 'cassette-auto-flipped')
-        page.wait_for_function("() => !document.querySelector('.sk-deck .key[data-key=play]').classList.contains('down')", timeout=30000)
+        page.wait_for_function("() => !document.querySelector('.tp [data-key=play]').classList.contains('down')", timeout=30000)
         check(not playing(), f'{tag}: the end of side B stops')
-        page.locator('.sk-deck .side-key[data-key=auto]').click(); page.wait_for_timeout(400)
+        page.locator('.tp [data-key=auto]').click(); page.wait_for_timeout(400)
         check(not auto(), f'{tag}: AUTO releases')
-        page.locator('.sk-deck .side-key[data-key=flip]').click(); page.wait_for_timeout(1500)
+        page.locator('.tp [data-key=flip]').click(); page.wait_for_timeout(1500)
         check(side() == 'A', f'{tag}: FLIP turns the tape (now side {side()})')
-        page.locator('.sk-deck .key[data-key=play]').click(); page.wait_for_timeout(1500)
-        page.wait_for_function('() => { const t = [...document.querySelectorAll(".sk-deck .side-panel text")].find(x => x.textContent === "FLIP TAPE" && x.getAttribute("font-size") === "50"); return !!t; }', timeout=30000)
+        page.locator('.tp [data-key=play]').click(); page.wait_for_timeout(1500)
+        page.wait_for_function('() => { const t = document.querySelector(".tp [data-part=side-msg]"); return !!t && t.textContent === "FLIP TAPE"; }', timeout=30000)   # it blinks: polled
         shot(page, 'cassette-flip-tape')
         check(not playing() and side() == 'A', f'{tag}: AUTO off: side A ends and waits with "FLIP TAPE"')
         page.evaluate("document.querySelector('.tp .btn-close').click()"); page.wait_for_timeout(600)
@@ -979,9 +1034,10 @@ def tour(b, w, h, tag, landscape=False):
 
     # ── 6. Radio ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def s_radio():
-        drawer_to(page, 'radio'); page.wait_for_selector('.dial-card', timeout=10000)
+        radio_ready(page)
         shot(page, 'radio-dial')
-        page.locator('.dial-card[data-station="meridian-91-5"]').click()
+        check(radio_tune(page, 'canned|meridian-91-5'), f'{tag}: the tuner tunes to the pre-written show Lamplight (canned|meridian-91-5)')
+        page.click('.tuner-play')
         page.wait_for_selector('.pw-label', state='visible', timeout=10000)
         page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=25000)
         page.evaluate('''() => { window.__fast = []; const ctx = window.__bus.context; setInterval(() => window.__fast.push(window.__bus.gain.value), 40); }''')
@@ -1002,7 +1058,8 @@ def tour(b, w, h, tag, landscape=False):
         check(back, f'{tag}: after the host speaks the music comes back up (gain {s.get("g")}, speaking {s.get("sp")})')
         page.wait_for_timeout(800)
         shot(page, 'radio-playing', vs='radio-ducked')
-        page.evaluate("document.querySelector('.radio-now .theme-btn') && document.querySelector('.radio-now .theme-btn').click()"); page.wait_for_timeout(600)
+        radio_stop(page)
+        check(page.evaluate(f'!{APP}.radio().station'), f'{tag}: the set\'s Stop key takes the station off air (sign-off, then stop)')
     step('radio', s_radio)
 
     # ── 6b. Radio tuner: the tab's own view, a drag-to-tune band; ctrl+wheel down over it zooms out to the shared shelf of tiles ────────
@@ -1020,7 +1077,7 @@ def tour(b, w, h, tag, landscape=False):
         page.focus('.tuner-glass'); page.keyboard.press('ArrowRight'); page.wait_for_timeout(700)
         vt2 = page.get_attribute('.tuner-glass', 'aria-valuetext')
         check(vt2 != g['vt'] and 'no station' not in vt2, f'{tag}: the right arrow steps to the next station ("{vt2}")')
-        on_air = page.evaluate("(() => { const n = document.querySelector('.radio-now'); return !!n && !n.classList.contains('hidden'); })()")
+        on_air = page.evaluate("(() => { const n = document.querySelector('.tuner [data-part=\"on-air\"]'); return !!n && n.dataset.on === 'true'; })()")
         check(not on_air and page.evaluate(f'!{APP}.radio() || !{APP}.radio().station'), f'{tag}: settling on a station does not start it')
         shot(page, 'radio-tuner')
         page.evaluate('''() => { const g = document.querySelector('.tuner-glass'), r = g.getBoundingClientRect();
@@ -1040,14 +1097,15 @@ def tour(b, w, h, tag, landscape=False):
     #       Call in key opens the Hyle sheet ("On air in the next break"), a typed request that names a song in the library is matched and
     #       shown as next up, and the call waits for the next break. The station is stopped and the flag put back afterwards. ────────────
     def s_radio_call():
-        drawer_to(page, 'radio'); page.wait_for_selector('#aiStationsToggle', timeout=10000)
-        was_on = page.get_attribute('#aiStationsToggle', 'aria-checked') == 'true'
-        if not was_on: page.click('#aiStationsToggle'); page.wait_for_timeout(300)
-        page.locator('.radio-ai-sec .rr-play[data-name="You Radio"]').first.click()
-        page.wait_for_selector('.ai-panel:not(.hidden) [data-act="call-in"]', timeout=15000)
+        radio_ready(page)      # You and You City are always on the dial; preset 1 is You
+        page.wait_for_function('(() => { const b = document.querySelector(\'.set-preset[data-n="1"]\'); return !!b && !b.disabled && /You/.test(b.getAttribute("aria-label") || ""); })()', timeout=10000)
+        page.click('.set-preset[data-n="1"]'); page.wait_for_timeout(400)
+        check('You' in (page.get_attribute('.tuner-glass', 'aria-valuetext') or ''), f'{tag}: preset 1 tunes to You ("{page.get_attribute(".tuner-glass", "aria-valuetext")}")')
+        page.click('.tuner-play')
+        page.wait_for_selector('.set-keys [data-act="call-in"]', timeout=15000)
         page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=25000)
         title = page.evaluate(f'(() => {{ const t = ({APP}).library.tracks.find((x) => x && x.file && !x.relink && /^[A-Za-z0-9 ]+$/.test(x.title || "")); return t ? t.title : null; }})()')
-        page.click('.ai-panel [data-act="call-in"]')
+        page.click('.set-keys [data-act="call-in"]')
         page.wait_for_selector('.call-sheet[role=dialog]', timeout=5000)
         st = page.inner_text('.call-sheet [data-part="call-status"]')
         check(st.startswith('On air in the next break') or 'type' in st.lower(), f'{tag}: the call sheet opens ("{st}")')
@@ -1068,8 +1126,7 @@ def tour(b, w, h, tag, landscape=False):
         page.wait_for_function('!document.querySelector(".call-sheet")', timeout=3000)
         note = page.inner_text('.ai-panel [data-part="call-row-note"]')
         check('next break' in note, f'{tag}: the station card says the call is on air in the next break ("{note}")')
-        page.click('.ai-controls [data-act="stop"]'); page.wait_for_timeout(600)
-        if not was_on: page.click('#aiStationsToggle'); page.wait_for_timeout(300)
+        radio_stop(page)
     step('radio call', s_radio_call)
 
     # ── 6c. Songs: the arc, the section's bespoke view. A rotary dial hugging the bottom edge, spokes All / Genre / Artist / Year on its inner ring,
@@ -1104,13 +1161,22 @@ def tour(b, w, h, tag, landscape=False):
         first = page.evaluate("document.querySelector('.sa-row .sa-t').textContent")
         page.click('.sa-row'); page.wait_for_timeout(2500)
         check(pstate(page)['playing'] or pstate(page)['starting'], f'{tag}: a tap on a song under the pointer plays it ("{first}")')
-        page.evaluate('''() => { const a = document.querySelector('.sa-main'), r = a.getBoundingClientRect();
-            a.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, ctrlKey: true, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }''')
+        # the zoom ladder (shared with Fylz and Fotoz): arc -> grid -> list, one ctrl+wheel notch (fingers together) a rung; Back walks it in again
+        notch = '''(s) => { const a = document.querySelector(s), r = a.getBoundingClientRect();
+            a.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, ctrlKey: true, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); }'''
+        page.evaluate(notch, '.sa-main')
         page.wait_for_selector('.sg:not([hidden]) .sg-item', timeout=4000); page.wait_for_timeout(400)
-        check(page.evaluate(f"{APP}.songs().layout") == 'list' and page.evaluate("document.querySelector('.sa').hidden"), f'{tag}: ctrl+wheel down over the arc zooms out to the full list')
+        check(page.evaluate(f"{APP}.songs().layout") == 'grid' and page.evaluate("document.querySelector('.sa').hidden"), f'{tag}: ctrl+wheel down over the arc zooms out one rung, to the grid of songs')
+        shot(page, 'songs-grid')
+        page.wait_for_timeout(350)      # the wheel gesture settles (250 ms) before the next notch
+        page.evaluate(notch, '.sg')
+        page.wait_for_function(f"{APP}.songs().layout === 'list'", timeout=4000); page.wait_for_timeout(400)
+        check(page.evaluate(f"{APP}.songs().layout") == 'list', f'{tag}: a second notch zooms out to the full list')
         shot(page, 'songs-list')
         page.evaluate('window.__runoutBack()'); page.wait_for_timeout(500)
-        check(page.evaluate(f"{APP}.songs().layout") == 'arc' and page.evaluate(f"{APP}.shell().current") == 'songs', f'{tag}: Back from the list zooms back in to the arc')
+        check(page.evaluate(f"{APP}.songs().layout") == 'grid' and page.evaluate(f"{APP}.shell().current") == 'songs', f'{tag}: Back from the list zooms in one rung, to the grid ({page.evaluate(f"{APP}.songs().layout")})')
+        page.evaluate('window.__runoutBack()'); page.wait_for_timeout(500)
+        check(page.evaluate(f"{APP}.songs().layout") == 'arc' and page.evaluate(f"{APP}.shell().current") == 'songs', f'{tag}: Back from the grid zooms back in to the arc, still on Songs ({page.evaluate(f"{APP}.songs().layout")}, {page.evaluate(f"{APP}.shell().current")})')
     step('songs arc', s_songs_arc)
 
     # ── 6b. Lyrics, karaoke, Right now and the newer Settings groups ─────────────────────────────────────────────────────────────────────
@@ -1161,7 +1227,7 @@ def tour(b, w, h, tag, landscape=False):
     def s_settings():
         drawer_to(page, 'settings'); page.wait_for_selector('.st-page'); page.wait_for_timeout(400)
         shot(page, 'settings')
-        page.click('.st-seg[aria-label="Theme"] [data-v="light"]'); page.wait_for_timeout(400)
+        set_theme(page, 'light'); page.wait_for_timeout(400)
         check(page.evaluate('document.documentElement.dataset.theme') == 'light', f'{tag}: Light applies live')
         shot(page, 'settings-light')
         page.click('.st-sw[data-id="orange"]'); page.wait_for_timeout(400)
@@ -1175,7 +1241,7 @@ def tour(b, w, h, tag, landscape=False):
         page.click('#themeApplyBtn'); page.wait_for_timeout(500)
         check('Tour Blue' in page.inner_text('.st-group[data-group="appearance"]'), f'{tag}: the custom theme is applied')
         page.click('.st-sw[data-id="orange"]')
-        page.click('.st-seg[aria-label="Theme"] [data-v="dark"]'); page.wait_for_timeout(300)
+        set_theme(page, 'dark'); page.wait_for_timeout(300)
     step('settings', s_settings)
 
     # ── 9. lock, AOD, wake, unlock ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1340,7 +1406,7 @@ def phase_5k(b):
     page.tap('#edtab-tape'); page.locator('.ed-len', has_text='C90').tap(); page.tap('#edtab-add'); page.wait_for_timeout(300)
     page.fill('.pk-q', ''); page.wait_for_timeout(400)
     for i in range(3): page.locator('.pk-addall:not([disabled])').first.tap(); page.wait_for_timeout(250)
-    t = page.inner_text('.ed-toast') if page.locator('.ed-toast:not(.hidden)').count() else ''
+    t = note_text(page, '40 songs|did not fit', timeout=20000)      # the add notes queue in the app's one toast: wait for the cap's
     check('40 songs' in t or 'did not fit' in t, f'5k: a C90 side cap (time, or 40 songs) holds on a big library ("{t}")')
     ctx.close()
 
@@ -1369,7 +1435,9 @@ def phase_native(b):
     page.locator('.dv-card button').click()
     page.wait_for_function("document.querySelector('.dv-card') === null || document.querySelector('.dv-card').hidden", timeout=30000); page.wait_for_timeout(1500)
     nalb = page.evaluate(f'{APP}.albums.length'); check(nalb == 3, f'native: three device albums reach the coverflow ({nalb})')
-    zoom_to_library(page, T, 412, 860)
+    # the first scan lands on the Library stacks (R1-08): the Records stack opens the carousel; otherwise pinch out to it
+    if page.evaluate(f'{APP}.shell().current') == 'library': open_records(page)
+    else: zoom_to_library(page, T, 412, 860)
     lab = page.inner_text('.tl-scan')
     check('scan phone' in lab.lower(), f'native: the library toolbar button says "{lab.strip()}"')
     check('phone' in page.inner_text('.tl-hint').lower() or page.evaluate("document.querySelector('.tl-hint').hidden || getComputedStyle(document.querySelector('.tl-hint')).display === 'none'"), 'native: the empty-shelf hint (if shown) talks about the phone, not a folder')
@@ -1455,11 +1523,11 @@ def phase_journey(b, w=412, h=915):
 
     def s_first_run():
         txt = page.inner_text('.page:not([hidden])')
-        check(page.evaluate("!document.getElementById('btnLibrary') || document.getElementById('btnLibrary').offsetWidth > 0"), f'{tag}: the Library button is visible on first run')
+        check(page.evaluate("!document.getElementById('btnLibrary') || document.getElementById('btnLibrary').offsetWidth > 0"), f'{tag}: the Records button is visible on first run')
         card = page.locator('.tt-empty:not([hidden])')
         check(card.count() == 1 and 'demo record' in card.inner_text().lower(), f'{tag}: with nothing scanned the stage offers the Demo record and a Scan card ({card.inner_text()[:80]!r})')
         off = page.evaluate("[...document.querySelectorAll('#pageAlbums .page-head button')].filter(b => b.offsetWidth > 0).map(b => b.getBoundingClientRect()).filter(r => r.left < 0 || r.right > innerWidth).length")
-        check(off == 0, f'{tag}: every Albums header button (Library, search, settings, lock) is on screen ({off} off the edge)')
+        check(off == 0, f'{tag}: every Albums header button (Records, lyrics, options, lock) is on screen ({off} off the edge)')
         shot(page, 'first-run')
     step('first run', s_first_run)
 
@@ -1467,9 +1535,13 @@ def phase_journey(b, w=412, h=915):
         with page.expect_file_chooser() as fc: page.click('.tt-empty-btn')
         fc.value.set_files(TLIB)
         page.wait_for_function(f'{APP}.albums.length >= 7 && {APP}.albums.every(a => !a.builtin)', timeout=40000); page.wait_for_timeout(1800)
-        check(page.evaluate("document.getElementById('btnLibrary').dataset.open") == 'true' and pstate(page)['z'] == 1, f'{tag}: after the scan the library opens by itself')
+        # the first scan lands on the Library home, the three stacks (R1-08); the Records stack opens the carousel, on the first album
+        cur = page.evaluate(f'{APP}.shell().current'); nst = page.evaluate("document.querySelectorAll('#pageLibrary .stk').length")
+        check(cur == 'library' and nst == 3, f'{tag}: after the scan the app lands on the Library stacks (section {cur}, {nst} stacks)')
         check(not pstate(page)['playing'] and dom(page) < 30, f'{tag}: scanning does not start any sound (playing {pstate(page)["playing"]}, dominant {dom(page)} Hz)')
         shot(page, 'library-after-scan')
+        if cur == 'library': open_records(page)
+        check(page.evaluate("document.getElementById('btnLibrary').dataset.open") == 'true' and pstate(page)['z'] == 1, f'{tag}: the Records stack opens the records carousel')
     step('scan', s_scan)
 
     def s_pick():
@@ -1500,7 +1572,7 @@ def phase_journey(b, w=412, h=915):
         shot(page, 'library-while-playing')
         page.tap('#btnLibrary'); page.wait_for_timeout(1300)
         lab2 = page.inner_text('#btnLibrary'); off = pstate(page)['z'] == 0
-        check(off and 'library' in lab2.lower(), f'{tag}: Player brings the turntable back and the button reads "{lab2.strip()}"')
+        check(off and 'records' in lab2.lower(), f'{tag}: Player brings the turntable back and the button reads "{lab2.strip()}"')
     step('library/player toggle', s_toggle)
 
     def s_settings_sheet():
@@ -1529,15 +1601,12 @@ def phase_journey(b, w=412, h=915):
         m = [x for x in json.loads(page.evaluate('localStorage.getItem("runout.mixtapes")'))['mixtapes'] if x['name'] == 'Journey Mix']
         check(len(m) == 1 and len(m[0]['sides']['A']) == 2, f'{tag}: the tape is saved with its two songs')
         shot(page, 'mixtape-shelf')
-        card = page.locator('.cs-card[aria-label^="Mixtape: Journey Mix"]').first
-        card.tap(); page.wait_for_timeout(700)
-        if page.locator('.tp:not(.hidden)').count() == 0: card.tap()
-        page.wait_for_selector('.tp:not(.hidden)'); page.wait_for_timeout(2500)
+        open_tape(page, 'Journey Mix'); page.wait_for_timeout(2500)
         want = tone_of('Orchard Hum', 'Orchard Song 2')
         hz = dom(page)
         check(is_tone(hz, want), f'{tag}: the tape plays its first real song: dominant {hz} Hz == {want} Hz')
-        np_ = page.inner_text('.tp-np'); song = page.inner_text('.tp-np-song')
-        check('journey mix' in np_.lower() and 'Orchard Song 2' in song, f'{tag}: the upright now-playing block names the tape and song ({np_!r})')
+        np_ = page.inner_text('.tp-np'); song = page.evaluate("document.querySelector('.tp-np-song').textContent")      # the song is said to a screen reader, not printed
+        check('journey mix' in np_.lower() and 'Orchard Song 2' in song, f'{tag}: the upright now-playing block names the tape, and says its song to a screen reader ({np_!r}, {song!r})')
         check(page.evaluate("[...document.querySelectorAll('.tp-np, .tp-np *')].every((e) => getComputedStyle(e).writingMode === 'horizontal-tb' && getComputedStyle(e).transform === 'none')"), f'{tag}: ... and is not rotated')
         shot(page, 'cassette-playing')
         page.evaluate("document.querySelector('.tp .btn-close').click()"); page.wait_for_timeout(600)
@@ -1545,17 +1614,14 @@ def phase_journey(b, w=412, h=915):
 
     def s_radio():
         drawer_to(page, 'radio'); page.wait_for_timeout(600)
-        overlay = page.locator('.radio-input:visible').count() == 0      # the station search may live in the search overlay (its Radio filter)
-        if not overlay:
-            page.fill('.radio-input', 'jazz'); page.keyboard.press('Enter'); rows_sel = '.radio-row[data-k]'
-        else:
-            open_search(page); page.fill('.so-input', 'jazz'); rows_sel = '.so-row[data-type="station"]'
+        # the station search is the search overlay (opened from the Radio tab's search key, it starts on its Radio filter)
+        open_search(page); page.fill('.so-input', 'jazz'); rows_sel = '.so-row[data-type="station"]'
         page.wait_for_selector(rows_sel, timeout=8000); page.wait_for_timeout(500)
         res = page.evaluate(PLAY_KEYS_JS, rows_sel)
         check(res['rows'] >= 1, f'{tag}: a station search shows results first ({res["rows"]} rows)')
         check(res['rows'] >= 1 and not res['bad'], f'{tag}: every result has a visible Play button of >= 44 x 44 px (first {res["sample"]}; failing {res["bad"][:4]})')
         shot(page, 'radio-search')
-        if overlay: page.keyboard.press('Escape'); page.wait_for_timeout(300)
+        page.keyboard.press('Escape'); page.wait_for_timeout(300)
     step('radio search', s_radio)
 
     def s_booth():

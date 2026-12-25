@@ -8,8 +8,8 @@ Usage:  python3 scripts/verify-you-radio.py [fake|real] [outdir]
                   reports no voices and fails every speak(). Captions, ducking, skip, stop and offline are then checked.
   real            leaves the browser's own speechSynthesis alone (expect 0 voices and 'synthesis-failed' in headless).
 
-It generates six tagged 32 s MP3s, scans them through the app's folder-input fallback, turns the flag on from the Radio tab,
-starts You Radio and prints a JSON report; screenshots go to outdir. NOT a substitute for the on-device checks.
+It generates six tagged 32 s MP3s, scans them through the app's folder-input fallback, tunes the Radio tab's tuner to You Radio (always
+on the band: preset 1), presses Play and prints a JSON report; screenshots go to outdir. NOT a substitute for the on-device checks.
 Set CHROME=/path/to/chrome if Playwright's own browser revision is not installed.
 """
 import os, subprocess, tempfile
@@ -27,10 +27,18 @@ SPECS = [('Harbor Lights', 'Mara Quill', 'Night Shift', 220, 'Jazz'), ('Paper Mo
          ('Slow Window', 'Low Tide Orchestra', 'Tidal', 294, 'Ambient'), ('Copper Rain', 'June Parlor', 'Tidal', 330, 'Folk'),
          ('Static Orchard', 'Static Orchard', 'Orchard Hum', 392, 'Electronic'), ('Salt and Ember', 'Hollis Reed', 'Orchard Hum', 440, 'Rock')]
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def to_section(page, sec):
     """Navigate with the real UI: hamburger -> drawer item (the library overlay and its tabs no longer exist; see docs/SHELL.md)."""
     if page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
-    page.click('.page:not([hidden]) .hamburger')
+    open_menu(page)
     page.click(f'.drawer-item[data-section="{sec}"]')
     page.wait_for_function('s => { const p = document.querySelector(`.page[data-section="${s}"]`); return p && !p.hidden }', arg=sec)
     time.sleep(0.5)   # the card's spring settles
@@ -98,6 +106,15 @@ BUS_HOOK = """
 })();
 """
 
+YOU_KEY = 'ai-you|you'      # stationKey(aiYouStation())
+RADIO = 'window.__rt.app().radio()'
+def radio_ready(page):
+    to_section(page, 'radio')
+    page.wait_for_function(f'window.__rt && {RADIO} && {RADIO}.tuner && document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=10000)
+def you_on_band(page): return page.evaluate(f'{RADIO}.tuner.stations.some(s => s.key === "{YOU_KEY}")')
+def tune_you(page):
+    ok = page.evaluate(f'{RADIO}.tuner.tuneTo("{YOU_KEY}", {{ animate: false }})'); time.sleep(0.3); return ok
+
 def run():
     make_fixtures()
     out = {}
@@ -120,27 +137,24 @@ def run():
         page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
         time.sleep(0.5)
 
-        # --- Phase A: flag off
-        to_section(page, 'radio')
-        page.wait_for_selector('#aiStationsToggle')
-        out['A_toggle_label'] = page.inner_text('.radio-setting b')
-        out['A_toggle_checked'] = page.is_checked('#aiStationsToggle')
-        out['A_ai_row_present'] = page.locator('.radio-ai-sec .radio-row').count()
+        # --- Phase A: You and You City are always on the band (no switch); preset 1 is You
+        radio_ready(page)
+        out['A_you_on_band'] = you_on_band(page)
+        out['A_you_city_on_band'] = page.evaluate(f'{RADIO}.tuner.stations.some(s => s.kind === "you-city")')
+        out['A_preset_1'] = page.get_attribute('.set-preset[data-n="1"]', 'aria-label')
         out['A_flag_in_storage'] = page.evaluate('localStorage.getItem("runout.flag.radio.ai")')
-        page.screenshot(path=SHOTS + '/01-radio-tab-flag-off.png')
+        page.screenshot(path=SHOTS + '/01-radio-tab.png')
 
         # --- Phase B: scan the generated library via the file-input fallback
         scan_via_settings(page)
         out['B_albums'] = 'scanned via Settings'
         page.screenshot(path=SHOTS + '/02-library-scanned.png')
 
-        # --- Phase C: enable the toggle, start You Radio
-        to_section(page, 'radio')
-        page.check('#aiStationsToggle')
-        page.wait_for_selector('.radio-ai-sec .radio-row')
-        out['C_flag_in_storage'] = page.evaluate('localStorage.getItem("runout.flag.radio.ai")')
-        out['C_ai_row_text'] = page.inner_text('.radio-ai-sec .radio-row')
-        page.screenshot(path=SHOTS + '/03-toggle-on-you-radio-row.png')
+        # --- Phase C: tune to You Radio and start it
+        radio_ready(page)
+        out['C_tuned'] = tune_you(page)
+        out['C_tuned_valuetext'] = page.get_attribute('.tuner-glass', 'aria-valuetext')
+        page.screenshot(path=SHOTS + '/03-tuned-to-you-radio.png')
         page.evaluate('''() => {
           window.__fast = []; window.__chunks = [];
           const ctx = window.__bus.context;
@@ -152,7 +166,7 @@ def run():
         }''')
         out['C_requests_before_station_click'] = len(reqs)
         t0 = time.time()
-        page.click('.radio-ai-sec .radio-row')
+        page.click('.tuner-play')
         page.wait_for_selector('.ai-card .ai-label', state='visible')
         out['C_label'] = page.inner_text('.ai-label')
         page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=15000)
@@ -223,7 +237,7 @@ def run():
         # --- Phase D: skip
         title_before = page.inner_text('.ai-now-title')
         cancels_before = page.evaluate('window.__speech ? window.__speech.cancels : 0')
-        page.click('.ai-controls [data-act="skip"]')
+        page.click('.set-keys [data-act="skip"]')
         page.wait_for_function('(t) => document.querySelector(".ai-now-title").textContent !== t', arg=title_before, timeout=8000)
         out['D_title_before'] = title_before
         out['D_title_after_skip'] = page.inner_text('.ai-now-title')
@@ -242,7 +256,7 @@ def run():
         except Exception as e:
             out['E_joined_next_song_offline'] = 'TIMEOUT'
         out['E_new_requests_while_offline'] = reqs[n_reqs:]
-        out['E_state'] = page.evaluate('document.querySelector(".radio-now") ? document.querySelector(".radio-now").className : null')
+        out['E_state'] = page.evaluate('(() => { const l = document.querySelector(\'.tuner [data-part="on-air"]\'); return l ? l.dataset.phase + " / " + l.textContent : null; })()')
         page.screenshot(path=SHOTS + '/06-offline-still-playing.png')
         ctx.set_offline(False)
 
@@ -252,7 +266,7 @@ def run():
             time.sleep(0.1)
         out['F_speaking_at_stop'] = page.evaluate('window.__speech ? window.speechSynthesis.speaking : null')
         c_before = page.evaluate('window.__speech ? window.__speech.cancels : 0')
-        page.click('.ai-controls [data-act="stop"]')
+        page.click('.radio-stop')      # You Radio stops at once (only a pre-written show signs off first)
         time.sleep(0.6)
         out['F_cancels_added'] = (page.evaluate('window.__speech ? window.__speech.cancels : 0') - c_before) if MODE == 'fake' else None
         out['F_speaking_after_stop'] = page.evaluate('window.__speech ? window.speechSynthesis.speaking : null')
@@ -265,25 +279,26 @@ def run():
         out['F_spoken_after_stop'] = (page.evaluate('window.__speech ? window.__speech.spoken.length : 0') - spoken_n) if MODE == 'fake' else None
         page.screenshot(path=SHOTS + '/07-stopped.png')
 
-        # --- Phase G: reload: flag persisted; toggle off removes the row
+        # --- Phase G: reload: You is still on the band, and the band comes back on it (the tuned station is remembered)
         page.reload()
         page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
-        to_section(page, 'radio')
-        page.wait_for_selector('#aiStationsToggle')
-        out['G_checked_after_reload'] = page.is_checked('#aiStationsToggle')
-        out['G_row_after_reload'] = page.locator('.radio-ai-sec .radio-row').count()
+        radio_ready(page)
+        out['G_you_on_band_after_reload'] = you_on_band(page)
+        out['G_tuned_after_reload'] = page.get_attribute('.tuner-glass', 'aria-valuetext')
 
         # --- Phase H: empty library (library is not restored: tracks need re-link)
-        page.click('.radio-ai-sec .radio-row')
+        tune_you(page); page.click('.tuner-play')
         page.wait_for_function('document.querySelector(".ai-note") && document.querySelector(".ai-note").textContent.length > 0', timeout=8000)
         out['H_empty_note'] = page.inner_text('.ai-card .ai-note')
-        out['H_radio_now'] = page.inner_text('.radio-now')
+        out['H_on_air_lamp'] = page.inner_text('.tuner [data-part="on-air"]')
         page.screenshot(path=SHOTS + '/08-empty-library.png')
-        page.click('.ai-controls [data-act="stop"]')
-        page.check('#aiStationsToggle') if not page.is_checked('#aiStationsToggle') else page.uncheck('#aiStationsToggle')
-        time.sleep(0.3)
-        out['H_row_after_toggle_off'] = page.locator('.radio-ai-sec .radio-row').count()
-        out['H_flag_after_off'] = page.evaluate('localStorage.getItem("runout.flag.radio.ai")')
+        if page.locator('.radio-stop:visible').count(): page.click('.radio-stop')
+        # the developer kill switch (src/radio/flag.js) is the only thing that takes You off the band
+        page.evaluate('localStorage.setItem("runout.flag.radio.ai", "0")'); page.reload()
+        page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
+        radio_ready(page)
+        out['H_you_on_band_with_kill_switch'] = you_on_band(page)
+        page.evaluate('localStorage.removeItem("runout.flag.radio.ai")')
 
         ext = [u for u in reqs if not u.startswith(ORIGIN) and not u.startswith('data:') and not u.startswith('blob:')]
         out['external_requests'] = ext
@@ -296,6 +311,8 @@ def run():
     real_errs = [e for e in out.get('page_errors', []) if 'Failed to load resource' not in e]   # the dev server has no stations/ folder: a known 404
     if real_errs: fails.append(f"page errors: {real_errs}")
     if out.get('C_external_requests_after_station_click'): fails.append('You Radio made external requests')
+    if not out.get('A_you_on_band') or not out.get('G_you_on_band_after_reload'): fails.append('You Radio is not on the tuner band')
+    if out.get('H_you_on_band_with_kill_switch'): fails.append('the developer kill switch did not take You off the band')
     g_sp, g_idle = out.get('C_gain_while_speaking_min'), out.get('C_gain_idle_median')
     if g_sp is not None and g_idle is not None and not (g_sp < 0.4 and g_idle > 0.9): fails.append(f'ducking: speaking min gain {g_sp}, idle median {g_idle}')
     if out.get('C_max_gain_slope_per_s_20ms_windows') and out['C_max_gain_slope_per_s_20ms_windows'] > 2 * out['C_expected_attack_slope_per_s']: fails.append('duck ramp steeper than twice the expected attack slope (click risk)')

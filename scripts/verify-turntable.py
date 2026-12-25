@@ -94,9 +94,21 @@ def rects_meet(a, b, pad=0):
 def ux_idle(page, tag, w, h):
     """first run, nothing scanned: the demo record + a visible way to get your music; always-visible Library button; readable, >= 44 px controls"""
     lb = rect(page, '#btnLibrary')
-    check(lb[2] >= 44 and lb[3] >= 44 and page.text_content('#btnLibrary').strip() == 'Library' and 0 <= lb[0] and lb[0] + lb[2] <= w, f'{tag}: a visible, labelled Library button on the stage header, >= 44 px ({lb[2]:.0f}x{lb[3]:.0f})')
+    check(lb[2] >= 44 and lb[3] >= 44 and page.text_content('#btnLibrary').strip() == 'Records' and 0 <= lb[0] and lb[0] + lb[2] <= w, f'{tag}: a visible, labelled Records button on the stage header, >= 44 px ({lb[2]:.0f}x{lb[3]:.0f})')
     check(page.evaluate('getComputedStyle(document.querySelector("#btnLibrary")).visibility') == 'visible' and page.evaluate('getComputedStyle(document.querySelector("#btnLibrary")).opacity') == '1', f'{tag}: the Library button is not hidden (visibility / opacity)')
     check(page.evaluate('window.__rt.app().stage.zoom') == 0, f'{tag}: idle at the player')
+    # one round search key, bottom-right (R1-07), and no magnifier in the header; the deck keeps that corner clear of its own controls
+    # (60 x 60 px in portrait, the key zone --rt-key-zone in landscape) so the key never sits on a turntable control
+    sk = page.evaluate('''() => { const vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
+        const keys = [...document.querySelectorAll('#pageAlbums button, #pageAlbums [role=button]')].filter((e) => vis(e) && /search/i.test(e.getAttribute('aria-label') || e.title || ''));
+        const head = keys.filter((e) => e.closest('.page-head')).length, k = keys[0], r = k ? k.getBoundingClientRect() : null;
+        const zone = innerWidth > innerHeight ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rt-key-zone')) || 76) : 60;
+        const box = { l: innerWidth - zone, t: innerHeight - zone, r: innerWidth, b: innerHeight };
+        const inZone = [...document.querySelectorAll('#pageAlbums [id^="tt-"] .hit-area, #tt-grabHit, #pageAlbums .tt-now')].filter(vis).filter((e) => { const q = e.getBoundingClientRect();
+          return Math.min(q.right, box.r) - Math.max(q.left, box.l) > 1 && Math.min(q.bottom, box.b) - Math.max(q.top, box.t) > 1; }).map((e) => (e.closest('[id]') || e).id || e.className);
+        return { n: keys.length, head, round: !!r && Math.abs(r.width - r.height) < 2 && r.width >= 44, corner: !!r && innerWidth - r.right < 20 && innerHeight - r.bottom < 20, zone, inZone }; }''')
+    check(sk['n'] == 1 and sk['head'] == 0 and sk['round'] and sk['corner'], f'{tag}: exactly one round search key, bottom-right, and none in the header ({sk})')
+    check(not sk['inZone'], f'{tag}: the turntable keeps the bottom-right {sk["zone"]:.0f} px corner clear for the search key ({sk["inZone"]})')
     for sel in ['#tt-playBtn', '#tt-b78', '#tt-b33', '#tt-b45', '#tt-bm', '#tt-bp']:
         r = rect(page, sel + ' .hit-area')
         check(r[2] >= 44 and r[3] >= 44, f'{tag}: {sel} hit area >= 44 css px ({r[2]:.0f}x{r[3]:.0f})')
@@ -124,9 +136,9 @@ def ux_idle(page, tag, w, h):
 
 def ux_library_button(page, tag):
     tap(page, '#btnLibrary'); page.wait_for_timeout(1300)
-    check(st(page)['z'] == 1 and page.text_content('#btnLibrary').strip() == 'Player' and page.get_attribute('#btnLibrary', 'data-open') == 'true', f'{tag}: the Library button opens the library and turns into "Player"')
+    check(st(page)['z'] == 1 and page.text_content('#btnLibrary').strip() == 'Player' and page.get_attribute('#btnLibrary', 'data-open') == 'true', f'{tag}: the Records button opens the records carousel and turns into "Player"')
     tap(page, '#btnLibrary'); page.wait_for_timeout(1300)
-    check(st(page)['z'] == 0 and page.text_content('#btnLibrary').strip() == 'Library', f'{tag}: and brings the player back')
+    check(st(page)['z'] == 0 and page.text_content('#btnLibrary').strip() == 'Records', f'{tag}: and brings the player back')
 
 def ux_now_playing(page, tag, w, h, title, artist, album):
     now = page.evaluate("""(() => { const g = (s) => document.querySelector(s); const n = g('.tt-now'); return { hidden: n.hidden, title: g('.tt-now-title').textContent, sub: g('.tt-now-sub').textContent, time: g('.tt-now-time').textContent }; })()""")
@@ -163,6 +175,10 @@ def scan_library(page):
     fc.value.set_files(TT_LIB)
     page.wait_for_function(f'{APP}.albums.length >= 4 && {APP}.albums.every(a => !a.builtin)', timeout=30000)
     page.wait_for_timeout(1500)
+    # a first scan with nothing playing lands on the Library stacks (R1-08): the Records stack opens the carousel again
+    if page.evaluate(f'{APP}.shell().current') == 'library':
+        page.click('#pageLibrary .stk[data-section="albums"]')
+        page.wait_for_function(f"{APP}.shell().current === 'albums' && {APP}.stage.zoom > 0.5", timeout=5000); page.wait_for_timeout(900)
 
 def run_orientation(b, w, h, tag):
     shot = lambda page, n: page.screenshot(path=f'{SHOTS}/tt-{tag}-{n}.png')
@@ -399,8 +415,8 @@ def run_library(b, w, h, tag):
     check(ct and '[' not in ct and 'CD1' not in ct, f'{tag}: the CD view title is the track without the [CD1] noise ("{ct}")')
     check('Glass Hours' in cs_, f'{tag}: the CD view says whose album it is ("{cs_}")')
     cl = rect(page, '#cdLibBtn')
-    check(cl[3] >= 44 and cl[2] >= 60 and page.text_content('#cdLibBtn').strip() == 'Library', f'{tag}: the CD view Library button sits with the transport, >= 44 px ({cl[2]:.0f}x{cl[3]:.0f})')
-    check(page.evaluate('document.querySelector("#cdView").contains(document.querySelector("#cdLibBtn"))') and rect(page, '#btnLibrary')[3] >= 44, f'{tag}: the header Library button is there in the CD view too')
+    check(cl[3] >= 44 and cl[2] >= 60 and page.text_content('#cdLibBtn').strip() == 'Records', f'{tag}: the CD view Records button sits with the transport, >= 44 px ({cl[2]:.0f}x{cl[3]:.0f})')
+    check(page.evaluate('document.querySelector("#cdView").contains(document.querySelector("#cdLibBtn"))') and rect(page, '#btnLibrary')[3] >= 44, f'{tag}: the header Records button is there in the CD view too')
     page.click('#cdLibBtn'); page.wait_for_timeout(800)
     check(st(page)['z'] == 1 and page.evaluate('document.getElementById("pageAlbums").dataset.lib') == '1', f'{tag}: from the CD view the library is one tap away')
     vin2 = page.evaluate(f'{APP}.albums.findIndex(a => a.title === "Side Two")')

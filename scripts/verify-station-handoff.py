@@ -70,9 +70,17 @@ def fresh(p, files):
     pg.evaluate("window.__rt.setZ(0)"); pg.wait_for_timeout(300)
     return b, pg
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def goto(pg, sec):
     if pg.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
-    pg.click('.page:not([hidden]) .hamburger'); pg.wait_for_timeout(400)
+    open_menu(pg); pg.wait_for_timeout(400)
     pg.click(f'.drawer-item[data-section="{sec}"]'); pg.wait_for_timeout(900)
 
 def back(pg): pg.evaluate('window.__runoutBack && window.__runoutBack()'); pg.wait_for_timeout(450)
@@ -89,9 +97,15 @@ def make_tape(pg):
 
 def open_tape(pg, mid): pg.evaluate("id=>window.__rt.app().actions().openMixtape(id)", mid)
 def tape_song(pg): return pg.evaluate("(document.querySelector('.tp-np-song')||{}).textContent || ''")
+# the Radio tab is a tuner (src/radio/tuner.js): tune by station key, then its one Play key
+def tune_play(pg, key):
+    pg.wait_for_function('window.__rt.app().radio() && window.__rt.app().radio().tuner && document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=15000)
+    pg.evaluate("k => window.__rt.app().radio().tuner.tuneTo(k, { animate: false })", key); pg.wait_for_timeout(200)
+    pg.evaluate("document.querySelector('.tuner-play').click()")
 def canned(pg):
     goto(pg, 'radio')
-    pg.evaluate("document.querySelectorAll('.dial-play')[1].click()")
+    tune_play(pg, pg.evaluate("(() => { const t = window.__rt.app().radio().tuner; return t ? (t.stations.filter(s => s.kind === 'offline')[1] || {}).key : null; })()")
+              or 'canned|meridian-91-5')
 
 def watch(pg, secs, step=120):
     seen = []; t0 = time.time()
@@ -123,8 +137,9 @@ def scenario1(p, first_sec, delays, tag):
         while at > 0 and (not seen[at - 1] or near(seen[at - 1], want)): at -= 1
         loud = [s for s in seen[at:] if s]
         at_s = at * 0.12
-        pos = pg.evaluate("(document.querySelector('.tp-np-time')||{}).textContent || ''")
-        ok = at_s < 4.0 and len(loud) > 12 and all(near(s, want) for s in loud) and 'song 1 of' in pos and pos.startswith('0:0')
+        # where the tape is: the player says the song to a screen reader ("..., side A, song 1 of N"); the engine's own position says how far in
+        pos = tape_song(pg) + ' @ %.1f s' % (pg.evaluate("(() => { const e = window.__rt.app().state.engine; return e.position / e.sampleRate; })()") or 0)
+        ok = at_s < 4.0 and len(loud) > 12 and all(near(s, want) for s in loud) and 'song 1 of' in pos and pg.evaluate("(() => { const e = window.__rt.app().state.engine; return e.position / e.sampleRate; })()") < 10
         check(ok, f'[{tag}] tape opened {d} ms after a Dial tap plays its first song ({tape_first} Hz) from the start; heard {sorted(set(loud))[:6]} loud-samples={len(loud)}, tape alone from {at_s:.1f} s (whole trace {sorted(set(x for x in seen if x))[:6]}) ({song!r}, {pos!r})')
         back(pg)
         pg.evaluate("window.__rt.app().state.mixtapes.releaseEngine && window.__rt.app().state.mixtapes.releaseEngine()")
@@ -152,9 +167,9 @@ def scenario3(p):
     open_tape(pg, mid); pg.wait_for_timeout(2500)
     check(dom(pg) and any(near(dom(pg), t) for t in TONES), f'[3] tape plays ({dom(pg):.0f} Hz)')
     back(pg); goto(pg, 'radio'); pg.wait_for_timeout(1500)
-    pg.wait_for_selector('.rr-play', timeout=15000); pg.click('.rr-play >> nth=0'); pg.wait_for_timeout(4000)
+    tune_play(pg, 'radio-browser|rb:1'); pg.wait_for_timeout(4000)      # the seeded favourite: a local stream
     check(pg.evaluate("window.__rt.app().radio().session.state.phase") == 'playing', '[3] the streamed station is playing')
-    pg.click('.radio-now button:has-text("Stop")')
+    pg.click('.radio-stop')      # a stream stops at once
     seen = watch(pg, 12, 250)
     ghost = [s for s in seen if s and any(near(s, t) for t in TONES)]
     check(not ghost, f'[3] no ghost tape audio after the station stops (heard {sorted(set(s for s in seen if s))})')
