@@ -203,6 +203,37 @@
 .tl-lib.tl-landscape.tl-empty .tl-hint { grid-column: 2; grid-row: 3; margin: 4px auto 12px; }
 .tl-lib.tl-landscape.tl-empty .tl-bar { grid-column: 2; grid-row: 4; }
 
+/* R3-04 (portrait): the centred record's first tracks under its keys, each a tap to play it, as many as the height holds (library-layout.js
+   peekRows), so the screen under the carousel is the record's own and not an empty band. The rows are the record's printed list, inset to the
+   tray's width and starting with a hairline under the keys; the last one, when there are more, says so and turns the sleeve over. */
+/* the meta block keeps no reserve under its keys in portrait: the tracks follow at once, and what a one-line title leaves over falls to the foot */
+.tl-portrait:not(.tl-empty) .tl-meta { min-height: 0; padding-bottom: 2px; }
+.tl-peek { list-style: none; margin: 6px 0 0; padding: 0 calc(8px + var(--pad) * .5); }
+.tl-peek[hidden], .tl-landscape .tl-peek, .tl-empty .tl-peek { display: none; }
+.tl-peek .tl-trk { padding: 0 6px; }
+.tl-peek .tl-trk:last-child { border-bottom: 1px solid var(--hy-color-border-hairline); }
+.tl-peek .tl-more { justify-content: center; gap: 10px; color: var(--tl-ink); }
+.tl-peek .tl-more .n, .tl-peek .tl-more .d { display: none; }
+.tl-peek .tl-more .t { flex: none; letter-spacing: .08em; }
+/* the sleeve-turn mark: a square turning over (two offset squares), as on the Tracklist key */
+.tl-peek .tl-more::after { content: ''; flex: none; width: 12px; height: 12px; border: 1.6px solid currentColor; border-radius: 2px; transform: perspective(40px) rotateX(38deg); }
+/* under a short record's tracks: the artist's other records, then the shelf's next ones (library.js renderAlso), each a tap to bring it round */
+.tl-also { padding: 0 calc(8px + var(--pad) * .5); }
+.tl-also[hidden], .tl-landscape .tl-also, .tl-empty .tl-also { display: none; }
+.tl-also-h { margin: 0; padding: 9px 6px 3px; height: 30px; box-sizing: border-box; font: 600 max(var(--f2), 12px)/1.2 var(--hy-font-family-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--tl-ink-3); }
+.tl-also-l { list-style: none; margin: 0; padding: 0; }
+.tl-rec { display: flex; align-items: center; gap: 14px; width: 100%; height: var(--rh); margin: 0; padding: 0 6px; border: 0; border-top: 1px solid var(--hy-color-border-hairline);
+  background: none; color: var(--tl-ink-2); font: 500 max(var(--f1), 14px) var(--hy-font-family-sans); letter-spacing: .04em; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tl-also-i:last-child .tl-rec { border-bottom: 1px solid var(--hy-color-border-hairline); }
+.tl-rec-art { position: relative; flex: none; width: 32px; height: 32px; border-radius: 3px; overflow: hidden; background: var(--tl-face) center / cover no-repeat;
+  box-shadow: 0 0 0 1px var(--tl-hair); }
+.tl-rec-art canvas { display: block; width: 100%; height: 100%; }
+.tl-rec-art canvas[hidden] { display: none; }
+.tl-rec-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tl-ink); }
+.tl-rec-k { flex: none; font-size: max(var(--f2), 12px); font-weight: 700; letter-spacing: .12em; color: var(--tl-ink-3); }
+.tl-rec:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+@media (hover: hover) { .tl-rec:hover .tl-rec-t { text-decoration: underline; } }
+.tl-portrait .tl-foot { padding: 6px 72px 0; line-height: 18px; }   /* centred, clear of the round search key beside it (bottom right) */
 /* under the track list: what the library holds and when it was last scanned */
 .tl-foot { padding: 4px var(--pad) 36px; font-size: max(var(--f2), 12px); color: var(--tl-ink-3); letter-spacing: .04em; text-align: center; }
 .tl-foot[hidden], .tl-pick[hidden] { display: none; }

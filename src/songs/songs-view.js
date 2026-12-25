@@ -26,7 +26,8 @@
 // DRAWING: only the rows in view (+ overscan) exist; each is absolutely placed on a spacer as tall as the whole list, so 20,000 songs cost
 // ~25 DOM rows. The A-Z rail on the right is a fast scroller: drag it to jump to a letter (or, on a date / length sort, to a position).
 // ─────────────────────────────────────────────────────────────────────────────
-import { prepare, buildView, SORTS, DEFAULT_SORT, isSort, letterAt, thinLetters, queueFrom, albumKeyOf, albumArtMap, tileArtCss } from './songs-model.js';
+import { prepare, buildView, SORTS, DEFAULT_SORT, isSort, letterAt, thinLetters, queueFrom, songCovers } from './songs-model.js';
+import { paintCover, specForAlbum } from '../turntable/covers.js';
 import { virtualWindow } from '../mixtape-pick.js';
 import { unsupportedReason } from '../formats.js';
 import { mountArc } from './songs-arc.js';
@@ -214,12 +215,13 @@ export function mountSongs(host, deps) {
     const main = el('button', 'sg-main'); main.type = 'button';
     const t = el('span', 'sg-title'), s = el('span', 'sg-sub');
     const art = el('span', 'sg-art'); art.setAttribute('aria-hidden', 'true');   // the grid tile's record (hidden in the list)
-    const artL = el('span', 'sg-art-l'); art.append(artL);                          // its label, with the title's initial
+    const artL = el('span', 'sg-art-l'); art.append(artL);                          // its label, with the title's initial (a song with no album)
+    const sleeve = el('span', 'sg-cover'); art.append(sleeve);                       // or its album's sleeve, the record peeking out of it (R3-10)
     main.append(art, t, s);
     const d = el('span', 'sg-dur');
     const add = el('button', 'sg-add'); add.type = 'button'; add.textContent = '+';
     r.append(chk, main, d, add);
-    r._ = { chk, main, t, s, d, add, art, artL, i: -1 };
+    r._ = { chk, main, t, s, d, add, art, artL, sleeve, cv: null, cover: null, i: -1 };
     bindRow(r);
     return r;
   }
@@ -239,6 +241,17 @@ export function mountSongs(host, deps) {
     add.addEventListener('click', (e) => { e.stopPropagation(); if (!allows('button')) return; const e2 = state.view.rows[r._.i]; if (e2) addOne(e2.t); });
   }
 
+  const SLEEVE_PX = 88;   // the sleeve's side on the tile (songs.css .sg-cover)
+  function paintSleeve(q, a) {
+    q.sleeve.style.backgroundImage = a && a.coverUrl ? `url(${JSON.stringify(String(a.coverUrl))})` : '';
+    if (!a || a.coverUrl) { if (q.cv) q.cv.hidden = true; return; }
+    if (!q.cv) { q.cv = document.createElement('canvas'); q.sleeve.append(q.cv); }
+    const S = Math.round(SLEEVE_PX * Math.min(2.5, Math.max(1, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1)));
+    q.cv.hidden = false;
+    if (q.cv.width !== S) { q.cv.width = S; q.cv.height = S; }
+    try { paintCover(q.cv.getContext('2d'), S, specForAlbum(a)); } catch { /* no 2d context: the sleeve's plain face shows */ }
+  }
+
   function bindData(r, i) {
     const e = state.view.rows[i], t = e.t, q = r._;
     q.i = i;
@@ -250,14 +263,15 @@ export function mountSongs(host, deps) {
     r.setAttribute('aria-posinset', String(i + 1)); r.setAttribute('aria-setsize', String(state.view.shown));
     const un = unsupportedReason(t);
     q.t.textContent = t.title || 'Untitled';
-    // the tile's record wears its album's art: the embedded cover, else the album's own label colours; the title's letter only when the
-    // song has no album (R3-10). The art is only drawn on the grid rung (the list hides it).
+    // the tile wears its album's sleeve, the very cover the Records carousel shows for that album (its painted cover, or the embedded
+    // artwork), with the record peeking out of it; the title's letter on a plain disc only when the song has no album (R3-10). Drawn only on
+    // the grid rung (the list hides it), and repainted only when the tile now shows another album.
     if (geo.cols > 1) {
-      if (!arts) arts = albumArtMap(tracksNow());
-      const k = albumKeyOf(t), art = k ? arts.get(k) : null, bg = tileArtCss(art);
-      if (q.bg !== bg) { q.bg = bg; q.artL.style.background = bg; }
-      q.art.dataset.art = art ? (art.url ? 'cover' : 'label') : 'letter';
-      q.artL.textContent = art ? '' : tileGlyph(t.title);
+      if (!arts) arts = songCovers(tracksNow());
+      const a = arts.get(t) || null;
+      q.art.dataset.art = a ? 'cover' : 'letter';
+      q.artL.textContent = a ? '' : tileGlyph(t.title);
+      if (a !== q.cover) { q.cover = a; paintSleeve(q, a); }
     } else q.artL.textContent = tileGlyph(t.title);
     const where = t.source === 'server' ? (t.unavailable ? 'server offline' : 'server') : '';   // a song from the music server says so (and when it cannot play right now)
     q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album, where].filter(Boolean).join(' · ');

@@ -15,10 +15,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   libraryLayout, coverPose, visibleRange, POOL_SIZE, LIB_KNOBS, dragFocus, flingTarget, easeStep, wheelStep, keyStep,
-  formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex, fanShift, sleeveColumns,
+  formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex, fanShift, sleeveColumns, BOTTOM_KEEP, FOOT_H,
 } from './library-layout.js';
 import { allowsGesture as guardAllows } from '../devicemode/guard.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
-import { createCoverCache, coverPixelSize, revokeCoverUrl, isTrackedCoverUrl } from './covers.js';
+import { createCoverCache, coverPixelSize, revokeCoverUrl, isTrackedCoverUrl, paintCover, specForAlbum } from './covers.js';
 
 export {
   albumsToCoverflow, builtinTestPressing, libraryLayout, isBuiltinAlbum, TEST_PRESSING_ID, LIB_KNOBS,
@@ -93,6 +93,18 @@ export function mountTurntableLibrary(container, deps = {}) {
   // the third key: turn the sleeve over (a swipe up or down on the centre cover does the same; this is its named key, for TalkBack and keyboards)
   const flipBtn = el('button', 'tl-flip', meta); flipBtn.setAttribute('type', 'button'); flipBtn.setAttribute('aria-expanded', 'false');
   flipBtn.title = 'Tracklist: turn the sleeve over';
+  // R3-04 (portrait): under the keys, the centred record's first tracks, each a tap to play it, as many as the height holds (the Nov spec: "the
+  // track list sits below ... mostly visible in portrait"); the whole printed tracklist stays on the sleeve's back, and when the record has
+  // more tracks than fit, the last line says so and turns the sleeve over. Its rows are this list's own (never the sleeve's).
+  const peek = el('ol', 'tl-peek', scroll);
+  peek.setAttribute('role', 'listbox'); peek.setAttribute('data-lock-surface', '');
+  const peekRows = [];
+  // a short record (a CD of three tracks) leaves room under its tracks: the next records on the shelf stand there, the artist's own first, each a
+  // tap to bring it to the centre of the carousel, so the screen under a short record is not an empty band either
+  const also = el('div', 'tl-also', scroll); also.hidden = true;
+  const alsoHead = el('p', 'tl-also-h', also);
+  const alsoList = el('ul', 'tl-also-l', also); alsoList.setAttribute('role', 'list');
+  const alsoRows = [];
   scroll.insertBefore(hint, null);   // after the title and its keys: in portrait it flows there as its own line (library.css)
   const foot = el('div', 'tl-foot', scroll);                         // "50 songs · last scan 3 min ago" (setScanInfo)
 
@@ -240,7 +252,106 @@ export function mountTurntableLibrary(container, deps = {}) {
     const small = [a.kind === 'cd' ? 'CD' : 'LP', nt + (nt === 1 ? '\u00a0track' : '\u00a0tracks')];   // short, on the artist's line; a number never parts from its word
     if (tot != null) small.push(formatDuration(tot));
     bfoot.textContent = small.join(' · ');
+    renderPeek(a);
     markPlaying(true);
+  }
+  // ── the first tracks under the keys (portrait) ──────────────────────────────
+  let pickShown = false;
+  function peekRowAt(j) {
+    let r = peekRows[j];
+    if (r) return r;
+    const li = el('li', 'tl-trk'); li.setAttribute('role', 'option'); li.setAttribute('tabindex', '-1');
+    const num = el('span', 'n', li), t = el('span', 't', li), d = el('span', 'd', li);
+    num.setAttribute('aria-hidden', 'true');
+    li.__tl = { kind: 'peek', i: j };
+    r = { li, num, t, d, on: false, unsup: false, more: false };
+    peekRows[j] = r; return r;
+  }
+  /** How many lines stand under the keys now: measured (from the first line's top down to the search key's band at the foot, the library line
+   *  under them beside the key), so a one-line title or the "Pick an album" strip gives or takes a line; the layout's estimate where nothing
+   *  can be measured (tests, a library not laid out yet). */
+  const peekFitNow = (k) => (k >= 2 ? k : 0);
+  let peekPx = null;                                         // the measured room (px) of the last renderPeek, null when estimated
+  const ALSO_HEAD = 30;                                       // px: the "More by ..." heading over the records under a short record
+  function peekRoom() {
+    peekPx = null;
+    if (!L.peekRows) return 0;
+    try {
+      const rr = root.getBoundingClientRect(), sr = scroll.getBoundingClientRect();
+      if (rr && sr && rr.height > 0 && sr.height > 0 && peek.offsetParent === scroll) {
+        const bottom = Math.min(rr.bottom - BOTTOM_KEEP, sr.bottom - FOOT_H), top = sr.top - scroll.scrollTop + peek.offsetTop + 6;
+        peekPx = Math.max(0, bottom - top);
+        return peekFitNow(Math.floor(peekPx / L.rh));
+      }
+    } catch { /* not measurable: the estimate */ }
+    return peekFitNow(L.peekRows - (pickShown ? Math.ceil(66 / L.rh) : 0));
+  }
+  function renderPeek(a) {
+    const room = a && !isBuiltinAlbum(a) ? peekRoom() : 0, nt = a ? a.tracks.length : 0;
+    const more = nt > room;                                   // the last line says how many more, and turns the sleeve over
+    const shown = room === 0 ? 0 : more ? room - 1 : nt, lines = room === 0 ? 0 : shown + (more ? 1 : 0);
+    peek.hidden = lines === 0;
+    if (a) peek.setAttribute('aria-label', `Tracks of ${clipText(a.title, 80)}`);
+    for (let j = 0; j < lines; j++) {
+      const r = peekRowAt(j);
+      r.more = more && j === lines - 1;
+      if (r.more) {
+        r.num.textContent = ''; r.d.textContent = '';
+        r.t.textContent = `All ${nt} tracks · on the back`;
+        r.li.setAttribute('aria-label', `All ${nt} tracks: turn the sleeve over`);
+        r.unsup = false; r.on = false; r.li.className = 'tl-trk tl-more'; r.li.removeAttribute('aria-selected');
+        continue;
+      }
+      const t = a.tracks[j];
+      r.num.textContent = pad2(j + 1); r.t.textContent = clipText(t.title); r.d.textContent = formatDuration(t.durationSec);
+      r.unsup = !!(t.unsupported || t.unavailable); if (t.unsupported) r.d.textContent = 'unsupported'; else if (t.unavailable) r.d.textContent = 'offline';
+      r.li.setAttribute('aria-label', `${j + 1}. ${clipText(t.title, 80)}${t.unsupported ? ' (unsupported format)' : t.unavailable ? ' (music server offline)' : ''}`);
+      r.li.className = (r.on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : '');
+    }
+    while (peek.children.length > lines) peek.removeChild(peek.lastChild);
+    for (let j = peek.children.length; j < lines; j++) peek.appendChild(peekRows[j].li);
+    for (let j = 0; j < lines; j++) peekRows[j].li.setAttribute('tabindex', j === 0 ? '0' : '-1');
+    renderAlso(a, room === 0 ? 0 : peekPx != null ? Math.floor((peekPx - lines * L.rh - ALSO_HEAD) / L.rh) : room - lines - 1);
+  }
+  /** Records to stand under a short record's tracks: `left` lines under their heading; the artist's other records first, then the shelf's next ones. */
+  function renderAlso(a, left) {
+    const want = a && left >= 1 ? Math.min(left, 4) : 0;
+    const picks = [];
+    if (want) {
+      const k = shownIdx, same = (b) => b && b !== a && !isBuiltinAlbum(b) && b.artist === a.artist;
+      for (let i = 0; i < n && picks.length < want; i++) if (same(albums[i])) picks.push(i);
+      for (let d = 1; d < n && picks.length < want; d++) { const i = (k + d) % n, b = albums[i]; if (b && b !== a && !isBuiltinAlbum(b) && !picks.includes(i)) picks.push(i); }
+    }
+    also.hidden = picks.length === 0;
+    if (!picks.length) { while (alsoList.lastChild) alsoList.removeChild(alsoList.lastChild); return; }
+    const byArtist = picks.every((i) => albums[i].artist === a.artist);
+    alsoHead.textContent = byArtist ? `More by ${clipText(a.artist, 60)}` : 'Next on the shelf';
+    alsoList.setAttribute('aria-label', alsoHead.textContent);
+    picks.forEach((i, j) => {
+      let r = alsoRows[j];
+      if (!r) {
+        const li = el('li', 'tl-also-i'), b = el('button', 'tl-rec', li); b.setAttribute('type', 'button');
+        const th = el('span', 'tl-rec-art', b), t = el('span', 'tl-rec-t', b), d = el('span', 'tl-rec-k', b);
+        th.setAttribute('aria-hidden', 'true');
+        r = alsoRows[j] = { li, b, th, t, d, cv: null, album: null };
+        b.addEventListener('click', () => { if (live_() && may('coverflow-swipe') && r.idx >= 0 && r.idx < n) { target = r.idx; kick(); } });
+      }
+      const b = albums[i]; r.idx = i;
+      r.t.textContent = clipText(b.title, 80);
+      r.d.textContent = b.kind === 'cd' ? 'CD' : 'LP';
+      r.b.setAttribute('aria-label', `${clipText(b.title, 80)}, ${clipText(b.artist, 60)}, ${b.kind === 'cd' ? 'CD' : 'vinyl'}: bring it to the front`);
+      if (r.album !== b) { r.album = b; paintThumb(r, b); }
+    });
+    while (alsoList.children.length > picks.length) alsoList.removeChild(alsoList.lastChild);
+    for (let j = alsoList.children.length; j < picks.length; j++) alsoList.appendChild(alsoRows[j].li);
+  }
+  function paintThumb(r, b) {
+    if (r.th.style) r.th.style.backgroundImage = b.coverUrl ? `url(${JSON.stringify(String(b.coverUrl))})` : '';
+    if (b.coverUrl) { if (r.cv) r.cv.hidden = true; return; }
+    if (!r.cv) { r.cv = doc.createElement('canvas'); r.th.appendChild(r.cv); }
+    const S = Math.round(32 * Math.min(2.5, Math.max(1, deps.dpr || win.devicePixelRatio || 1)));
+    r.cv.hidden = false; r.cv.width = S; r.cv.height = S;
+    try { const g = r.cv.getContext && r.cv.getContext('2d'); if (g) paintCover(g, S, specForAlbum(b)); } catch { /* the thumbnail's plain face shows */ }
   }
   function setRowCount(count) {
     while (list.children.length > count) list.removeChild(list.lastChild);
@@ -252,6 +363,11 @@ export function mountTurntableLibrary(container, deps = {}) {
     const idx = a && nowPlaying && nowPlaying.albumId === a.id && Number.isInteger(nowPlaying.trackIndex) ? nowPlaying.trackIndex : -1;
     for (let i = 0; i < list.children.length; i++) {
       const r = rows[i], on = i === idx;
+      if (force || r.on !== on) { r.on = on; r.li.className = (on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : ''); r.li.setAttribute('aria-selected', String(on)); }
+    }
+    for (let j = 0; j < peek.children.length; j++) {
+      const r = peekRows[j]; if (r.more) continue;
+      const on = j === idx;
       if (force || r.on !== on) { r.on = on; r.li.className = (on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : ''); r.li.setAttribute('aria-selected', String(on)); }
     }
   }
@@ -525,6 +641,29 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (rows[j].li.scrollIntoView) rows[j].li.scrollIntoView({ block: 'nearest' });
   });
 
+  function onPeek(j, keyboard) {
+    const r = peekRows[j]; if (!r) return;
+    if (r.more) { openSleeve(1, keyboard); return; }
+    onRowActivate(j);
+  }
+  peek.addEventListener('click', (e) => {
+    if (!live_() || !may('track-row')) return;
+    const o = ownerOf(e.target, peek);
+    if (o && o.__tl && o.__tl.kind === 'peek') onPeek(o.__tl.i, !e.detail);
+  });
+  peek.addEventListener('keydown', (e) => {
+    if (!may('track-row')) return;
+    const o = ownerOf(e.target, peek);
+    if (!o || !o.__tl || o.__tl.kind !== 'peek') return;
+    const i = o.__tl.i;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPeek(i, true); return; }
+    const j = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? peek.children.length - 1 : -1;
+    if (j < 0 || j >= peek.children.length) return;
+    e.preventDefault();
+    peekRows[i].li.setAttribute('tabindex', '-1'); peekRows[j].li.setAttribute('tabindex', '0');
+    if (peekRows[j].li.focus) peekRows[j].li.focus();
+  });
+
   const isEmptyState = () => albums.length > 0 && albums.every(isBuiltinAlbum);
 
   // ── layout ─────────────────────────────────────────────────────────────────
@@ -540,6 +679,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (px !== pxSize) { pxSize = px; }
     for (const nd of pool) nd.idx = -1;                  // rebind (repaint at the new pixel size when it changed)
     updateFlow();
+    if (albums[shownIdx]) { renderPeek(albums[shownIdx]); markPlaying(true); }   // the height decides how many tracks stand under the keys
   }
   function measure() {
     const r = container.getBoundingClientRect ? container.getBoundingClientRect() : null;
@@ -652,7 +792,10 @@ export function mountTurntableLibrary(container, deps = {}) {
     /** the count in the library header ('1,234 songs · 87 albums'); '' clears it */
     setScanInfo(text) { foot.textContent = text || ''; foot.hidden = !text; if (text) scanBtn.btn.title = text; else scanBtn.btn.removeAttribute('title'); },
     /** a short nudge pinned to the bottom of the library ('Pick an album'); null / '' hides it */
-    setPickHint(text) { pick.textContent = text || ''; pick.hidden = !text; root.classList.toggle('tl-has-pick', !!text); },
+    setPickHint(text) {
+      pick.textContent = text || ''; pick.hidden = !text; root.classList.toggle('tl-has-pick', !!text);
+      if (pickShown !== !!text) { pickShown = !!text; if (albums[shownIdx]) { renderPeek(albums[shownIdx]); markPlaying(true); } }
+    },
     setFilter(f) { if (FILTERS.includes(f)) { filterState = f; paintChips(); } },
     setSort(s) { if (SORTS.includes(s)) { sortState = s; paintChips(); } },
     get el() { return root; },

@@ -19,13 +19,15 @@ import { unsupportedReason } from '../formats.js';
 export const LIB_KNOBS = Object.freeze({
   // The owner's carousel reference (refs/disc-coverflow-reference.jpg): the centre cover flat with its title on it, the covers on each side
   // turned into depth and overlapping like records in a rack, each still showing a readable slice of its art, the whole fan inside the dark
-  // tray (R1-13, R3-04). Round 3: two neighbours a side each show about a third of their art (a fifth of a cover's width on screen, turned
-  // 50 degrees), the third peeks out behind them, and the centre cover is about half the width: the balance the reference strikes.
-  stepRatio: 0.40,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
-  farRatio: 0.20,        // spacing from the first neighbour to the second: the second shows a fifth of a cover (a third of its art)
-  farLast: 0.07,         // spacing from the second to the third and beyond: the third only peeks out at the end of the rack
-  rotateDeg: 50,         // neighbour rotateY
-  scaleDrop: 0.10,       // neighbour scale = 1 - scaleDrop
+  // tray (R1-13, R3-04). Round 2 made the centre cover 61% of the width and its neighbours slivers; round 3 gave the neighbours their slices
+  // but shrank the centre to 47%. Now each cover further out also steps back in depth (smaller, like the reference's), so a narrower slice of
+  // a smaller cover still shows a third of its art, and three a side fit beside a centre cover about 53% of a portrait screen's width.
+  stepRatio: 0.36,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
+  farRatio: 0.18,        // spacing from the first neighbour to the second
+  farLast: 0.15,         // spacing from the second to the third and beyond
+  rotateDeg: 55,         // neighbour rotateY
+  scaleDrop: 0.12,       // first neighbour scale = 1 - scaleDrop
+  depthDrop: 0.12,       // each cover beyond the first steps back this much more (the reference's rack recedes toward the tray's ends)
   shadeMax: 0.32,        // neighbour darkening (an overlay), a little more for each cover further out
   shadeStep: 0.12,
   perspectivePx: 700,
@@ -52,8 +54,10 @@ export const LIB_KNOBS = Object.freeze({
 // stand in the column beside it. One fan for both (the reference's): PORTRAIT_FAN is kept as its name for callers.
 export const PORTRAIT_FAN = LIB_KNOBS;
 export const FLOW_COL = 0.6;        // landscape: the tray's share of the width
-const BOTTOM_KEEP = 72;             // px kept clear at the foot for the round search key (bottom right)
+export const BOTTOM_KEEP = 72;           // px kept clear at the foot for the round search key (bottom right)
 const TRAY_GAP = 16;                // portrait: px between the toolbar and the tray's top edge
+const PEEK_GAP = 6;                 // portrait: px between the album's keys and its first tracks
+export const FOOT_H = 24;           // portrait: the library line under the tracks ('36 songs · ...'), library.css .tl-portrait .tl-foot
 /**
  * libraryLayout({width, height, portrait}) -> the CSS variable values.
  *   cs  cover size            ct  cover top (the toolbar sits above it in portrait; the tray is centred in landscape)
@@ -62,11 +66,14 @@ const TRAY_GAP = 16;                // portrait: px between the toolbar and the 
  *   rh  track row height (>= 44: the prototype's 34..48 clamped up to a touch target); rhProto = the prototype's own
  *   step  px per album while dragging / the first neighbour's x offset;  fan  the fan's spacing (coverPose)
  *   tbRows / tbH  toolbar rows (always 1: Scan and the Sort and filter key; the chips open in a panel over the cover) and height;  tight  = width < 400 (compact chips)
+ *   peekRows  portrait: how many of the centred record's tracks stand under its keys (each a tap to play), filling the height down to the
+ *             library line and the search key, so no band of empty screen is left under the carousel (R3-04); 0 in landscape (the tray has
+ *             the height, the column beside it the title and keys) and when fewer than two would fit
  */
 export function libraryLayout({ width, height, portrait } = {}) {
   const pw = Math.max(1, +width || 1), ph = Math.max(1, +height || 1);
   const port = portrait == null ? pw < ph : !!portrait;
-  const fan = LIB_KNOBS;
+  let fan = LIB_KNOBS;
   const tbRows = 1;
   const tbH = tbRows * 44;
   const f1 = Math.max(11, Math.min(16, pw / (port ? 26 : 70)));
@@ -76,20 +83,39 @@ export function libraryLayout({ width, height, portrait } = {}) {
   const room = (port ? pw : pw * FLOW_COL) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
   const tall = port ? (ph - tbH - TRAY_GAP - metaH - BOTTOM_KEEP) / 1.16 : (ph - 24) / 1.16;
   const cs = fitCover(Math.max(1, Math.min(want, Math.floor(tall))), room, fan);
+  // landscape: the height sets the cover, and the tray (the reference's own wide shape) is wider than the fan needs: the fan opens out to fill
+  // it, each neighbour showing more of its art, instead of standing in the middle of an empty tray
+  if (!port) fan = spreadFan(cs, room);
   // portrait: the tray's top edge (ct - 0.08 cs) a small gap under the toolbar; landscape: centred in the height
   const ct = port ? tbH + TRAY_GAP + Math.round(cs * 0.08) : Math.max(Math.round(cs * 0.08) + 8, Math.round((ph - cs) / 2));
   const fh = ct + cs + Math.round(cs * 0.07);
   const rhProto = Math.round(Math.max(34, Math.min(48, f1 * 3.1)));
+  const rh = Math.max(LIB_KNOBS.rowMin, rhProto);
+  const peekRows = port ? peekFit(ph - fh - (mh + 58) - PEEK_GAP - BOTTOM_KEEP, rh) : 0;   // the library line stands beside the search key
   return {
     portrait: port, cs, ct, fh,
     mh,
     f1, f2: Number((f1 * 0.88).toFixed(1)),
     pad: Math.round(pw * 0.07),
-    rh: Math.max(LIB_KNOBS.rowMin, rhProto), rhProto,
+    rh, rhProto, peekRows,
     step: cs * fan.stepRatio, fan,
     tbRows, tbH,
     tight: pw < 400,                         // narrow: short scan label, tighter chips, no 'Sort' caption
   };
+}
+/** The fan with its spacing opened out (never closed up) so its outermost cover reaches `room` px from the centre, at most twice as wide. */
+export function spreadFan(cs, room, base = LIB_KNOBS) {
+  const at = (k) => ({ ...base, stepRatio: base.stepRatio * k, farRatio: base.farRatio * k, farLast: base.farLast * k });
+  if (!(cs > 0) || !(room > 0) || flowHalfWidth(cs, base) >= room) return base;
+  let lo = 1, hi = 2;
+  if (flowHalfWidth(cs, at(hi)) <= room) return Object.freeze(at(hi));
+  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (flowHalfWidth(cs, at(mid)) <= room) lo = mid; else hi = mid; }
+  return Object.freeze(at(lo));
+}
+/** How many track rows of height rh fit in `room` px (none when fewer than two would: one lone row reads as a stray line). */
+export function peekFit(room, rh) {
+  const k = Math.floor(Math.max(0, +room || 0) / Math.max(1, +rh || 1));
+  return k >= 2 ? k : 0;
 }
 /** The largest cover size <= want whose fan (sideCovers a side) reaches no further than `room` px from the centre. */
 export function fitCover(want, room, fan = LIB_KNOBS) {
@@ -115,7 +141,7 @@ export function coverPose(o, cs, out, fan = LIB_KNOBS) {
   const step = fan.stepRatio, far = fan.farRatio, last = fan.farLast ?? far;
   out.x = ao < 1 ? o * cs * step : ao < 2 ? sg * cs * (step + (ao - 1) * far) : sg * cs * (step + far + (ao - 2) * last);
   out.rot = -sg * m * (fan.rotateDeg ?? K.rotateDeg);
-  out.scale = 1 - (fan.scaleDrop ?? K.scaleDrop) * m;
+  out.scale = 1 - (fan.scaleDrop ?? K.scaleDrop) * m - (fan.depthDrop ?? K.depthDrop) * Math.max(0, Math.min(K.fadeAt, ao) - 1);
   out.z = 100 - Math.round(ao * 10);
   out.shade = K.shadeMax * m + K.shadeStep * Math.max(0, Math.min(K.sideCovers, ao) - 1);
   // fully there out to sideCovers, then a fade (a swipe brings the next cover in softly instead of popping it)
