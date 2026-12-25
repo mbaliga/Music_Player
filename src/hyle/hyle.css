@@ -108,9 +108,19 @@ button, input, textarea, select { font-family: inherit; }
 /* the info key and its note: explanatory copy lives here, not on the surface */
 .hy-swrap { position: relative; }
 .hy-swrap.has-tip .hy-row { padding-right: calc(var(--hy-h) * 1.1 + 40px); }
-.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1 + 4px); top: calc(var(--hy-h) / 2); margin-top: -18px; }
-.hy-info { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
+/* in a switch row the key's own box is the 44 px target (the drawing stays 18 px in its middle); it ends where the name's text box ends
+ * and 5 px short of the disc */
+.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1 - 4px); top: calc(var(--hy-h) / 2); width: 44px; height: 44px; margin: -22px 0 0; }
+.hy-swrap > .hy-info::after { inset: 0; }
+.hy-info { position: relative; flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
   cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
+/* the hit area reaches 4 px past the drawn key on every side: 44 x 44 for the finger, the same 36 px footprint in the layout (as Hyle's
+ * page.css .i::after does), so no row that holds a key grows or shifts */
+.hy-info::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+/* beside a row's label the key's own box is the 44 px target and takes 26 px of the line (the same 32 px across as before), so it stops at
+ * the control below (the row's 10 px gap) instead of lying over that control's top edge */
+.st-label > .hy-info { width: 44px; height: 44px; margin: -9px -10px -9px -2px; }
+.st-label > .hy-info::after { inset: 0; }
 .hy-info::before { content: 'i'; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: italic 600 11px/1 Georgia, 'Times New Roman', serif; }
 .hy-info[aria-expanded="true"] { color: var(--hy-accent-ink); }
 .hy-info:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: -2px; }
@@ -166,7 +176,21 @@ button, input, textarea, select { font-family: inherit; }
 .hy-btn.text { background: none; color: var(--ink2); padding: 0 8px; }
 .st-btn.danger { color: var(--hy-signal-ink); }
 .hy-btn:focus-visible, .st-btn:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
-.hy-btn:disabled, .st-btn:disabled { opacity: .4; cursor: default; }
+/* a key that cannot act now is Hyle's dormant form (cells.ts data-form="dormant"): no fill, a dashed edge, its name in ink-3. It stays
+ * readable (4.5:1) and reads as asleep by its outline, not by fading, so a danger key's name loses its carnelian too */
+.hy-btn:disabled, .st-btn:disabled, .theme-btn:disabled, .theme-btn.primary:disabled { opacity: 1; cursor: default; background: transparent; color: var(--hy-ink-3);
+  border-color: transparent; box-shadow: none; outline: 1.5px dashed var(--hy-edge); outline-offset: -1.5px; }
+.hy-btn:disabled:focus-visible, .st-btn:disabled:focus-visible, .theme-btn:disabled:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+
+/* the custom-theme and mixtape import/export sheets (their layout is in index.html): words on the accent fill take the accent's own
+ * contrast colour (theme.js onAccent), and the verdict notes use Hyle's ok and signal inks with a mark, not colour alone */
+.theme-btn.primary { background: var(--violet); border-color: var(--violet); color: var(--on-accent); }
+.theme-ok { color: var(--hy-ink); background: color-mix(in srgb, var(--hy-ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--hy-ok) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--hy-ok); line-height: 1.6; }
+.theme-ok::before { content: '\2713  '; font-weight: 700; color: var(--hy-ok-ink); }
+.theme-error { color: var(--hy-ink); background: color-mix(in srgb, var(--hy-signal) 10%, transparent); border: 1px solid color-mix(in srgb, var(--hy-signal) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--hy-signal); }
+.theme-error::before { content: '!  '; font-weight: 800; color: var(--hy-signal-ink); }
 
 /* micro-labels: Hyle's uppercase tracked labels */
 .hy-label { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
@@ -215,7 +239,9 @@ button, input, textarea, select { font-family: inherit; }
 /* ── shared chrome on Hyle ──
  * chips: Hyle's hy-chip (transparent with a hairline; chosen = the inverse, ink on light, which reads by brightness, not hue alone)
  * primary pills (.lib-scan): the accent fill, no glow; round icon keys (.tb-btn): flat on the surface */
-.sort-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2);
+/* the 44 px floor is the touch target (zero specificity, so a screen that asks for a taller chip, like the turntable sheet's 48, keeps it) */
+:where(.sort-chip) { min-height: 44px; }
+.sort-chip { padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2);
   font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease), border-color 120ms var(--ease); }
 .sort-chip.active, .sort-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .sort-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
