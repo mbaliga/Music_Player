@@ -9,9 +9,10 @@ name: Android APK + AAB
 #
 # Caveat (spec §3): a Capacitor APK runs the web build inside the system
 # WebView, which uses the web-Android audio output path the spec flags as the
-# latency weak point — and cross-origin isolation headers aren't sent for the
-# local scheme, so SharedArrayBuffer is unavailable and the engine takes its
-# postMessage fallback. This measures *wrapped-web* feel, not native Oboe.
+# latency weak point. Android WebView ignores COOP/COEP; scripts/apply-android-isolation.mjs
+# adds Document-Isolation-Policy + the WebView profile allowlist (androidx.webkit 1.18.0,
+# WebView 153+) so the engine can take its SharedArrayBuffer path; on an older WebView it
+# keeps the postMessage fallback. This measures *wrapped-web* feel, not native Oboe.
 
 on:
   push:
@@ -116,6 +117,12 @@ jobs:
       - name: Install Runout secure storage plugin
         run: node scripts/apply-android-securestore.mjs android
 
+      # Low-latency audio (R3-01): the RunoutIsolation plugin sends Document-Isolation-Policy on the app's own pages and puts that one origin on
+      # the WebView profile's cross-origin-isolated allowlist (androidx.webkit 1.18.0, WebView 153+), so the engine can use SharedArrayBuffer.
+      # Adds androidx.webkit 1.18.0 to app/build.gradle; "Build debug APK" drops that one line again if Gradle refuses it. No permission.
+      - name: Install Runout cross-origin isolation (low-latency audio path)
+        run: node scripts/apply-android-isolation.mjs android
+
       # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
       - name: Compute version
         run: |
@@ -171,11 +178,24 @@ jobs:
 
       # The debug build never depends on secrets (the debug build type ignores the release signing config). It is the sideload APK only
       # when no release key resolves; with the key, the release-signed APK is staged instead (see "Stage artifacts").
+      # If the newer androidx.webkit is what breaks the build, build again without it: the APK then keeps the postMessage audio path (the
+      # plugin still compiles: it reaches the 1.18 API by reflection) and Settings > Privacy & about says so. Either way the summary says which.
       - name: Build debug APK
         run: |
           cd android
           chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+          if ./gradlew assembleDebug --stacktrace; then
+            WEBKIT="androidx.webkit 1.18.0: the APK can take the low-latency (SharedArrayBuffer) audio path on WebView 153+"
+          else
+            echo "::warning::assembleDebug failed with androidx.webkit 1.18.0; building again with Capacitor's own androidx.webkit (postMessage audio path)"
+            node ../scripts/apply-android-isolation.mjs . --without-webkit-upgrade
+            ./gradlew assembleDebug --stacktrace
+            WEBKIT="Capacitor's androidx.webkit (1.18.0 was refused): the APK stays on the postMessage audio path"
+          fi
+          echo "audio isolation: $WEBKIT"
+          ./gradlew -q :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.webkit:webkit | head -5 || true
+          echo "## Audio path" >> "$GITHUB_STEP_SUMMARY"
+          echo "- $WEBKIT" >> "$GITHUB_STEP_SUMMARY"
 
       # Release AAB (+ release APK when really signed). If the real signing key fails inside Gradle (e.g. wrong key password), fall back to a
       # debug-signed bundle rather than shipping nothing, and say so loudly.
@@ -314,7 +334,7 @@ jobs:
             Auto-built from the latest push on main (build ${{ needs.build-apk.outputs.short }}).
             Sideload: runout-${{ needs.build-apk.outputs.short }}.apk (debug-signed). Play bundle: ${{ needs.build-apk.outputs.aab }}
             (${{ needs.build-apk.outputs.signed == 'true' && 'release-signed' || 'DEBUG-signed, not uploadable to Play; add the signing secrets' }}).
-            v0 web build wrapped in a Capacitor WebView (postMessage fallback, not native Oboe — see README §3).
+            v0 web build wrapped in a Capacitor WebView (SharedArrayBuffer audio path on WebView 153+, postMessage fallback on older WebViews; not native Oboe — see README).
             For a guaranteed-fresh download use the per-build file names rather than the cached stable ones.
           files: dist/*
           fail_on_unmatched_files: true
