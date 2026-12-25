@@ -181,6 +181,9 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .ed .ed-search svg{display:block;width:22px;height:22px}
 .ed .ed-search:active{transform:scale(.94)}
 .ed[data-tab="add"] .ed-search{display:none}   /* on Add the search field itself is on screen: the key would only cover the list's add keys */
+/* wherever the key shows, the tab's scroll area ends above it (R5-14), as every page's last row does above the shell's key: nothing of the
+   editor (an ink swatch, the Wear slider, a song row) ever sits under it */
+.ed:not([data-tab="add"]) > .ed-panel{margin-bottom:calc(var(--rt-key,56px) + 18px + env(safe-area-inset-bottom,0px))}
 .ed-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .ed .hidden,.ed-panel > .hidden{display:none!important}
 

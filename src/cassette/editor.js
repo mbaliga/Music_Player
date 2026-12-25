@@ -23,7 +23,7 @@ import { note, noteUndo, noteScreenChanged } from './shared-ui.js';   // the app
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
   createMixtape, NEW_TAPE_STYLE_ID, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
-  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur, tapeMark,
+  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur, tapeMark, autoNote,
   TAPES, TAPE_IDS, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
 } from '../mixtape.js';
 import { createPicker } from '../mixtape-pick.js';
@@ -311,8 +311,9 @@ export function openEditor(ctx) {
     w.value = m.cfg.wear; g.value = m.cfg.gloss;
     w.addEventListener('input', () => { m = withWear(m, +w.value); retape(); });
     g.addEventListener('input', () => { m = withGloss(m, +g.value); retape(); });
-    const note = h('input', { class: 'fld light', maxlength: MAX_NOTE, autocomplete: 'off', placeholder: 'Side A · 6 songs', 'aria-label': 'Note on the label' });
+    const note = h('input', { class: 'fld light', maxlength: MAX_NOTE, autocomplete: 'off', placeholder: autoNote(m), 'aria-label': 'Note on the label' });
     note.value = m.cfg.text.note;
+    note.addEventListener('focus', () => { note.placeholder = autoNote(m); });   // what a blank note prints: this tape's own side and count, not an example
     note.addEventListener('input', () => { m = withText(m, { note: note.value }); retape(); });
     styleP.append(h('div', { class: 'ed-h' }, 'Cassette type'), grid, h('div', { class: 'ed-h' }, 'Handwriting'), pens, h('div', { class: 'ed-h' }, 'Ink'), inks,
       h('label', { class: 'rng' }, 'Wear', w), h('label', { class: 'rng' }, 'Gloss', g),

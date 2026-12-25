@@ -80,3 +80,37 @@ test('R5-05: mixtape cards are pinned to their screen; leaving the screen ends t
   assert.match(t, /export function toastScreenChanged\(\) \{ if \(S\.current\) endCurrent\(\); if \(C\.el\) endCard\(\); \}/);
   assert.match(t, /if \(screenSig\(doc\) !== C\.sig\) \{ endCard\(\); return; \}/);
 });
+
+test('R5-06: the Pocket shell splits in landscape: the window piece keeps the window and counter, the rail piece every key', async () => {
+  const { SKINS, MIN_REEL_HIT_PX } = await import('../src/cassette/players.js');
+  const { WALKMAN, walkmanKeys } = await import('../src/cassette/walkman.js');
+  const sp = SKINS.walkman.split;
+  assert.ok(sp && sp.top >= 814 + 20, 'the window piece holds the counter (ends 814) with a margin');
+  assert.ok(sp.top <= WALKMAN.rail.y + 40, 'and stops at the rail');
+  for (const k of walkmanKeys()) assert.ok(k.y >= sp.rail.y && k.y + k.h + 9 <= sp.rail.y + sp.rail.h, `key ${k.id} inside the rail piece`);
+  assert.ok(WALKMAN.rail.y >= sp.rail.y && WALKMAN.rail.y + WALKMAN.rail.h <= sp.rail.y + sp.rail.h);
+  // at 780 x 360 (the smallest landscape phone checked): the window piece takes the height below the header
+  const H = 360 - 56 - 16, artS = (H * (WALKMAN.W / sp.top)) / WALKMAN.W;
+  const reelUnitsPx = artS * (WALKMAN.len / 792);
+  assert.ok(0.46 * 316 * 2 * reelUnitsPx >= MIN_REEL_HIT_PX, 'two reels 316 units apart leave room for 64 px circles that do not meet');
+  assert.ok(MIN_REEL_HIT_PX >= 44);
+  // the rail beside it, under a two-line name (about 90 px): every key a 44 px target
+  const railS = Math.min((780 - 28 - H * WALKMAN.W / sp.top - 20 - 62) / WALKMAN.W, (H - 94) / sp.rail.h);
+  for (const k of walkmanKeys()) assert.ok(k.w * railS >= 44 && k.h * railS >= 44, `${k.id}: ${(k.w * railS).toFixed(0)} x ${(k.h * railS).toFixed(0)} px`);
+});
+
+test('R5-06: the deck splits only on a short landscape phone, and its reel circles are sized on screen', async () => {
+  const ui = await read('src/mixtape-ui.js');
+  assert.match(ui, /matchMedia\('\(orientation: landscape\) and \(max-height: 600px\)'\)/);
+  assert.match(ui, /if \(pl && pl\.canSplit\) pl\.setSplit\(on\);/);
+  const css = await read('src/cassette/cassette.css');
+  assert.match(css, /\.tp\[data-split="1"\] > \.tp-host\{grid-row:2 \/ span 2;/);
+  const drv = await read('src/cassette/reels-driver.js');
+  assert.match(drv, /return Math\.min\(Math\.max\(f\.hit, want\), 0\.46 \* span\);/);
+});
+
+test('R5-14: on every tab that shows the round search key, the editor\'s scroll area ends above it', async () => {
+  const css = await read('src/cassette/cassette.css');
+  assert.match(css, /\.ed:not\(\[data-tab="add"\]\) > \.ed-panel\{margin-bottom:calc\(var\(--rt-key,56px\) \+ 18px/);
+  assert.match(css, /\.ed\[data-tab="add"\] \.ed-search\{display:none\}/);
+});
