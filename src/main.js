@@ -77,6 +77,7 @@ import { mountPlayMode } from './playmode-ui.js';
 import { createSleep } from './sleep.js';                 // sleep timer: model (src/sleep.js), clock (background.js), volume (sleep-audio.js), controls (sleep-ui.js)
 import { createSleepFader, installMediaRegistry } from './sleep-audio.js';
 import { mountSleep, mountSleepChip } from './sleep-ui.js';
+import { toast as showToast } from './ui/toast.js';         // the one pop-up note: queued, polite, placed clear of the controls (R1-06)
 
 // The track is mastered for one fixed reference speed. The needle plays it
 // correctly at this RPM (rate = 1). Moving the speed dial above/below it shifts
@@ -145,7 +146,7 @@ let albums = [];           // album objects for the library component (albumsToC
 const view = { kind: 'all', sort: 'artist' };
 
 // ── settings: read before first paint (theme, accent, text size, motion), see src/settings/ and docs/SETTINGS.md ──────────────
-const settings = initSettings({ onWriteError: () => toast('Could not save that setting: this phone\u2019s storage is full or blocked. It works until you close the app, then it resets.') });
+const settings = initSettings({ onWriteError: () => toast('Could not save that setting: this phone\u2019s storage is full or blocked. It works until you close the app, then it resets.', 8000, { tone: 'warn' }) });
 settings.onFirstLight(() => toast('Light changes menus only; players stay dark', 6500));   // the players are dark objects in every theme (src/shell/chrome.css)
 const lsOk = () => { try { return window.localStorage; } catch { return null; } };
 // the radio-side reads (saved stations, the flag, the canned index) and fx/persist.js are fetched on demand: the boot path stays free of
@@ -177,6 +178,12 @@ async function boot() {
   bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout === 'list' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the full list zooms back in to the arc
   updateLatencyReadout();
   showBuildId();
+}
+
+// The round search key (src/shell/nav.js) says where it was pressed: on the Radio tuner it opens on the Radio filter, everywhere else on All.
+function openSearch(where) {
+  if (!search) return;
+  search.open(where === 'radio' ? { chip: 'stations' } : {});
 }
 
 // ── Settings section + global Search ─────────────────────────────────────────────────────────────────────────────────────
@@ -226,6 +233,8 @@ function installSettingsAndSearch() {
     onOpen: () => { shell && shell.close(); },
   });
   el('btnSearch').addEventListener('click', () => search.open());
+  // any screen may ask for search on a filter (the radio tuner asks for stations): document.dispatchEvent(new CustomEvent('runout:search', { detail: { chip: 'stations', query } }))
+  document.addEventListener('runout:search', (e) => { const d = (e && e.detail) || {}; search.open({ chip: d.chip, query: typeof d.query === 'string' ? d.query : undefined }); });
   library.onChange?.(() => search.invalidate());
   bindSearchActions(searchActionsImpl());
 }
@@ -279,7 +288,7 @@ function settingsDeps(devLib) {
 // ('albums' shows the record spinning; the Songs list passes none and stays where the user is, the mini bar says what plays).
 async function playOrdered(list, { section = null } = {}) {
   const first = list.findIndex((t) => t.file && !t.unavailable);
-  if (first < 0) { if (list.some((t) => t.unavailable)) { flash('SERVER OFFLINE'); toast(SERVER_OFFLINE_TEXT); } else flash('RE-LINK FILES'); return false; }
+  if (first < 0) { if (list.some((t) => t.unavailable)) { flash('SERVER OFFLINE'); toast(SERVER_OFFLINE_TEXT, undefined, { tone: 'warn' }); } else flash('RE-LINK FILES'); return false; }
   markPicked();
   const my = newIntent();
   if (section) { shell.go(section, { close: true }); await shell.ensure(section); }
@@ -593,36 +602,21 @@ function flash(text) {   // a short message on the dot display ("RADIO ON", "RE-
   clearTimeout(flashT); flashT = setTimeout(() => syncDisplay(), 2400);
 }
 
-// A LOUD message: a visible pill (role=status) over every section, for failures the user must see (a track that cannot be read must never
-// silently leave the built-in test pressing on the platter). `flash` above only writes to the dot display, which is hidden while the
-// coverflow is up and gone after 2.4 s.
-let toastEl = null, toastT = 0;
-function toast(text, ms = 6000) {
-  try {
-    if (!toastEl) {
-      toastEl = document.createElement('div');
-      toastEl.id = 'rtToast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'assertive');
-      toastEl.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);transform:translateX(-50%);max-width:min(92vw,420px);z-index:2147483000;'
-        + 'padding:10px 16px;border-radius:12px;background:#1b1b1f;color:#fff;font:600 13px/1.4 Archivo, system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);'
-        + 'pointer-events:none;text-align:center;border:1px solid rgba(255,255,255,.18)';
-      document.body.appendChild(toastEl);
-    }
-    { const t = String(text); toastEl.textContent = t.length > 110 ? t.slice(0, 109) + '…' : t; }
-    toastEl.style.display = 'block';
-    clearTimeout(toastT); toastT = setTimeout(() => { if (toastEl) toastEl.style.display = 'none'; }, ms);
-  } catch { /* no DOM */ }
-}
+// A message the user must see (a track that cannot be read must never silently leave the built-in test pressing on the platter). `flash`
+// above only writes to the dot display, which is hidden while the coverflow is up and gone after 2.4 s. src/ui/toast.js owns the look, the
+// queue (one note at a time) and the place (a zone clear of the screen's controls). `ms` is optional; o = { tone, assertive }.
+function toast(text, ms, o = {}) { try { return showToast(text, { ms, ...o }); } catch { return null; } }
 // A track that will not play: plain words only (no file names / byte offsets); a lost storage permission also raises the Allow card.
 function failToast(title, err, it) {
-  if (isAccessError(err)) toast(LOST_ACCESS);
-  else toast(`Cannot play "${shortTitle(title) || 'this track'}": ${friendlyReason({ message: failText(err, it) })}`);
+  if (isAccessError(err)) toast(LOST_ACCESS, undefined, { tone: 'error' });
+  else toast(`Cannot play "${shortTitle(title) || 'this track'}": ${friendlyReason({ message: failText(err, it) })}`, undefined, { tone: 'error' });
   try { if (isAccessError(err) && deviceLibrary.isAvailable()) deviceLibrary.status.set({ phase: 'denied', permission: 'denied' }); } catch { /* card is best effort */ }
 }
 
 // The next track of a playing album cannot be decoded: it is skipped (playback goes on to the next playable one, or the record ends), and the user is told which one.
 function skipToast(title, err, it) {
-  if (isAccessError(err)) { toast(LOST_ACCESS); return; }
-  toast(`Skipped "${shortTitle(title) || 'a track'}": ${friendlyReason({ message: failText(err, it) })}`);
+  if (isAccessError(err)) { toast(LOST_ACCESS, undefined, { tone: 'error' }); return; }
+  toast(`Skipped "${shortTitle(title) || 'a track'}": ${friendlyReason({ message: failText(err, it) })}`, undefined, { tone: 'warn' });
 }
 
 // The platter still holds the built-in synthesized test pressing although the library has real albums. The demo is only for an empty
@@ -1156,7 +1150,7 @@ async function jumpTo(target, needle, { natural = false } = {}) {
     for (let idx = target.index; idx >= 0 && idx < q.items.length; idx = playMode().shuffle ? nextGood(q, idx, dir) : idx + dir) {   // after a failed track: the next one in the shuffle order, else the neighbour
       const it = q.items[idx];
       if (!it || !it.file) continue;
-      if (it.bad) { if (idx === target.index && it.unsupported) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${UNSUPPORTED_TEXT}`); else if (idx === target.index && it.unavailable) toast(SERVER_OFFLINE_TEXT); continue; }   // known undecodable: skipped without a decode attempt
+      if (it.bad) { if (idx === target.index && it.unsupported) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${UNSUPPORTED_TEXT}`, undefined, { tone: 'error' }); else if (idx === target.index && it.unavailable) toast(SERVER_OFFLINE_TEXT, undefined, { tone: 'warn' }); continue; }   // known undecodable: skipped without a decode attempt
       try {
         const track = await loadFile(it.file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: it.dur });
         if (my !== intent) return;
@@ -1272,7 +1266,7 @@ function syncOwner() {
 function nowInfo() {
   const oi = ownerInfo();
   if (oi) return { mode: 'owner', title: oi.title, sub: oi.sub, time: false };
-  if (platterIsDemo()) return { mode: 'pick', title: 'Pick an album', sub: 'Tap Library to choose your music', time: false };
+  if (platterIsDemo()) return { mode: 'pick', title: 'Pick an album', sub: 'Tap Records to choose your music', time: false };
   if (!state.vinylOwned) return null;                                   // a tape / station owns the engine: the Albums page says nothing
   if (state.albumId === TEST_PRESSING_ID) return { mode: 'demo', title: 'Demo record', sub: 'Built-in demo sound', time: true };
   const q = state.queue, it = q ? q.items[q.index] : null;
@@ -1315,7 +1309,7 @@ function syncSheetAlbum() {
   const q = state.queue, m = state.albumMeta;
   const n = nowInfo();
   ti.textContent = m && !m.builtin ? m.title : (n && n.mode === 'pick' ? 'Nothing picked yet' : (n ? n.title : 'Nothing loaded'));
-  ts.textContent = m && !m.builtin ? [m.artist, q ? `${q.items.length} track${q.items.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') : (n && n.mode === 'pick' ? 'Tap Library to choose your music' : '');
+  ts.textContent = m && !m.builtin ? [m.artist, q ? `${q.items.length} track${q.items.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') : (n && n.mode === 'pick' ? 'Tap Records to choose your music' : '');
   const key = q ? state.albumId + '|' + q.items.map((it) => it.title).join('\u0001') : '';
   if (key !== sheetKey) {
     sheetKey = key; tl.textContent = '';
@@ -1469,14 +1463,15 @@ function installDetails() {
   { const sh = el('ttSleepHost'); if (sh) mountSleep(sh, sleep); mountSleepChip(el('pageAlbums'), sleep, { onTap: () => { const b = el('btnDeck'); if (b && el('deckSheet').hidden) b.click(); } }); }   // sleep timer: sheet + countdown chip
   const actions = page.querySelector('.page-actions');
   const ICON = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">${d}</svg>`;
-  // the Library button: always visible on the Albums header (the pinch stays as the gesture); labelled, >= 44 px
+  // the Records button: always visible on the Albums header (the pinch stays as the gesture); labelled, >= 44 px. It opens the records
+  // carousel, so it is called Records (the stacks home is the Library: one name per place). While the carousel is up it reads Player.
   const lb = document.createElement('button');
-  lb.type = 'button'; lb.className = 'tt-lib-btn'; lb.id = 'btnLibrary'; lb.style.order = '-1'; lb.dataset.open = 'false';   // one pattern: the accessible name IS the visible label (Library / Player), no aria-pressed
+  lb.type = 'button'; lb.className = 'tt-lib-btn'; lb.id = 'btnLibrary'; lb.style.order = '-1'; lb.dataset.open = 'false';   // one pattern: the accessible name IS the visible label (Records / Player), no aria-pressed
   lb.innerHTML = ICON('<rect x="3.5" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="4" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="3.5" y="14" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="14" width="7" height="7" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/>');
-  const lbl = document.createElement('span'); lbl.className = 'tt-lib-lbl'; lbl.textContent = 'Library'; lb.appendChild(lbl);
+  const lbl = document.createElement('span'); lbl.className = 'tt-lib-lbl'; lbl.textContent = 'Records'; lb.appendChild(lbl);
   actions.prepend(lb);
   lb.addEventListener('click', () => { if (!allowsGesture('library-chip')) return; toggleLibrary(); });
-  libBtnSync = (open) => { lb.dataset.open = String(open); lbl.textContent = open ? 'Player' : 'Library'; };
+  libBtnSync = (open) => { lb.dataset.open = String(open); lbl.textContent = open ? 'Player' : 'Records'; };
   // Tracks and options (was Deck details): the sheet behind the sliders icon
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'tt-details-btn'; btn.id = 'btnDeck'; btn.setAttribute('aria-label', 'Tracks and options'); btn.title = 'Tracks and options'; btn.setAttribute('aria-expanded', 'false');
@@ -1499,7 +1494,7 @@ function installDetails() {
   syncSheetAlbum();
 }
 
-// ── the Library button, the first-run nudge and what a finished scan tells the user ───────────────────────────────────────────────────────
+// ── the Records button, the first-run nudge and what a finished scan tells the user ───────────────────────────────────────────────────────
 const coverTapPlays = () => { try { return settings.store.get('playback.coverTap') !== 'open'; } catch { return true; } };   // Settings > Playback > 'When I tap an album cover': 'play' (default) loads AND plays the album, 'open' only loads it paused
 let libBtnSync = () => {};
 let libShown = false;       // the library was opened for the user by a scan this session
@@ -1518,6 +1513,7 @@ function closeLibrary() {
 function toggleLibrary() { if (stage.zoom > 0.5) closeLibrary(); else openLibrary(); }
 function onLibraryOpen(open) {
   libBtnSync(open);
+  if (shell) shell.setBrowsing('albums', !!open);   // the carousel and its grids are a browse screen: Back to the stacks takes the top-left spot
   if (open) syncScanChip();     // 'last scan 3 min ago' is as old as now
   if (!open) { pickHintOn = false; tlib && tlib.setPickHint && tlib.setPickHint(null); }
 }
@@ -1530,19 +1526,21 @@ function agoText(ms) {
   if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
   return new Date(ms).toLocaleDateString();
 }
-// After a scan: say what was found, and (until the user has picked something) open the shelf so the music is the first thing they see.
+// After a scan: say what was found, and (the first time, until the user has picked something) land on the stacks, the app's home, so the
+// music is the first thing they see: Records, Mixtapes and Songs (R1-08). The carousel waits behind the Records stack, on the first album.
 function announceLibrary(explicit) {
   const n = library.tracks.length;
   if (!n) return;
-  if (explicit) toast(foundToast(libraryNumbers()), 4500);
-  const open = !libShown && !lsGet(LS.picked) && shell && shell.current === 'albums' && stage.zoom < 0.5 && !engineOwner()
+  const land = !libShown && !lsGet(LS.picked) && shell && (shell.current === 'albums' || shell.current === 'library') && !engineOwner()
     && !stage.player.playing && !document.querySelector('.wt-overlay:not(.hidden)');
-  if (open) {
+  if (land) {
     libShown = true;
     tlib.focus(0, { animate: false });
-    stage.dispatch({ type: 'zoomTo', z: 1 });
+    if (stage.zoom > 0.5) closeLibrary();
     pickHintOn = true; syncPickHint();
+    shell.go('library');
   }
+  if (explicit) toast(foundToast(libraryNumbers()), 4500);   // after the move: a note ends when its screen changes
 }
 /** the numbers shown after a scan, in the library header and in Settings: what the phone has, what is listed, what is hidden / skipped and why */
 function libraryNumbers() {
@@ -1680,9 +1678,9 @@ async function loadAlbumNow(a, index, trackIndex, my) {
   const trackObj = item && item.tracks[trackIndex];
   if (!trackObj) return false;
   const why = unsupportedReason(trackObj);
-  if (why) { flash('UNSUPPORTED FORMAT'); toast(`Cannot play "${trackObj.title || 'this track'}": ${why}`); return false; }   // wma, ALAC, ...: say so instead of a generic decode error
-  if (trackObj.unavailable) { flash('SERVER OFFLINE'); toast(SERVER_OFFLINE_TEXT); return false; }   // a music server song while the server cannot be reached: say so, no decode attempt
-  if (!trackObj.file) { flash('RE-LINK FILES'); toast(`"${trackObj.title || 'This track'}" needs its file back: tap Scan to re-link your music.`); return false; }   // persisted metadata only: needs the file back (a user gesture)
+  if (why) { flash('UNSUPPORTED FORMAT'); toast(`Cannot play "${trackObj.title || 'this track'}": ${why}`, undefined, { tone: 'error' }); return false; }   // wma, ALAC, ...: say so instead of a generic decode error
+  if (trackObj.unavailable) { flash('SERVER OFFLINE'); toast(SERVER_OFFLINE_TEXT, undefined, { tone: 'warn' }); return false; }   // a music server song while the server cannot be reached: say so, no decode attempt
+  if (!trackObj.file) { flash('RE-LINK FILES'); toast(`"${trackObj.title || 'This track'}" needs its file back: tap Scan to re-link your music.`, undefined, { tone: 'warn' }); return false; }   // persisted metadata only: needs the file back (a user gesture)
   stage.setDisplay({ loading: true });
   try {
     await state.engine.resume();
@@ -1878,7 +1876,7 @@ function installLibrary() {
 
   // ── the shell ──
   shell = createShell({
-    onSearch: () => search && search.open(),
+    onSearch: (where) => openSearch(where),
     isPageGestureLive: () => state.touchingPlatter || state.seeking || (stage && stage.isGestureLive()),
     onSection: (id) => { el('shell').dataset.section = id; },
     hooks: {
@@ -1891,7 +1889,11 @@ function installLibrary() {
             tapeArt: (t) => makeJacket({ cfg: t.cfg, name: t.name }),
             songCount: () => (library && library.tracks ? library.tracks.length : 0),
             songs: () => (library && library.tracks ? library.tracks.slice(0, 3) : []),
-            go: (id) => shell.go(id),
+            // Records opens the records carousel (the browse screen), not the bare player; the others open their section
+            go: (id) => { if (id === 'albums') { shell.go('albums'); if (stage && stage.zoom < 0.5) openLibrary(); } else shell.go(id); },
+            // the one action of an empty Library: find the music (the same scan as the turntable's empty card)
+            scanLabel: deviceLibrary.isAvailable() ? 'Scan my music' : 'Choose music folder',
+            scan: () => { userScan = true; scanLibrary(); },   // inside the tap: the folder picker needs that gesture
           });
           return { onShow: () => home.refresh() };
         },
@@ -2038,7 +2040,7 @@ function mountLyricsKeys() {
     b.type = 'button'; b.className = 'ly-key'; b.setAttribute('aria-label', 'Lyrics'); b.title = 'Lyrics and karaoke';
     b.dataset.lockOk = '1';
     b.innerHTML = LYRICS_ICON;
-    b.addEventListener('click', () => { openLyrics().catch((e) => { console.error('lyrics failed', e); toast('Could not open the lyrics just now.'); }); });
+    b.addEventListener('click', () => { openLyrics().catch((e) => { console.error('lyrics failed', e); toast('Could not open the lyrics just now.', undefined, { tone: 'warn' }); }); });
     actions.prepend(b);
   }
 }
@@ -2323,15 +2325,15 @@ function refreshNowPlaying() {
     src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
   }
   const p = state.mixtapes && state.mixtapes.play;
-  if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · track ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };
+  if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };
   const q = state.queue;
   if (q && !state.radioOn && (state.view === 'cd' ? state.cdPlaying : (stage.player.playing && state.vinylOwned))) {
-    src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${q.kind === 'cd' ? 'CD' : 'Vinyl'} · track ${q.index + 1} of ${q.items.length}${modeSuffix()}`, playing: true, canNext: q.index + 1 < q.items.length || playMode().repeat !== 'off' || (playMode().shuffle && q.items.length > 1), canPrev: true };
+    src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${q.kind === 'cd' ? 'CD' : 'Vinyl'} · ${q.index + 1} of ${q.items.length}${modeSuffix()}`, playing: true, canNext: q.index + 1 < q.items.length || playMode().repeat !== 'off' || (playMode().shuffle && q.items.length > 1), canPrev: true };
   }
   if (p && !p.ended && p.paused && !state.mixtapes.playerOpen && !miniHold) miniHold = 'mixtape';   // a paused tape whose player was closed stays on the mini bar, resumable
   if (miniHold && (src.radio || src[miniHold])) miniHold = null;          // something is playing again: no hold needed
-  if (miniHold === 'mixtape' && p && !p.ended && !src.mixtape) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · paused · track ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: false, canNext: false };
-  else if (miniHold === 'album' && q && !src.album) src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${q.kind === 'cd' ? 'CD' : 'Vinyl'} · paused · track ${q.index + 1} of ${q.items.length}`, playing: false, canNext: false };
+  if (miniHold === 'mixtape' && p && !p.ended && !src.mixtape) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · paused · ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: false, canNext: false };
+  else if (miniHold === 'album' && q && !src.album) src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${q.kind === 'cd' ? 'CD' : 'Vinyl'} · paused · ${q.index + 1} of ${q.items.length}`, playing: false, canNext: false };
   else if (miniHold && !src[miniHold]) miniHold = null;
   shell.setNowPlaying(src, miniActions);
   if (songsUI) songsUI.markPlaying(src.album && src.album.playing && state.queue && !state.radioOn ? (state.queue.items[state.queue.index] || {}).id || '' : '');

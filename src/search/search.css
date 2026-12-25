@@ -51,7 +51,6 @@
 .so-tip { padding: 12px 12px 0; font-size: 12px; color: var(--ink2); line-height: 1.6; }
 .so-tip code { font-size: 12px; color: var(--ink); background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
 .so-note { padding: 10px 12px; margin: 4px 2px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); font-size: 13px; line-height: 1.55; color: var(--ink2); }
-.so-toast { position: sticky; top: 0; z-index: 2; margin: 6px 4px; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: var(--card-bg, var(--surface)); font-size: 13px; line-height: 1.5; }
 
 .so-dir { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
 .so-dirbtn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; text-align: left; background: none; border: 0; border-radius: 14px; font: inherit; color: var(--ink); cursor: pointer; }
@@ -74,7 +73,7 @@
 .so-act.primary { color: var(--on-accent, #111); background: var(--violet); border-color: var(--violet); }
 .so-act:disabled { opacity: .45; cursor: default; }
 
-/* the search buttons: drawer header + every page header */
+/* the search keys: the drawer's, and the round key in every page's bottom-right corner (styled in src/shell/last.css) */
 .page-search svg { display: block; }
 
 /* a phone: the search is a page, not a sheet under a sliver of the previous screen */

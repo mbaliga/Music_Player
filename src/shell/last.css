@@ -1,0 +1,89 @@
+/* last.css — the shell's chrome that must win over every other sheet (loaded after src/hyle/hyle.css): the round search key, the Back key of
+   the browse screens, the mini player's fit, the edge tab and the one toast. Colours are Hyle tokens (src/hyle/tokens.css). Review R1. */
+
+:root {
+  --rt-key: 56px;                                                     /* the round search key */
+  --rt-key-inset: 12px;                                               /* its gap to the right and bottom edges */
+  --rt-key-zone: calc(var(--rt-key) + var(--rt-key-inset) + 8px);     /* what a screen keeps clear in its bottom-right corner (76 px) */
+  --rt-toast-bg: var(--hy-control-surface-raised, #212128);
+  --rt-toast-ink: var(--hy-color-text-primary, rgba(236, 232, 228, .92));
+}
+
+/* ── the search key: one round key, bottom-right, on every page (R1-07). Pages: .page-search (last child of each section); the cassette
+   deck and the lyrics sheet sit above the shell, so they get the same key at body level (#searchKeyFloat), shown while they are open. ── */
+#shell .page .page-search, .rt-search-float {
+  position: fixed; right: max(var(--rt-key-inset), env(safe-area-inset-right, 0px)); bottom: calc(10px + var(--safe-bottom, 0px)); left: auto; top: auto;
+  z-index: 410; box-sizing: border-box; width: var(--rt-key); height: var(--rt-key); min-width: 0; min-height: 0; margin: 0; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: var(--surface2); color: var(--ink); border: 1px solid var(--hy-color-border-strong, var(--border));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 8px 24px rgba(0, 0, 0, .45);
+}
+#shell .page .page-search svg, .rt-search-float svg { display: block; width: 22px; height: 22px; }
+#shell .page .page-search:active, .rt-search-float:active { transform: scale(.94); }
+#shell .page .page-search:focus-visible, .rt-search-float:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+.rt-search-float { display: none; z-index: 130; background: var(--hy-control-surface-raised, #212128); color: var(--hy-color-text-primary, #ece8e4); }   /* above the deck (z 120) and the lyrics (60), under search (150) and every dialog */
+body[data-search-float="1"] .rt-search-float { display: grid; }
+/* the full turntable in portrait: the deck's own keys fill the bottom; the key is a size smaller and tucked into the corner, clear of the arm's slot */
+@media (orientation: portrait) {
+  #shell #pageAlbums:not([data-browse="1"]) .page-search { --rt-key: 48px; right: max(6px, env(safe-area-inset-right, 0px)); bottom: calc(8px + var(--safe-bottom, 0px)); }
+}
+/* every page's last row scrolls clear of the key (with the mini player up, shell.css pads for the bar, which sits on the key's row) */
+#shell #card:not([data-mini="true"]) .page:not(#pageAlbums) { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, 0px)); }
+/* the mini player stops short of the key, wherever it shows */
+#shell #card[data-mini="true"] .minibar { right: var(--rt-key-zone); }
+body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
+
+/* ── browse screens: Back to the stacks in the menu key's top-left spot (R1-08) ── */
+#shell .page-back {
+  display: none; flex: none; width: 48px; height: 48px; align-items: center; justify-content: center; padding: 0;
+  background: none; border: 0; border-radius: 12px; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#shell .page[data-browse="1"] > .page-head > .hamburger { display: none; }
+#shell .page[data-browse="1"] > .page-head > .page-back { display: flex; }
+#shell .page-back:active { transform: scale(.92); }
+#shell .page-back:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+#shell #pageAlbums .page-head .page-back { color: #e8e8f0; }   /* the player surface stays dark in every theme (chrome.css) */
+/* a page's zoomed-out shelf starts under its header, so Back stays in reach (Albums sets its own, shelf.css) */
+#shell .page:not(#pageAlbums) > .shelf { --shelf-top: calc(var(--head-h, 56px) + var(--safe-top, 0px)); }
+
+/* ── the Records / Player key on the turntable header: whole words, never an ellipsis (R1-03). Room: menu 48, the key, lyrics 48,
+   options 48, lock 44 → at 360 px the key has 136 px and "Records" needs about 115. Under 340 px the word steps aside (screen readers keep it). ── */
+#shell #pageAlbums .page-head .tt-lib-btn { flex: none; overflow: visible; }
+#shell #pageAlbums .page-head .tt-lib-lbl { overflow: visible; text-overflow: clip; white-space: nowrap; }
+
+/* ── the mini player: the title wraps whole words over two lines instead of "Tide T…"; on a phone-width bar Previous and the chevron step
+   aside (Previous stays on the player itself) so the words have the room (R1-03) ── */
+#shell .minibar-title, #shell .minibar-sub {
+  white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; text-overflow: clip;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+#shell .minibar-title { line-height: 1.2; }
+#shell .minibar-sub { -webkit-line-clamp: 1; line-height: 1.3; }
+@media (max-width: 440px) {
+  #shell .minibar .minibar-prev, #shell .minibar .minibar-chev { display: none; }
+  #shell .minibar-main { padding: 0 8px 0 12px; }
+}
+
+/* ── the edge tab: drawn only while the edge strip is in use or hinted (nav.js sets its opacity), never left over content (R1-30) ── */
+#shell .card-handle { transition: opacity .25s var(--hy-easing-standard, ease); }
+@media (prefers-reduced-motion: reduce) { #shell .card-handle { transition: none; } }
+
+/* ── the toast (src/ui/toast.js): one Hyle note, placed by the script in the clear zone under the header or above the bottom bar (R1-06) ── */
+.rt-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 2147483000; box-sizing: border-box;
+  width: max-content; max-width: min(calc(100vw - 32px), 420px);
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 16px;
+  background: var(--rt-toast-bg); color: var(--rt-toast-ink); border: 1px solid var(--hy-color-border-strong, rgba(255, 255, 255, .14));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 10px 28px rgba(0, 0, 0, .5);
+  font: 500 14px/1.4 var(--hy-font-family-sans, Archivo, system-ui, sans-serif); text-align: left; overflow-wrap: break-word;
+  pointer-events: none; animation: rtToastIn var(--hy-duration-instant, 120ms) var(--hy-easing-standard, ease) both;
+}
+.rt-toast[hidden] { display: none; }
+.rt-toast-msg { min-width: 0; }
+.rt-toast-badge { flex: none; display: none; width: 20px; height: 20px; align-items: center; justify-content: center;
+  font: 800 13px/1 var(--hy-font-family-sans, Archivo, system-ui, sans-serif); color: var(--hy-color-text-inverse, #0a0809); }
+/* the tone is told by the badge's SHAPE as well as its colour: a round badge for a warning, a square one for an error */
+.rt-toast[data-tone="warn"] .rt-toast-badge { display: inline-flex; border-radius: 50%; background: var(--hy-color-feedback-warning, #e0941a); }
+.rt-toast[data-tone="error"] .rt-toast-badge { display: inline-flex; border-radius: 4px; background: var(--hy-color-feedback-danger, #e5564b); }
+@keyframes rtToastIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rt-toast { animation: none; } }

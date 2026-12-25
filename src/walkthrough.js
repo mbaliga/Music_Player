@@ -1,34 +1,62 @@
-// walkthrough.js — first-run tour. Plain DOM, no deps. A short card overlay: five steps, plain words, Skip always on screen.
+// walkthrough.js — first-run tour. Plain DOM, no deps. Five short coach marks: after a welcome card, each step lights the real control it
+// is about (the menu key, Records, the search key, the lock) and sits its card next to it, pointing at it. Skip is always on screen.
+// Review R1-37: the old cards were large half-empty modals with generic text and an off-palette logo. Styles: src/shell/walkthrough.css.
 
 import { trapFocus } from './ui/focus-trap.js';
-import { BOOTH_LABEL } from './shell/sections.js';
+import { logoSvg } from './shell/logo.js';
 
-// highlight: 'hamburger' draws a ring around the menu button (above the dim backdrop; the card never covers it, see .wt-overlay padding).
+// target: which real control the step points at (TARGETS below). A step whose control is not on screen shows its card centred.
 export const STEPS = [
   {
     logo: true,
     title: 'Welcome to Runout',
-    body: 'Your own music on a record player, a stack of cassettes and a radio dial.',
+    body: 'Your music as records, cassettes and a radio dial.',
   },
   {
-    title: 'Find your way around',
-    body: `Tap the menu button for Albums, Mixtapes, Radio, ${BOOTH_LABEL} and Settings. Or drag in from the left edge.`,
-    highlight: 'hamburger',
+    title: 'The menu',
+    body: 'Every section lives here. You can also drag in from the left edge.',
+    target: 'menu',
   },
   {
-    title: 'Albums',
-    body: 'Tap Library, pick an album, press Play. Drag the record to scratch. Pinch two fingers together to open the library.',
+    title: 'Records',
+    body: 'Flip through your albums and pick one. Drag the disc to scratch.',
+    target: 'records',
   },
   {
-    title: `Mixtapes, Radio and ${BOOTH_LABEL}`,
-    body: `Mixtapes are cassettes of your own songs. Radio plays live stations and shows. ${BOOTH_LABEL} adds effects to what is playing.`,
+    title: 'Search',
+    body: 'Songs, albums, tapes and stations, from any screen.',
+    target: 'search',
   },
   {
-    title: 'Keep listening',
-    body: 'Your music keeps playing when the screen is off. Padlock = ignore touches: hold it a second to unlock.',
+    title: 'Lock',
+    body: 'Music plays on with the screen off. Hold the lock to ignore touches.',
+    target: 'lock',
     cta: true,   // the last card offers to scan the music (Walkthrough({ onScan, scanLabel }))
   },
 ];
+
+/** CSS selectors for each target, first visible one wins. */
+export const TARGETS = Object.freeze({
+  menu: ['.page:not([hidden]) > .page-head > .hamburger'],
+  records: ['.page:not([hidden]) #btnLibrary', '#cdLibBtn'],
+  search: ['.page:not([hidden]) .page-search'],
+  lock: ['.page:not([hidden]) .dm-key'],
+});
+
+/**
+ * Where a coach-mark card goes for a target rect (pure). r = target rect or null, card = { w, h }, view = { w, h }.
+ * -> { left, top, place: 'below' | 'above' | 'centre', arrowX }  (arrowX: the target's centre, in px from the card's left edge)
+ */
+export function placeCard(r, card, view, gap = 16, margin = 16) {
+  const w = Math.min(card.w, view.w - 2 * margin);
+  if (!r) return { left: Math.round((view.w - w) / 2), top: Math.round(Math.max(margin, (view.h - card.h) / 2)), place: 'centre', arrowX: null };
+  const cx = (r.left + r.right) / 2;
+  const left = Math.round(Math.min(Math.max(margin, cx - w / 2), view.w - margin - w));
+  const below = (r.top + r.bottom) / 2 < view.h / 2;
+  const top = below ? Math.round(r.bottom + gap) : Math.round(Math.max(margin, r.top - gap - card.h));
+  const arrowX = Math.round(Math.min(Math.max(22, cx - left), w - 22));
+  return { left, top, place: below ? 'below' : 'above', arrowX };
+}
 
 export class Walkthrough {
   /** opts: { onScan(), scanLabel, hasMusic() } — the last card's button ('Choose music folder' on the web, 'Scan my music' on the phone); hidden once there is music. */
@@ -36,6 +64,7 @@ export class Walkthrough {
     this._step = 0;
     this._el = null;
     this._o = opts;
+    this._onResize = () => { if (this._el && !this._el.classList.contains('hidden')) this._place(); };
   }
 
   showIfFirstRun() {
@@ -50,22 +79,12 @@ export class Walkthrough {
     this._el.classList.remove('hidden');
     this._render();
     if (!this._release) this._release = trapFocus(this._el.querySelector('.wt-card'), { initial: this._el.querySelector('.wt-next'), onEscape: () => this.hide() });
-    // Scroll panel into view
-    this._el.querySelector('.wt-card').scrollTop = 0;
-  }
-
-  /** A pulsing ring around the visible hamburger (above the backdrop) for the step that explains it. */
-  _ring(on) {
-    if (!this._ringEl) { this._ringEl = document.createElement('div'); this._ringEl.className = 'wt-ring hidden'; document.body.appendChild(this._ringEl); }
-    const hb = document.querySelector('.page:not([hidden]) .hamburger');
-    if (!on || !hb) { this._ringEl.classList.add('hidden'); return; }
-    const r = hb.getBoundingClientRect();
-    Object.assign(this._ringEl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-    this._ringEl.classList.remove('hidden');
+    window.addEventListener('resize', this._onResize);
   }
 
   hide() {
     if (this._release) { const r = this._release; this._release = null; r(); }
+    window.removeEventListener('resize', this._onResize);
     this._ringEl?.classList.add('hidden');
     this._el?.classList.add('hidden');
     localStorage.setItem('runout.wtDone', '1');
@@ -75,8 +94,9 @@ export class Walkthrough {
     const el = document.createElement('div');
     el.className = 'wt-overlay hidden';
     el.innerHTML = `
+      <div class="wt-ring hidden" aria-hidden="true"></div>
       <div class="wt-card" role="dialog" aria-modal="true" aria-label="Walkthrough">
-        <button class="wt-x" type="button" aria-label="Close tour">✕</button>
+        <button class="wt-x" type="button" aria-label="Close tour"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
         <div class="wt-icon"></div>
         <h2 class="wt-title"></h2>
         <p class="wt-body"></p>
@@ -93,11 +113,12 @@ export class Walkthrough {
       </div>`;
     document.body.appendChild(el);
     this._el = el;
+    this._ringEl = el.querySelector('.wt-ring');
 
     el.querySelector('.wt-x').addEventListener('click', () => this.hide());
     el.querySelector('.wt-skip').addEventListener('click', () => this.hide());
     el.querySelector('.wt-scan').addEventListener('click', () => { const f = this._o.onScan; this.hide(); if (f) { try { f(); } catch { /* the scan reports its own errors */ } } });
-    el.addEventListener('click', (e) => { if (e.target === el) this.hide(); });
+    el.addEventListener('click', (e) => { if (e.target === el || e.target === this._ringEl) this.hide(); });
     el.querySelector('.wt-prev').addEventListener('click', () => {
       if (this._step > 0) { this._step--; this._render(); }
     });
@@ -119,13 +140,43 @@ export class Walkthrough {
     }, { passive: true });
   }
 
+  /** The step's real control, if it is on screen. */
+  _target(s) {
+    for (const sel of TARGETS[s.target] || []) {
+      const e = document.querySelector(sel);
+      if (!e) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight) return e;
+    }
+    return null;
+  }
+
+  _place() {
+    const s = STEPS[this._step];
+    const card = this._el.querySelector('.wt-card');
+    const t = s.target ? this._target(s) : null;
+    const r = t ? t.getBoundingClientRect() : null;
+    const ring = this._ringEl;
+    if (r) {
+      const pad = 6, round = getComputedStyle(t).borderRadius === '50%' || Math.abs(r.width - r.height) < 2;
+      Object.assign(ring.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + 2 * pad) + 'px', height: (r.height + 2 * pad) + 'px', borderRadius: round ? '50%' : '16px' });
+      ring.classList.remove('hidden');
+    } else ring.classList.add('hidden');
+    this._el.dataset.spot = r ? '1' : '0';
+    card.style.left = '0px'; card.style.top = '0px';
+    const cr = card.getBoundingClientRect();
+    const p = placeCard(r, { w: cr.width || 340, h: cr.height || 220 }, { w: window.innerWidth, h: window.innerHeight });
+    card.style.left = p.left + 'px'; card.style.top = p.top + 'px';
+    card.dataset.place = p.place;
+    if (p.arrowX != null) card.style.setProperty('--wt-arrow-x', p.arrowX + 'px'); else card.style.removeProperty('--wt-arrow-x');
+  }
+
   _render() {
     const s = STEPS[this._step];
     const card = this._el.querySelector('.wt-card');
     const icon = card.querySelector('.wt-icon');
-    if (s.logo) { icon.replaceChildren(Object.assign(document.createElement('img'), { className: 'wt-logo', src: './assets/icon-192.png', alt: 'Runout', width: 64, height: 64 })); }
+    if (s.logo) icon.innerHTML = logoSvg(56, 'Runout');   // static markup (logo.js), no user text
     else icon.replaceChildren();
-    this._ring(s.highlight === 'hamburger');
     card.querySelector('.wt-title').textContent = s.title;
     card.querySelector('.wt-body').textContent = s.body;
     const cta = card.querySelector('.wt-cta'), want = !!(s.cta && this._o.onScan && !(this._o.hasMusic && this._o.hasMusic()));
@@ -141,6 +192,6 @@ export class Walkthrough {
       `<span class="wt-dot${i === this._step ? ' on' : ''}"></span>`
     ).join('');
 
-    card.scrollTop = 0;
+    this._place();
   }
 }

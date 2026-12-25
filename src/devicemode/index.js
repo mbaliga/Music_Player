@@ -160,8 +160,11 @@ export function initDeviceMode(opts = {}) {
     noticeEl = doc.createElement('div'); noticeEl.className = 'dm-notice'; noticeEl.setAttribute('role', 'status'); noticeEl.hidden = true;
     npEl = doc.createElement('div'); npEl.className = 'dm-np'; npEl.setAttribute('aria-hidden', 'true');
     clockEl = doc.createElement('div'); clockEl.className = 'dm-clock'; clockEl.setAttribute('aria-hidden', 'true');
+    // the always-on face's disc: a thin arc of the record's edge (and one groove inside it), under the title and clear of the clock (R1-36)
+    const arc = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); arc.setAttribute('class', 'dm-arc'); arc.setAttribute('viewBox', '0 0 200 44'); arc.setAttribute('aria-hidden', 'true'); arc.setAttribute('focusable', 'false');
+    for (const [d, cls] of [['M6 40A200 200 0 0 1 194 40', 'dm-arc-edge'], ['M26 42A180 180 0 0 1 174 42', 'dm-arc-groove']]) { const p = doc.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); arc.append(p); }
     hintEl.addEventListener('click', () => clearHint()); noticeEl.addEventListener('click', () => { machine.dismissNotice(); noticeEl.hidden = true; });
-    ui.append(hintEl, noticeEl, clockEl, npEl); body.append(ui);
+    ui.append(hintEl, noticeEl, clockEl, npEl, arc); body.append(ui);
   }
   // The hint card: auto-dismisses in at most HINT_MAX_MS, dismisses on tap, and never shows in the always-on display (burn-in).
   function showHint(msg, ms = 2200) { if (!hintEl || aodApplied || machine.state.aod) return; hintEl.textContent = msg; hintEl.hidden = false; clearTimeout(hintT); hintT = setTimeout(clearHint, Math.min(ms, HINT_MAX_MS)); }

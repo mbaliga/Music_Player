@@ -161,90 +161,7 @@
   /* ── File input ─────────────────────────────────────────────────────────────── */
   input[type=file] { font-size: 12px; color: var(--ink2); max-width: 100%; }
 
-  /* ══════════════════════════════════════════════════════════════════════════════
-     Walkthrough overlay
-     ══════════════════════════════════════════════════════════════════════════════ */
-  .wt-overlay {
-    position: fixed; inset: 0; z-index: 200;
-    background: rgba(0,0,0,0.82);
-    backdrop-filter: blur(10px);
-    display: flex; align-items: center; justify-content: center;
-    padding: calc(72px + env(safe-area-inset-top, 0px)) 20px 20px;   /* the top 72 px stay clear: the hamburger is never covered by the card */
-  }
-  .wt-overlay.hidden { display: none; }
-  .wt-logo { width: 64px; height: 64px; border-radius: 14px; display: block; margin-bottom: 12px; }
-  .wt-ring { position: fixed; z-index: 201; border-radius: 14px; pointer-events: none; border: 2px solid var(--violet);
-    box-shadow: 0 0 0 4px var(--violet-glow), 0 0 24px var(--violet-glow); animation: wtPulse 1.4s ease-in-out infinite; }
-  .wt-ring.hidden { display: none; }
-  @keyframes wtPulse { 50% { box-shadow: 0 0 0 9px rgba(142,123,255,0), 0 0 24px var(--violet-glow); } }
-  @media (prefers-reduced-motion: reduce) { .wt-ring { animation: none; } }
-
-  .wt-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    padding: 28px 24px 18px;
-    max-width: 400px; width: 100%;
-    height: min(410px, calc(100dvh - 120px)); max-height: calc(100dvh - 120px); overflow-y: auto;   /* fixed height: the footer (Next) stays put from card to card */
-    position: relative;
-    box-shadow:
-      0 40px 90px rgba(0,0,0,0.92),
-      0 0 0 1px rgba(255,255,255,0.045),
-      0 0 60px rgba(142,123,255,0.06);
-  }
-  [data-theme="light"] .wt-card {
-    box-shadow: 0 24px 60px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06);
-  }
-
-  .wt-card { display: flex; flex-direction: column; overflow: hidden; }
-  .wt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-  .wt-foot { flex: none; }
-  .wt-cta { flex: none; margin-top: 14px; }
-  .wt-cta[hidden] { display: none; }
-  .wt-scan { min-height: 48px; padding: 0 24px; border-radius: 24px; border: 0; background: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); font: 700 15px Archivo, system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 10px rgba(142,123,255,0.45); }
-  .wt-scan:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  @media (max-height: 520px) {
-    .wt-overlay { padding-top: 12px; padding-bottom: 12px; }
-    .wt-card { height: min(340px, calc(100dvh - 24px)); max-height: calc(100dvh - 24px); padding-top: 18px; }
-    .wt-logo { width: 44px; height: 44px; margin-bottom: 6px; }
-    .wt-card .wt-foot { margin-top: 14px; gap: 10px; }
-  }
-  .wt-x {
-    position: absolute; top: 6px; right: 6px;
-    background: none; border: 0;
-    width: 44px; height: 44px;
-    color: var(--ink2); cursor: pointer; font-size: 15px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .wt-x:hover { color: var(--ink); }
-
-  .wt-icon { margin: 0; }
-  .wt-icon:empty { display: none; }
-  .wt-title { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0 44px 12px 0; line-height: 1.25; }
-  .wt-body { font-size: 16px; line-height: 1.6; color: var(--ink2); }
-  [data-theme="light"] .wt-body { color: rgba(14,14,26,.68); }
-
-  .wt-foot { display: flex; flex-direction: column; align-items: stretch; margin-top: 26px; gap: 16px; }
-  .wt-dots { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; }
-  .wt-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background .2s, width .2s; }
-  [data-theme="light"] .wt-dot { background: rgba(0,0,0,.16); }
-  .wt-dot.on { background: var(--violet); width: 22px; border-radius: 4px; }
-
-  .wt-nav { display: flex; align-items: center; gap: 8px; }
-  .wt-sp { flex: 1; }
-  .wt-nav button {
-    min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; font-weight: 600; white-space: nowrap;
-    cursor: pointer; border: 1px solid var(--border);
-    background: var(--surface2); color: var(--ink);
-    transition: background .15s;
-  }
-  .wt-nav .wt-skip { border-color: transparent; background: none; color: var(--ink2); padding: 0 12px; }
-  .wt-next {
-    background: var(--violet) !important;
-    color: var(--on-accent, #111) !important;
-    border-color: var(--violet) !important;
-    box-shadow: 0 2px 8px rgba(142,123,255,0.4);
-  }
+  /* Walkthrough: src/shell/walkthrough.css (coach marks on the real controls, Hyle colours) */
 
   /* ══════════════════════════════════════════════════════════════════════════════
      Library overlay
@@ -480,6 +397,8 @@
 <link rel="stylesheet" href="./src/browse/shelf.css">
 <link rel="stylesheet" href="./src/browse/stacks.css">
 <link rel="stylesheet" href="./src/hyle/hyle.css">
+<link rel="stylesheet" href="./src/shell/last.css">
+<link rel="stylesheet" href="./src/shell/walkthrough.css">
 </head>
 <body>
 
@@ -488,7 +407,7 @@
 
   <nav class="drawer" id="drawer" role="navigation" aria-label="Sections">
     <div class="drawer-brand">
-      <img class="drawer-mark" src="./assets/icon-192.png" alt="" width="44" height="44">
+      <span class="drawer-mark" aria-hidden="true"></span>
       <span class="drawer-name">Runout</span>
       <button class="drawer-search" id="btnSearch" type="button" title="Search" aria-label="Search songs, albums, artists, mixtapes and radio">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -519,7 +438,7 @@
                 <canvas id="cdCanvas"></canvas>
                 <div class="cd-meta"><span id="cdNum">Track 1 of 1</span><span id="cdTime">0:00 / 0:00</span></div>
                 <div class="cd-ctl">
-                  <button class="cd-libbtn" id="cdLibBtn" type="button">Library</button>
+                  <button class="cd-libbtn" id="cdLibBtn" type="button">Records</button>
                   <div class="cd-ctl-main">
                     <button id="cdPrev" type="button" aria-label="Previous track">⏮</button>
                     <button id="cdPlay" class="cd-play" type="button" aria-label="Play / pause">❚❚</button>
