@@ -133,3 +133,63 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
     background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 0%, transparent), var(--surface) 14px); }
 }
 #deckSheet #ttPlayModeHost > .st-row > .st-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+
+/* ── R5-04: a song's menu (src/shell/song-menu.js) and the Up next sheet (src/shell/upnext.js). Both are Hyle sheets in the top layer: a pane
+   that rises from the foot on a phone (a centred card on a wide screen), the dimmed screen behind it closes it. The menu's actions are Hyle
+   action keys (a hard, square end where the glyph sits, a round end that says the press goes somewhere); Up next's rows hold a square grip
+   (drag, or the arrow keys), the song (a tap plays it now) and a round x that takes it out. ── */
+:is(.sm-sheet, .un-sheet) { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; box-sizing: border-box; border: 0;
+  border-radius: 28px 28px 0 0; background: var(--hy-pane, var(--surface)); color: var(--hy-ink, var(--ink)); font-family: var(--ui-font, var(--hy-font-family-sans, Archivo, system-ui, sans-serif));
+  box-shadow: var(--hy-shadow-lg, 0 -10px 30px rgba(0, 0, 0, .5)); padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+:is(.sm-sheet, .un-sheet):not([open]) { display: none; }
+:is(.sm-sheet, .un-sheet)::backdrop { background: rgba(7, 7, 10, .6); }
+:is(.sm-sheet, .un-sheet)[open] { animation: hy-in var(--hy-duration-pane, 220ms) var(--hy-easing-pane, ease); }
+@media (min-width: 761px), (orientation: landscape) and (min-width: 600px) {
+  :is(.sm-sheet, .un-sheet) { inset: 0; margin: auto; width: 440px; border-radius: 28px; height: fit-content; }
+}
+@media (prefers-reduced-motion: reduce) { :is(.sm-sheet, .un-sheet)[open] { animation: none; } }
+:is(.sm-sheet, .un-sheet) button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:is(.sm-sheet, .un-sheet) button:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 2px; }
+
+.sm-head { padding: 8px 6px 12px; min-width: 0; }
+.sm-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.sm-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.35; color: var(--hy-ink-2, var(--ink2)); overflow-wrap: anywhere; }
+.sm-acts { display: flex; flex-direction: column; gap: 8px; }
+.sm-act { display: flex; align-items: center; gap: 14px; min-height: 52px; width: 100%; padding: 0 22px 0 14px; box-sizing: border-box; text-align: left;
+  border: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .1)); background: var(--hy-field, var(--surface2));
+  border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); font-size: 16px; font-weight: 600; }
+.sm-act svg { flex: none; }
+.sm-act:active { background: var(--hy-pressed, var(--surface2)); }
+.sm-act-l { min-width: 0; overflow-wrap: anywhere; }
+.sm-close, .un-close { min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 16px; font-weight: 500; }
+.sm-close { display: block; width: 100%; margin-top: 8px; }
+
+.un-sheet { max-height: 86vh; max-height: 86dvh; display: none; padding-top: 6px; }
+.un-sheet[open] { display: flex; flex-direction: column; }
+@media (min-width: 761px), (orientation: landscape) and (min-width: 600px) { .un-sheet { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); } }
+.un-head { display: flex; align-items: center; gap: 8px; padding: 6px 0 8px 6px; flex: none; }
+.un-htx { flex: 1; min-width: 0; }
+.un-h { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--hy-ink-2, var(--ink2)); }
+.un-sum { margin: 2px 0 0; font-size: 14px; color: var(--hy-ink, var(--ink)); }
+.un-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 4px; }
+.un-now { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px; border-radius: 16px; background: var(--hy-field, var(--surface2)); }
+.un-now-l { flex: none; padding: 3px 8px; border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); background: var(--hy-accent, var(--violet)); color: var(--hy-on-accent, #0a0809);
+  font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.un-now-tx, .un-main { display: flex; flex-direction: column; min-width: 0; }
+.un-now-t, .un-t { font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.un-now-s, .un-s { font-size: 12px; line-height: 1.3; color: var(--hy-ink-2, var(--ink2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.un-note { margin: 10px 6px 0; font-size: 13px; color: var(--hy-ink-2, var(--ink2)); }
+.un-note[hidden], .un-empty[hidden] { display: none; }
+.un-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.un-row { position: relative; display: flex; align-items: center; gap: 4px; min-height: 56px; border-bottom: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .08));
+  background: var(--hy-pane, var(--surface)); transition: transform 120ms var(--hy-easing-standard, ease); touch-action: pan-y; }
+.un-row.lift { z-index: 2; transition: none; box-shadow: var(--hy-shadow-md, 0 6px 18px rgba(0, 0, 0, .45)); border-radius: 12px; }
+.un-row.bad .un-main { opacity: .55; }
+.un-grip { flex: none; width: 44px; height: 48px; display: grid; place-items: center; border: 0; border-radius: var(--hy-hard, 2.4px); background: none; color: var(--hy-ink-2, var(--ink2)); touch-action: none; cursor: grab; }
+.un-main { flex: 1; align-items: stretch; justify-content: center; min-height: 52px; padding: 4px 6px; border: 0; background: none; text-align: left; }
+.un-rm { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .12)); border-radius: 50%; background: var(--hy-field, var(--surface2)); }
+.un-empty { margin: 14px 6px 6px; font-size: 14px; line-height: 1.45; color: var(--hy-ink-2, var(--ink2)); }
+@media (prefers-reduced-motion: reduce) { .un-row { transition: none; } }
+
+/* the mini bar's Up next key: the bar's own round key look (src/shell/nav.js adds it while an album, CD or song queue is the bar's) */
+.minibar .minibar-queue[hidden] { display: none; }

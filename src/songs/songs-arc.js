@@ -21,6 +21,7 @@ import {
   spokeThetas, spokeAt, rotationOf, clampRotation, indexAt, indexAtTheta, dragRotation, visibleRange, labelStride, labelAngle, valueText, spokeLabelPoint,
 } from './songs-arc-model.js';
 import { queueFrom } from './songs-model.js';
+import { attachLongPress } from '../shell/song-menu.js';
 import { unsupportedReason } from '../formats.js';
 import { motionReduced } from '../haptics.js';
 
@@ -311,6 +312,12 @@ export function mountArc(host, deps) {
     playRow(Number(btn.dataset.i) || 0, btn.dataset.b != null ? Number(btn.dataset.b) : state.index);
   });
   playAll.addEventListener('click', () => { if (allows('button')) playRow(0); });
+  // R5-04: a held song (or a right click, or the menu key): its menu, Play next / Add to queue / Add to a tape
+  if (deps.songMenu) attachLongPress(list, (btn) => {
+    if (!allows('button')) return;
+    const b = state.buckets[btn.dataset.b != null ? Number(btn.dataset.b) : state.index], e = b && b.rows[Number(btn.dataset.i) || 0];
+    if (e) deps.songMenu(e.t);
+  }, { match: '.sa-row' });
 
   async function playRow(i, bIndex = state.index) {
     const b = state.buckets[bIndex]; if (!b) return;

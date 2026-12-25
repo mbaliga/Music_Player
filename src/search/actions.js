@@ -10,9 +10,10 @@
 //   playStation(station)    start a radio station (a Station object, or 'type|id')   today: RadioUI.play via the existing stations flow
 //   playTracks(trackIds)    play these library songs in order (artist "Play all")     today: a queue of the picked songs in main.js
 //   addToMixtape(trackIds)  offer these songs to the mixtape creator                 seam for Workstream D: no binding today, the UI hides the button
+//   songMenu(id)            a song's menu: Play next, Add to queue, Add to a tape (R5-04)  today: main.js songMenuFor
 //
 // `has(name)` tells the UI whether a seam is bound (so it can hide an action that has no behaviour yet).
-export const ACTION_NAMES = Object.freeze(['playTrack', 'openAlbum', 'openArtist', 'openMixtape', 'playStation', 'addToMixtape', 'playTracks']);
+export const ACTION_NAMES = Object.freeze(['playTrack', 'openAlbum', 'openArtist', 'openMixtape', 'playStation', 'addToMixtape', 'playTracks', 'songMenu']);
 
 export function createSearchActions(impl = {}) {
   const bound = {};

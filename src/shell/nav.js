@@ -290,7 +290,13 @@ export function createShell(opts = {}) {
   miniToggle.addEventListener('click', () => { if (np && npActions.toggle) npActions.toggle(np.source); });
   miniPrev.addEventListener('click', () => { if (np && npActions.prev) npActions.prev(np.source); });
   miniNext.addEventListener('click', () => { if (np && npActions.next) npActions.next(np.source); });
-  /** sources = { radio, mixtape, album } each null | {title, sub, playing?, canNext?, canPrev?}; actions = { stop?(), toggle?(source), prev?(source), next?(source) }. */
+  // R5-04: Up next, from the bar: what the record player plays after this song (an album, a CD, Songs, Right now, a search pick)
+  const miniQueue = document.createElement('button');
+  miniQueue.type = 'button'; miniQueue.className = 'minibar-btn minibar-queue'; miniQueue.hidden = true; miniQueue.setAttribute('aria-label', 'Up next'); miniQueue.title = 'Up next';
+  miniQueue.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 7h10M4 12h10M4 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M15.5 14v6.5l5.5-3.25z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  (miniStop.parentNode || mini).insertBefore(miniQueue, miniStop);
+  miniQueue.addEventListener('click', () => { if (np && npActions.queue) npActions.queue(np.source); });
+  /** sources = { radio, mixtape, album } each null | {title, sub, playing?, canNext?, canPrev?}; actions = { stop?(), toggle?(source), prev?(source), next?(source), queue?(source) }. */
   function setNowPlaying(sources, actions = {}) {
     np = pickNowPlaying(sources); npActions = actions; updateMini();
     // what plays, on the shell itself (data-now-playing="album|mixtape|radio", empty when nothing plays): the Library home's Songs stack
@@ -315,6 +321,7 @@ export function createShell(opts = {}) {
       if (canToggle) { miniToggle.innerHTML = np.playing ? ICON_PAUSE : ICON_PLAY; miniToggle.setAttribute('aria-label', np.playing ? 'Pause' : 'Play'); }
       miniNext.hidden = !(np.canNext && npActions.next);
       miniPrev.hidden = !(np.canPrev && npActions.prev);
+      miniQueue.hidden = !(np.source === 'album' && npActions.queue);
     }
   }
 

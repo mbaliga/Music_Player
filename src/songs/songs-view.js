@@ -17,6 +17,7 @@
 //   getTracks()            the merged library (library.tracks)         subscribe(fn) -> off   library changed
 //   playFrom(tracks)       Promise<bool>  play tracks[0] and queue the rest in this order (main.js)
 //   mixtapes()             the MixtapeUI: quickMake(tracks, {name}) / chooseTape(tracks) / recentTapes()
+//   songMenu?(track)       a song's menu: Play next, Add to queue, Add to a tape (R5-04); the row's More key opens it
 //   toast(text)            nowPlayingId()   the library id that is playing now ('' when none)
 //   scanNow()              the empty state's button          allows(kind) -> bool  the device-mode lock gate
 //   storage                localStorage-like for the remembered sort and view          buzz?(ms)  a detent tick as the arc passes a value
@@ -35,6 +36,7 @@ import { createLadder, ZoomCursor, attachPinchLadder } from '../vendor/zoom-ladd
 import { createViewSwitch, placeViewSwitch } from '../ui/view-switch.js';
 
 export const ROW_H = 56;
+const MORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="5.5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="18.5" cy="12" r="1.9" fill="currentColor"/></svg>';
 let toolSeq = 0;
 const OVERSCAN = 8;
 const LONG_PRESS_MS = 480;
@@ -133,6 +135,7 @@ export function mountSongs(host, deps) {
     scanNow: deps.scanNow,
     allows, storage: store, buzz: deps.buzz,
     onZoomOut: () => setLayout('list', { focus: true }),   // "See every song" under a long list
+    songMenu: deps.songMenu,   // a held song: its menu (R5-04)
   });
 
   // ── the view switch: the page's one rung bar (src/ui/view-switch.js), under the header on every rung, the arc included (R2-09) ──
@@ -219,7 +222,8 @@ export function mountSongs(host, deps) {
     const sleeve = el('span', 'sg-cover'); art.append(sleeve);                       // or its album's sleeve, the record peeking out of it (R3-10)
     main.append(art, t, s);
     const d = el('span', 'sg-dur');
-    const add = el('button', 'sg-add'); add.type = 'button'; add.textContent = '+';
+    const add = el('button', 'sg-add'); add.type = 'button';
+    if (deps.songMenu) { add.dataset.form = 'more'; add.innerHTML = MORE_ICON; } else add.textContent = '+';   // R5-04: the song's menu (Play next, Add to queue, Add to a tape)
     r.append(chk, main, d, add);
     r._ = { chk, main, t, s, d, add, art, artL, sleeve, cv: null, cover: null, i: -1 };
     bindRow(r);
@@ -238,7 +242,7 @@ export function mountSongs(host, deps) {
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) main.addEventListener(ev, clear);
     main.addEventListener('contextmenu', (e) => { e.preventDefault(); });   // the long press is ours, not the browser's menu
     main.addEventListener('click', () => { if (long) { long = false; return; } onRowTap(r._.i); });
-    add.addEventListener('click', (e) => { e.stopPropagation(); if (!allows('button')) return; const e2 = state.view.rows[r._.i]; if (e2) addOne(e2.t); });
+    add.addEventListener('click', (e) => { e.stopPropagation(); if (!allows('button')) return; const e2 = state.view.rows[r._.i]; if (!e2) return; if (deps.songMenu) deps.songMenu(e2.t); else addOne(e2.t); });
   }
 
   const SLEEVE_PX = 88;   // the sleeve's side on the tile (songs.css .sg-cover)
@@ -280,7 +284,7 @@ export function mountSongs(host, deps) {
     r.className = 'sg-item' + (un || t.unavailable ? ' unsup' : '') + (sel ? ' sel' : '') + (on ? ' on' : '') + (i === state.cursor ? ' cur' : '');
     r.setAttribute('aria-selected', String(state.selecting ? sel : on));
     q.main.setAttribute('aria-label', `${t.title || 'Untitled'}${t.artist ? ', ' + t.artist : ''}${dur(t.durationSec) ? ', ' + dur(t.durationSec) : ''}${un ? ', unsupported format' : where ? ', from your ' + (t.unavailable ? 'music server, offline' : 'music server') : ''}. ${state.selecting ? (sel ? 'Selected. Tap to unselect.' : 'Tap to select.') : 'Tap to play.'}`);
-    q.add.setAttribute('aria-label', `Add ${t.title || 'this song'} to a tape`);
+    q.add.setAttribute('aria-label', deps.songMenu ? `More for ${t.title || 'this song'}: play next, add to queue, add to a tape` : `Add ${t.title || 'this song'} to a tape`);
     q.add.tabIndex = state.selecting ? -1 : 0;
   }
 

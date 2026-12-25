@@ -937,9 +937,9 @@ def tour(b, w, h, tag, landscape=False):
         check(hid and not page.evaluate(STAGE_EXPOSED_JS), f'{tag}: under the card file the carousel and the turntable are both out of TalkBack and Tab (R2-05)')
         shot(page, 'card-file')
         bx, by = center(page, '#pageAlbums .rbin')[:2]
-        c0 = page.evaluate("document.querySelector('.rbin').getAttribute('aria-activedescendant')")
+        c0 = page.evaluate("document.querySelector('.rbin [role=listbox]').getAttribute('aria-activedescendant')")
         T.drag(T.line(bx, by + 60, bx, by - 40, 8)); page.wait_for_timeout(700)
-        c1 = page.evaluate("document.querySelector('.rbin').getAttribute('aria-activedescendant')")
+        c1 = page.evaluate("document.querySelector('.rbin [role=listbox]').getAttribute('aria-activedescendant')")
         cap1 = page.evaluate("document.querySelector('.rbin-cap-t').textContent")
         check(c1 != c0 and cap1 != cf['cap'], f'{tag}: a swipe up flips the card file on to the next record ("{cf["cap"]}" -> "{cap1}")')
         shot(page, 'card-file-flipped', vs='card-file')
@@ -1539,6 +1539,11 @@ def tour_landscape(b):
         page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(700)
         rb = page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); const f = s && s.querySelector('.rbin-bin'); return s && !s.hidden && f ? { rung: s.dataset.rung, n: f.querySelectorAll('.rbin-sl').length } : null; })()")
         check(rb and rb['rung'] == 'bin' and rb['n'] >= 5, f'{tag}: pinching out past the carousel opens the record bin ({rb})')
+        # R5-15: the scan's "Found N songs" is still up: it stands clear of the header (under the bin, over its caption), never in the header row
+        nt = page.evaluate("""(() => { const t = document.getElementById('rtToast'); if (!t || t.hidden || !t.textContent) return null;
+          const r = t.getBoundingClientRect(), hd = document.querySelector('.page:not([hidden]) > .page-head').getBoundingClientRect();
+          return { text: t.textContent, zone: t.dataset.zone, top: Math.round(r.top), headBottom: Math.round(hd.bottom) }; })()""")
+        check(nt is not None and nt['zone'] != 'header' and nt['top'] >= nt['headBottom'], f'{tag}: the scan note in the record bin stands clear of the header ({nt})')
         shot(page, 'record-bin')
         r = page.evaluate("(() => { const r = document.querySelector('.rbin').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
         y = r[1] + r[3] * 0.35
@@ -1818,6 +1823,37 @@ def phase_journey(b, w=412, h=915):
         if cur == 'library': open_records(page)
         check(page.evaluate("document.getElementById('btnLibrary').dataset.open") == 'true' and pstate(page)['z'] == 1, f'{tag}: the Records stack opens the records carousel')
     step('scan', s_scan)
+
+    # R5-01: the carousel centres a CD (the scan lands on the first album, Double Set CD 1): spreading the fingers back puts THAT CD in the CD player,
+    # and its Play is audible and is that CD's song. Then swipe round to CD 2 and spread back at once (inside the swipe's debounce): CD 2 is on.
+    CDV_JS = """(() => { const c = document.getElementById('cdView'), p = document.getElementById('pageAlbums');
+      return { shown: !!c && !c.classList.contains('hidden') && getComputedStyle(c).display !== 'none' && !c.inert, lib: p.dataset.lib || null,
+               title: (document.getElementById('cdTitle') || {}).textContent || '' }; })()"""
+    def cd_play_check(label, album, title):
+        page.tap('#cdPlay'); page.wait_for_timeout(2400)
+        hz = dom(page); want = tone_of(album, title); p = pos(page)
+        check(is_tone(hz, want) and p > 0.8, f'{tag}: {label}: Play in the CD player is audible and is "{title}" ({hz} Hz == {want} Hz, at {p:.1f} s)')
+        page.tap('#cdPlay'); page.wait_for_timeout(400)
+    def s_cd_spread():
+        f = page.evaluate(f"(() => {{ const a = {APP}.albums[{APP}.tlib.getFocus()]; return a ? [a.title, a.kind] : null; }})()")
+        check(bool(f) and f[1] == 'cd', f'{tag}: after the scan the carousel centres a CD ({f})')
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1500)
+        cdv = page.evaluate(CDV_JS)
+        check(pstate(page)['z'] == 0 and pstate(page)['view'] == 'cd' and cdv['shown'] and not cdv['lib'], f'{tag}: spreading back from a CD in the carousel opens the CD player, not a vinyl platter ({cdv}, view {pstate(page)["view"]})')
+        shot(page, 'cd-from-carousel')
+        cd_play_check('the centred CD 1', 'Double Set', 'Front 1')
+        zoom_to_library(page, T, w, h)
+        fy = center(page, '.tl-slot')[1]
+        for _ in range(8):
+            if 'cd 2' in page.inner_text('.tl-title').lower(): break
+            T.drag(T.line(w * 0.70, fy, w * 0.50, fy, 8)); page.wait_for_timeout(900)
+        landed = page.inner_text('.tl-title')
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(2200)
+        cdv = page.evaluate(CDV_JS); alb = page.evaluate(f'{APP}.state.albumId') or ''
+        check('cd 2' in landed.lower() and alb.endswith('cd2') and cdv['shown'] and 'Back 1' in cdv['title'], f'{tag}: after swiping round to "{landed}", spreading back puts THAT CD on ({alb.replace(chr(0), "/")}, {cdv})')
+        cd_play_check('the swiped-to CD 2', 'Double Set', 'Back 1')
+        zoom_to_library(page, T, w, h)
+    step('carousel CD spread back (R5-01)', s_cd_spread)
 
     def s_pick():
         # focus Tidal (vinyl) through the coverflow, then tap its third track

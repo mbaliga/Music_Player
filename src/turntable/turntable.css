@@ -66,9 +66,9 @@
 #pageAlbums .page-head > * { pointer-events: auto; }
 #pageAlbums .page-title { display: none; }
 #pageAlbums .hamburger { color: var(--tt-ink); }
-.tt-details-btn { width: 48px; height: 48px; border: 0; border-radius: 12px; background: none; color: var(--tt-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.tt-details-btn:active { transform: scale(.92); }
-.tt-details-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.tt-details-btn, .tt-upnext-btn { width: 48px; height: 48px; border: 0; border-radius: 12px; background: none; color: var(--tt-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.tt-details-btn:active, .tt-upnext-btn:active { transform: scale(.92); }
+.tt-details-btn:focus-visible, .tt-upnext-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 /* CD albums: the existing CD view (src/cd.js) sits above the stage instead of the platter */
 #pageAlbums .cd-view { position: absolute; inset: 0; z-index: 3; padding-top: calc(100px + var(--safe-top)); background: var(--card-bg); }
 #pageAlbums[data-view="cd"]:not([data-lib]) .tt-wrap { visibility: hidden; }
@@ -156,6 +156,13 @@
 #pageAlbums .page-head .tt-lib-btn[data-open="true"] { background: var(--tt-ink); color: var(--hy-color-text-inverse); border-color: var(--tt-ink); }
 .tt-lib-btn svg { flex: none; display: block; }
 .tt-lib-lbl { flex: none; white-space: nowrap; }
+/* R5-04: with Up next in the header, a 341-400 px phone keeps the word Records and lets the pill's icon go (the word is the name; the icon
+   only repeats it). Narrower than that the word gives way to the icon, as above. */
+@media (min-width: 341px) and (max-width: 400px) {
+  #pageAlbums .page-head .tt-lib-btn > svg { display: none; }
+  #pageAlbums .page-head .tt-lib-btn { padding: 12px 10px 0; }
+  #pageAlbums .page-head .page-actions { gap: 3px; }
+}
 /* (search: the shell's one round key, bottom right, src/shell/last.css; the now-playing band stops short of its corner, stage.js placeHud) */
 
 /* ── Turntable settings sheet ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */

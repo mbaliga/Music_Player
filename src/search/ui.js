@@ -29,6 +29,7 @@ const ICONS = {   // static markup only
   back: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   globe: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
 };
+const MORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="5.5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="18.5" cy="12" r="1.9" fill="currentColor"/></svg>';
 const GROUP_LABEL = { songs: 'Songs', albums: 'Albums', artists: 'Artists', mixtapes: 'Mixtapes', stations: 'Radio' };
 const CHUNK_AT = 1500;     // above this many songs the index is built in idle-time chunks instead of on the spot
 
@@ -170,8 +171,15 @@ export function createSearchOverlay(deps) {
     if (res.type === 'station' && res.fav) tags.push(h('span', { class: 'so-tag fav', 'aria-label': 'Favourite' }, '★'));
     if (res.type === 'song' && res.relink) tags.push(h('span', { class: 'so-tag' }, 'Re-link'));
     if (res.type === 'album' && res.kind === 'cd') tags.push(h('span', { class: 'so-tag' }, 'CD'));
+    // R5-04: a song's More key opens its menu (Play next, Add to queue, Add to a tape); the row itself still plays it
+    let more = null;
+    if (res.type === 'song' && !res.relink && act.has('songMenu')) {
+      more = h('button', { type: 'button', class: 'so-more-key', 'aria-label': `More for ${res.title || 'this song'}: play next, add to queue, add to a tape`, tabindex: '-1' });
+      more.innerHTML = MORE_ICON;
+      more.addEventListener('click', (e) => { e.stopPropagation(); act.songMenu(res.id); });
+    }
     const r = h('div', { class: 'so-row' + (res.disabled ? ' off' : ''), role: 'option', id, 'aria-selected': 'false', 'aria-disabled': res.disabled ? 'true' : null, 'data-type': res.type, tabindex: '-1' },
-      icon(res.type), h('span', { class: 'so-txt' }, ...kids), tags.length ? h('span', { class: 'so-tags' }, ...tags) : null);
+      icon(res.type), h('span', { class: 'so-txt' }, ...kids), tags.length ? h('span', { class: 'so-tags' }, ...tags) : null, more);
     r._res = res;
     r.addEventListener('click', () => { const all = [...bodyEl.querySelectorAll('.so-row')]; setActive(Math.max(0, all.indexOf(r)), false); activate(res); });
     return r;
@@ -363,6 +371,10 @@ function directoryBlock(text) {
       const n = bodyEl.querySelectorAll('.so-row').length;
       if (!n) return;
       e.preventDefault(); setActive(stepActive(active, e.key, n)); return;
+    }
+    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && act.has('songMenu')) {   // the keyboard's menu key: the active song's menu (R5-04)
+      const el = [...bodyEl.querySelectorAll('.so-row')][active], res = el && resOf(el);
+      if (res && res.type === 'song' && !res.relink) { e.preventDefault(); act.songMenu(res.id); return; }
     }
     if (e.key === 'Enter' && doc.activeElement === input) {
       e.preventDefault();
