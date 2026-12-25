@@ -39,7 +39,7 @@ export function createStage(host, hooks = {}) {
   const top = mk('svg', 'tt-layer tt-top', true); top.setAttribute('preserveAspectRatio', 'xMidYMid meet'); top.setAttribute('viewBox', '222.5 -15 1241 561');
   top.setAttribute('data-lock-surface', ''); top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'Turntable'); top.innerHTML = topSvgInner();
   const libEl = mk('div', 'tt-lib');
-  const sr = mk('button', 'tt-sr'); sr.type = 'button'; sr.textContent = 'Open album library';
+  const sr = mk('button', 'tt-sr'); sr.type = 'button'; sr.textContent = 'Open Records';
   // the readable layer: what is playing, and the empty-state card (DOM text, never the SVG: it truncates with CSS and reads with a screen reader)
   const hud = mk('div', 'tt-hud');
   const nowEl = mk('div', 'tt-now', false); nowEl.setAttribute('role', 'group'); nowEl.setAttribute('aria-label', 'Now playing'); nowEl.hidden = true;

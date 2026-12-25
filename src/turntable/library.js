@@ -49,18 +49,25 @@ export function mountTurntableLibrary(container, deps = {}) {
   // ── DOM ────────────────────────────────────────────────────────────────────
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
   const root = el('div', 'tl-lib');
-  root.setAttribute('role', 'region'); root.setAttribute('aria-label', 'Album library');
+  root.setAttribute('role', 'region'); root.setAttribute('aria-label', 'Records');
   root.style.opacity = '0'; root.style.pointerEvents = 'none';
 
   const scroll = el('div', 'tl-scroll', root);
   const bar = el('div', 'tl-bar', scroll);
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Library controls');
-  const row1 = el('div', 'tl-row tl-row1', bar), row2 = el('div', 'tl-row tl-row2', bar);
+  // one row: Scan and ONE "Sort and filter" key (as Songs has it, R2-09); the filter and the sort open under it, each on its own line
+  const row1 = el('div', 'tl-row tl-row1', bar);
   const scanBtn = chip(row1, 'tl-scan', null);
+  const toolKey = el('button', 'tl-toolkey', row1); toolKey.setAttribute('type', 'button'); toolKey.setAttribute('aria-expanded', 'false');
+  toolKey.setAttribute('data-form', 'more');
+  const toolLbl = el('span', 'tl-toollbl', toolKey); toolLbl.textContent = 'Sort and filter';   // its icon (three narrowing bars) and the "a filter is on" mark are CSS
+  toolKey.__tl = { kind: 'tools' };
+  const tools = el('div', 'tl-tools', bar); tools.hidden = true; tools.id = 'tl-tools-' + id; toolKey.setAttribute('aria-controls', tools.id);
+  const row2 = el('div', 'tl-row tl-row2', tools), row3 = el('div', 'tl-row tl-row3', tools);
   const scanLong = el('span', 'tl-long', scanBtn.pill); scanLong.textContent = (deps.scanLabel && deps.scanLabel.long) || 'Scan music folder';
   const scanShort = el('span', 'tl-short', scanBtn.pill); scanShort.textContent = (deps.scanLabel && deps.scanLabel.short) || 'Scan';
-  const filterGrp = el('div', 'tl-grp', row1); filterGrp.setAttribute('role', 'group'); filterGrp.setAttribute('aria-label', 'Show');
-  const sortGrp = el('div', 'tl-grp', row2); sortGrp.setAttribute('role', 'group'); sortGrp.setAttribute('aria-label', 'Sort by');
+  const filterGrp = el('div', 'tl-grp', row2); filterGrp.setAttribute('role', 'group'); filterGrp.setAttribute('aria-label', 'Show');
+  const sortGrp = el('div', 'tl-grp', row3); sortGrp.setAttribute('role', 'group'); sortGrp.setAttribute('aria-label', 'Sort by');
   const sortLbl = el('span', 'tl-lbl', sortGrp); sortLbl.textContent = 'Sort'; sortLbl.setAttribute('aria-hidden', 'true');
   const filterBtns = {}, sortBtns = {};
   for (const f of FILTERS) { const b = chip(filterGrp, 'tl-f', FILTER_LABEL[f]); b.btn.__tl = { kind: 'filter', v: f }; filterBtns[f] = b; }
@@ -78,17 +85,15 @@ export function mountTurntableLibrary(container, deps = {}) {
   hintLead.textContent = 'Runout turns your albums into records to put on the platter, scratch and make tapes from. ';
   const hintText = el('span', 'tl-hint-how', hint);
   hintText.textContent = (deps.scanLabel && deps.scanLabel.hint) || 'Scan your music folder to play your own music.'; hint.__tl = { kind: 'scan' };
-  const demoBtn = el('button', 'tl-demo', scroll); demoBtn.setAttribute('type', 'button'); demoBtn.textContent = 'Try the demo record';
   const meta = el('div', 'tl-meta', scroll);
   const titleEl = el('div', 'tl-title', meta), subEl = el('div', 'tl-sub', meta);
   const playAlb = el('button', 'tl-playalb', meta); playAlb.setAttribute('type', 'button');
   playAlb.textContent = 'Play album';   // the play triangle is CSS (::before): no markup but text from this module
-  const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.textContent = 'Make a tape';   // one tap: this album becomes a mixtape
+  const tapeBtn = el('button', 'tl-maketape', meta); tapeBtn.setAttribute('type', 'button'); tapeBtn.setAttribute('data-hy-act', 'join'); tapeBtn.textContent = 'Make tape';   // the same words as Songs' key; its aria-label names the album   // one tap: this album becomes a mixtape
   // the third key: turn the sleeve over (a swipe up or down on the centre cover does the same; this is its named key, for TalkBack and keyboards)
   const flipBtn = el('button', 'tl-flip', meta); flipBtn.setAttribute('type', 'button'); flipBtn.setAttribute('aria-expanded', 'false');
   flipBtn.title = 'Tracklist: turn the sleeve over';
   scroll.insertBefore(hint, null);   // after the title and its keys: in portrait it flows there as its own line (library.css)
-  scroll.insertBefore(demoBtn, null);
   const foot = el('div', 'tl-foot', scroll);                         // "50 songs · last scan 3 min ago" (setScanInfo)
 
   // ── the sleeve: the tracklist is printed on the BACK of the cover (the owner's spec: never floating beside it). Turning it over lifts the
@@ -160,7 +165,9 @@ export function mountTurntableLibrary(container, deps = {}) {
   function paintChips() {
     for (const f of FILTERS) filterBtns[f].btn.setAttribute('aria-pressed', String(f === filterState));
     for (const s of SORTS) sortBtns[s].btn.setAttribute('aria-pressed', String(s === sortState));
+    toolKey.setAttribute('data-active', String(filterState !== 'all'));   // a filter is on while the panel is shut: the key carries a mark (a shape, not a colour)
   }
+  function openTools(open) { tools.hidden = !open; toolKey.setAttribute('aria-expanded', String(!!open)); }
   paintChips();
   function onBarClick(e) {
     if (!may('library-chip')) return;
@@ -168,12 +175,12 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (!o || !o.__tl) return;
     const t = o.__tl;
     if (t.kind === 'scan') emit('scan');
+    else if (t.kind === 'tools') openTools(tools.hidden);
     else if (t.kind === 'filter') { filterState = t.v; paintChips(); emit('filter', t.v); }
     else if (t.kind === 'sort') { sortState = t.v; paintChips(); emit('sort', t.v); }
   }
   bar.addEventListener('click', onBarClick);
   hint.addEventListener('click', () => { if (may('library-chip')) emit('scan'); });   // the line says how; a tap on it does it too (the key is the named control)
-  demoBtn.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('tapCover', a.id); });
   tapeBtn.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('makeTape', a.id); });
   playAlb.addEventListener('click', (e) => { e.stopPropagation(); const a = albums[shownIdx]; if (a && live_() && may('track-row')) emit('tapCover', a.id); });
 
@@ -586,7 +593,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     updateLive();
   }
   function show() { if (destroyed) return; shown = true; scroll.scrollTop = 0; updateLive(); updateFlow(); kickIfNeeded(); }
-  function hide() { if (destroyed) return; shown = false; if (drag) cancelDrag(); if (flipped) closeSleeve(false); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
+  function hide() { if (destroyed) return; shown = false; openTools(false); if (drag) cancelDrag(); if (flipped) closeSleeve(false); updateLive(); if (rafH) { caf(rafH); rafH = 0; } }
   function layoutApi(size) { if (destroyed) return; laidOut = true; applyLayout(libraryLayout(size)); syncDisplay(); }
 
   function destroy() {

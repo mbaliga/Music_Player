@@ -55,11 +55,6 @@
    talk written off the phone, so the mark is told by its shape as well as its colour */
 .set-lamp[data-on="true"][data-source="cloud"]:not([data-phase="error"]) .set-lamp-dot { border-radius: 1px; transform: rotate(45deg) scale(.86); background: var(--hy-color-provenance-cloud); box-shadow: 0 0 8px color-mix(in srgb, var(--hy-color-provenance-cloud) 70%, transparent); }
 .set-lamp[data-phase="error"] .set-lamp-dot { border: 0; border-radius: 1px; background: var(--hy-color-feedback-danger); box-shadow: none; }
-.set-all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 6px 22px 22px 6px; cursor: pointer;
-  background: var(--hy-control-surface-high); color: var(--set-ink); font-size: var(--hy-font-size-sm); font-weight: 500;
-  box-shadow: inset 0 1px 0 var(--hy-control-rim); }
-.set-all-ic { display: grid; grid-template-columns: 6px 6px; gap: 2px; }
-.set-all-ic i { width: 6px; height: 6px; border-radius: 1px; background: currentColor; }
 
 /* ── the screen ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .set-screen { display: flex; flex-direction: column; gap: 4px; min-height: 174px; padding: 10px 14px; box-sizing: border-box; border-radius: 16px;
@@ -210,7 +205,7 @@
 .radio-set:has(.tuner-read.live) .tuner-play { visibility: hidden; }   /* mid-turn: Play belongs to the station the band settles on */
 #paneRadio .radio-set .set-keys .set-key:disabled { opacity: .45; cursor: default; }
 
-/* presets: six numbered keys; the tuned one holds a disc inside its square (Hyle's "keep": shape, not only colour) */
+/* presets: six numbered keys; the tuned one in the chosen look, the one on air holds a disc inside its square (Hyle's "keep": shape, not only colour) */
 .set-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .set-preset { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 2px; min-height: 48px; padding: 6px 10px 7px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
   background: var(--hy-control-surface-raised); color: var(--set-ink); box-shadow: inset 0 1px 0 var(--hy-control-rim-soft), 0 2px 0 var(--hy-control-groove); }
@@ -219,11 +214,13 @@
 .set-preset-n { font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: 12px; font-weight: 600; color: var(--set-dim); }
 .set-preset-name { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: none; }   /* the glass's short names fit whole; a long saved name wraps as a last resort */
 .set-preset-held { position: absolute; right: 9px; top: 9px; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-faint); }
-.set-preset[aria-pressed="true"] { background: var(--hy-control-surface-high); box-shadow: inset 0 0 0 2px var(--violet), 0 2px 0 var(--hy-control-groove); }
-.set-preset[aria-pressed="true"] .set-preset-n { color: var(--set-ink); }
-.set-preset[aria-pressed="true"] .set-preset-held { border: 0; background: var(--violet); box-shadow: 0 0 8px var(--set-lit); }
-/* the preset that is on air carries a second mark: a small bar under its number */
-.set-preset.air .set-preset-n { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+/* the tuned preset wears the app's one chosen look (hyle.css, R2-10): the accent-ink fill, its words in the contrast ink and heavier; no ring */
+.set-preset[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); box-shadow: 0 2px 0 var(--hy-control-groove); }
+.set-preset[aria-pressed="true"] :is(.set-preset-n, .set-preset-name) { color: var(--hy-on-accent-ink); font-weight: 800; }
+.set-preset[aria-pressed="true"] .set-preset-held { border-color: var(--hy-on-accent-ink); }
+/* the preset that is on air holds its disc (Hyle's "keep": a shape, so it reads without colour), not an underline */
+.set-preset.air .set-preset-held { border: 0; background: var(--set-ink); }
+.set-preset.air[aria-pressed="true"] .set-preset-held { background: var(--hy-on-accent-ink); }
 
 /* the show's voices: a round key on the display, beside the star (a little microphone), and the list as a pop-over on the set.
    The key is filled while the list is open (a shape change, not only a colour). */
@@ -254,6 +251,18 @@
 .radio-status { max-width: 560px; margin: 12px auto 0; padding: 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .radio-status:empty { display: none; }
 
+/* a short phone (360 x 780 and the like): the view switch now stands over the set on every rung (R2-09), so the set gives back its height
+   (a lower display and meter, a smaller knob, 44 px deck keys, tighter gaps; the dial glass keeps its height) and the presets' second row stays on the first screen */
+@media (orientation: portrait) and (max-height: 859.98px) {
+  .radio-set { gap: 4px; padding-top: 6px; }
+  .set-screen { min-height: 140px; }
+  .set-meter { min-height: 30px; }
+  .set-keys { gap: 6px; }
+  #paneRadio .radio-set .set-keys .set-key { min-height: 44px; }
+  .set-deck { grid-template-columns: 92px minmax(0, 1fr); }
+  .set-knob { width: 92px; height: 92px; }
+  .set-knob-cap { inset: 11px; }
+}
 /* a tall phone (412 x 915 and up): the same set, roomier: a bigger knob and display, taller presets */
 @media (orientation: portrait) and (min-height: 860px) {
   .radio-set { gap: 10px; padding: 10px 14px 14px; }

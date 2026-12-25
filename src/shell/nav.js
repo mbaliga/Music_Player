@@ -298,7 +298,7 @@ export function createShell(opts = {}) {
     card.dataset.mini = String(vis);
     if (vis) {
       miniTitle.textContent = np.title; miniSub.textContent = np.sub;
-      mini.dataset.source = np.source; mini.dataset.playing = String(np.playing);
+      mini.dataset.source = np.source; mini.dataset.playing = String(np.playing); mini.dataset.provenance = np.provenance || 'native';   // Hyle's mark: radium (on the phone) or alien (off it)
       miniMain.setAttribute('aria-label', `Now playing ${np.title}. Open ${np.home === cur && browsingOver.has(cur) ? 'the player' : labelOf(np.home)}`);
       miniStop.hidden = !(np.source === 'radio' && npActions.stop);
       const canToggle = np.source !== 'radio' && !!npActions.toggle;

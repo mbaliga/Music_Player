@@ -116,7 +116,7 @@ export function mountSongs(host, deps) {
   const selInfo = el('div', 'sg-selinfo'); selInfo.setAttribute('role', 'status'); selInfo.setAttribute('aria-live', 'polite');
   const selAll = el('button', 'sg-chip', 'Select all'); selAll.type = 'button';
   const selDone = el('button', 'sg-chip', 'Done'); selDone.type = 'button';
-  const mkTape = el('button', 'sg-act sg-act-main'); mkTape.type = 'button';
+  const mkTape = el('button', 'sg-act sg-act-main'); mkTape.type = 'button'; mkTape.setAttribute('data-hy-act', 'join');   // songs become one tape
   const addTape = el('button', 'sg-act', 'Add to tape ▸'); addTape.type = 'button';
   const selTop = el('div', 'sg-seltop'); selTop.append(selInfo, selAll, selDone);
   const selActs = el('div', 'sg-selacts'); selActs.append(mkTape, addTape);

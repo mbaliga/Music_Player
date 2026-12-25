@@ -12,6 +12,15 @@ test('mini bar: sources carry playing / canNext (default: playing, no next)', ()
   assert.equal(m.playing, false); assert.equal(m.canNext, true);
 });
 
+test('mini bar: the provenance mark is radium (native) unless the source says it comes from off the phone', () => {
+  assert.equal(pickNowPlaying({ album: { title: 'A' } }).provenance, 'native');
+  assert.equal(pickNowPlaying({ radio: { title: 'R', provenance: 'cloud' } }).provenance, 'cloud');
+  assert.equal(pickNowPlaying({ radio: { title: 'Show', provenance: 'native' } }).provenance, 'native');
+  const css = readFileSync(new URL('../src/hyle/hyle.css', import.meta.url), 'utf8');
+  assert.match(css, /\.minibar\[data-provenance="cloud"\] \.minibar-sub::before/);
+  assert.doesNotMatch(css, /\.minibar\[data-source="radio"\] \.minibar-sub::before/, 'radio is not always the cloud mark');
+});
+
 test('the tour is short, plain and has no developer wording', () => {
   assert.ok(STEPS.length >= 4 && STEPS.length <= 5, 'four or five steps');
   const text = STEPS.map((s) => s.title + ' ' + s.body).join(' ');

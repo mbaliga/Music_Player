@@ -255,7 +255,7 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 [data-hy-act="copy"]::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: translate(calc(var(--hy-ah, 48px) * .11), calc(var(--hy-ah, 48px) * .11));
   border-radius: var(--hy-hard) var(--hy-hard) calc(var(--hy-ah, 48px) * .42) var(--hy-hard); background: var(--hy-pane); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); pointer-events: none; }
 [data-hy-act="copy"]::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--act-fill); pointer-events: none; }
-[data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="remove"], [data-hy-act="find"], [data-hy-act="reduce"], :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { background: transparent; }
+[data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="remove"], [data-hy-act="find"], [data-hy-act="reduce"], :is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
 /* join: the body ends round, and that round end sits in the round hollow of a second, smaller part */
 [data-hy-act="join"] { padding-right: calc(var(--hy-ah, 48px) * 1.02); }
 [data-hy-act="join"]::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) * .86) 0 0; z-index: -1; border-radius: var(--hy-hard) 999px 999px var(--hy-hard); background: var(--act-fill); pointer-events: none; }
@@ -279,22 +279,42 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 [data-hy-act="reduce"] { padding-right: calc(var(--hy-ah, 48px) * .62); }
 [data-hy-act="reduce"]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--hy-hard) 0 0 var(--hy-hard); background: var(--act-fill); pointer-events: none;
   --q: calc(var(--hy-ah, 48px) * .33); --r: calc(var(--hy-ah, 48px) * .17);
-  -webkit-mask: radial-gradient(circle at calc(100% - var(--r)) 50%, #000 var(--r), transparent calc(var(--r) + .5px)),
-    linear-gradient(90deg, #000 calc(100% - var(--r)), transparent calc(100% - var(--r))) left / 100% 100% no-repeat;
-  mask: radial-gradient(circle at calc(100% - var(--r)) 50%, #000 var(--r), transparent calc(var(--r) + .5px)),
-    radial-gradient(circle at calc(100% - var(--r)) 0, transparent var(--q), #000 calc(var(--q) + .5px)) top / 100% 50% no-repeat,
-    radial-gradient(circle at calc(100% - var(--r)) 100%, transparent var(--q), #000 calc(var(--q) + .5px)) bottom / 100% 50% no-repeat;
-  mask-composite: add, intersect; }
-@supports not (mask-composite: intersect) { [data-hy-act="reduce"]::before { border-radius: var(--hy-hard) 999px 999px var(--hy-hard); -webkit-mask: none; mask: none; } }
+  /* four layers, unioned (no mask-composite needed): the full-height body up to where it starts to run down; the top and the bottom quarter
+     circles cut out of the strip between the body and the small end (each a q-wide tile with its circle at the outer corner); the small round end */
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - var(--r) - var(--q)), transparent 0) 0 0 / 100% 100% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) top 0 / var(--q) 50% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) bottom 0 / var(--q) 50% no-repeat,
+    radial-gradient(circle at calc(100% - var(--r)) 50%, #000 var(--r), transparent calc(var(--r) + .5px)) 0 0 / 100% 100% no-repeat;
+  mask: linear-gradient(90deg, #000 calc(100% - var(--r) - var(--q)), transparent 0) 0 0 / 100% 100% no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) top 0 / var(--q) 50% no-repeat,
+    radial-gradient(circle at 100% 100%, transparent var(--q), #000 calc(var(--q) + .5px)) right var(--r) bottom 0 / var(--q) 50% no-repeat,
+    radial-gradient(circle at calc(100% - var(--r)) 50%, #000 var(--r), transparent calc(var(--r) + .5px)) 0 0 / 100% 100% no-repeat; }
 /* more: the key opens choices, so its right end is one round outlet for each way out (three) */
-:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); padding-right: calc(var(--hy-ah, 48px) * .4); }
-:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) / 6) 0 0; z-index: -1;
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); }
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { padding-right: calc(var(--hy-ah, 48px) * .4); }
+:is(.hy-btn, .st-btn)[data-form="more"]::before, .sg-toolkey::before, .tl-toolkey::before { content: ''; position: absolute; inset: 0 calc(var(--hy-ah, 48px) / 6) 0 0; z-index: -1;
   border-radius: var(--hy-hard, 2.4px) 0 0 var(--hy-hard, 2.4px); background: var(--act-fill); pointer-events: none; }
-:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--hy-ah, 48px) / 3); z-index: -1; pointer-events: none;
+:is(.hy-btn, .st-btn)[data-form="more"]::after, .sg-toolkey::after, .tl-toolkey::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--hy-ah, 48px) / 3); z-index: -1; pointer-events: none;
   background: radial-gradient(circle at 50% 16.67%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)),
     radial-gradient(circle at 50% 50%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)),
     radial-gradient(circle at 50% 83.33%, var(--act-fill) calc(var(--hy-ah, 48px) / 6), transparent calc(var(--hy-ah, 48px) / 6 + .5px)); }
 :is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"], .sg-toolkey[aria-expanded="true"] { --act-fill: var(--hy-pressed, var(--surface2)); }
+/* the acts on keys that are not built from .hy-btn / .st-btn: Make a tape joins (the Records sleeve, Tracks and options, Songs' selection),
+   + New copies, Quick mix reduces. Their parts are the pseudo-elements above, drawn in --act-fill, so the key's own box and border step aside */
+body :is(.tl-maketape, .tt-maketape, .sg-act, .mt-bar .lib-scan, .mt-bar .mt-quick)[data-hy-act] { position: relative; isolation: isolate; --hy-hard: 2.4px; border: 0;
+  border-radius: var(--hy-hard); background: transparent; box-shadow: none; }
+body .tl-maketape[data-hy-act] { --hy-ah: 48px; padding-left: 12px; margin-left: 4px; vertical-align: top; --act-fill: color-mix(in srgb, var(--tl-ink, #ece8e4) 14%, var(--tl-face, #16141a)); }
+body .tt-maketape[data-hy-act] { --hy-ah: 48px; --act-fill: var(--surface2); }
+body .sg-act[data-hy-act] { --hy-ah: 48px; --act-fill: var(--secondary); }
+body .mt-bar .lib-scan[data-hy-act] { --hy-ah: 44px; --act-fill: var(--violet); }
+body .mt-bar .mt-quick[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); color: var(--ink); }
+body :is(.tl-maketape, .tt-maketape, .sg-act)[data-hy-act="join"] { padding-right: calc(var(--hy-ah) * 1.02); }
+/* where the fill is the accent and the words its contrast ink, the key's own box carries the fill under the words too (the parts above paint the
+   same colour over it), so the words never stand on the page in a screen reader's or an audit's reading of the key: copy fills the whole box,
+   join only the body, left of where it rounds off */
+body .mt-bar .lib-scan[data-hy-act="copy"] { background: var(--act-fill); }
+body .sg-act[data-hy-act="join"] { background: linear-gradient(var(--act-fill), var(--act-fill)) 0 0 / calc(100% - var(--hy-ah) * 1.4) 100% no-repeat; }
+body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) * .62 + 6px); }   /* the bar sets its keys' padding by id */
 @media (forced-colors: active) { .hy-btn, .st-btn { border: 1px solid ButtonText; } }
 /* a key that cannot act now is Hyle's dormant form (cells.ts data-form="dormant"): no fill, a dashed edge, its name in ink-3. It stays
  * readable (4.5:1) and reads as asleep by its outline, not by fading, so a danger key's name loses its carnelian too */
@@ -385,8 +405,9 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 /* the playing mark is Hyle's on-device mark: a radium disc (the music is the phone's own files) */
 .minibar-sub::before { background: var(--hy-color-provenance-native); box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-native) 60%, transparent); }
 .minibar-stop { background: transparent; }
-/* radio comes from the internet: Hyle's cloud mark, an alien-cyan diamond. Stopped or failed: a plain grey dot */
-.minibar[data-source="radio"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
+/* what comes from off the phone (an internet stream, a show written by a cloud model): Hyle's cloud mark, an alien-cyan diamond; an offline show or an
+   on-phone writer keeps the round radium mark above (src/radio/provenance.js). Stopped or failed: a plain grey dot */
+.minibar[data-provenance="cloud"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
   box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
 .minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
 

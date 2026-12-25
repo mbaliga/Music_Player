@@ -2,7 +2,9 @@
 import { h, seg } from './settings/controls.js';
 import { SLEEP_MINUTES, formatLeft } from './sleep.js';
 
-const OPTIONS = [{ value: 'off', label: 'Off' }, ...SLEEP_MINUTES.map((m) => ({ value: m, label: `${m} min` })), { value: 'end', label: 'End of track' }];
+// One capsule (R2-18): short faces (the minutes as bare numbers; the heading says "minutes"), each with its full name for a screen reader.
+// Eight cells stay >= 44 px wide on a 360 px phone.
+const OPTIONS = [{ value: 'off', label: 'Off', name: 'Off' }, ...SLEEP_MINUTES.map((m) => ({ value: m, label: String(m), name: `${m} minutes` })), { value: 'end', label: 'End', name: 'End of track' }];
 
 /** One line saying what the timer is doing. */
 export function describe(st) {
@@ -15,8 +17,9 @@ export function describe(st) {
 export function mountSleep(host, sleep) {
   const get = () => { const s = sleep.state(); return s.mode === 'off' ? 'off' : s.spec; };
   const set = (v) => { if (v === 'off') sleep.cancel(); else sleep.start(v === 'end' ? 'end' : Number(v)); };
-  const control = seg('Sleep timer', OPTIONS, get, set);
+  const control = seg('Sleep timer', OPTIONS, get, set, { state: true });
   control.el.classList.add('sl-seg');
+  control.el.querySelectorAll('.hy-cell').forEach((c, i) => c.setAttribute('aria-label', OPTIONS[i].name));
   const line = h('div', { class: 'st-hint sl-line', role: 'status', 'aria-live': 'off' });
   host.append(control.el, line);
   const paint = () => { control.paint(); line.textContent = describe(sleep.state()); };

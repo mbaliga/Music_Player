@@ -91,6 +91,8 @@ export class RadioUI {
   _storage() { try { return window.localStorage; } catch { return null; } }
   _commit(model) { this.store = model; saveModel(this._storage(), model); }
   _cfg() { return loadStationSettings(this._storage()); }
+  /** Hyle's provenance of what is on air ('native' | 'cloud', src/radio/provenance.js), for the mini bar's mark; null when nothing is. */
+  provenance() { return this.station ? stationProvenance(this.station, this._cfg()) : null; }
 
   mount(pane) {
     this.pane = pane;
@@ -348,7 +350,7 @@ export class RadioUI {
     if (this._needsSongs(station)) {   // say so on the set's screen: no session, no engine, no error state
       if (this.session) this.stop();
       this._setNotice(`${station.name} plays your own songs between the talk. Scan your music first, then tune in.`,
-        this.d.openAlbums ? { label: 'Open Albums', run: () => { this._setNotice(''); this.d.openAlbums(); } } : null);
+        this.d.openAlbums ? { label: 'Open Records', run: () => { this._setNotice(''); this.d.openAlbums(); } } : null);
       return;
     }
     if (this._missing(station)) { // a renamed / removed pack: say what happened instead of a generic start failure
@@ -424,7 +426,7 @@ export class RadioUI {
     if (st.phase === 'error') {
       const e = st.error || {};
       const action = e.kind === 'missing' ? { label: 'Remove', run: () => { this._removeSaved(station); this.stop(); } }
-        : e.kind === 'empty_library' && this.d.openAlbums ? { label: 'Open Albums', run: () => { this.stop(); this.d.openAlbums(); } }
+        : e.kind === 'empty_library' && this.d.openAlbums ? { label: 'Open Records', run: () => { this.stop(); this.d.openAlbums(); } }
           : e.kind === 'setup' ? { label: 'Set up a writer', run: () => this._openRadioSettings() } : null;
       this._setNotice(`${station.name}: ${e.message || 'this station could not play.'}`, action);
       if (this._notice) this._notice.fromSession = true;

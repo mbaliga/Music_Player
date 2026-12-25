@@ -576,6 +576,11 @@ async function loadTrack(track, q = null, fromRadio = false, foreign = false, al
   if (!foreign) { try { state.mixtapes && state.mixtapes.releaseEngine(); } catch { /* */ } }   // an album track / a station replaces a tape that was still playing
   if (!foreign) state.braking = false;                                                        // a released paused tape must not leave the platter braked
   state.vinylOwned = !(fromRadio || foreign);
+  // A tape / an engine-backed station has its own motor: its song starts at its speed, not at whatever the platter's physics had decayed to. The tape
+  // claims the engine (syncOwner stops the record) the moment it is opened, but its song is only committed after the decode, and in that gap the
+  // stopped record's platter spins down; without this the song came in pitched low and slid up, for longer the slower the phone (frames cap dt),
+  // which is what the journey's "the tape plays its first real song" measured. A tape that is paused (braked) keeps its brake.
+  if (!state.vinylOwned && !state.braking && !state.touchingPlatter) state.platter = { ...state.platter, omega: omegaNominal(state.rpm) };
   state.stationLeftover = !!fromRadio;   // the deck holds an engine-backed station's song, not a record the user chose (see platterIsDemo / host.halt)
   state.track = track;
   track.nch = nch; track.tempoFeed = feed;
@@ -1583,7 +1588,7 @@ function closeLibrary() {
 }
 function toggleLibrary() { if (stage.zoom > 0.5) closeLibrary(); else openLibrary(); }
 // While the records library covers the player, the player's keys (Play, the speeds, Previous / Next, the display, the tonearm) and the
-// off-screen "Open album library" key are out of the screen-reader tree and the Tab order; while the player shows, the library is (R2-05).
+// off-screen "Open Records" key are out of the screen-reader tree and the Tab order; while the player shows, the library is (R2-05).
 // `inert` is an HTML attribute: the stage's SVG layers (the keys are SVG groups with tabindex) do not take it, so for those the layer is hidden
 // from the accessibility tree and each of its keys leaves the Tab order (its own tabindex is kept in data-rt-tab and put back).
 function setInert(n, on) {
@@ -1880,6 +1885,8 @@ function wireLibrary() {
     // The cover you tapped is the record you get, unless that would cut off a tape / station that is playing: leaving the library is then just a zoom back.
     if (a && !a.builtin && a.kind !== 'cd' && state.albumId !== a.id && !state.jumping && !foreignPlaying()) { stage.dispatch({ type: 'stop', s: 0 }); await loadAlbum(ai, 0); }
     if (a && a.kind === 'cd' && state.queue && state.queue.kind === 'cd') delete el('pageAlbums').dataset.lib;
+    // the built-in demo record (an empty library): taking it out plays it, as a real cover does, never a silent zoom back to a still platter
+    if (a && a.builtin && coverTapPlays() && !foreignPlaying() && state.albumId === TEST_PRESSING_ID && !(stage.player.playing || stage.player.starting)) await onToggle();
   });
   // swipe sideways: when the carousel settles on another album, load it (debounced: a fling past covers decodes nothing)
   let focusTimer = 0;
@@ -2446,7 +2453,7 @@ function refreshNowPlaying() {
   const src = {};
   if (radio && radio.station) {
     const ph = radio.session?.state?.phase;
-    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error' };   // an error is not "on air": the bar's dot goes grey
+    src.radio = { title: radio.station.name, sub: ph === 'playing' ? 'Radio · on air' : ph === 'error' ? 'Radio · could not play' : 'Radio · connecting', playing: ph !== 'error', provenance: radio.provenance ? radio.provenance() : 'cloud' };   // an error is not "on air": the bar's dot goes grey; the mark is radium for an on-phone show, alien off it
   }
   const p = state.mixtapes && state.mixtapes.play;
   if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };

@@ -416,7 +416,6 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 /* ── shelf bar, view switch (Hyle cell buttons), per-tape menu, spines rows, wide grid ─────────── */
 #mtBar{gap:6px;align-items:center}
 #mtBar .lib-scan,#mtBar .sort-chip{min-height:44px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center}
-#mtBar .mt-view{flex:none;min-width:176px}
 .cs-more{position:absolute;right:2px;top:4px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--cs-shade);color:var(--cs-ink);cursor:pointer;z-index:5;backdrop-filter:blur(2px)}
 .cs-more:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
 .cs-stack .cs-more{right:-8px}

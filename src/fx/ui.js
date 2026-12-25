@@ -85,7 +85,7 @@ const PADS = [
 
 const HINTS = {
   scratch: 'Play: hit a pad or pick an effect',
-  blend: 'Scratch the platter on Albums · the song keeps playing under it',
+  blend: 'Scratch the platter on the Turntable · the song keeps playing under it',
   repeat: 'HOLD · slide in = shorter, out = longer · spin = faster',
   stutter: 'HOLD · slide in = faster, out = slower',
 };
@@ -205,7 +205,7 @@ export function mountFxSection(root, deps) {
       const noBlend = r.id === 'blend' && !api.hasPlatter;
       const b = h('button', { class: 'fx-row', type: 'button', role: 'option', 'data-id': r.id, 'data-lock-ok': true, 'aria-selected': 'false', 'aria-disabled': noBlend ? 'true' : null, title: info.desc,
         onclick: () => {
-          if (noBlend) { note(cd ? 'Blend scratch needs a vinyl record: a CD has no scratch.' : 'Blend scratch needs the platter, which is on Albums.'); return; }
+          if (noBlend) { note(cd ? 'Blend scratch needs a vinyl record: a CD has no scratch.' : 'Blend scratch needs the platter, which is on the Turntable.'); return; }
           haptic(6); ctl.setMode(r.id); api.resume().catch(() => {});
         } },
         rackIcon(r.id), h('span', { class: 'fx-row-t' }, r.name), null);
@@ -390,7 +390,7 @@ export function mountFxSection(root, deps) {
     if (kind === idleKind) return;
     idleKind = kind; screen.classList.toggle('is-idle', !!kind); idle.classList.toggle('hidden', !kind);
     if (!kind) return;
-    if (kind === 'norecord') { idleT.textContent = 'Nothing on the deck'; idleS.textContent = 'Play a record on Albums first. The Booth works on whatever is spinning.'; idleBtn.textContent = 'Go to Albums'; idleGo = 'albums'; idleBtn.hidden = !(api.goto || api.close); }
+    if (kind === 'norecord') { idleT.textContent = 'Nothing on the deck'; idleS.textContent = 'Play a record on the Turntable first. The Booth works on whatever is spinning.'; idleBtn.textContent = 'Go to the Turntable'; idleGo = 'albums'; idleBtn.hidden = !(api.goto || api.close); }
     else { const b = BLOCK[kind]; idleT.textContent = b.text; idleS.textContent = b.hint; idleBtn.textContent = b.label; idleGo = b.go; idleBtn.hidden = !api.goto; }
     if (ctl.engaged) ctl.release();
   }
@@ -601,7 +601,7 @@ export function mountFxSection(root, deps) {
     const beat = ctl.tempoState === 'analysing' ? 'Listening for the tempo…' : beatLabel(ctl.beat);
     pSub.textContent = m === 'repeat' || m === 'stutter' ? `${needsTempo(m) ? beat : ''}${o.sliceMs ? ` · loops ${Math.round(o.sliceMs)} ms` : ''}` : needsTempo(m) ? beat : '';
     const ax = AXES[m];
-    axX.textContent = ax ? ax.x : (HINTS[m] || '') + (m === 'scratch' && !api.hasPlatter ? (api.host.view() === 'cd' ? ' · BLEND is for vinyl only' : ' · BLEND needs a playing record on Albums') : ''); axY.textContent = ax ? ax.y : ''; axY.style.display = ax ? '' : 'none';
+    axX.textContent = ax ? ax.x : (HINTS[m] || '') + (m === 'scratch' && !api.hasPlatter ? (api.host.view() === 'cd' ? ' · BLEND is for vinyl only' : ' · BLEND needs a playing record on the Turntable') : ''); axY.textContent = ax ? ax.y : ''; axY.style.display = ax ? '' : 'none';
     plate.classList.toggle('xy', !!ax);
     const bpmTxt = needsTempo(m) || ctl.tempo ? `${Math.round(ctl.beat.bpm)}` : '—';
     if (bpmV.textContent !== bpmTxt) bpmV.textContent = bpmTxt;
