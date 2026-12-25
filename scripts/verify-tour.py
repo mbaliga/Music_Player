@@ -1644,7 +1644,11 @@ def phase_journey(b, w=412, h=915):
         if not (is_tone(dom(page), chosen['hz'])):            # the tape / radio took the engine: put the chosen real track back
             ti = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Tidal')")
             page.tap('#btnLibrary'); page.wait_for_timeout(1000); page.evaluate(f'{APP}.tlib.focus({ti}, {{ animate: false }})'); page.wait_for_timeout(900)
-            rows = page.locator('.tl-trk'); i3 = next(i for i, t in enumerate(rows.all_inner_texts()) if 'tide table 3' in t.lower()); rows.nth(i3).tap(); page.wait_for_timeout(2500)
+            rows = page.locator('.tl-trk'); i3 = next(i for i, t in enumerate(rows.all_inner_texts()) if 'tide table 3' in t.lower()); rows.nth(i3).tap(); page.wait_for_timeout(600)
+            # another record goes on the mat first (the arm parks, the tape's record lifts off, Tidal is lowered on): wait for that change to end
+            try: page.wait_for_function(f'!{APP}.stage.swap', timeout=10000)
+            except Exception: pass
+            page.wait_for_timeout(1500)
         # the fixture songs dip to near silence for 0.3 s at 5 s, where no tone can be read: read a few times, keep every reading in the line
         # (only an unclear reading is read again: another song's tone, e.g. the tape still playing, fails at once)
         others = {hz for (_f, _a, _ar, _aa, _g, _y, _d, trs) in ALBUMS for (_t, _s, hz, _x) in trs if not is_tone(hz, chosen['hz'])}
