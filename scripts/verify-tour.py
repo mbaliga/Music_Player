@@ -15,6 +15,9 @@ Tour (portrait 360x780 and 412x915, touch, DSF 2; then one landscape pass 915x41
 Extra phases: a mocked native Android device library ("Scan phone", device tracks in search / picker / coverflow) and a 5,000-track library
 (search + picker speed). Measured: time to first interactive, JS heap after the tour, per-frame cost of the Albums stage, bytes shipped.
 Headless Chromium on a CPU renderer: the numbers are indicative, NOT phone numbers. Real speech is never heard (a fake speechSynthesis is injected).
+Every screenshot also runs the SCREEN AUDIT (AUDIT_JS below): text overflow, toasts over controls, contrast, hue-only selection, 44 px touch
+targets and the round search key bottom-right; and a screenshot named for a new state must differ from the one before it. Any failure fails
+the run, with a summary per check at the end (and in the GitHub step summary). LRCLIB and the radio-browser directory are stood in for.
 """
 import json, os, re, shutil, subprocess, sys, time, math
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -104,7 +107,7 @@ def boot(b, w, h, tag, wt_done=True, init='', dsf=2, library=False):
     ctx = b.new_context(bypass_csp=True, viewport={'width': w, 'height': h}, device_scale_factor=dsf, has_touch=True, is_mobile=True)
     i = 'window.showDirectoryPicker = undefined; try { ' + ('localStorage.setItem("runout.wtDone", "1");' if wt_done else '') + ' } catch (e) {}'
     ctx.add_init_script(i + init); ctx.add_init_script(BUS_HOOK); ctx.add_init_script(FAKE_SPEECH)
-    page = ctx.new_page(); watch(page, tag); stub_lrclib(page)
+    page = ctx.new_page(); watch(page, tag); stub_lrclib(page); stub_radio_browser(page)
     t0 = time.time(); page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent) && window.__rt && window.runoutDeviceMode')
     return ctx, page, time.time() - t0
@@ -119,6 +122,42 @@ def stub_lrclib(page):
         if '/api/search' in url: return route.fulfill(status=200, content_type='application/json', body='[]')
         return route.fulfill(status=200, content_type='application/json', body=json.dumps({ 'id': 1, 'trackName': 'demo', 'artistName': 'demo', 'albumName': 'demo', 'duration': 9, 'instrumental': False, 'plainLyrics': '', 'syncedLyrics': LRC_DEMO }))
     page.route('https://lrclib.net/**', handle)
+
+# the station directory (radio-browser.info) is stood in for too: the tour never depends on the internet, and the results are the same each run
+RB_STATIONS = [{'stationuuid': f'tour-{i}', 'name': n, 'url_resolved': f'https://example.invalid/stream{i}', 'url': f'https://example.invalid/stream{i}', 'country': c,
+                'countrycode': cc, 'codec': 'MP3', 'bitrate': 128, 'tags': t, 'votes': 100 - i, 'lastcheckok': 1, 'favicon': '', 'homepage': ''}
+               for i, (n, c, cc, t) in enumerate([('KJAZZ 88.1', 'United States', 'US', 'jazz,bebop'), ('Radio Swiss Jazz', 'Switzerland', 'CH', 'jazz,swing'),
+                                                  ('Jazz Lounge', 'France', 'FR', 'jazz,lounge,smooth jazz')])]
+def stub_radio_browser(page):
+    from urllib.parse import urlparse, parse_qs
+    def handle(route):
+        u = route.request.url
+        if '/json/servers' in u: body = [{'name': 'de1.api.radio-browser.info'}]
+        elif '/json/stations/search' in u:
+            q = parse_qs(urlparse(u).query); terms = ' '.join(q.get('name', []) + q.get('tag', [])).lower().split()
+            body = [x for x in RB_STATIONS if terms and all(t in (x['name'] + ' ' + x['tags']).lower() for t in terms)]
+        else: body = []
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps(body), headers={'access-control-allow-origin': '*'})
+    page.route(re.compile(r'^https://[^/]*\.radio-browser\.info/'), handle)
+
+# every station result's own Play key (`.rr-play`, or a control named Play / Stop in the row, or the row itself when the row is the button):
+# visible and at least 44 x 44 px. Not the first button in the row (that was the favourite star).
+PLAY_KEYS_JS = r"""(sel) => {
+  const rows = [...document.querySelectorAll(sel)].filter((r) => r.getClientRects().length);
+  const name = (b) => (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
+  const out = { rows: rows.length, bad: [], sample: null };
+  for (const r of rows) {
+    let b = r.querySelector('.rr-play, [data-part="play"], [data-act="play"]')
+      || [...r.querySelectorAll('button, [role=button]')].find((x) => /^(play|stop|pause|listen)\b/i.test(name(x)));
+    if (!b && r.matches('button, [role=button], [role=option]')) b = r;
+    if (!b) { out.bad.push([name(r).slice(0, 30), 'no Play key']); continue; }
+    const q = b.getBoundingClientRect(), s = getComputedStyle(b);
+    const info = [Math.round(q.width), Math.round(q.height), name(b).slice(0, 24), (b.getAttribute('class') || '').split(' ')[0]];
+    if (!out.sample) out.sample = info;
+    if (!(q.width >= 43.5 && q.height >= 43.5 && s.visibility === 'visible' && s.display !== 'none' && +s.opacity > 0.1)) out.bad.push(info);
+  }
+  return out;
+}"""
 
 def drawer_to(page, sec):
     if page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
@@ -145,14 +184,515 @@ def step(name, fn):
 
 METRICS = {}
 
+# ── the screen audit: run on EVERY screenshot, at every size ─────────────────────────────────────────────────────────────────────────────
+# A green tour has to mean "presentation-ready", so each screenshot is also checked for the kinds of problem a strict review finds by eye:
+#   overflow  a button, tab, chip, label or heading whose text is clipped, ellipsised, runs out of its box, or breaks inside a word
+#   toast     a pop-up note (#rtToast, any *toast* / *snack*, a floating role=status / alert) over a control, or over another note
+#   contrast  visible text below 4.5:1 (3:1 for 24 px, or 18.66 px bold) against the first opaque backdrop under it (text over a picture,
+#             canvas or svg is not judged: counted as "unknown backdrop")
+#   hue       an aria-checked / aria-pressed / selected-tab group whose chosen and unchosen options differ only in colour (no background
+#             luminance step of 3:1, border, weight step of 300, underline, ring or marker): it must survive greyscale
+#   target    a visible control smaller than 44 x 44 CSS px (a hit area that reaches past the drawn control counts; inline text links are exempt)
+#   search    on every section (no dialog, walkthrough, lock or always-on display up; the lyrics sheet and the cassette player count as sections)
+#             the round search key is visible bottom-right, at least 44 px, and not covered
+# Every failure names the element and its text. The run fails on any of them (summary per check at the end).
+AUDIT_JS = r'''(opts) => {
+  // ── pure helpers (no DOM): colour, contrast, words, cues. {selftest: true} returns them for the node unit test ──
+  opts = opts || {};
+  const RGB = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i;
+  const SRGB = /^color\(\s*srgb\s+([\d.e+-]+)\s+([\d.e+-]+)\s+([\d.e+-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/i;
+  const HEX = /^#([0-9a-f]{3,8})$/i;
+  const colorCache = new Map();
+  let canvasCtx = null;
+  const alphaOf = (s) => (s == null ? 1 : String(s).endsWith('%') ? parseFloat(s) / 100 : parseFloat(s));
+  function parseColor(str) {
+    if (!str) return null;
+    str = String(str).trim();
+    if (colorCache.has(str)) return colorCache.get(str);
+    let v = null, m;
+    if (/^transparent$/i.test(str)) v = [0, 0, 0, 0];
+    else if ((m = RGB.exec(str))) v = [+m[1], +m[2], +m[3], alphaOf(m[4])];
+    else if ((m = SRGB.exec(str))) v = [m[1] * 255, m[2] * 255, m[3] * 255, alphaOf(m[4])];
+    else if ((m = HEX.exec(str)) && [3, 4, 6, 8].includes(m[1].length)) {
+      let h = m[1]; if (h.length <= 4) h = [...h].map((c) => c + c).join('');
+      v = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
+    } else if (typeof document !== 'undefined') {           // oklch(), lab(), color-mix() results ...: let the browser resolve it
+      if (!canvasCtx) { const c = document.createElement('canvas'); c.width = c.height = 1; canvasCtx = c.getContext('2d', { willReadFrequently: true }); }
+      const x = canvasCtx; x.clearRect(0, 0, 1, 1); x.fillStyle = 'rgba(0, 0, 0, 0)'; x.fillStyle = str; x.fillRect(0, 0, 1, 1);
+      const d = x.getImageData(0, 0, 1, 1).data; v = [d[0], d[1], d[2], d[3] / 255];
+    }
+    if (v) v = v.map((n, i) => (i < 3 ? Math.max(0, Math.min(255, n)) : Math.max(0, Math.min(1, isNaN(n) ? 1 : n))));
+    colorCache.set(str, v);
+    return v;
+  }
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const over = (t, b) => { const a = t[3]; return [t[0] * a + b[0] * (1 - a), t[1] * a + b[1] * (1 - a), t[2] * a + b[2] * (1 - a), 1]; };
+  const hex = (c) => '#' + c.slice(0, 3).map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+  function extremes(list) {                                // worst-case contrast only needs the darkest and the lightest backdrop
+    if (list.length <= 1) return list;
+    let lo = list[0], hi = list[0];
+    for (const c of list) { if (lum(c) < lum(lo)) lo = c; if (lum(c) > lum(hi)) hi = c; }
+    return lo === hi ? [lo] : [lo, hi];
+  }
+  const gradientStops = (img) => String(img).match(/(rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|lab\([^)]*\)|lch\([^)]*\)|hsla?\([^)]*\)|#[0-9a-f]{3,8}\b|\btransparent\b)/gi) || [];
+  // layers: top first, each a list of candidate colours (a gradient is its stops); base: what shows under the last layer
+  function composite(layers, base) {
+    let cands = [base || [255, 255, 255, 1]];
+    for (let i = layers.length - 1; i >= 0; i--) { const next = []; for (const c of layers[i]) for (const b of cands) next.push(over(c, b)); cands = extremes(next); }
+    return cands;
+  }
+  function worstContrast(text, cands) {
+    let worst = Infinity, at = null;
+    for (const b of cands) { const r = ratio(over(text, b), b); if (r < worst) { worst = r; at = b; } }
+    return { ratio: worst, bg: at };
+  }
+  const isLarge = (px, weight) => px >= 23.99 || (px >= 18.66 && weight >= 700);     // WCAG: 18 pt, or 14 pt bold
+  const needs = (px, weight) => (isLarge(px, weight) ? 3 : 4.5);
+  function tokens(text) {                                   // words; hyphens, slashes and dots between words are legal break points
+    const out = [], r = /[^\s\-\u00AD\u2010-\u2015\/·|]+/g; let m;
+    while ((m = r.exec(text))) if (m[0].length >= 2) out.push([m.index, m.index + m[0].length, m[0]]);
+    return out;
+  }
+  function lineCount(tops, fontPx) { const ls = []; for (const t of tops) if (!ls.some((x) => Math.abs(x - t) < fontPx * 0.5)) ls.push(t); return ls.length; }
+  // chosen vs unchosen: a cue that survives greyscale. a, b: { bg, border: {visible, width, color}, weight, italic, deco, ring, marks }
+  function cueDiff(a, b) {
+    const cues = [];
+    if (a.bg && b.bg && ratio(a.bg, b.bg) >= 3) cues.push('background');
+    if (a.border.visible !== b.border.visible || Math.abs(a.border.width - b.border.width) >= 1
+        || (a.border.visible && b.border.visible && a.border.color && b.border.color && ratio(a.border.color, b.border.color) >= 3)) cues.push('border');
+    if (Math.abs(a.weight - b.weight) >= 300) cues.push('weight');
+    if (a.italic !== b.italic) cues.push('italic');
+    if (a.deco !== b.deco) cues.push('underline');
+    if (a.ring !== b.ring) cues.push('ring');
+    if (a.marks !== b.marks) cues.push('marker');
+    if (a.shapes && b.shapes) {                              // svg keys: their shapes' fills and strokes, in order
+      for (let i = 0; i < Math.min(a.shapes.length, b.shapes.length); i++) {
+        const [fa, sa] = a.shapes[i], [fb, sb] = b.shapes[i];
+        if (fa && fb && ratio(fa, fb) >= 3 && !cues.includes('background')) cues.push('background');
+        if (Math.abs(sa - sb) >= 1 && !cues.includes('border')) cues.push('border');
+      }
+    }
+    return cues;
+  }
+  function roundKey(w, h, radiusCss) {
+    if (Math.abs(w - h) > 2) return false;
+    const rad = String(radiusCss || '0').split(' ')[0];
+    const v = rad.endsWith('%') ? parseFloat(rad) / 100 * w : parseFloat(rad);
+    return v >= w / 2 - 1.5;
+  }
+  const PURE = { parseColor, lum, ratio, over, hex, extremes, gradientStops, composite, worstContrast, isLarge, needs, tokens, lineCount, cueDiff, roundKey };
+  if (opts.selftest) return PURE;
+
+  // ── the page ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  const W = innerWidth, H = innerHeight, MIN = 44, TOL = 0.5;
+  const csCache = new Map(), opCache = new Map();
+  const cs = (e) => { let s = csCache.get(e); if (!s) { s = getComputedStyle(e); csCache.set(e, s); } return s; };
+  const cls = (e) => (e.getAttribute && e.getAttribute('class')) || '';
+  const MEDIA = (e) => /^(IMG|CANVAS|VIDEO|PICTURE|IFRAME|OBJECT|EMBED)$/.test(e.tagName) || (typeof SVGElement !== 'undefined' && e instanceof SVGElement);
+  const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  function accName(e) {
+    const l = e.getAttribute('aria-label'); if (l) return l.trim();
+    const lb = e.getAttribute('aria-labelledby');
+    if (lb) { const t = lb.split(/\s+/).map((id) => (document.getElementById(id) || {}).textContent || '').join(' ').trim(); if (t) return t; }
+    return (e.textContent || '').trim() || e.getAttribute('title') || e.getAttribute('alt') || '';
+  }
+  function desc(e) {
+    const c = cls(e).split(/\s+/).filter(Boolean).slice(0, 2).map((x) => '.' + x).join('');
+    const dp = e.getAttribute('data-part'), role = e.getAttribute('role');
+    return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + c + (dp ? `[data-part=${dp}]` : '') + (role && !/^(presentation|none)$/.test(role) ? `[role=${role}]` : '');
+  }
+  const effOpacity = (e) => {
+    if (!e || e.nodeType !== 1) return 1;
+    if (opCache.has(e)) return opCache.get(e);
+    const v = (parseFloat(cs(e).opacity) || 0) * effOpacity(e.parentElement); opCache.set(e, v); return v;
+  };
+  // the part of rect r that is on screen and not cut away by an ancestor that clips (from `start` up)
+  function vclip(start, r) {
+    if (!r || r.width < 1 || r.height < 1) return null;
+    let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(W, r.right), y1 = Math.min(H, r.bottom);
+    for (let p = start; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const s = cs(p);
+      if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
+        const q = p.getBoundingClientRect();
+        if (s.overflowX !== 'visible') { x0 = Math.max(x0, q.left); x1 = Math.min(x1, q.right); }
+        if (s.overflowY !== 'visible') { y0 = Math.max(y0, q.top); y1 = Math.min(y1, q.bottom); }
+      }
+      if (s.position === 'fixed') break;
+    }
+    return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 } : null;
+  }
+  const vrect = (e) => vclip(cs(e).position === 'fixed' ? null : e.parentElement, e.getBoundingClientRect());
+  function shown(e) {
+    if (!e || !e.isConnected) return false;
+    if (e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    const s = cs(e);
+    if (s.visibility !== 'visible' || s.display === 'none' || effOpacity(e) < 0.1) return false;
+    return !!vrect(e);
+  }
+  const hitAnc = (e) => { for (let p = e; p; p = p.parentElement) if (cs(p).pointerEvents !== 'none') return p; return document.documentElement; };
+  // something unrelated and opaque (or a picture) is painted over point (x, y) of e
+  function occluded(e, x, y, ignore) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return true;
+    const A = hitAnc(e);
+    let st = []; try { st = document.elementsFromPoint(x, y); } catch (err) { return false; }
+    for (const s of st) {
+      if (s === A || A.contains(s) || s.contains(A)) return false;
+      if (ignore && ignore.some((t) => t === s || t.contains(s))) continue;
+      if (MEDIA(s)) return true;
+      const ss = cs(s), bg = parseColor(ss.backgroundColor);
+      if ((bg && bg[3] >= 0.4) || /url\(|gradient/.test(ss.backgroundImage)) return true;
+    }
+    return false;
+  }
+  function hitsSelf(e, x, y) {
+    x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y));
+    const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h));
+  }
+  // the backdrop under point (x, y) of element el: its own background, its ancestors' and whatever else the browser paints under it there,
+  // down to the first opaque one. { cands } (darkest / lightest possibility) or { unknown } (a picture, canvas or svg is under the text)
+  function backdrop(el, x, y, useStack) {
+    const chain = []; for (let e = el; e; e = e.parentElement) chain.push(e);
+    const chainSet = new Set(chain), L = [];
+    let ai = 0, passed = false;
+    if (useStack) {
+      let st = []; try { st = document.elementsFromPoint(x, y); } catch (err) { st = []; }
+      for (const s of st) {
+        if (chainSet.has(s)) { const j = chain.indexOf(s); if (j >= ai) { for (let k = ai; k <= j; k++) L.push([chain[k], true]); ai = j + 1; } passed = true; continue; }
+        if (el.contains(s) || !passed) continue;     // the text's own children; or above it (occlusion is checked on its own)
+        L.push([s, false]);
+      }
+    }
+    for (let k = ai; k < chain.length; k++) L.push([chain[k], true]);
+    const layers = [];
+    for (const [e, anc] of L) {
+      if (MEDIA(e)) return { unknown: e.tagName.toLowerCase() };
+      const root = e === document.documentElement || e === document.body;
+      if (anc && !root) { const q = e.getBoundingClientRect(); if (x < q.left - 0.5 || x > q.right + 0.5 || y < q.top - 0.5 || y > q.bottom + 0.5) continue; }
+      const s = cs(e), img = s.backgroundImage, here = [];
+      if (img && img !== 'none') {
+        if (/url\(/.test(img)) return { unknown: 'background image' };
+        const stops = gradientStops(img).map(parseColor);
+        if (!stops.length || stops.some((c) => !c)) return { unknown: 'gradient' };
+        here.push(stops);
+      }
+      const bg = parseColor(s.backgroundColor);
+      if (bg && bg[3] > 0.004) here.push([bg]);
+      const op = anc ? 1 : effOpacity(e);
+      for (const l of here) layers.push(op < 0.999 ? l.map((c) => [c[0], c[1], c[2], c[3] * op]) : l);
+      if (here.some((l) => l.every((c) => c[3] * op >= 0.99))) break;
+    }
+    return { cands: composite(layers, CANVAS) };
+  }
+
+  const CANVAS = /^\s*dark\s*$/.test(cs(document.documentElement).colorScheme || '') ? [18, 18, 18, 1] : [255, 255, 255, 1];
+  const issues = { overflow: [], toast: [], contrast: [], hue: [], target: [], search: [] };
+  const stats = { text: 0, unknownBackdrop: 0, controls: 0 };
+  const CTRL = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option], [role=slider], [role=spinbutton], [role=combobox], [role=searchbox], [tabindex]:not([tabindex="-1"])';
+  const PLAYER_SHEETS = '.ly-ov, .tp, [data-part~="player"]';       // players count as sections even though they are dialogs: they get the search key too
+
+  // the search key: a visible control named "Search"; which one counts as THE round key bottom-right
+  function searchKeys() {
+    return [...document.querySelectorAll('button, [role=button], a[href]')].filter((e) => /\bsearch\b/i.test(accName(e)) && shown(e)).map((e) => {
+      const r = e.getBoundingClientRect(), first = e.firstElementChild;
+      const round = roundKey(r.width, r.height, cs(e).borderTopLeftRadius) || (!!first && (() => { const q = first.getBoundingClientRect(); return q.width >= r.width - 4 && roundKey(q.width, q.height, cs(first).borderTopLeftRadius); })());
+      const corner = W - r.right <= 32 && r.right <= W + 0.5 && r.bottom <= H + 0.5 && r.top >= H * 0.5;
+      const big = r.width >= MIN - TOL && r.height >= MIN - TOL;
+      const clear = hitsSelf(e, r.left + r.width / 2, r.top + r.height / 2);
+      return { e, ok: round && corner && big && clear, info: `${desc(e)} ${Math.round(r.width)}x${Math.round(r.height)} at (${Math.round(r.left)},${Math.round(r.top)})${round ? '' : ' not round'}${corner ? '' : ' not bottom-right'}${big ? '' : ' < 44 px'}${clear ? '' : ' covered'}` };
+    });
+  }
+  if (opts.find === 'searchKey') { const k = searchKeys(); const g = k.find((x) => x.ok); return { ok: !!g, keys: k.map((x) => x.info) }; }
+  if (opts.find === 'openSearch') {
+    const k = searchKeys(); const g = (k.find((x) => x.ok) || k.find((x) => x.e.closest('.page:not([hidden])')) || k[0]);
+    if (!g) return null; const r = g.e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];
+  }
+
+  // scope: the topmost open modal (and any toast), else the whole page
+  const modals = [...document.querySelectorAll('[aria-modal="true"], dialog[open]')].filter(shown);
+  let modal = null;
+  for (const m of modals) { const v = vrect(m); if (v && hitsSelf(m, v.cx, v.cy)) modal = m; }
+  if (!modal && modals.length) modal = modals[modals.length - 1];
+  const TOAST = '#rtToast, [class*="toast"], [class*="snack"], [role=status], [role=alert]';
+  let toasts = [...document.querySelectorAll(TOAST)].filter((t) => shown(t) && /\S/.test(t.textContent || '')
+    && (t.id === 'rtToast' || /toast|snack/i.test(cls(t)) || ['fixed', 'absolute', 'sticky'].includes(cs(t).position)))
+    .filter((t) => { const r = t.getBoundingClientRect(); return r.width >= 8 && r.height >= 8; });
+  const painted = (t) => { const s = cs(t), bg = parseColor(s.backgroundColor); return (bg && bg[3] > 0.1) || (s.backgroundImage && s.backgroundImage !== 'none') || parseFloat(s.borderTopWidth) > 0 || (s.boxShadow && s.boxShadow !== 'none'); };
+  toasts = toasts.filter((t) => !toasts.some((o) => o !== t && t.contains(o) && painted(o)) && !(!painted(t) && toasts.some((o) => o !== t && o.contains(t))));
+  const roots = modal ? [modal, ...toasts.filter((t) => !modal.contains(t))] : [document.body];
+  const inScope = (e) => roots.some((r) => r === e || r.contains(e));
+  const all = (sel) => { const s = new Set(); for (const r of roots) { if (r.matches && r.matches(sel)) s.add(r); r.querySelectorAll(sel).forEach((e) => s.add(e)); } return [...s]; };
+
+  // 1. text overflow: a control, tab, chip, label or heading whose words are clipped, ellipsised, run out of it, or broken inside a word
+  const OVF = 'button, a[href], label, legend, summary, h1, h2, h3, h4, h5, h6, th, [role=button], [role=tab], [role=radio], [role=checkbox], [role=switch], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option], [role=link], [role=heading], [class*="chip"], [class*="pill"], [data-part*="chip"], [data-part*="label"]';
+  const ownText = (e) => [...e.childNodes].filter((n) => n.nodeType === 3 && /\S/.test(n.data));
+  const seenH = new Set();
+  for (const c of all(OVF)) {
+    if (MEDIA(c) || c.closest('svg') || !shown(c)) continue;
+    const v = vrect(c); if (!v || occluded(c, v.cx, v.cy)) continue;
+    const box = c.getBoundingClientRect();
+    for (const h of [c, ...c.querySelectorAll('*')]) {
+      if (seenH.has(h) || MEDIA(h) || h.closest('svg') || (h !== c && h.closest(OVF) !== c)) continue;
+      const tn = ownText(h); if (!tn.length) continue;
+      seenH.add(h);
+      if (h !== c && !shown(h)) continue;
+      const s = cs(h), px = parseFloat(s.fontSize) || 14, label = clip(h.textContent, 40), where = `"${label}" ${desc(h)}` + (h === c ? '' : ` in ${desc(c)}`);
+      if (s.display !== 'inline' && s.display !== 'contents') {
+        if ((/hidden|clip/.test(s.overflowX) || s.textOverflow === 'ellipsis') && h.clientWidth > 2 && h.scrollWidth > h.clientWidth + 1) {
+          issues.overflow.push(`${where}: text clipped${s.textOverflow === 'ellipsis' ? ' with an ellipsis' : ''} (needs ${h.scrollWidth} px, has ${h.clientWidth} px)`); continue;
+        }
+        if (/hidden|clip/.test(s.overflowY) && h.clientHeight > 2 && h.scrollHeight > h.clientHeight + 2) {
+          issues.overflow.push(`${where}: text cut off at the bottom (needs ${h.scrollHeight} px, has ${h.clientHeight} px)`); continue;
+        }
+      }
+      let broke = false;
+      for (const n of tn) {
+        const rg = document.createRange(); rg.selectNodeContents(n);
+        const rs = [...rg.getClientRects()].filter((r) => r.width >= 1 && r.height >= 1);
+        if (!rs.length) continue;
+        const u = rs.reduce((a, r) => ({ l: Math.min(a.l, r.left), r: Math.max(a.r, r.right), t: Math.min(a.t, r.top), b: Math.max(a.b, r.bottom) }), { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity });
+        if (box.width >= 8 && (u.l < box.left - 1 || u.r > box.right + 1)) {
+          issues.overflow.push(`${where}: text runs past the edge of ${desc(c)} (text ${Math.round(u.l)}–${Math.round(u.r)}, box ${Math.round(box.left)}–${Math.round(box.right)})`); broke = true; break;
+        }
+        if (lineCount(rs.map((r) => r.top), px) < 2) continue;
+        for (const [a, b, word] of tokens(n.data)) {
+          const wr = document.createRange(); wr.setStart(n, a); wr.setEnd(n, b);
+          const tops = [...wr.getClientRects()].filter((r) => r.width >= 0.5).map((r) => r.top);
+          if (lineCount(tops, px) < 2) continue;
+          let cut = a + 1;
+          const top0 = (() => { const cr = document.createRange(); cr.setStart(n, a); cr.setEnd(n, a + 1); const q = cr.getClientRects()[0]; return q ? q.top : 0; })();
+          for (let i = a + 1; i < b; i++) { const cr = document.createRange(); cr.setStart(n, i); cr.setEnd(n, i + 1); const q = cr.getClientRects()[0]; if (q && Math.abs(q.top - top0) >= px * 0.5) { cut = i; break; } }
+          issues.overflow.push(`${where}: "${word}" breaks inside the word ("${n.data.slice(a, cut)} / ${n.data.slice(cut, b)}")`); broke = true; break;
+        }
+        if (broke) break;
+      }
+    }
+  }
+
+  // 2. toasts over controls, and over each other
+  const controls = [...document.querySelectorAll(CTRL)].filter((c) => shown(c) && !c.closest('[inert]'));
+  const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  toasts.forEach((t, i) => {
+    const tr = t.getBoundingClientRect(), tl = `"${clip(t.textContent, 40)}" ${desc(t)}`;
+    for (const c of controls) {
+      if (t.contains(c) || c.contains(t)) continue;
+      const cr = c.getBoundingClientRect(); if (cr.width < 2 || cr.height < 2 || !meets(tr, cr)) continue;
+      const v = vrect(c); if (!v || occluded(c, v.cx, v.cy, toasts)) continue;
+      issues.toast.push(`${tl} covers ${desc(c)} "${clip(accName(c), 30)}"`);
+    }
+    for (const o of toasts.slice(i + 1)) if (meets(tr, o.getBoundingClientRect())) issues.toast.push(`${tl} overlaps another note "${clip(o.textContent, 40)}" ${desc(o)}`);
+  });
+
+  // 3. contrast of every visible text node in scope
+  const SKIP = /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|OPTION|SELECT|TITLE)$/;
+  const seenP = new Set();
+  for (const r of roots) {
+    const tw = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/\S/.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const p = n.parentElement;
+      if (!p || seenP.has(p) || SKIP.test(p.tagName) || p.closest('svg')) continue;
+      seenP.add(p);
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      const r0 = [...rg.getClientRects()].find((q) => q.width >= 1 && q.height >= 1);
+      const v = r0 && vclip(p, r0);
+      if (!v || cs(p).visibility !== 'visible' || effOpacity(p) < 0.1 || occluded(p, v.cx, v.cy)) continue;
+      const s = cs(p);
+      if (/text/.test(s.backgroundClip || '') || /text/.test(s.webkitBackgroundClip || '')) continue;
+      const fill = s.webkitTextFillColor && s.webkitTextFillColor !== s.color ? s.webkitTextFillColor : s.color;
+      const col = parseColor(fill); if (!col) continue;
+      const a = col[3] * effOpacity(p); if (a < 0.08) continue;
+      stats.text++;
+      const bd = backdrop(p, v.cx, v.cy, true);
+      if (bd.unknown) { stats.unknownBackdrop++; continue; }
+      const px = parseFloat(s.fontSize) || 14, wt = parseInt(s.fontWeight, 10) || 400, need = needs(px, wt);
+      const wc = worstContrast([col[0], col[1], col[2], a], bd.cands);
+      if (wc.ratio < need - 0.02) issues.contrast.push(`"${clip(n.data, 36)}" ${desc(p)}: ${wc.ratio.toFixed(2)}:1, needs ${need}:1 (${hex(over([col[0], col[1], col[2], a], wc.bg))} on ${hex(wc.bg)}, ${Math.round(px)} px ${wt})`);
+    }
+  }
+
+  // 4. hue-only selection: chosen vs unchosen siblings must differ in background luminance, border, weight or a marker
+  function pseudoSig(e) {
+    const out = [];
+    for (const which of ['::before', '::after']) {
+      const s = getComputedStyle(e, which);
+      if (!s || s.content === 'none' || s.content === 'normal' || s.display === 'none' || s.visibility !== 'visible' || parseFloat(s.opacity) < 0.05) continue;
+      const m = /matrix\(([^)]+)\)/.exec(s.transform || ''); if (m) { const k = m[1].split(',').map(parseFloat); if (Math.abs(k[0]) < 0.05 || Math.abs(k[3]) < 0.05) continue; }
+      const w = parseFloat(s.width), h = parseFloat(s.height);
+      if ((w === 0 || h === 0) && !/\S/.test(s.content.replace(/["']/g, ''))) continue;
+      const bg = parseColor(s.backgroundColor), bw = parseFloat(s.borderTopWidth) + parseFloat(s.borderBottomWidth) + parseFloat(s.borderLeftWidth) + parseFloat(s.borderRightWidth);
+      const painted = /\S/.test(s.content.replace(/["']/g, '')) || (bg && bg[3] > 0.1) || bw > 0 || (s.backgroundImage && s.backgroundImage !== 'none');
+      if (!painted) continue;
+      const host = cs(e);                                    // an underline hung outside a box that clips it is never seen (R1-17)
+      if (host.overflowX !== 'visible' || host.overflowY !== 'visible') {
+        const off = ['top', 'bottom', 'left', 'right'].map((k) => parseFloat(s[k])).filter((n) => !isNaN(n));
+        if (s.position === 'absolute' && off.some((n) => n < 0 && Math.abs(n) >= Math.min(w || 1, h || 1))) continue;
+      }
+      out.push([which, s.content, s.position, s.top, s.left, s.right, s.bottom, s.transform, bg && bg[3] > 0.1 ? 'fill' : '', bw > 0 ? 'border' : ''].join(':'));   // not its size: that follows each label's length
+    }
+    return out.join(',');
+  }
+  function features(e) {
+    const s = cs(e);
+    const lbl = [e, ...e.querySelectorAll('*')].find((x) => ownText(x).length) || e, ls = cs(lbl);
+    const sides = ['Top', 'Right', 'Bottom', 'Left'].map((k) => ({ w: parseFloat(s['border' + k + 'Width']) || 0, st: s['border' + k + 'Style'], c: parseColor(s['border' + k + 'Color']) }));
+    const vis = sides.filter((x) => x.w >= 1 && x.st !== 'none' && x.st !== 'hidden' && x.c && x.c[3] > 0.25);
+    const v = vrect(e), bd = v ? backdrop(e, v.cx, v.cy, false) : { unknown: 'off screen' };
+    const er = e.getBoundingClientRect(), q4 = (n) => Math.round(n / 4) * 4;
+    const kids = [...e.querySelectorAll('*')].filter((d) => { const q = d.getBoundingClientRect(); return q.width >= 1 && q.height >= 1 && cs(d).visibility === 'visible' && effOpacity(d) / Math.max(0.001, effOpacity(e)) > 0.1; })
+      .map((d) => { if (/\S/.test(d.textContent || '')) return d.tagName; const q = d.getBoundingClientRect(); return `${d.tagName}@${q4(q.left - er.left)},${q4(q.top - er.top)}`; }).join(',');   // a mark or a knob that moves counts; text spans only by kind
+    const shadow = (x) => { if (!x || x === 'none') return 'none'; const c = parseColor((x.match(/(rgba?\([^)]*\)|color\([^)]*\)|#[0-9a-f]{3,8})/i) || [])[0]); return c && c[3] < 0.2 ? 'none' : x.replace(/(rgba?\([^)]*\)|color\([^)]*\)|#[0-9a-f]{3,8})/gi, '').trim(); };
+    const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 ? 'outline ' + s.outlineWidth : 'none';
+    let shapes = null;
+    if (typeof SVGElement !== 'undefined' && e instanceof SVGElement) {      // an svg key: no CSS box, its drawn shapes are what show the state
+      const host = e.ownerSVGElement && e.ownerSVGElement.parentElement, under = (host && v && backdrop(host, v.cx, v.cy, false).cands || [CANVAS])[0];
+      shapes = [...e.querySelectorAll('rect, circle, ellipse, path, polygon, line')].filter((d) => cs(d).display !== 'none' && cs(d).visibility === 'visible').map((d) => {
+        const ds = cs(d), f = parseColor(ds.fill), k = (parseFloat(ds.fillOpacity) || 0) * (parseFloat(ds.opacity) || 0), sc = parseColor(ds.stroke);
+        const sw = ds.stroke && ds.stroke !== 'none' && sc && sc[3] > 0.25 ? parseFloat(ds.strokeWidth) || 0 : 0;
+        return [f && f[3] * k > 0.02 ? over([f[0], f[1], f[2], f[3] * k], under) : null, sw];
+      });
+    }
+    return {
+      shapes,
+      bg: bd.cands ? bd.cands[0] : null,
+      border: { visible: vis.length > 0, width: vis.reduce((n, x) => n + x.w, 0), color: vis.length ? vis[0].c : null },
+      weight: parseInt(ls.fontWeight, 10) || 400, italic: ls.fontStyle !== 'normal',
+      deco: [s.textDecorationLine, ls.textDecorationLine].join('|'),
+      ring: shadow(s.boxShadow) + '|' + outline,
+      marks: pseudoSig(e) + '|' + (lbl !== e ? pseudoSig(lbl) : '') + '|' + kids,
+      text: clip(accName(e), 24),
+    };
+  }
+  const groups = new Map();
+  for (const e of all('[aria-checked], [aria-pressed], [role=tab][aria-selected]')) {
+    if (!shown(e)) continue;
+    const v = vrect(e); if (!v || occluded(e, v.cx, v.cy)) continue;
+    const g = e.closest('[role=radiogroup], [role=group], [role=tablist], [role=toolbar], [role=listbox], [role=menu], [role=menubar]') || e.parentElement;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(e);
+  }
+  const on = (e) => (e.getAttribute('aria-checked') || e.getAttribute('aria-pressed') || e.getAttribute('aria-selected')) === 'true';
+  for (const [g, items] of groups) {
+    const yes = items.filter(on), no = items.filter((e) => !on(e));
+    if (!yes.length || !no.length) continue;
+    const a = yes[0], b = no.find((x) => x.tagName === a.tagName && x.getAttribute('role') === a.getAttribute('role')) || no[0];
+    const fa = features(a), fb = features(b);
+    const cues = cueDiff(fa, fb);
+    if (!cues.length) {
+      const gl = (g && g.getAttribute && (g.getAttribute('aria-label') || '')) || '';
+      issues.hue.push(`${gl ? '"' + clip(gl, 24) + '" ' : ''}${desc(g)}: chosen "${fa.text}" and "${fb.text}" differ only in colour (background ${fa.bg && fb.bg ? ratio(fa.bg, fb.bg).toFixed(2) + ':1' : 'unknown'}, weight ${fa.weight} vs ${fb.weight}, no border, ring or marker)`);
+    }
+  }
+
+  // 5. touch targets: 44 x 44 CSS px, counting a hit area that reaches past the drawn control; inline text links are exempt
+  for (const c of controls) {
+    if (!inScope(c) || c.disabled || c.getAttribute('aria-disabled') === 'true') continue;
+    const r = c.getBoundingClientRect(); if (r.width <= 2 || r.height <= 2) continue;    // visually hidden (screen-reader only)
+    const v = vrect(c); if (!v || occluded(c, v.cx, v.cy)) continue;
+    stats.controls++;
+    if (r.width >= MIN - TOL && r.height >= MIN - TOL) continue;
+    const s = cs(c);
+    if ((c.tagName === 'A' || c.getAttribute('role') === 'link') && s.display === 'inline' && c.parentElement && (c.parentElement.textContent || '').trim().length > (c.textContent || '').trim().length + 3) continue;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = MIN / 2 - 1;
+    if ([[0, 0], [-d, 0], [d, 0], [0, -d], [0, d]].every(([dx, dy]) => hitsSelf(c, cx + dx, cy + dy))) continue;
+    issues.target.push(`${desc(c)} "${clip(accName(c), 30)}" is ${Math.round(r.width)}x${Math.round(r.height)} px`);
+  }
+
+  // 6. the round search key, bottom-right, on every section (not under a dialog, the walkthrough, the lock or the always-on display)
+  let dm = null; try { dm = window.runoutDeviceMode && window.runoutDeviceMode.state; } catch (err) { dm = null; }
+  const wt = [...document.querySelectorAll('.wt-overlay')].some((e) => !e.classList.contains('hidden') && shown(e));
+  const dialogs = [...document.querySelectorAll('[role=dialog], [role=alertdialog], [aria-modal="true"], dialog[open]')].filter((d) => shown(d) && !d.closest(PLAYER_SHEETS));
+  const section = opts.section !== false && !wt && !(dm && (dm.locked || dm.aod)) && !dialogs.length;
+  if (section) {
+    const k = searchKeys();
+    if (!k.some((x) => x.ok)) issues.search.push(`no round search key bottom-right (${k.length ? 'search controls seen: ' + k.map((x) => x.info).join('; ') : 'no control named Search is visible'})`);
+  }
+  return { issues, stats, section, modal: modal ? desc(modal) : null };
+}'''
+AUDIT_LABEL = {'overflow': 'text overflow (clipped, ellipsis, out of its box or broken inside a word)', 'toast': 'a toast covers a control or another toast',
+               'contrast': 'text contrast below 4.5:1 (3:1 large)', 'hue': 'chosen option shown by colour alone', 'target': 'touch target under 44 x 44 px',
+               'search': 'no round search key bottom-right on a section'}
+AUDIT = {k: [] for k in AUDIT_LABEL}          # check -> [(screenshot, message)]
+AUDIT_STATS = {'screens': 0, 'sections': 0, 'text': 0, 'unknown_backdrop': 0, 'controls': 0, 'changed': 0}
+
+def audit(page, where, section=None):
+    try: r = page.evaluate(AUDIT_JS, {'section': section})
+    except Exception as e:
+        check(False, f'{where}: the screen audit could not run ({type(e).__name__}: {str(e)[:200]})'); return
+    AUDIT_STATS['screens'] += 1; AUDIT_STATS['sections'] += 1 if r['section'] else 0
+    AUDIT_STATS['text'] += r['stats']['text']; AUDIT_STATS['unknown_backdrop'] += r['stats']['unknownBackdrop']; AUDIT_STATS['controls'] += r['stats']['controls']
+    bad = {k: v for k, v in r['issues'].items() if v}
+    for k, v in bad.items():
+        for m in v: AUDIT[k].append((where, m))
+    if bad:
+        print(f'FAIL audit {where}: ' + ', '.join(f'{k} {len(v)}' for k, v in bad.items()), flush=True)
+        for k, v in bad.items():
+            for m in v[:4]: print(f'       {k}: {m}', flush=True)
+            if len(v) > 4: print(f'       {k}: ... and {len(v) - 4} more', flush=True)
+
+def same_png(a, b):
+    """True when two screenshots are the same picture (Chromium's PNG encoding is deterministic, so equal pixels give equal bytes)."""
+    try:
+        with open(a, 'rb') as fa, open(b, 'rb') as fb: return fa.read() == fb.read()
+    except OSError: return False
+
+def capture(page, path, where, ref=None, section=None, settle=3.0):
+    """Screenshot, then: if `ref` (an earlier screenshot) is given this step claims a new state, so the screen must differ from it (it is
+    retaken for up to `settle` s while an animation lands); then the screen audit."""
+    page.screenshot(path=path, scale='css')
+    if ref:
+        t0 = time.time()
+        while same_png(path, ref) and time.time() - t0 < settle:
+            page.wait_for_timeout(300); page.screenshot(path=path, scale='css')
+        if same_png(path, ref): check(False, f'{where}: the screen did not change from {os.path.basename(ref)[:-4]}: this screenshot does not show the state it is named for')
+        else: AUDIT_STATS['changed'] += 1
+    audit(page, where, section)
+
+def shooter(tag, publish):
+    """shot(page, name, vs='prev' | <earlier shot name> | None, section=None): a numbered screenshot of this pass. By default a shot is a
+    new state and must differ from the shot before it; vs=None for a shot that repeats the screen on purpose (another moment of the same state)."""
+    st = {'i': 0, 'last': None, 'by': {}}
+    def shot(page, name, vs='prev', section=None):
+        st['i'] += 1; fn = f'{tag}-{st["i"]:02d}-{name}.png'; path = os.path.join(SHOTS, fn)
+        ref = st['last'] if vs == 'prev' else (st['by'].get(vs) if vs else None)
+        capture(page, path, fn[:-4], ref=ref, section=section)
+        st['last'] = path; st['by'][name] = path
+        if publish(fn): shutil.copy(path, os.path.join(DOCSHOTS, fn))
+    return shot
+
+def open_search(page):
+    """Open the search overlay with the round search key (whatever its hook is now: a visible control named Search, the round one
+    bottom-right first); Ctrl+K when there is none or it did not open the overlay."""
+    xy = page.evaluate(AUDIT_JS, {'find': 'openSearch'})
+    if xy:
+        page.mouse.click(xy[0], xy[1])
+        try: page.wait_for_selector('.search-ov:not(.hidden)', timeout=2500); return
+        except Exception: pass
+    page.keyboard.press('Control+k'); page.wait_for_selector('.search-ov:not(.hidden)', timeout=5000)
+
+def audit_summary():
+    print(f"\nSCREEN AUDIT: {AUDIT_STATS['screens']} screenshots ({AUDIT_STATS['sections']} sections), {AUDIT_STATS['text']} text nodes judged for contrast "
+          f"({AUDIT_STATS['unknown_backdrop']} over a picture, not judged), {AUDIT_STATS['controls']} controls measured; "
+          f"{AUDIT_STATS['changed']} state-change screenshots differ from the one before", flush=True)
+    for k, label in AUDIT_LABEL.items():
+        items = AUDIT[k]; uniq = {}
+        for where, m in items: uniq.setdefault(m, []).append(where)
+        check(not items, f'screen audit, {k}: {label}: {len(items)} failures in {len({w for w, _ in items})} screenshots ({len(uniq)} distinct)')
+        for m, ws in list(uniq.items())[:30]: print(f'   {k}: {m}  [{len(ws)}x, first in {ws[0]}]', flush=True)
+        if len(uniq) > 30: print(f'   {k}: ... and {len(uniq) - 30} more distinct (all in tour-report.json)', flush=True)
+    summ = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summ:
+        try:
+            with open(summ, 'a') as f:
+                f.write('### Screen audit\n\n| check | failures | screenshots |\n|---|---|---|\n')
+                for k, label in AUDIT_LABEL.items(): f.write(f"| {label} | {len(AUDIT[k])} | {len({w for w, _ in AUDIT[k]})} |\n")
+                f.write('\n')
+        except OSError: pass
+
 # ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 def tour(b, w, h, tag, landscape=False):
     print(f'\n=== tour {tag} ===', flush=True)
-    n = {'i': 0}
-    def shot(page, name):
-        n['i'] += 1; fn = f'{tag}-{n["i"]:02d}-{name}.png'
-        page.screenshot(path=os.path.join(SHOTS, fn), scale='css')
-        if PUBLISH and not tag.startswith('360'): shutil.copy(os.path.join(SHOTS, fn), os.path.join(DOCSHOTS, fn))     # 360x780 shots stay in the outdir (repo size)
+    shot = shooter(tag, lambda fn: PUBLISH and not tag.startswith('360'))     # 360x780 shots stay in the outdir (repo size)
     ctx, page, t_load = boot(b, w, h, tag, wt_done=False)
     T = Touch(page)
     state = {}
@@ -231,16 +771,16 @@ def tour(b, w, h, tag, landscape=False):
         T.drag(T.line(w * 0.75, fy, w * 0.2, fy, 8))
         # the carousel settling on another album puts that record onto the mat (state.js 'changeRecord'): the old record lifts off and slides away,
         # the new one is lowered onto the mat, then the arm swings across
-        seen, snapped = [], False
+        # (the change runs behind the library, so it is screenshotted further on, from the player, where it can be seen)
+        seen = []
         for _ in range(80):
             ph = page.evaluate(f'(() => {{ const w = {APP}.stage.swap; return w ? w.ph : null; }})()')
             if ph and (not seen or seen[-1] != ph): seen.append(ph)
-            if ph in ('off', 'on') and not snapped: shot(page, 'record-change'); snapped = True
             if ph is None and seen: break
             page.wait_for_timeout(40)
         check(any(p in seen for p in ('off', 'on')), f'{tag}: another album is placed onto the mat, not swapped in place (phases {seen})')
         page.wait_for_timeout(600)
-        t1 = page.inner_text('.tl-title'); shot(page, 'coverflow-swiped')
+        t1 = page.inner_text('.tl-title'); shot(page, 'coverflow-swiped', vs='library-scanned')
         check(t1 != t0, f'{tag}: a coverflow swipe moves to another album ("{t0}" -> "{t1}")')
         # zoom past the carousel (ctrl+wheel = the desktop pinch): the shared ladder's grid, then its list, then back in
         page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(600)
@@ -256,14 +796,29 @@ def tour(b, w, h, tag, landscape=False):
         page.locator('.tl-trk').nth(2).tap()
         page.wait_for_timeout(1500)
         S = pstate(page)
-        check(S['album'] != before and S['view'] == 'vinyl' and rms(page) > 0.005 or S['playing'], f'{tag}: a track from another album loads and plays (album {S["album"]}, playing {S["playing"]})')
+        check(t1.strip().lower() in str(S['album']).lower() and S['view'] == 'vinyl' and ((S['playing'] and rms(page) > 0.005) or S['starting']),
+              f'{tag}: a track from the swiped-to album "{t1}" loads and plays (album {S["album"]} (was {before}), playing {S["playing"]}, rms {rms(page):.3f})')
         shot(page, 'library-track-picked')
         # the groove shows the music: the playing band (and every other band with a real profile) spreads widely in thickness
         page.wait_for_timeout(1500)
         gs = page.evaluate(f'{APP}.stage.grooveSpread ? {APP}.stage.grooveSpread() : []')
         real = [g for g in gs if g['p90'] - g['p10'] > 0.5]
         check(len(real) >= 1, f'{tag}: the disc groove varies in thickness with the music (bands with a wide spread: {len(real)} of {len(gs)}; ' + ', '.join(f"{g['index']}:{g['p10']:.2f}-{g['p90']:.2f}" for g in gs[:8]) + ')')
-        shot(page, 'disc-dynamics')
+        shot(page, 'disc-dynamics', vs=None)
+        # the record change seen on the player: search for a song on another vinyl album; the arm parks, the record on the mat lifts off and
+        # slides away, the new one is lowered on. The screenshot is taken mid-change, with the player in view.
+        open_search(page); page.fill('.so-input', 'harbor light 2'); page.wait_for_timeout(500)
+        page.locator('.so-row[data-type="song"]').first.click()
+        seen, snapped, z_at = [], False, None
+        for _ in range(150):
+            ph = page.evaluate(f'(() => {{ const w = {APP}.stage.swap; return w ? w.ph : null; }})()')
+            if ph and (not seen or seen[-1] != ph): seen.append(ph)
+            if ph in ('off', 'wait', 'on') and not snapped: z_at = pstate(page)['z']; shot(page, 'record-change', vs='disc-dynamics'); snapped = True
+            if ph is None and seen: break
+            page.wait_for_timeout(30)
+        check(snapped and z_at == 0, f'{tag}: a record change is screenshotted on the player, mid-change (phases {seen}, z {z_at})')
+        page.wait_for_timeout(1500)
+        check(pstate(page)['album'] and 'night shift' in str(pstate(page)['album']).lower(), f'{tag}: ... and the new record is on the mat (album {pstate(page)["album"]})')
         # a CD album opens the CD view (picking a track brought the player back: pinch out to the library again)
         zoom_to_library(page, T, w, h)
         ci = page.evaluate(f"{APP}.albums.findIndex(a => a.kind === 'cd')")
@@ -283,8 +838,8 @@ def tour(b, w, h, tag, landscape=False):
         page.evaluate(f"{APP}.shell().go('library')"); page.wait_for_timeout(900)
         n = page.evaluate("document.querySelectorAll('#pageLibrary .stk').length")
         check(n == 3, f'{tag}: the Library home shows three stacks ({n})')
-        sr = page.evaluate("(() => { const b = document.querySelector('#pageLibrary .page-search').getBoundingClientRect(); return [b.right, b.bottom, b.width, b.height, innerWidth, innerHeight]; })()")
-        check(abs(sr[2] - sr[3]) < 1 and sr[4] - sr[0] < 24 and sr[5] - sr[1] < 24, f'{tag}: search is a round key in the bottom-right corner ({sr})')
+        sk = page.evaluate(AUDIT_JS, {'find': 'searchKey'})
+        check(sk['ok'], f'{tag}: search is a round key of >= 44 px in the bottom-right corner ({sk["keys"]})')
         shot(page, 'library-stacks')
         page.click('#pageLibrary .stk[data-section="mixtapes"]'); page.wait_for_timeout(900)
         check(page.evaluate(f"{APP}.shell().current") == 'mixtapes', f'{tag}: tapping the Mixtapes stack opens Mixtapes')
@@ -295,12 +850,12 @@ def tour(b, w, h, tag, landscape=False):
 
     # ── 4. Search ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def s_search():
-        page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(500)
+        open_search(page); page.wait_for_timeout(500)
         def q(text, kind):
             page.fill('.so-input', text); page.wait_for_timeout(500)
             rows = page.locator(f'.so-row[data-type="{kind}"]').count()
             return rows
-        r = q('slow', 'song') + q('tide table 3', 'song'); check(q('tide table 3', 'song') >= 1, f'{tag}: search finds a song ("tide table 3")')
+        check(q('tide table 3', 'song') >= 1, f'{tag}: search finds a song ("tide table 3")')
         shot(page, 'search-song')
         check(q('orchard hum', 'album') >= 1, f'{tag}: search finds an album ("orchard hum")')
         check(q('mara quill', 'artist') >= 1, f'{tag}: search finds an artist ("mara quill")')
@@ -357,7 +912,7 @@ def tour(b, w, h, tag, landscape=False):
           spine: p ? p.querySelector('.cj-name').textContent : '' }; })()""")
         check(bool(crate) and crate['cases'] >= 1 and crate['popped'].startswith('Mixtape: Three Albums'), f'{tag}: the crate pops out the saved tape in its jacket ({crate})')
         check(bool(crate) and crate['name'] == 'Three Albums' and '25 songs' in crate['meta'] and 'three albums' in crate['spine'].lower(), f'{tag}: the popped tape names itself, its songs and its spine')
-        shot(page, 'mixtape-crate')
+        shot(page, 'mixtape-crate', vs=None)     # the same screen as the saved shelf: this step is about what the crate says
         page.tap('#pageMixtapes .tc-pill'); page.wait_for_selector('.ed'); page.wait_for_timeout(500)
         check(page.evaluate("document.getElementById('edtab-style').getAttribute('aria-selected')") == 'true' and page.locator('.ed-sty').count() >= 30, f'{tag}: Edit look opens the editor on its Style tab')
         page.keyboard.press('Escape'); page.wait_for_selector('.ed', state='detached'); page.wait_for_timeout(400)
@@ -372,7 +927,7 @@ def tour(b, w, h, tag, landscape=False):
         check(page.evaluate("document.querySelector('#pageMixtapes .shelf').hidden") and (page.get_attribute('#pageMixtapes .tc-case.popped', 'aria-label') or '').startswith('Mixtape: Three Albums'), f'{tag}: picking a tape in the grid brings the crate back on it')
     step('mixtape crate', s_mix_crate)
     def s_mix_search():
-        page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(400)
+        open_search(page); page.wait_for_timeout(400)
         page.fill('.so-input', 'three albums'); page.wait_for_timeout(600)
         check(page.locator('.so-row[data-type="mixtape"]').count() >= 1, f'{tag}: search finds the new mixtape')
         shot(page, 'search-mixtape')
@@ -430,14 +985,23 @@ def tour(b, w, h, tag, landscape=False):
         page.wait_for_selector('.pw-label', state='visible', timeout=10000)
         page.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=25000)
         page.evaluate('''() => { window.__fast = []; const ctx = window.__bus.context; setInterval(() => window.__fast.push(window.__bus.gain.value), 40); }''')
-        ducked = False; t1 = time.time(); shotd = False
+        ducked = False; t1 = time.time()
+        bus = '({g: window.__bus ? window.__bus.gain.value : null, sp: !!window.speechSynthesis.speaking})'
         while time.time() - t1 < 40 and not ducked:
-            s = page.evaluate('({g: window.__bus ? window.__bus.gain.value : null, sp: !!window.speechSynthesis.speaking})')
+            s = page.evaluate(bus)
             if s['sp'] and s['g'] is not None and s['g'] < 0.4: ducked = True; shot(page, 'radio-ducked')
             time.sleep(0.1)
         check(page.inner_text('.pw-label') != '' and rms(page) >= 0, f'{tag}: a canned station plays ("{page.inner_text(".pw-label")}")')
         check(ducked, f'{tag}: the music ducks while a host speaks (fake speech)')
-        shot(page, 'radio-playing')
+        # the "playing" screenshot is a later moment: the host has finished and the music is back up (not the ducked moment again)
+        back, t2, s = False, time.time(), {}
+        while time.time() - t2 < 45 and not back:
+            s = page.evaluate(bus)
+            back = not s['sp'] and s['g'] is not None and s['g'] > 0.9
+            if not back: time.sleep(0.1)
+        check(back, f'{tag}: after the host speaks the music comes back up (gain {s.get("g")}, speaking {s.get("sp")})')
+        page.wait_for_timeout(800)
+        shot(page, 'radio-playing', vs='radio-ducked')
         page.evaluate("document.querySelector('.radio-now .theme-btn') && document.querySelector('.radio-now .theme-btn').click()"); page.wait_for_timeout(600)
     step('radio', s_radio)
 
@@ -620,7 +1184,7 @@ def tour(b, w, h, tag, landscape=False):
         # The Booth step's Play on a platter left holding a station's song loads the FOCUSED album (here the Cold Front CD set: by design, a stopped
         # station's leftover is not a record), so the stage is the CD player and has no platter keys. This step locks the PLATTER: put a vinyl album on it.
         if pstate(page)['view'] != 'vinyl':
-            page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.fill('.so-input', 'tide table 3'); page.wait_for_timeout(500)
+            open_search(page); page.fill('.so-input', 'tide table 3'); page.wait_for_timeout(500)
             page.locator('.so-row[data-type="song"]').first.click(); page.wait_for_timeout(2500)
         check(pstate(page)['view'] == 'vinyl', f'{tag}: lock step starts on the vinyl platter (view {pstate(page)["view"]})')
         page.evaluate("() => { const real = Date.now.bind(Date); window.__off = 0; Date.now = () => real() + window.__off; }")
@@ -697,11 +1261,7 @@ def tour(b, w, h, tag, landscape=False):
 def tour_landscape(b):
     w, h, tag = 915, 412, 'landscape-915x412'
     print(f'\n=== tour {tag} ===', flush=True)
-    n = {'i': 0}
-    def shot(page, name):
-        n['i'] += 1; fn = f'{tag}-{n["i"]:02d}-{name}.png'
-        page.screenshot(path=os.path.join(SHOTS, fn), scale='css')
-        if PUBLISH: shutil.copy(os.path.join(SHOTS, fn), os.path.join(DOCSHOTS, fn))
+    shot = shooter(tag, lambda fn: PUBLISH)
     ctx, page, _ = boot(b, w, h, tag, wt_done=True); T = Touch(page)
     def s():
         shot(page, 'albums')
@@ -721,7 +1281,7 @@ def tour_landscape(b):
         check(pstate(page)['z'] == 1, f'{tag}: pinch to the library')
         shot(page, 'library')
         T.pinch(w / 2, h / 2, 25, 160); page.wait_for_timeout(1400)
-        page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(400)
+        open_search(page); page.wait_for_timeout(400)
         page.fill('.so-input', 'lamplight'); page.wait_for_timeout(700); shot(page, 'search')
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
         page.evaluate("() => { const real = Date.now.bind(Date); window.__off = 0; Date.now = () => real() + window.__off; }")
@@ -761,14 +1321,14 @@ def phase_5k(b):
     print(f"     boot + restore of 5,000 tracks: {METRICS['boot_with_5k_tracks_s']} s", flush=True)
     T = Touch(page)
     check(page.evaluate(f'{APP}.albums.length') >= 300, f'5k: the coverflow has {page.evaluate(f"{APP}.albums.length")} albums')
-    page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(1500)
+    open_search(page); page.wait_for_timeout(1500)
     t0 = time.time(); page.fill('.so-input', 'night artist 4'); page.wait_for_selector('.so-row[data-type="song"]', timeout=8000); dt = time.time() - t0
     METRICS['search_5k_first_results_ms'] = round(dt * 1000)
     t0 = time.time(); page.fill('.so-input', 'song 4999'); page.wait_for_function('() => [...document.querySelectorAll(".so-row")].some(r => /4999/.test(r.textContent))', timeout=8000); dt2 = time.time() - t0
     METRICS['search_5k_second_query_ms'] = round(dt2 * 1000)
     print(f"     search over 5,000 songs: first results {METRICS['search_5k_first_results_ms']} ms, a later query {METRICS['search_5k_second_query_ms']} ms (incl. 120-ish ms debounce and Playwright overhead)", flush=True)
     check(dt < 2.5 and dt2 < 1.5, f'5k: search answers in {dt * 1000:.0f} ms / {dt2 * 1000:.0f} ms')
-    page.screenshot(path=os.path.join(SHOTS, '5k-search.png'), scale='css')
+    capture(page, os.path.join(SHOTS, '5k-search.png'), '5k-search')
     if PUBLISH: shutil.copy(os.path.join(SHOTS, '5k-search.png'), os.path.join(DOCSHOTS, '5k-search.png'))
     page.keyboard.press('Escape'); page.wait_for_timeout(300)
     drawer_to(page, 'mixtapes'); page.tap('#mtNew'); page.wait_for_selector('.ed'); page.wait_for_timeout(400)
@@ -813,10 +1373,10 @@ def phase_native(b):
     lab = page.inner_text('.tl-scan')
     check('scan phone' in lab.lower(), f'native: the library toolbar button says "{lab.strip()}"')
     check('phone' in page.inner_text('.tl-hint').lower() or page.evaluate("document.querySelector('.tl-hint').hidden || getComputedStyle(document.querySelector('.tl-hint')).display === 'none'"), 'native: the empty-shelf hint (if shown) talks about the phone, not a folder')
-    page.screenshot(path=os.path.join(SHOTS, 'native-library.png'), scale='css')
+    capture(page, os.path.join(SHOTS, 'native-library.png'), 'native-library')
     if PUBLISH: shutil.copy(os.path.join(SHOTS, 'native-library.png'), os.path.join(DOCSHOTS, 'native-library.png'))
     T.pinch(206, 430, 20, 150); page.wait_for_timeout(1200)
-    page.click('.page:not([hidden]) .page-search'); page.wait_for_selector('.search-ov:not(.hidden)'); page.wait_for_timeout(500)
+    open_search(page); page.wait_for_timeout(500)
     page.fill('.so-input', 'savanna 3'); page.wait_for_timeout(600)
     check(page.locator('.so-row[data-type="song"]').count() >= 1, 'native: device songs are searchable')
     page.keyboard.press('Escape'); page.wait_for_timeout(300)
@@ -834,7 +1394,7 @@ def phase_native(b):
 def measure_ttI(b):
     ctx = b.new_context(bypass_csp=True, viewport={'width': 412, 'height': 915}, device_scale_factor=2, has_touch=True, is_mobile=True)
     ctx.add_init_script('window.showDirectoryPicker = undefined; try { localStorage.setItem("runout.wtDone", "1"); } catch (e) {}'); ctx.add_init_script(BUS_HOOK)
-    page = ctx.new_page(); watch(page, 'tti'); stub_lrclib(page); T = Touch(page)
+    page = ctx.new_page(); watch(page, 'tti'); stub_lrclib(page); stub_radio_browser(page); T = Touch(page)
     t0 = time.time(); page.goto(URL, wait_until='commit')
     page.wait_for_function('window.__rt && window.__rt.app && window.__rt.app().state && window.__rt.app().state.engine', timeout=30000); t_ready = time.time() - t0
     page.wait_for_selector('#tt-playBtn'); x, y, _, _ = center(page, '#tt-playBtn'); T.tap(x, y)
@@ -887,9 +1447,7 @@ def is_tone(hz, want, tol=10): return abs(hz - want) <= tol
 def phase_journey(b, w=412, h=915):
     tag = f'journey-{w}x{h}'
     print(f'\n=== {tag}: the real-library user journey ===', flush=True)
-    n = {'i': 0}
-    def shot(page, name):
-        n['i'] += 1; page.screenshot(path=os.path.join(SHOTS, f'{tag}-{n["i"]:02d}-{name}.png'), scale='css')
+    shot = shooter(tag, lambda fn: False)
     ctx, page, _ = boot(b, w, h, tag, wt_done=True, init=DOM_JS)
     T = Touch(page)
     DEMO_HZ = None
@@ -910,7 +1468,6 @@ def phase_journey(b, w=412, h=915):
         fc.value.set_files(TLIB)
         page.wait_for_function(f'{APP}.albums.length >= 7 && {APP}.albums.every(a => !a.builtin)', timeout=40000); page.wait_for_timeout(1800)
         check(page.evaluate("document.getElementById('btnLibrary').dataset.open") == 'true' and pstate(page)['z'] == 1, f'{tag}: after the scan the library opens by itself')
-        check(page.locator('.tl-hint:visible, .tt-pick-nudge:visible').count() >= 0, f'{tag}: (nudge present or not; the library is what matters)')
         check(not pstate(page)['playing'] and dom(page) < 30, f'{tag}: scanning does not start any sound (playing {pstate(page)["playing"]}, dominant {dom(page)} Hz)')
         shot(page, 'library-after-scan')
     step('scan', s_scan)
@@ -988,13 +1545,17 @@ def phase_journey(b, w=412, h=915):
 
     def s_radio():
         drawer_to(page, 'radio'); page.wait_for_timeout(600)
-        page.fill('.radio-input', 'jazz'); page.keyboard.press('Enter')
-        page.wait_for_selector('.radio-row[data-k]', timeout=8000); page.wait_for_timeout(500)
-        rows = page.locator('.radio-row[data-k]').count()
-        check(rows >= 1, f'{tag}: a station search shows results first ({rows} rows)')
-        btn = page.evaluate("(() => { const b = document.querySelector('.radio-row[data-k] button'); if (!b) return null; const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), b.textContent.trim()]; })()")
-        check(btn and btn[1] >= 44, f'{tag}: every result has a visible Play button of >= 44 px ({btn})')
+        overlay = page.locator('.radio-input:visible').count() == 0      # the station search may live in the search overlay (its Radio filter)
+        if not overlay:
+            page.fill('.radio-input', 'jazz'); page.keyboard.press('Enter'); rows_sel = '.radio-row[data-k]'
+        else:
+            open_search(page); page.fill('.so-input', 'jazz'); rows_sel = '.so-row[data-type="station"]'
+        page.wait_for_selector(rows_sel, timeout=8000); page.wait_for_timeout(500)
+        res = page.evaluate(PLAY_KEYS_JS, rows_sel)
+        check(res['rows'] >= 1, f'{tag}: a station search shows results first ({res["rows"]} rows)')
+        check(res['rows'] >= 1 and not res['bad'], f'{tag}: every result has a visible Play button of >= 44 x 44 px (first {res["sample"]}; failing {res["bad"][:4]})')
         shot(page, 'radio-search')
+        if overlay: page.keyboard.press('Escape'); page.wait_for_timeout(300)
     step('radio search', s_radio)
 
     def s_booth():
@@ -1076,7 +1637,8 @@ def main():
     check(not cons, 'no console errors or warnings during the whole tour except the known stations/ 404')
     check(not net, 'no failed requests during the whole tour except the known stations/ 404')
     check(not PAGEERR, 'no uncaught page errors during the whole tour')
-    json.dump({'metrics': METRICS, 'console': CONSOLE, 'network': NETFAIL, 'pageerrors': PAGEERR, 'fails': fails}, open(os.path.join(OUTDIR, 'tour-report.json'), 'w'), indent=1, default=str)
+    audit_summary()
+    json.dump({'metrics': METRICS, 'console': CONSOLE, 'network': NETFAIL, 'pageerrors': PAGEERR, 'audit': AUDIT, 'audit_stats': AUDIT_STATS, 'fails': fails}, open(os.path.join(OUTDIR, 'tour-report.json'), 'w'), indent=1, default=str)
     print('\nMETRICS', json.dumps(METRICS, indent=1))
     print('\nFAILED: %d' % len(fails)); [print(' -', f) for f in fails]
     sys.exit(1 if fails else 0)
