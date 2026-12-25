@@ -33,7 +33,7 @@ jobs:
         run: |
           npm ci
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          python3 -m pip install --quiet playwright numpy
+          python3 -m pip install --quiet playwright numpy pillow
           python3 -m playwright install --with-deps chromium
       - name: Unit tests
         run: npm test
