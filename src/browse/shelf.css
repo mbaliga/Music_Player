@@ -34,18 +34,29 @@
 /* ── Albums: the record bin (landscape) and the card file (portrait), the rung next to the carousel (src/browse/record-bin.js) ── */
 .shelf[data-rung="bin"] .shelf-body { padding: 0; overflow: hidden; }
 .rbin { position: relative; height: 100%; min-height: 240px; overflow: hidden; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
-.rbin-stage { position: absolute; inset: 0; }
+.rbin-stage { position: absolute; inset: 0; outline: none; }
+.rbin-bin .rbin-stage { bottom: auto; height: calc(var(--rb-mid, 42%) + var(--rb-size) * .3); overflow-x: visible; overflow-y: clip; }   /* the list is the sleeves down to the crate's lip; the lip and the caption are not controls, so a note can stand there (R5-15) */
 .rbin-sl { position: absolute; left: 0; width: var(--rb-size); height: var(--rb-size); padding: 0; border: 0; border-radius: 4px; background: var(--surface2); cursor: pointer;
   box-shadow: -6px 0 14px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--hy-color-border-hairline); -webkit-tap-highlight-color: transparent; will-change: transform; }
 .rbin-art { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .rbin-art > img, .rbin-art > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 .rbin-shade { position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: 0; pointer-events: none; }
 .rbin-sl[data-mark="current"] { box-shadow: -6px 0 14px rgba(0, 0, 0, .45), 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
-.rbin:focus-visible .rbin-sl[aria-selected="true"] { outline: 2px solid var(--violet); outline-offset: 4px; }
+.rbin-stage:focus-visible .rbin-sl[aria-selected="true"] { outline: 2px solid var(--violet); outline-offset: 4px; }
 /* the bin: sleeves stand in the crate, their feet behind its front lip; the one under the finger rises */
 /* record-bin.js measure() sets --rb-mid (the row's middle) and --rb-cap (the caption's top) so the risen sleeve, the lip and the caption all fit the
    height above the search key's corner, on a 360 px tall landscape phone too (R4-06) */
 .rbin-bin .rbin-sl { top: calc(var(--rb-mid, 42%) - var(--rb-size) * .5); transform-origin: 50% 100%; }
+/* R5-15: a sleeve's key is the part that stands above the crate's lip (its foot behind the lip is neither seen nor touched); its art keeps the
+   whole square, and it still leans about its foot */
+.rbin-bin .rbin-sl { height: calc(var(--rb-size) * .8); transform-origin: 50% 125%; }
+.rbin-bin .rbin-sl > :is(.rbin-art, .rbin-shade) { bottom: auto; height: var(--rb-size); }
+.rbin-bin .rbin-sl { background: none; box-shadow: none; }   /* the art is the sleeve: its ring and its shade are drawn on the art, the whole square */
+.rbin-bin .rbin-art { background: var(--surface2); box-shadow: -6px 0 14px rgba(0, 0, 0, .45); }
+.rbin-bin .rbin-sl[data-mark="current"] { box-shadow: none; }
+.rbin-bin .rbin-sl[data-mark="current"] > .rbin-art { box-shadow: -6px 0 14px rgba(0, 0, 0, .45), 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.rbin-bin .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] { outline: none; }
+.rbin-bin .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] > .rbin-art { outline: 2px solid var(--violet); outline-offset: 4px; }
 .rbin-crate { position: absolute; left: 0; right: 0; top: calc(var(--rb-mid, 42%) + var(--rb-size) * .3); height: calc(var(--rb-size) * .3); z-index: 1500; pointer-events: none;
   background: linear-gradient(180deg, var(--hy-control-surface-high) 0, var(--hy-control-surface-raised) 6%, var(--hy-color-palette-field-near) 100%);
   border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); box-shadow: 0 -10px 18px rgba(0, 0, 0, .5); }

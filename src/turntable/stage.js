@@ -320,7 +320,7 @@ export function createStage(host, hooks = {}) {
   top.addEventListener('pointerup', endScratch); top.addEventListener('pointercancel', endScratch);
 
   // ── zoom: two-finger pinch (IN = zoom out), Ctrl+wheel ─────────────────────────────────────────────────────────────────
-  const ptrs = new Map(); let pinch = null, wheelT = 0;
+  const ptrs = new Map(); let pinch = null, wheelT = 0, wheelZ0 = null;
   const dist = () => { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
   window.addEventListener('pointerdown', (e) => {
     if (!host.contains(e.target)) return;
@@ -348,10 +348,10 @@ export function createStage(host, hooks = {}) {
       // Already zoomed out to the carousel and the fingers closed by a whole ladder step more: zoom past it, to the shelf's grid
       // (src/browse/shelf.js, the shared zoom ladder's threshold: ln(1/ratio) >= 0.22).
       const past = pinch.z0 >= 0.99 && pinch.ratio > 0 && -Math.log(pinch.ratio) >= PAST_STEP;
-      const settle = pinchSettle(P.z, pinch.z0); pinch = null;
+      const z0 = pinch.z0, settle = pinchSettle(P.z, z0); pinch = null;
       if (past && hooks.zoomPast) { hooks.zoomPast(); return; }
       dispatch({ type: 'pinchEnd', settle }); kick();
-      if (hooks.pinchEnd) hooks.pinchEnd(settle);
+      if (hooks.pinchEnd) hooks.pinchEnd(settle, z0);   // z0: where the gesture began (an open library closed by the fingers is a user's way back)
     }
   };
   window.addEventListener('pointerup', ptrEnd, true); window.addEventListener('pointercancel', ptrEnd, true);
@@ -360,10 +360,11 @@ export function createStage(host, hooks = {}) {
     e.preventDefault();
     if (!allowsGesture('pinch-zoom')) return;
     if (P.z >= 0.999 && e.deltaY > 0 && hooks.zoomPast && !P.zGest) { hooks.zoomPast(); return; }   // ctrl+wheel out, already at the carousel: the shelf
+    if (wheelZ0 === null) wheelZ0 = P.z;
     dispatch({ type: 'pinchStart' });
     dispatch({ type: 'pinchMove', z: wheelZ(P.z, e.deltaY) }); applyCam(); kick();
     clearTimeout(wheelT);
-    wheelT = setTimeout(() => { dispatch({ type: 'pinchEnd', settle: wheelSettle(P.z) }); kick(); }, ZOOM.WHEEL_IDLE_MS);
+    wheelT = setTimeout(() => { const settle = wheelSettle(P.z), z0 = wheelZ0; wheelZ0 = null; dispatch({ type: 'pinchEnd', settle }); kick(); if (hooks.pinchEnd) hooks.pinchEnd(settle, z0); }, ZOOM.WHEEL_IDLE_MS);
   }, { passive: false });
 
   // ── frame ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -485,6 +486,7 @@ export function createStage(host, hooks = {}) {
     get player() { return P; },
     get portrait() { return portrait; },
     get zoom() { return P.z; },
+    get zoomTarget() { return P.zT; },   // where the zoom is heading (0 the player, 1 the library): a close in progress already reads 0
     get size() { return { W, H }; },
     dispatch(a) { const r = dispatch(a); kick(); return r; },
     update, draw, resize, kick,

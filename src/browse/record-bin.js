@@ -160,10 +160,12 @@ export function mountRecordBin(host, opts) {
   const n = items.length;
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
 
+  // The whole bin takes the finger, but only the sleeves' band is the list (role, focus, keys): the caption under the bin is text, so a note
+  // (src/ui/toast.js places notes clear of every control) can stand there instead of in the header (R5-15).
   const root = el('div', 'rbin ' + (landscape ? 'rbin-bin' : 'rbin-file'));
-  root.setAttribute('role', 'listbox'); root.tabIndex = 0;
-  root.setAttribute('aria-label', landscape ? 'Record bin: move a finger along to flip through, tap to play' : 'Card file: swipe up or down to flip through, tap to play');
   const stage = el('div', 'rbin-stage', root);
+  stage.setAttribute('role', 'listbox'); stage.tabIndex = 0;
+  stage.setAttribute('aria-label', landscape ? 'Record bin: move a finger along to flip through, tap to play' : 'Card file: swipe up or down to flip through, tap to play');
   const crate = landscape ? el('div', 'rbin-crate', root) : null;          // the bin's front lip (the sleeves stand inside it)
   if (crate) crate.setAttribute('aria-hidden', 'true');
   const cap = el('div', 'rbin-cap', root); cap.setAttribute('aria-hidden', 'true');
@@ -230,7 +232,7 @@ export function mountRecordBin(host, opts) {
       b.firstChild.nextSibling.style.opacity = p.shade.toFixed(2);
       const on = p.i === cur;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = -1;
-      if (on) root.setAttribute('aria-activedescendant', b.id);
+      if (on) stage.setAttribute('aria-activedescendant', b.id);
       // a flipped card or a far sleeve is not a tap target (only what can be seen can be pressed)
       b.style.pointerEvents = landscape || p.d >= 0 ? '' : 'none';
     }
@@ -284,7 +286,7 @@ export function mountRecordBin(host, opts) {
   };
   root.addEventListener('pointerup', (e) => end(e, false));
   root.addEventListener('pointercancel', (e) => end(e, true));
-  root.addEventListener('keydown', (e) => {
+  stage.addEventListener('keydown', (e) => {
     const k = e.key, step = (landscape ? (k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0) : (k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0))
       || (k === 'PageDown' ? 5 : k === 'PageUp' ? -5 : 0);
     if (step) { e.preventDefault(); go(Math.round(target) + step); return; }

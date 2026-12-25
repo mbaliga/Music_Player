@@ -937,9 +937,9 @@ def tour(b, w, h, tag, landscape=False):
         check(hid and not page.evaluate(STAGE_EXPOSED_JS), f'{tag}: under the card file the carousel and the turntable are both out of TalkBack and Tab (R2-05)')
         shot(page, 'card-file')
         bx, by = center(page, '#pageAlbums .rbin')[:2]
-        c0 = page.evaluate("document.querySelector('.rbin').getAttribute('aria-activedescendant')")
+        c0 = page.evaluate("document.querySelector('.rbin [role=listbox]').getAttribute('aria-activedescendant')")
         T.drag(T.line(bx, by + 60, bx, by - 40, 8)); page.wait_for_timeout(700)
-        c1 = page.evaluate("document.querySelector('.rbin').getAttribute('aria-activedescendant')")
+        c1 = page.evaluate("document.querySelector('.rbin [role=listbox]').getAttribute('aria-activedescendant')")
         cap1 = page.evaluate("document.querySelector('.rbin-cap-t').textContent")
         check(c1 != c0 and cap1 != cf['cap'], f'{tag}: a swipe up flips the card file on to the next record ("{cf["cap"]}" -> "{cap1}")')
         shot(page, 'card-file-flipped', vs='card-file')
@@ -1539,6 +1539,11 @@ def tour_landscape(b):
         page.mouse.move(w * 0.5, h * 0.55); page.keyboard.down('Control'); page.mouse.wheel(0, 120); page.keyboard.up('Control'); page.wait_for_timeout(700)
         rb = page.evaluate("(() => { const s = document.querySelector('#pageAlbums .shelf'); const f = s && s.querySelector('.rbin-bin'); return s && !s.hidden && f ? { rung: s.dataset.rung, n: f.querySelectorAll('.rbin-sl').length } : null; })()")
         check(rb and rb['rung'] == 'bin' and rb['n'] >= 5, f'{tag}: pinching out past the carousel opens the record bin ({rb})')
+        # R5-15: the scan's "Found N songs" is still up: it stands clear of the header (under the bin, over its caption), never in the header row
+        nt = page.evaluate("""(() => { const t = document.getElementById('rtToast'); if (!t || t.hidden || !t.textContent) return null;
+          const r = t.getBoundingClientRect(), hd = document.querySelector('.page:not([hidden]) > .page-head').getBoundingClientRect();
+          return { text: t.textContent, zone: t.dataset.zone, top: Math.round(r.top), headBottom: Math.round(hd.bottom) }; })()""")
+        check(nt is not None and nt['zone'] != 'header' and nt['top'] >= nt['headBottom'], f'{tag}: the scan note in the record bin stands clear of the header ({nt})')
         shot(page, 'record-bin')
         r = page.evaluate("(() => { const r = document.querySelector('.rbin').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()")
         y = r[1] + r[3] * 0.35
@@ -1819,6 +1824,37 @@ def phase_journey(b, w=412, h=915):
         check(page.evaluate("document.getElementById('btnLibrary').dataset.open") == 'true' and pstate(page)['z'] == 1, f'{tag}: the Records stack opens the records carousel')
     step('scan', s_scan)
 
+    # R5-01: the carousel centres a CD (the scan lands on the first album, Double Set CD 1): spreading the fingers back puts THAT CD in the CD player,
+    # and its Play is audible and is that CD's song. Then swipe round to CD 2 and spread back at once (inside the swipe's debounce): CD 2 is on.
+    CDV_JS = """(() => { const c = document.getElementById('cdView'), p = document.getElementById('pageAlbums');
+      return { shown: !!c && !c.classList.contains('hidden') && getComputedStyle(c).display !== 'none' && !c.inert, lib: p.dataset.lib || null,
+               title: (document.getElementById('cdTitle') || {}).textContent || '' }; })()"""
+    def cd_play_check(label, album, title):
+        page.tap('#cdPlay'); page.wait_for_timeout(2400)
+        hz = dom(page); want = tone_of(album, title); p = pos(page)
+        check(is_tone(hz, want) and p > 0.8, f'{tag}: {label}: Play in the CD player is audible and is "{title}" ({hz} Hz == {want} Hz, at {p:.1f} s)')
+        page.tap('#cdPlay'); page.wait_for_timeout(400)
+    def s_cd_spread():
+        f = page.evaluate(f"(() => {{ const a = {APP}.albums[{APP}.tlib.getFocus()]; return a ? [a.title, a.kind] : null; }})()")
+        check(bool(f) and f[1] == 'cd', f'{tag}: after the scan the carousel centres a CD ({f})')
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1500)
+        cdv = page.evaluate(CDV_JS)
+        check(pstate(page)['z'] == 0 and pstate(page)['view'] == 'cd' and cdv['shown'] and not cdv['lib'], f'{tag}: spreading back from a CD in the carousel opens the CD player, not a vinyl platter ({cdv}, view {pstate(page)["view"]})')
+        shot(page, 'cd-from-carousel')
+        cd_play_check('the centred CD 1', 'Double Set', 'Front 1')
+        zoom_to_library(page, T, w, h)
+        fy = center(page, '.tl-slot')[1]
+        for _ in range(8):
+            if 'cd 2' in page.inner_text('.tl-title').lower(): break
+            T.drag(T.line(w * 0.70, fy, w * 0.50, fy, 8)); page.wait_for_timeout(900)
+        landed = page.inner_text('.tl-title')
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(2200)
+        cdv = page.evaluate(CDV_JS); alb = page.evaluate(f'{APP}.state.albumId') or ''
+        check('cd 2' in landed.lower() and alb.endswith('cd2') and cdv['shown'] and 'Back 1' in cdv['title'], f'{tag}: after swiping round to "{landed}", spreading back puts THAT CD on ({alb.replace(chr(0), "/")}, {cdv})')
+        cd_play_check('the swiped-to CD 2', 'Double Set', 'Back 1')
+        zoom_to_library(page, T, w, h)
+    step('carousel CD spread back (R5-01)', s_cd_spread)
+
     def s_pick():
         # focus Tidal (vinyl) through the coverflow, then tap its third track
         ti = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Tidal')")
@@ -1992,6 +2028,80 @@ def phase_journey(b, w=412, h=915):
         kx, ky, _, _ = center(page, '.page:not([hidden]) .dm-key'); T.down((kx, ky)); time.sleep(1.0); T.up(); time.sleep(0.4)
         check(not page.evaluate('runoutDeviceMode.state.locked'), f'{tag}: wake and unlock')
     step('lock + AOD', s_lock)
+
+    # R5-04: Up next on an album queue, then Play next / Add to queue from a sleeve's track, Songs and search, and the sheet from the mini bar
+    UPQ = f"""(() => {{ const q = {APP}.state.queue; if (!q) return null; const o = q.order, up = [];
+      if (o) {{ const p = o.indexOf(q.index); for (const j of o.slice(p + 1)) up.push(q.items[j].title); }} else for (let j = q.index + 1; j < q.items.length; j++) up.push(q.items[j].title);
+      return {{ now: q.items[q.index].title, up }}; }})()"""
+    SHEET = """(() => { const d = document.querySelector('.un-sheet'); if (!d || !d.open) return null;
+      return { now: d.querySelector('.un-now-t').textContent, rows: [...d.querySelectorAll('.un-t')].map(e => e.textContent),
+               small: [...d.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect()).filter(r => r.width < 43.5 || r.height < 43.5).length }; })()"""
+    def s_upnext():
+        drawer_to(page, 'albums'); page.wait_for_timeout(600)
+        hd = page.evaluate("""(() => { const R = (s) => document.querySelector(s).getBoundingClientRect(); const lb = R('#btnLibrary'), hb = R('#pageAlbums .page-head .hamburger'), lab = R('#btnLibrary .tt-lib-lbl'), un = R('#btnUpNext');
+          return { gap: Math.round(lb.left - hb.right), label: lab.width > 0 && lab.top >= lb.top && lab.bottom <= lb.bottom + 1 && lab.right <= lb.right + 1, un: [Math.round(un.width), Math.round(un.height)], right: Math.round(R('#pageAlbums .page-head .dm-key').right) }; })()""")
+        check(hd['gap'] >= 0 and hd['label'] and hd['un'][0] >= 44 and hd['un'][1] >= 44 and hd['right'] <= w, f'{tag}: the player header holds Up next beside Records, the word Records shown, nothing over the menu key or off the edge ({hd})')
+        zoom_to_library(page, T, w, h)
+        ti = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Tidal')")
+        page.evaluate(f'{APP}.tlib.focus({ti}, {{ animate: false }})'); page.wait_for_timeout(900)
+        open_sleeve(page).nth(0).tap(); page.wait_for_timeout(1800)
+        page.tap('#btnUpNext'); page.wait_for_timeout(500)
+        s0, q0 = page.evaluate(SHEET), page.evaluate(UPQ)
+        check(s0 and s0['now'] == q0['now'] and s0['rows'] == q0['up'] and len(s0['rows']) >= 4 and s0['small'] == 0, f'{tag}: Up next from the player lists the album after the playing song, in play order, every key at least 44 px ({s0}, queue {q0})')
+        shot(page, 'upnext-album')
+        gone = s0['rows'][0]
+        page.locator('.un-sheet .un-rm').nth(0).tap(); page.wait_for_timeout(300)
+        q1 = page.evaluate(UPQ)
+        check(gone not in q1['up'] and page.evaluate(SHEET)['rows'] == q1['up'], f'{tag}: the x takes "{gone}" out of Up next ({q1["up"]})')
+        a, bb = q1['up'][0], q1['up'][1]
+        page.locator('.un-sheet .un-grip').nth(0).focus(); page.keyboard.press('ArrowDown'); page.wait_for_timeout(300)
+        q2 = page.evaluate(UPQ)
+        check(q2['up'][:2] == [bb, a], f'{tag}: the grip moves a song down the queue ({q2["up"][:3]})')
+        page.locator('.un-sheet .un-close').tap(); page.wait_for_timeout(300)
+        # hold a track under the carousel: its menu; Play next
+        zoom_to_library(page, T, w, h)
+        vi = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Short Cuts')")
+        page.evaluate(f'{APP}.tlib.focus({vi}, {{ animate: false }})'); page.wait_for_timeout(900)
+        x, y = page.evaluate("(() => { const r = document.querySelectorAll('.tl-peek .tl-trk')[1].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        T.tap(x, y, hold=0.7); page.wait_for_timeout(500)
+        mt = page.locator('.sm-sheet .sm-title').all_inner_texts()
+        check(mt == ['Blip Two'] and page.locator('.sm-sheet').count() == 1, f'{tag}: holding a track under the carousel opens its menu ({mt})')
+        page.locator('.sm-sheet .sm-act[data-act=next]').tap(); page.wait_for_timeout(500)
+        q3 = page.evaluate(UPQ)
+        check((q3['up'][:1] == ['Blip Two'] or q3['now'] == 'Blip Two') and pstate(page)['z'] == 1, f'{tag}: Play next puts it straight after the playing song and the carousel stays open ({q3["up"][:3]})')
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1200)
+        # Songs: the More key, Add to queue
+        drawer_to(page, 'songs'); page.wait_for_timeout(600)
+        page.evaluate("(() => { const k = [...document.querySelectorAll('#pageSongs .vswitch-rung')].pop(); k && k.click(); })()"); page.wait_for_timeout(700)
+        row = page.locator('.sg-item', has_text='Anthem').first
+        row.locator('.sg-add').tap(); page.wait_for_timeout(400)
+        acts = page.locator('.sm-sheet .sm-act').all_inner_texts()
+        check(acts == ['Play next', 'Add to queue', 'Add to a tape'], f"{tag}: a song's More key in Songs offers Play next, Add to queue, Add to a tape ({acts})")
+        shot(page, 'song-menu')
+        page.locator('.sm-sheet .sm-act[data-act=queue]').tap(); page.wait_for_timeout(500)
+        q4 = page.evaluate(UPQ)
+        check(q4['up'][-1] == 'Anthem', f'{tag}: Add to queue puts it at the end ({q4["up"][-3:]})')
+        # search: the More key, Play next
+        open_search(page); page.fill('.so-input', 'ballad'); page.wait_for_timeout(700)
+        page.locator('.so-row[data-type=song] .so-more-key').first.click(); page.wait_for_timeout(400)
+        page.locator('.sm-sheet .sm-act[data-act=next]').tap(); page.wait_for_timeout(500)
+        q5 = page.evaluate(UPQ)
+        check((q5['up'][:1] == ['Ballad'] or q5['now'] == 'Ballad') and page.evaluate("!!document.querySelector('.search-ov:not(.hidden)')"), f'{tag}: Play next from a search result, and search stays open for the next one (playing {q5["now"]}, then {q5["up"][:3]})')
+        page.keyboard.press('Escape'); page.wait_for_timeout(500)
+        # the mini bar's Up next key opens the same sheet; a tap on a row plays it now
+        mk = page.evaluate("(() => { const k = document.querySelector('#shell .minibar-queue'); if (!k || k.hidden || !k.getClientRects().length) return null; const r = k.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()")
+        check(mk and mk[0] >= 44 and mk[1] >= 44, f'{tag}: the mini bar has an Up next key ({mk})')
+        page.click('#shell .minibar-queue'); page.wait_for_timeout(500)
+        s6, q6 = page.evaluate(SHEET), page.evaluate(UPQ)
+        # (the 9 s test songs move on while the tour works: Ballad may be playing already, so the sheet is compared with the queue as it is now)
+        check(s6 and s6['rows'] == q6['up'] and 'Ballad' in [q6['now']] + q6['up'] and s6['rows'][-1] == 'Anthem', f'{tag}: the mini bar opens Up next with the songs just queued ({s6 and s6["rows"]}, playing {q6["now"]})')
+        shot(page, 'upnext-minibar')
+        page.locator('.un-sheet .un-main').last.tap(); page.wait_for_timeout(2600)
+        hz = dom(page); want = tone_of('Various Voices', 'Anthem')
+        check(page.evaluate(UPQ)['now'] == 'Anthem' and is_tone(hz, want), f'{tag}: a tap on a row in Up next plays it now ({hz} Hz == {want} Hz)')
+        page.locator('.un-sheet .un-close').tap(); page.wait_for_timeout(300)
+        check(not page.evaluate("!!(document.querySelector('.un-sheet') || {}).open"), f'{tag}: Close puts Up next away')
+    step('up next (R5-04)', s_upnext)
     ctx.close()
 
 def main():

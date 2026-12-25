@@ -39,6 +39,7 @@
 .sg-sub { font-size: 12px; line-height: 1.25; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-dur { flex: none; font-size: 12px; color: var(--ink2); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
 .sg-add { flex: none; width: 48px; height: 48px; border-radius: 24px; border: 0; background: none; color: var(--secondary); font: 400 26px/1 var(--ui-font); cursor: pointer; }
+.sg-add[data-form="more"] { display: grid; place-items: center; color: var(--ink2); }
 .sg-add:active { background: color-mix(in srgb, var(--secondary) 22%, transparent); }
 .sg-chk { display: none; flex: none; width: 24px; height: 24px; margin: 0 6px 0 12px; border-radius: 50%; border: 2px solid var(--ink2); box-sizing: border-box; }
 .sg-selecting .sg-chk { display: block; }

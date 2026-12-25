@@ -83,6 +83,9 @@ import { indexTracksByAlbum, playingRecord } from './shell/playing-album.js';   
 import { mountRightNowMark } from './shell/rightnow-mark.js';                    // the persistent Right now mark and its card (R2-25)
 import { mountEmptyRecords } from './browse/empty-records.js';                   // the empty Records library (R2-14)
 import { toast as showToast } from './ui/toast.js';         // the one pop-up note: queued, polite, placed clear of the controls (R1-06)
+import { mountUpNext } from './shell/upnext.js';                                  // Up next: the record player's queue, to see and edit (R5-04)
+import { playNext as qPlayNext, addToQueue as qAddToQueue, removeUpcoming, moveUpcoming, upcoming } from './shell/upnext-model.js';
+import { openSongMenu, songMenuOpen, closeSongMenu } from './shell/song-menu.js';   // Play next / Add to queue / Add to tape on any song
 
 // The track is mastered for one fixed reference speed. The needle plays it
 // correctly at this RPM (rate = 1). Moving the speed dial above/below it shifts
@@ -189,9 +192,11 @@ async function boot() {
   installSettingsAndSearch();
   createSleepDriver(sleep);   // the sleep timer's own clock: ticks while the page is hidden too
   bg = startBackground({ step: loop, engine: state.engine, actions: miniActions, getMeta: mediaMeta, getPosition: mediaPosition, artwork: createArtwork(), notice: (t) => toast(t), rationale: createRationale({ storage: lsOk(), show: () => showRationaleCard({ host: el('shell') || document.body }) }) });   // starts the frame loop (rAF visible / timer hidden)
-  const bb = installBackButton({ deviceMode, home: 'library', getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: closeLibrary } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
+  const bb = installBackButton({ deviceMode, home: 'library', getSearch: () => search, getShell: () => shell, library: { isOpen: () => !!stage && stage.zoom > 0.5 && (!shell || shell.current === 'albums'), close: () => leaveLibrary() } });   // the zoomed-out library only counts while Albums is the visible section: from another section a Back must not be spent on a layer nobody can see
   bb.registry.register('sleeve', { order: 41, isOpen: () => !!(tlib && tlib.isSleeveOpen && tlib.isSleeveOpen()), close: () => tlib.closeSleeve() });   // Back turns a turned-over sleeve back to its cover before it leaves the carousel
   bb.registry.register('lyrics', { order: 88, isOpen: () => !!(lyricsPanel && lyricsPanel.isOpen), close: () => lyricsPanel.close() });   // Back closes the lyrics sheet first
+  bb.registry.register('song-menu', { order: 93, isOpen: () => songMenuOpen(), close: () => closeSongMenu() });   // a song's menu (R5-04)
+  bb.registry.register('upnext', { order: 92, isOpen: () => !!(upNext && upNext.isOpen), close: () => upNext.close() });   // the Up next sheet
   bb.registry.register('songs-select', { order: 35, isOpen: () => !!(songsUI && songsUI.selecting && shell && shell.current === 'songs'), close: () => songsUI.back() });   // Back leaves multi-select before it leaves the section
   bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout !== 'arc' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the grid or the list zooms back in, a rung at a time, to the arc
   updateLatencyReadout();
@@ -331,6 +336,85 @@ async function playOrdered(list, { section = null, name = 'Your queue' } = {}) {
   return true;
 }
 
+// ── Up next (R5-04): Play next / Add to queue on any song, and one sheet that shows and edits what the record player plays next ───────────
+// The record player's queue is state.queue: an album, a CD, Songs, Right now or a search pick (a tape or a station has its own). Every edit
+// keeps the playing song playing; the record's bands, the CD's programme, the decoded-ahead next song and the shuffle order follow it.
+let upNext = null;
+const hasRecordQueue = () => { const q = state.queue; return !!(q && Array.isArray(q.items) && q.items.length && !state.stationLeftover && state.albumId !== TEST_PRESSING_ID && !(state.albumMeta && state.albumMeta.builtin)); };
+const songLine = (t) => [t && t.artist, t && t.album].filter(Boolean).join(' · ');
+function editQueue(next, { mixed = false } = {}) {
+  const q = state.queue;
+  if (!q || !next) return false;
+  q.items = next.items; q.index = next.index;
+  if (next.order) { q.order = next.order; q.shuf = true; } else { q.order = null; q.shuf = false; }
+  if (mixed && q.albumId != null) {   // more than the album now: each song wears its own album's label (src/shell/playing-album.js)
+    q.name = q.name || (state.albumMeta && state.albumMeta.title) || 'Your queue';
+    q.albumId = null; state.albumMeta = null;
+  }
+  preTok++; state.pre = null; try { state.engine.dropNext(); } catch { /* nothing parked */ }   // what was decoded ahead followed the old queue
+  state.aq = q.kind === 'vinyl' && q.items.length > 1 ? createQueue({ playable: q.items.map((x) => !!x.file && !x.bad), durations: q.items.map((x) => x.dur), opts: { maxResidentBytes: DECODE_LIMITS.preloadBytes * 2, bytesPerSec: state.engine.sampleRate * 8 } }) : null;
+  if (state.aq) state.aq = queueReduce(state.aq, { type: 'start', index: q.index }).state;
+  syncQueueMode();
+  if (state.view === 'vinyl') refreshRecord();
+  startBackfill();
+  syncAlbumUI(); refreshNowPlaying();
+  return true;
+}
+/** Songs from the library play next ('next') or after everything ('end'). With no record queue to add to, they play now. */
+async function queueSongs(tracks, where) {
+  const ok = (tracks || []).filter((t) => t && t.file && !t.unavailable && !unsupportedReason(t));
+  if (!ok.length) { toast((tracks || []).some((t) => t && t.unavailable) ? SERVER_OFFLINE_TEXT : 'That song cannot be played here.', undefined, { tone: 'warn' }); return false; }
+  // the notes are short on purpose: a long one finds no clear band on a screen full of rows and would sit on a control (src/ui/toast.js)
+  if (!hasRecordQueue()) {
+    const played = await playOrdered(ok, { name: 'Your queue' });
+    if (played) toast('Playing now');
+    return played;
+  }
+  const items = queueFor({ kind: 'vinyl', id: null, tracks: ok }, 0).items.map((it) => ({ ...it, pinned: true }));   // pinned: Right now's re-pick keeps them
+  editQueue(where === 'next' ? qPlayNext(state.queue, items) : qAddToQueue(state.queue, items), { mixed: true });
+  toast(where === 'next' ? 'Plays next' : 'Added to Up next');
+  return true;
+}
+function songMenuFor(t) {
+  if (!t) return;
+  openSongMenu({
+    title: t.title || 'Untitled', sub: songLine(t),
+    actions: [
+      { id: 'next', label: 'Play next', run: () => queueSongs([t], 'next') },
+      { id: 'queue', label: 'Add to queue', run: () => queueSongs([t], 'end') },
+      ...(state.mixtapes ? [{ id: 'tape', label: 'Add to a tape', run: () => state.mixtapes.chooseTape([t], { title: `\u201c${shortTitle(t.title || '').slice(0, 24)}\u201d` }) }] : []),
+    ],
+  });
+}
+function upNextPlay(pos) {
+  const q = state.queue; if (!q) return;
+  const slot = upcoming(q)[pos]; if (slot == null) return;
+  markPicked();
+  state.engine.resume().then(() => {
+    if (state.view === 'vinyl') { state.fx?.lift(); playTarget({ index: slot, time: 0 }, { needle: true }); }
+    else { state.cdPlaying = true; goTo({ index: slot, time: 0 }, false); }
+  });
+}
+function openUpNext() {
+  if (!upNext) {
+    upNext = mountUpNext({
+      getQueue: () => (hasRecordQueue() ? state.queue : null),
+      describe: (it) => {
+        if (!it) return { title: 'Untitled', sub: '' };
+        const hit = it.id != null ? trackAlbumOf(it.id) : null;
+        const sub = [it.artist, hit && hit.album ? hit.album.title : ''].filter(Boolean);
+        if (it.bad) sub.push(it.unavailable ? 'server offline' : 'cannot play');
+        return { title: it.title || 'Untitled', sub: sub.filter((v, i) => sub.indexOf(v) === i).join(' · ') };
+      },
+      onRemove: (pos) => { if (hasRecordQueue()) editQueue(removeUpcoming(state.queue, pos)); },
+      onMove: (from, to) => { if (hasRecordQueue()) editQueue(moveUpcoming(state.queue, from, to)); },
+      onPlay: (pos) => upNextPlay(pos),
+      shuffled: () => playMode().shuffle,
+    });
+  }
+  upNext.open();
+}
+
 // ── Right now (src/context/): songs picked for what the phone and the body say ──────────────────────────────────────────────
 // Battery, headphones / speaker, time of day, live walking pace (step sensor), and heart rate + steps from Health Connect choose the
 // songs; the reason is shown. While a Right now queue plays it re-checks at every new song: songs that have not started are re-picked
@@ -412,7 +496,7 @@ async function rightNowRepick(force) {
   syncRightNowMark();
   if (!picks.length) return false;
   const fresh = queueFor({ kind: 'vinyl', id: null, tracks: picks }, 0).items;
-  q.items = changed ? q.items.slice(0, keep).concat(fresh) : q.items.concat(fresh);
+  q.items = changed ? q.items.slice(0, keep).concat(q.items.slice(keep).filter((x) => x.pinned), fresh) : q.items.concat(fresh);   // songs the listener queued (R5-04) stay
   const pre = state.pre;
   state.aq = createQueue({ playable: q.items.map((x) => !!x.file && !x.bad), durations: q.items.map((x) => x.dur), opts: { maxResidentBytes: DECODE_LIMITS.preloadBytes * 2, bytesPerSec: state.engine.sampleRate * 8 } });
   state.aq = queueReduce(state.aq, { type: 'start', index: q.index }).state;
@@ -497,6 +581,7 @@ function searchActionsImpl() {
   }
   return {
     playTrack: (id) => playLibraryTrack(id),
+    songMenu: (id) => { const t = trackObj(id); if (!t) return false; songMenuFor(t); return true; },   // a song result's More key (R5-04)
     // SEAM (T1/T2): focus the album on the coverflow and zoom out to it. Uses tlib.focus + the stage's zoomTo (docs/TURNTABLE_LIBRARY.md).
     async openAlbum(albumId) {
       const i = albumIndex(albumId);
@@ -1023,6 +1108,7 @@ function installTurntable() {
     beginAudio: onBeginAudio,
     analyser: () => getAnalyser(),
     libraryOpen: (open) => onLibraryOpen(open),
+    pinchEnd: (settle, z0) => { if (!settle && z0 > 0.5) centreOnLeave(); },   // the fingers spread back from the carousel to the player (R5-01)
     liveChange: () => syncEmpty(),
     emptyAction: () => { userScan = true; scanLibrary(); },
   });
@@ -1289,6 +1375,7 @@ function setView(v) {
 }
 
 function syncAlbumUI() {
+  if (upNext) upNext.refresh();   // a new song, a join, an edit: Up next follows
   syncPickHint();   // an album got selected (adopted on the platter): 'Pick an album' would read as an instruction, not state
   const q = state.queue;
   const n = q ? q.items.length : 0;
@@ -1453,6 +1540,15 @@ function installAlbumNav() {
   });
   // from the CD view the library is one tap away (the stage is hidden behind the CD player; zoom is a vinyl-side gesture)
   el('cdLibBtn').addEventListener('click', () => { el('pageAlbums').dataset.lib = '1'; stage.dispatch({ type: 'setZ', z: 1 }); onLibraryOpen(true); });
+  // the CD player takes the turntable's pinch too (one zoom model everywhere): fingers closing on it open the records library over it, and
+  // spreading them on the carousel comes back (R5-01). Touch events, so the track list can still scroll with one finger.
+  { const cv = el('cdView'); let d0 = 0;
+    const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const ok = () => state.view === 'cd' && stage && stage.zoom <= 0.5 && allowsGesture('pinch-zoom');
+    cv.addEventListener('touchstart', (e) => { d0 = e.touches.length === 2 ? Math.max(30, gap(e.touches)) : 0; }, { passive: true });
+    cv.addEventListener('touchmove', (e) => { if (d0 && e.touches.length === 2 && gap(e.touches) / d0 < 0.75 && ok()) { d0 = 0; openLibrary(); } }, { passive: true });
+    cv.addEventListener('touchend', (e) => { if (e.touches.length < 2) d0 = 0; }, { passive: true });
+    cv.addEventListener('wheel', (e) => { if (e.ctrlKey && e.deltaY > 0 && ok()) { e.preventDefault(); openLibrary(); } }, { passive: false }); }
   setView(state.view);
 }
 
@@ -1494,7 +1590,7 @@ function installControls() {
   window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !inControl() && allowsGesture('platter-brake')) { e.preventDefault(); state.braking = true; } });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space' && state.braking && !inControl()) { e.preventDefault(); state.braking = false; } });
   // Esc zooms back in from the library
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && allowsGesture('pinch-zoom') && stage.zoom > 0.5 && !document.querySelector('.wt-overlay:not(.hidden)')) { stage.dispatch({ type: 'zoomTo', z: 0 }); } });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && allowsGesture('pinch-zoom') && stage.zoom > 0.5 && !document.querySelector('.wt-overlay:not(.hidden)')) leaveLibrary(); });
 
   const saved = lsGet(LS.speed);
   if (saved && SPEEDS[saved.base]) { state.speedBase = saved.base; state.trim = clamp(Number(saved.trim) || 1, TRIM.min, TRIM.max); applyRpm(); }
@@ -1556,6 +1652,12 @@ function installDetails() {
   btn.type = 'button'; btn.className = 'tt-details-btn'; btn.id = 'btnDeck'; btn.setAttribute('aria-label', 'Tracks and options'); btn.title = 'Tracks and options'; btn.setAttribute('aria-expanded', 'false');
   btn.innerHTML = ICON('<path d="M4 8h9M17 8h3M4 16h3M11 16h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="16" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/>');
   { const dk = actions.querySelector('.dm-key'); if (dk) actions.insertBefore(btn, dk); else actions.append(btn); }   // DOM order = visual order: Library, Search, Turntable settings, then the lock key
+  // Up next (R5-04): what the record player plays after this song, to see, reorder and trim; beside Records (the mini bar has the same key)
+  const un = document.createElement('button');
+  un.type = 'button'; un.className = 'tt-upnext-btn'; un.id = 'btnUpNext'; un.setAttribute('aria-label', 'Up next'); un.title = 'Up next';
+  un.innerHTML = ICON('<path d="M4 7h10M4 12h10M4 17h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 14v6.5l5.5-3.25z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>');
+  un.addEventListener('click', () => { if (allowsGesture('button')) openUpNext(); });
+  lb.after(un);
   let releaseSheet = null;
   const set = (open) => {
     sheet.hidden = !open; btn.setAttribute('aria-expanded', String(open));
@@ -1590,7 +1692,9 @@ function closeLibrary() {
   if (state.view === 'cd') delete el('pageAlbums').dataset.lib;
   stage.dispatch({ type: 'zoomTo', z: 0 });
 }
-function toggleLibrary() { if (stage.zoom > 0.5) closeLibrary(); else openLibrary(); }
+// the user's own way back from the carousel (Back, the Records key, Esc): the centred album goes on (R5-01)
+function leaveLibrary() { stage.dispatch({ type: 'zoomTo', z: 0 }); centreOnLeave(); }
+function toggleLibrary() { if (stage.zoom > 0.5) leaveLibrary(); else openLibrary(); }
 // While the records library covers the player, the player's keys (Play, the speeds, Previous / Next, the display, the tonearm) and the
 // off-screen "Open Records" key are out of the screen-reader tree and the Tab order; while the player shows, the library is (R2-05).
 // `inert` is an HTML attribute: the stage's SVG layers (the keys are SVG groups with tabindex) do not take it, so for those the layer is hidden
@@ -1624,6 +1728,7 @@ function syncStageInert(open = stageLibOpen) {
   }
 }
 function onLibraryOpen(open) {
+  if (open) libSwiped = false;   // a fresh visit: nothing chosen yet (R5-01)
   libBtnSync(open);
   syncStageInert(open);
   if (shell) shell.setBrowsing('albums', !!open);   // the carousel and its grids are a browse screen: Back to the stacks takes the top-left spot
@@ -1847,15 +1952,39 @@ async function loadAlbumNow(a, index, trackIndex, my) {
 }
 
 // An album the carousel settled on (a swipe, or tlib.focus() from search's "Open album") goes onto the platter, silently. A tape / station that is playing is
-// left alone; CD cases stay shelved until a track is picked.
+// left alone. R5-01: a CD case is adopted too (paused, in the CD player), so the record the carousel centres is always the one on the stage when you go back.
 let focusAdoptTimer = 0;
+let adoptingId = null;      // the album a silent adopt is decoding right now (a way back meanwhile does not start a second load of it)
 function adoptFocus(index, my = intent) {
   const a = albums[index];
-  if (my !== intent || !a || a.id === state.albumId || a.kind === 'cd' || foreignPlaying()) return;   // a user action since the swipe settled wins over this silent adopt
+  if (my !== intent || !a || a.id === state.albumId || a.id === adoptingId || foreignPlaying()) return;   // a user action since the swipe settled wins over this silent adopt
   stage.dispatch({ type: 'stop', s: 0 });
-  return loadAlbum(index, 0, my);
+  if (state.view === 'cd') state.cdPlaying = false;   // the record that was on stops, whichever player held it
+  adoptingId = a.id;
+  return loadAlbum(index, 0, my).then((ok) => {
+    if (ok && a.kind === 'cd' && my === intent) { state.cdPlaying = false; syncCdLayer(); }   // in the CD player, paused: Play starts it
+    return ok;
+  }).finally(() => { if (adoptingId === a.id) adoptingId = null; });
 }
-function adoptFocusSoon(index) { clearTimeout(focusAdoptTimer); const my = intent; focusAdoptTimer = setTimeout(() => adoptFocus(index, my), 420); }
+let adoptPending = false;   // a swipe (or "Open in Records") is waiting out the debounce to put its album on
+let libSwiped = false;      // the carousel was swiped since the library opened: its centre is the listener's choice
+function adoptFocusSoon(index) { clearTimeout(focusAdoptTimer); const my = intent; adoptPending = true; focusAdoptTimer = setTimeout(() => { adoptPending = false; adoptFocus(index, my); }, 420); }
+// The CD player shows exactly when a CD is the stage's record and the records library is not over it (data-lib keeps the library visible).
+function syncCdLayer() {
+  const page = el('pageAlbums');
+  if (state.view === 'cd' && stage && stage.zoomTarget > 0.5) page.dataset.lib = '1';
+  else if (state.view === 'cd') delete page.dataset.lib;
+}
+// R5-01: the user leaves the carousel by a way back (spreading the fingers, Ctrl+wheel, Esc, Back, the Records key): the album it centres goes on
+// the stage now, not after the swipe's debounce, and a CD goes into the CD player. A tape or a station that is playing is left alone.
+// Only a carousel the listener moved does this: opening Records over a Songs or Right now queue and spreading back leaves that queue alone.
+function centreOnLeave() {
+  const chose = libSwiped || adoptPending;
+  clearTimeout(focusAdoptTimer); adoptPending = false; libSwiped = false;
+  const i = tlib ? tlib.getFocus() : -1, a = albums[i];
+  if (chose && a && !a.builtin && !foreignPlaying() && a.id !== state.albumId && a.id !== adoptingId) adoptFocus(i, newIntent());
+  syncCdLayer();
+}
 
 function wireLibrary() {
   // tap a track in the library: zoom back in and play that track
@@ -1906,17 +2035,17 @@ function wireLibrary() {
     if (a && a.builtin && coverTapPlays() && !foreignPlaying() && state.albumId === TEST_PRESSING_ID && !(stage.player.playing || stage.player.starting)) await onToggle();
   });
   // swipe sideways: when the carousel settles on another album, load it (debounced: a fling past covers decodes nothing)
-  let focusTimer = 0;
   tlib.on('focus', (index) => {
     pickHintOn = false; tlib.setPickHint(null);   // the user chose by swiping: the nudge has done its job
-    clearTimeout(focusTimer);
-    const my = intent;                         // captured now: a row tap inside the debounce window bumps intent and must not be overridden
-    focusTimer = setTimeout(() => adoptFocus(index, my), 420);
+    libSwiped = true;
+    adoptFocusSoon(index);                        // intent captured now: a row tap inside the debounce window bumps intent and must not be overridden
   });
   tlib.on('filter', (kind) => { view.kind = kind; rebuildAlbums(); });
   tlib.on('sort', (sort) => { view.sort = sort; rebuildAlbums(); });
   tlib.on('scan', () => scanLibrary());
   // one tap: the album in the library becomes a tape ("<Album> / <Artist>", side A then B), with Play / Edit / Undo in the snackbar
+  // a track held on the sleeve's back or under the carousel: its menu (Play next, Add to queue, Add to a tape; R5-04)
+  tlib.on('trackMenu', (albumId, i) => { const k = indexOfAlbum(albumId); const t = k >= 0 && shelf[k] ? shelf[k].tracks[i] : null; if (t && !albums[k].builtin) songMenuFor(t); });
   tlib.on('makeTape', (albumId) => { const it = shelf.find((a) => a.id === albumId); if (it && state.mixtapes) state.mixtapes.makeAlbumTape(it); });
   el('ttMakeTape').addEventListener('click', () => {
     const tracks = queueLibraryTracks(); if (!tracks.length || !state.mixtapes) return;
@@ -2062,6 +2191,7 @@ function installLibrary() {
               return ok;
             },
             mixtapes: () => state.mixtapes,
+            songMenu: (t) => songMenuFor(t),   // a song's More key / long press: Play next, Add to queue, Add to a tape (R5-04)
             toast: (t) => toast(t),
             nowPlayingId: () => (state.queue && state.queue.items[state.queue.index] ? state.queue.items[state.queue.index].id : ''),
             scanNow: async () => { userScan = true; await scanLibrary(); },
@@ -2123,7 +2253,8 @@ function installLibrary() {
 // A key in every section header opens the Lyrics sheet for whatever song the engine plays (album, CD or mixtape). The sheet, the
 // provider and the vocal cut load on the first tap (nothing on the boot path). Lyrics follow the engine position, so a scratch or a
 // reverse spin moves them with the music.
-const LYRICS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 6h11M4 10h11M4 14h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="17.5" cy="16.5" r="2.5" fill="currentColor"/><path d="M20 16.5V7l-2.5 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+// a microphone (lyrics and karaoke): the old lines-and-note glyph is the one every player uses for the queue, and Up next now has its own key
+const LYRICS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 let lyricsPanel = null, lyricsLoading = null, vocalCut = null;
 function libraryTrackFor(id, file) {
   const all = (library && library.tracks) || [];
@@ -2436,6 +2567,7 @@ let miniHold = null;
 const miniActions = {
   stop: () => radio && radio.stop(),
   show(source) { if (source === 'album' && stage && stage.zoom > 0.5) closeLibrary(); },   // the bar over the records library: a tap goes back to the player (R2-04)
+  queue(source) { if (source === 'album') openUpNext(); },   // the bar's Up next key (R5-04)
   async toggle(source) {
     try {
       if (source === 'album') {

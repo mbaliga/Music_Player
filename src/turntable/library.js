@@ -7,7 +7,8 @@
 //   const lib = mountTurntableLibrary(container, deps)
 //   lib.setAlbums(albums) · setNowPlaying({albumId, trackIndex}) · focus(i, {animate})
 //   lib.getFocus() · setOpacity(o) · show() · hide() · getSlotRect() · layout({width,height,portrait})
-//   lib.on('focus' | 'selectTrack' | 'tapCover' | 'scan' | 'filter' | 'sort', fn) -> off()
+//   lib.on('focus' | 'selectTrack' | 'tapCover' | 'scan' | 'filter' | 'sort' | 'makeTape' | 'trackMenu', fn) -> off()
+//     trackMenu(albumId, trackIndex): a track on the sleeve's back or under the carousel was held (or right-clicked): its menu (R5-04)
 //   lib.destroy()
 //
 // Library text (titles, artists) is untrusted: everything reaches the DOM through
@@ -17,7 +18,8 @@ import {
   libraryLayout, coverPose, visibleRange, POOL_SIZE, LIB_KNOBS, dragFocus, flingTarget, easeStep, wheelStep, keyStep,
   formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex, fanShift, isRing, wrapIndex, nearestTurn, ringOpacity, ringRange, sleeveColumns, BOTTOM_KEEP, FOOT_H,
 } from './library-layout.js';
-import { allowsGesture as guardAllows } from '../devicemode/guard.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
+import { allowsGesture as guardAllows } from '../devicemode/guard.js';
+import { attachLongPress } from '../shell/song-menu.js';                 // a held track: its menu (R5-04)   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
 import { createCoverCache, coverPixelSize, revokeCoverUrl, isTrackedCoverUrl, paintCover, specForAlbum } from './covers.js';
 
 export {
@@ -31,7 +33,7 @@ const FILTER_LABEL = { all: 'All', vinyl: 'Vinyl', cd: 'CD' };
 const SORT_LABEL = { artist: 'Artist', album: 'Album', genre: 'Genre', colour: 'Colour' };
 const FLIP_SWIPE_PX = 28;   // a swipe this far up or down on the centre cover (or the back's header) turns the sleeve
 const FLIP_MS = 380;        // the turn: quick (the owner finds slow state animations heavy); reduced motion turns it at once
-const EVENTS = ['focus', 'selectTrack', 'tapCover', 'scan', 'filter', 'sort', 'makeTape'];
+const EVENTS = ['focus', 'selectTrack', 'tapCover', 'scan', 'filter', 'sort', 'makeTape', 'trackMenu'];
 
 let uid = 0;
 
@@ -694,6 +696,17 @@ export function mountTurntableLibrary(container, deps = {}) {
     peekRows[i].li.setAttribute('tabindex', '-1'); peekRows[j].li.setAttribute('tabindex', '0');
     if (peekRows[j].li.focus) peekRows[j].li.focus();
   });
+
+  // R5-04: hold a track (or right-click it, or press the menu key on it): its menu (Play next, Add to queue, Add to a tape), on the sleeve's
+  // back and under the carousel alike; the tap that ends the hold does not also play it
+  const onHold = (li) => {
+    if (!live_() || !may('track-row') || !li.__tl) return;
+    const a = albums[shownIdx], t = li.__tl;
+    if (!a || isBuiltinAlbum(a) || (t.kind === 'peek' && peekRows[t.i] && peekRows[t.i].more)) return;
+    if (t.i >= 0 && t.i < a.tracks.length) emit('trackMenu', a.id, t.i);
+  };
+  attachLongPress(list, onHold, { match: '.tl-trk' });
+  attachLongPress(peek, onHold, { match: '.tl-trk' });
 
   const isEmptyState = () => albums.length > 0 && albums.every(isBuiltinAlbum);
 
