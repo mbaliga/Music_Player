@@ -49,7 +49,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   // ── DOM ────────────────────────────────────────────────────────────────────
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
   const root = el('div', 'tl-lib');
-  root.setAttribute('role', 'region'); root.setAttribute('aria-label', 'Album library');
+  root.setAttribute('role', 'region'); root.setAttribute('aria-label', 'Records');
   root.style.opacity = '0'; root.style.pointerEvents = 'none';
 
   const scroll = el('div', 'tl-scroll', root);

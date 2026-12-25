@@ -198,7 +198,7 @@ export function mountSettings(host, deps) {
 
   // the turntable's record size: 12" LP (default), 10", 7" single, 4" pocket (deps.discSizes = geometry.js DISC_SIZES; [] hides the row)
   const sizes = Array.isArray(deps.discSizes) ? deps.discSizes : [];
-  const layoutRow = sizes.length ? row('Disc size', 'The record on the Albums turntable. Smaller records sit further in; the tonearm follows.', reg(seg('Disc size', sizes.map((d) => ({ value: d.id, label: d.label, sub: d.sub })), S('turntable.discSize'), T('turntable.discSize')))) : null;
+  const layoutRow = sizes.length ? row('Disc size', 'The record on the turntable. Smaller records sit further in; the tonearm follows.', reg(seg('Disc size', sizes.map((d) => ({ value: d.id, label: d.label, sub: d.sub })), S('turntable.discSize'), T('turntable.discSize')))) : null;
   const haptics = reg(sw('Haptics', 'A short buzz on record gaps, the tuner, the songs dial and the tape keys.', S('haptics'), T('haptics')));
 
   const appearance = group('Appearance', null,
@@ -250,7 +250,7 @@ export function mountSettings(host, deps) {
     libBody.push(bool('rescanOnResume', 'Look for new songs when I come back to the app', 'A quick check each time you open Runout.'));
     libBody.push(bool('parseUntagged', 'Read song details from the files', 'Slower the first time, better titles.'));
     const btns = [];
-    if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'find', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone (same as Albums)' : 'Rescan music folder (same as Albums)')));
+    if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'find', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone (same as Records)' : 'Rescan music folder (same as Records)')));
     if (lib.clearCache) btns.push(confirmBtn('Clear library cache', 'Clear the library cache? Your music files stay; Runout reads them again on the next scan.', 'Clear cache', () => lib.clearCache(), { confirm }));
     btns.push(confirmBtn('Reset library options', 'Reset the library options to how they started?', 'Reset', () => prefs.reset(), { confirm }));
     libBody.push(h('div', { class: 'st-btns' }, ...btns));

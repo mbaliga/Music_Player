@@ -277,9 +277,9 @@ test('on air: the lamp lights, Stop appears, the meter moves; off air puts it al
   stop.click(); assert.equal(stops.length, 1);
   t.setOnAir(null);
   assert.equal(stop.hidden, true); assert.equal(meter.dataset.mode, 'idle'); assert.equal(lamp.textContent, 'Off air');
-  t.setNotice('Scan your music first.', { label: 'Open Albums', run: () => {} });
+  t.setNotice('Scan your music first.', { label: 'Open Records', run: () => {} });
   const n = t.el.querySelector('.set-notice');
-  assert.equal(n.hidden, false); assert.match(n.textContent, /Scan your music first\.Open Albums/);
+  assert.equal(n.hidden, false); assert.match(n.textContent, /Scan your music first\.Open Records/);
   t.setNotice(''); assert.equal(n.hidden, true);
 });
 

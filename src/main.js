@@ -1583,7 +1583,7 @@ function closeLibrary() {
 }
 function toggleLibrary() { if (stage.zoom > 0.5) closeLibrary(); else openLibrary(); }
 // While the records library covers the player, the player's keys (Play, the speeds, Previous / Next, the display, the tonearm) and the
-// off-screen "Open album library" key are out of the screen-reader tree and the Tab order; while the player shows, the library is (R2-05).
+// off-screen "Open Records" key are out of the screen-reader tree and the Tab order; while the player shows, the library is (R2-05).
 // `inert` is an HTML attribute: the stage's SVG layers (the keys are SVG groups with tabindex) do not take it, so for those the layer is hidden
 // from the accessibility tree and each of its keys leaves the Tab order (its own tabindex is kept in data-rt-tab and put back).
 function setInert(n, on) {
