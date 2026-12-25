@@ -136,8 +136,10 @@ def sec_sleep_owners(b, URL):
     ctx, pg, errs = open_app(b, URL, LIB, secs=SECS)
     pg.evaluate(SKEW)
     # a canned station
-    pg.evaluate(f"{A}.shell().go('radio', {{ close: true }})"); pg.wait_for_selector('.dial-card', timeout=15000)
-    pg.locator('.dial-card[data-station="meridian-91-5"]').click(); pg.wait_for_selector('.pw-label', state='visible', timeout=15000)
+    pg.evaluate(f"{A}.shell().go('radio', {{ close: true }})")      # the Radio tab is a tuner: tune to the show, then its Play key
+    pg.wait_for_function(f'{A}.radio() && {A}.radio().tuner && document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=15000)
+    pg.evaluate(f"{A}.radio().tuner.tuneTo('canned|meridian-91-5', {{ animate: false }})"); pg.wait_for_timeout(200)
+    pg.click('.tuner-play'); pg.wait_for_selector('.pw-label', state='visible', timeout=15000)
     pg.wait_for_function('document.querySelector(".ai-now-title") && document.querySelector(".ai-now-title").textContent !== "Tuning in…"', timeout=25000); pg.wait_for_timeout(2500)
     on = lambda: pg.evaluate("(() => { const l = document.querySelector('.pw-label'); return !!l && l.getBoundingClientRect().width > 0; })()")
     audible = lambda: sum(pg.evaluate('window.__rms()') for _ in range(8)) / 8
@@ -200,13 +202,15 @@ def sec_seekbar(b, URL):
 def sec_minibar(b, URL):
     print('\n=== 5. mini-bar Previous / Next with shuffle ===', flush=True)
     freqs = [500, 700, 900, 1100, 1300]
-    ctx, pg, errs = open_app(b, URL, [('Tone Band', 'Tone Album', freqs)], secs=SECS)
+    # 600 px wide: on a phone-width bar (<= 440 px) Previous steps aside so the title has room (R1-03); it lives on the player there
+    ctx, pg, errs = open_app(b, URL, [('Tone Band', 'Tone Album', freqs)], secs=SECS, viewport={'width': 600, 'height': 860})
     def order(): return pg.evaluate(f"{A}.state.queue.order")
     def idx(): return pg.evaluate(f"{A}.state.queue.index")
     pg.evaluate(PLAY); settle_dom(pg, freqs[0], 9000)
     set_mode(pg, shuffle=True, repeat='off'); o = order()
     pg.evaluate(f"{A}.shell().go('settings', {{ close: true }})"); pg.wait_for_timeout(1200)
     check(pg.evaluate("(() => { const m = document.querySelector('.minibar'); return !!m && !m.hidden && m.getBoundingClientRect().height > 0; })()"), 'the mini bar is up on Settings')
+    check(pg.evaluate("(() => { const b = document.querySelector('.minibar-prev'); return !!b && !b.hidden && b.getClientRects().length > 0; })()"), 'its Previous key is drawn on a bar this wide')
     for k in range(3):
         pg.evaluate("document.querySelector('.minibar-next').click()"); want = o[k + 1]; d = settle_dom(pg, freqs[want], 9000)
         check(near(d, freqs[want]) and idx() == want, f'mini-bar Next #{k + 1}: shuffled slot {want} ({d:.0f} Hz)')
