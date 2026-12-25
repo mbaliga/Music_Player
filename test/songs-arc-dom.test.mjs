@@ -289,7 +289,9 @@ test('the grid draws tiles two across on a phone, each with its record glyph; ar
   assert.match(tf('Almond'), /^translate\(0px, 0px\)$/);
   assert.match(tf('Apple'), /^translate\([1-9]\d*px, 0px\)$/, 'the second tile sits beside the first');
   assert.match(tf('Avocado'), /^translate\(0px, [1-9]\d*px\)$/, 'the third starts the next row');
-  assert.equal(items.find((r) => r.querySelector('.sg-title').textContent === 'Banana').querySelector('.sg-art').textContent, 'B');
+  // R3-10: a song on an album wears its album's art on the tile's record (the album's label colours here: no embedded cover), no letter
+  const art = items.find((r) => r.querySelector('.sg-title').textContent === 'Banana').querySelector('.sg-art');
+  assert.equal(art.dataset.art, 'label'); assert.equal(art.textContent, '');
   const sc = list.querySelector('.sg-scroll');
   sc.dispatch('keydown', { key: 'ArrowDown' }); assert.equal(s.state.cursor, 2, 'down: one row of two');
   sc.dispatch('keydown', { key: 'ArrowRight' }); assert.equal(s.state.cursor, 3);

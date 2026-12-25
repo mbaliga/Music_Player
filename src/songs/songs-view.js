@@ -26,7 +26,7 @@
 // DRAWING: only the rows in view (+ overscan) exist; each is absolutely placed on a spacer as tall as the whole list, so 20,000 songs cost
 // ~25 DOM rows. The A-Z rail on the right is a fast scroller: drag it to jump to a letter (or, on a date / length sort, to a position).
 // ─────────────────────────────────────────────────────────────────────────────
-import { prepare, buildView, SORTS, DEFAULT_SORT, isSort, letterAt, thinLetters, queueFrom } from './songs-model.js';
+import { prepare, buildView, SORTS, DEFAULT_SORT, isSort, letterAt, thinLetters, queueFrom, albumKeyOf, albumArtMap, tileArtCss } from './songs-model.js';
 import { virtualWindow } from '../mixtape-pick.js';
 import { unsupportedReason } from '../formats.js';
 import { mountArc } from './songs-arc.js';
@@ -141,7 +141,8 @@ export function mountSongs(host, deps) {
   placeViewSwitch((host.closest && host.closest('.page')) || host, viewSw);
 
   // ── state -> view ──────────────────────────────────────────────────────────
-  let entries = [], builtFor = null, viewH = 0;
+  let entries = [], builtFor = null, viewH = 0, arts = null;   // arts: album key -> tile art, rebuilt with the entries
+  const tracksNow = () => builtFor || deps.getTracks() || [];
   /** The list's geometry: one 56 px row a song, or (grid) tiles `cols` across. */
   let geo = { cols: 1, rowH: ROW_H, tileW: 0 };
   function measure() {
@@ -159,7 +160,7 @@ export function mountSongs(host, deps) {
 
   function rebuild({ keepScroll = true } = {}) {
     const tracks = deps.getTracks() || [];
-    if (builtFor !== tracks) { entries = prepare(tracks); builtFor = tracks; }
+    if (builtFor !== tracks) { entries = prepare(tracks); builtFor = tracks; arts = null; }
     const top = scroll.scrollTop;
     state.view = buildView(entries, { sort: state.sort, reverse: state.reverse, query: state.query });
     measure();
@@ -249,7 +250,15 @@ export function mountSongs(host, deps) {
     r.setAttribute('aria-posinset', String(i + 1)); r.setAttribute('aria-setsize', String(state.view.shown));
     const un = unsupportedReason(t);
     q.t.textContent = t.title || 'Untitled';
-    q.artL.textContent = tileGlyph(t.title);
+    // the tile's record wears its album's art: the embedded cover, else the album's own label colours; the title's letter only when the
+    // song has no album (R3-10). The art is only drawn on the grid rung (the list hides it).
+    if (geo.cols > 1) {
+      if (!arts) arts = albumArtMap(tracksNow());
+      const k = albumKeyOf(t), art = k ? arts.get(k) : null, bg = tileArtCss(art);
+      if (q.bg !== bg) { q.bg = bg; q.artL.style.background = bg; }
+      q.art.dataset.art = art ? (art.url ? 'cover' : 'label') : 'letter';
+      q.artL.textContent = art ? '' : tileGlyph(t.title);
+    } else q.artL.textContent = tileGlyph(t.title);
     const where = t.source === 'server' ? (t.unavailable ? 'server offline' : 'server') : '';   // a song from the music server says so (and when it cannot play right now)
     q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album, where].filter(Boolean).join(' · ');
     q.d.textContent = dur(t.durationSec);

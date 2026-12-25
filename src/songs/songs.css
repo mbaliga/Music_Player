@@ -60,8 +60,12 @@
               repeating-radial-gradient(circle, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px);
   box-shadow: 0 0 0 1px var(--hy-control-rim-soft), 0 3px 8px color-mix(in srgb, var(--hy-color-palette-field-void) 40%, transparent);
   font: 700 18px/1 var(--ui-font); }
-/* the record's label: a solid accent disc holding the initial in the accent's contrast ink */
-.sg-grid .sg-art-l { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--violet); color: var(--on-accent); }
+/* the record's label: its album's cover, or the album's own label colours (songs-view.js sets the background inline, R3-10), with the
+   spindle's dark well over either; a song with no album keeps the accent disc and the title's initial in the accent's contrast ink */
+.sg-grid .sg-art-l { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--violet); color: var(--on-accent); }
+.sg-grid .sg-art:not([data-art="letter"]) { background: repeating-radial-gradient(circle, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px); }
+.sg-grid .sg-art:not([data-art="letter"]) .sg-art-l::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--hy-control-surface);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--hy-color-palette-field-void) 38%, transparent); }
 /* title and artist wrap (two lines each at most, whole words) instead of being cut with an ellipsis; the tile is tall enough for both */
 .sg-grid .sg-title, .sg-grid .sg-sub { max-width: 100%; white-space: normal; overflow-wrap: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .sg-grid .sg-title { font-size: 14px; line-height: 1.25; }
