@@ -82,7 +82,7 @@ export function mountSongs(host, deps) {
   toolKey.addEventListener('click', () => { if (!allows('button')) return; const open = tools.hidden; openTools(open); if (open) { try { search.focus({ preventScroll: true }); } catch { /* */ } } });
   row1.append(toolKey, selBtn);
   if (deps.rightNow) {   // Right now (src/context/): songs picked for this moment from the phone and body readings
-    const rn = el('button', 'sg-chip sg-rightnow', 'Right now'); rn.type = 'button'; rn.title = 'Play songs picked for this moment'; rn.dataset.act = 'send';
+    const rn = el('button', 'sg-chip sg-rightnow', 'Right now'); rn.type = 'button'; rn.title = 'Play songs picked for this moment';
     rn.addEventListener('click', () => { if (!allows('button')) return; Promise.resolve(deps.rightNow()).catch(() => {}); });
     row1.insertBefore(rn, selBtn);
   }

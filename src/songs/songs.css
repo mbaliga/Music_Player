@@ -8,6 +8,7 @@
 /* sort and filter: one key (R2-09), the filter capsule and the sort choice open under it on their own lines, so nothing is cut */
 .sg-tools { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
 .sg-tools[hidden] { display: none; }
+.sg-tools > .sg-search { flex: none; }   /* its own 48 px line (a column: a 100 % basis would be a height) */
 .sg-chip.sg-toolkey { display: inline-flex; align-items: center; gap: 8px; position: relative; isolation: isolate; border: 0; color: var(--ink); --hy-ah: 48px; }
 .sg-toolic { display: inline-flex; line-height: 0; }
 .sg-toolkey[aria-expanded="true"] .sg-toolic svg { transform: rotate(180deg); }
@@ -85,6 +86,7 @@
 .sg-bubble-wide { font-size: 20px; }
 .sg-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.6; }
 .sg-empty[hidden] { display: none; }
+.sg-empty .sg-act { flex: none; min-width: 180px; }   /* one key under the words, not a column-tall block */
 .sg-empty b { color: var(--ink); font-size: 17px; }
 /* selection bar */
 .sg-selbar { flex: none; display: grid; gap: 4px; padding: 8px 12px calc(10px + var(--safe-bottom, 0px)); background: var(--surface2); border-top: 1px solid var(--border); position: relative; z-index: 5; }
