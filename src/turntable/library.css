@@ -23,14 +23,20 @@
   scrollbar-width: none; overscroll-behavior: contain;
 }
 .tl-scroll::-webkit-scrollbar { display: none; }
-/* the fan sits in its tray, inset from the screen edge; the tray holds three covers a side (library-layout.js fits the cover size to it), and
-   the cover fading in or out beyond them is clipped at the tray's sides, never at the screen's */
+/* the fan sits in its tray, inset from the screen edge; the tray holds two covers a side whole (library-layout.js fits the cover size to it),
+   and the third, past them, is clipped at the tray's sides (never at the screen's) under the tray's edge shade */
 .tl-flow { position: relative; height: var(--fh); margin: 0 8px; touch-action: pan-y; outline: none; overflow-x: clip; }
 /* the tray (the owner's carousel reference): a dark rounded well a little taller than the covers */
 .tl-flow::before { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--ct) - var(--cs) * .08); height: calc(var(--cs) * 1.16);
   border-radius: calc(var(--cs) * .16); pointer-events: none;
   background: radial-gradient(120% 90% at 50% 25%, var(--tl-tray-hi) 0%, var(--tl-tray-lo) 72%);
   box-shadow: inset 0 1px 0 var(--tl-hair), inset 0 -18px 30px color-mix(in srgb, var(--tl-tray-lo) 60%, transparent); }
+/* the tray's ends: the rack recedes into the well's shadow (the reference's outermost covers darken into the tray), so a cover entering or
+   leaving at the end is taken by the shade, not cut by a hard edge; above the covers (z 100 at most), never over the centre cover */
+.tl-flow::after { content: ''; position: absolute; left: 0; right: 0; top: calc(var(--ct) - var(--cs) * .08); height: calc(var(--cs) * 1.16);
+  border-radius: calc(var(--cs) * .16); pointer-events: none; z-index: 120;
+  background: linear-gradient(90deg, var(--tl-tray-lo) 0, color-mix(in srgb, var(--tl-tray-lo) 55%, transparent) calc(var(--cs) * .05), transparent calc(var(--cs) * .14),
+    transparent calc(100% - var(--cs) * .14), color-mix(in srgb, var(--tl-tray-lo) 55%, transparent) calc(100% - var(--cs) * .05), var(--tl-tray-lo) 100%); }
 .tl-cv .tl-cap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 28% 8% 8%; border-radius: 0 0 inherit inherit; text-align: center; color: var(--tl-ink); pointer-events: none; opacity: 0; transition: opacity var(--hy-duration-calm) var(--hy-easing-standard);
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--tl-shade) 62%, transparent)); text-shadow: 0 1px 8px color-mix(in srgb, var(--tl-shade) 50%, transparent); }
@@ -157,7 +163,7 @@
 .tl-short { display: none; }
 /* Sort and filter: one key in the Hyle "more" form (its right end is three round outlets, hyle.css), the filter and the sort open under it
    in a panel over the top of the cover, each choice on its own line (R2-09, as Songs) */
-.tl-toolkey { flex: none; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 0 calc(var(--hy-ah) * .4 + 4px) 0 14px;
+.tl-toolkey { flex: none; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 0 calc(var(--hy-ah) * .28 + 14px) 0 14px;
   border: 0; border-radius: var(--hy-hard, 2.4px); color: var(--tl-ink); font: 600 12px/1 var(--hy-font-family-sans); letter-spacing: .08em; text-transform: uppercase;
   white-space: nowrap; cursor: pointer; --hy-ah: 44px; --act-fill: color-mix(in srgb, var(--tl-ink) 12%, var(--tl-face)); -webkit-tap-highlight-color: transparent; }
 .tl-toolkey[aria-expanded="true"] { --act-fill: color-mix(in srgb, var(--tl-ink) 22%, var(--tl-face)); }

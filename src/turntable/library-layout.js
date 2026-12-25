@@ -18,20 +18,21 @@ import { unsupportedReason } from '../formats.js';
 // ── tunables ─────────────────────────────────────────────────────────────────
 export const LIB_KNOBS = Object.freeze({
   // The owner's carousel reference (refs/disc-coverflow-reference.jpg): the centre cover flat with its title on it, the covers on each side
-  // turned into depth and overlapping like records in a rack, each still showing a readable slice of its art, the whole fan inside the dark
-  // tray (R1-13, R3-04). Round 2 made the centre cover 61% of the width and its neighbours slivers; round 3 gave the neighbours their slices
-  // but shrank the centre to 47%. Now each cover further out also steps back in depth (smaller, like the reference's), so a narrower slice of
-  // a smaller cover still shows a third of its art, and three a side fit beside a centre cover about 53% of a portrait screen's width.
-  stepRatio: 0.36,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
-  farRatio: 0.18,        // spacing from the first neighbour to the second
-  farLast: 0.15,         // spacing from the second to the third and beyond
-  rotateDeg: 55,         // neighbour rotateY
+  // turned into depth and overlapping like records in a rack, each showing about a quarter of the centre cover's width, the whole fan inside
+  // the dark tray (R1-13, R3-04). Round 4 showed three a side as slivers (about an eighth each); the owner asked for the reference's quarter.
+  // A portrait phone's width holds the centre cover (about half the width) and two such slices a side; the third cover stands just past the
+  // tray's end, where the tray's edge shade takes it (library.css .tl-flow::after), and slides in as the fan moves.
+  stepRatio: 0.45,       // centre -> first neighbour distance, as a fraction of the cover size (also the drag scale)
+  farRatio: 0.25,        // spacing from the first neighbour to the second
+  farLast: 0.22,         // spacing from the second to the third and beyond
+  rotateDeg: 52,         // neighbour rotateY
   scaleDrop: 0.12,       // first neighbour scale = 1 - scaleDrop
   depthDrop: 0.12,       // each cover beyond the first steps back this much more (the reference's rack recedes toward the tray's ends)
   shadeMax: 0.32,        // neighbour darkening (an overlay), a little more for each cover further out
   shadeStep: 0.12,
   perspectivePx: 700,
-  sideCovers: 3,         // covers shown on each side
+  sideCovers: 3,         // covers with a DOM node and full opacity on each side (the third past the tray's end, under its edge shade)
+  fitCovers: 2,          // covers a side that the tray holds whole: the cover size and the landscape spread are fitted to these
   fadeAt: 3.6,           // covers fade out between |offset| sideCovers and fadeAt (no DOM node beyond)
   trayInset: 8,          // px between the tray and the screen / column edge
   trayPad: 4,            // px between the outermost cover and the tray's inner edge
@@ -92,8 +93,8 @@ export function libraryLayout({ width, height, portrait } = {}) {
   const room = pw * col / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
   const tall = port ? (ph - tbH - TRAY_GAP - metaH - BOTTOM_KEEP) / 1.16 : (ph - 24) / 1.16;
   const cs = fitCover(Math.max(1, Math.min(want, Math.floor(tall))), room, fan);
-  // landscape: the height sets the cover, and the tray (the reference's own wide shape) is wider than the fan needs: the fan opens out to fill
-  // it, each neighbour showing more of its art, instead of standing in the middle of an empty tray
+  // landscape: the height sets the cover, and the tray (the reference's own wide shape) may be wider than the fan needs: the fan opens out
+  // until its third cover a side reaches the tray's end, instead of standing in the middle of an empty tray
   if (!port) fan = spreadFan(cs, room);
   // portrait: the tray's top edge (ct - 0.08 cs) a small gap under the toolbar; landscape: centred in the height
   const ct = port ? tbH + TRAY_GAP + Math.round(cs * 0.08) : Math.max(Math.round(cs * 0.08) + 8, Math.round((ph - cs) / 2));
@@ -112,13 +113,15 @@ export function libraryLayout({ width, height, portrait } = {}) {
     tight: (port ? pw : pw * (1 - col)) < 400,   // narrow (a portrait phone, or the column beside the tray): short scan label, tighter chips, no 'Sort' caption
   };
 }
-/** The fan with its spacing opened out (never closed up) so its outermost cover reaches `room` px from the centre, at most twice as wide. */
+/** The fan with its spacing opened out (never closed up) so its outermost shown cover (sideCovers out) reaches `room` px from the centre, at
+ *  most twice as wide: a wide landscape tray holds all three a side, like the reference's, instead of standing them in the middle of it. */
 export function spreadFan(cs, room, base = LIB_KNOBS) {
+  const reach = (f) => coverExtent(LIB_KNOBS.sideCovers, cs, undefined, f).right;
   const at = (k) => ({ ...base, stepRatio: base.stepRatio * k, farRatio: base.farRatio * k, farLast: base.farLast * k });
-  if (!(cs > 0) || !(room > 0) || flowHalfWidth(cs, base) >= room) return base;
+  if (!(cs > 0) || !(room > 0) || reach(base) >= room) return base;
   let lo = 1, hi = 2;
-  if (flowHalfWidth(cs, at(hi)) <= room) return Object.freeze(at(hi));
-  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (flowHalfWidth(cs, at(mid)) <= room) lo = mid; else hi = mid; }
+  if (reach(at(hi)) <= room) return Object.freeze(at(hi));
+  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (reach(at(mid)) <= room) lo = mid; else hi = mid; }
   return Object.freeze(at(lo));
 }
 /** How many track rows of height rh fit in `room` px (none when fewer than two would: one lone row reads as a stray line). */
@@ -126,7 +129,7 @@ export function peekFit(room, rh) {
   const k = Math.floor(Math.max(0, +room || 0) / Math.max(1, +rh || 1));
   return k >= 2 ? k : 0;
 }
-/** The largest cover size <= want whose fan (sideCovers a side) reaches no further than `room` px from the centre. */
+/** The largest cover size <= want whose fan (fitCovers a side) reaches no further than `room` px from the centre. */
 export function fitCover(want, room, fan = LIB_KNOBS) {
   let cs = Math.max(1, Math.round(want));
   if (!(room > 0)) return cs;
@@ -188,8 +191,8 @@ export function coverExtent(o, cs, out = { left: 0, right: 0 }, fan = LIB_KNOBS)
   out.left = Math.min(e1, e2); out.right = Math.max(e1, e2);
   return out;
 }
-/** How far the fan reaches from the centre (the outermost fully shown cover's outer edge), px. */
-export function flowHalfWidth(cs, fan = LIB_KNOBS) { return coverExtent(LIB_KNOBS.sideCovers, cs, undefined, fan).right; }
+/** How far the fan reaches from the centre (the outer edge of the outermost cover the tray holds whole, fitCovers out), px. */
+export function flowHalfWidth(cs, fan = LIB_KNOBS) { return coverExtent(LIB_KNOBS.fitCovers, cs, undefined, fan).right; }
 
 /** Inclusive index range that needs a DOM node for fractional `focus` among n albums. Empty: lo > hi. */
 export function visibleRange(focus, n, N = LIB_KNOBS.coverWindow) {
@@ -212,17 +215,18 @@ export function sleeveColumns(kind, count) {
 export const clampIndex = (i, n) => (n > 0 ? Math.max(0, Math.min(n - 1, i)) : 0);
 
 /** Focus while dragging: pressed at f0, finger moved dx px (right = previous album). */
-export function dragFocus(f0, dx, cs, n) {
-  return Math.max(0, Math.min(Math.max(0, n - 1), f0 - dx / (cs * LIB_KNOBS.stepRatio)));
+export function dragFocus(f0, dx, cs, n, ring = false) {
+  const f = f0 - dx / (cs * LIB_KNOBS.stepRatio);
+  return ring ? f : Math.max(0, Math.min(Math.max(0, n - 1), f));
 }
 
 /** Where a released swipe settles: round(focus + v*gain), at most maxFling albums away. v in albums/s (+ = towards higher index). */
-export function flingTarget(focus, v, n) {
+export function flingTarget(focus, v, n, ring = false) {
   const K = LIB_KNOBS;
   const base = Math.round(focus);
   let t = Math.round(focus + (Number.isFinite(v) ? v : 0) * K.flingGainS);
   t = Math.max(base - K.maxFling, Math.min(base + K.maxFling, t));
-  return clampIndex(t, n);
+  return ring ? t : clampIndex(t, n);
 }
 
 /** One easing step of the focus towards its target; returns the new focus (snaps within settleEps). */
@@ -235,14 +239,41 @@ export function easeStep(focus, target, dt) {
 export const wheelStep = (deltaPx, cs) => deltaPx / (cs * LIB_KNOBS.stepRatio);
 
 /** Keyboard: the new target index for a key, or null when the key is not ours. */
-export function keyStep(target, key, n) {
-  if (key === 'ArrowLeft' || key === 'ArrowUp') return clampIndex(Math.round(target) - 1, n);
-  if (key === 'ArrowRight' || key === 'ArrowDown') return clampIndex(Math.round(target) + 1, n);
-  if (key === 'Home') return 0;
-  if (key === 'End') return clampIndex(n - 1, n);
-  if (key === 'PageUp') return clampIndex(Math.round(target) - 3, n);
-  if (key === 'PageDown') return clampIndex(Math.round(target) + 3, n);
+export function keyStep(target, key, n, ring = false) {
+  const t = Math.round(target), c = ring ? (i) => i : (i) => clampIndex(i, n);
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return c(t - 1);
+  if (key === 'ArrowRight' || key === 'ArrowDown') return c(t + 1);
+  if (key === 'Home') return ring ? nearestTurn(0, t, n) : 0;
+  if (key === 'End') return ring ? nearestTurn(n - 1, t, n) : clampIndex(n - 1, n);
+  if (key === 'PageUp') return c(t - 3);
+  if (key === 'PageDown') return c(t + 3);
   return null;
+}
+
+// ── the ring: the shelf wraps round, so the carousel always has records on both sides ─────────────────────────────────────────────────────────
+// The owner's reference has covers on both sides of the centre one. A shelf that stopped at its first record left the left half of the tray
+// empty whenever Records opened on it (the record on the platter, often the first). From RING_MIN records the shelf is a ring: the last
+// records stand on the first one's left, as on a real rack turned round. Each record is shown once, at its nearest place to the centre;
+// the one a ring of even size has straight opposite the centre is kept out of sight (it would belong to both sides), and a record crossing
+// over to the other side does so in the shade (ringOpacity) instead of jumping. Two records cannot fill both sides without one being shown
+// twice, so a shelf of two stays a line, balanced in its tray by fanShift. The focus is then a position on the ring (any real number):
+// wrapIndex() gives the record, nearestTurn() the position of a record closest to the focus.
+export const RING_MIN = 3;
+export const isRing = (n) => n >= RING_MIN;
+export const wrapIndex = (i, n) => (n > 0 ? ((Math.round(i) % n) + n) % n : 0);
+/** The position on the ring of record k nearest to `focus` (the shortest way round). */
+export const nearestTurn = (k, focus, n) => (n > 0 ? k + n * Math.round(((+focus || 0) - k) / n) : 0);
+/** Ring: the record at offset o from the focus is shown only while it is nearer this side than the other (|o| < n/2), fading over its last
+ *  half record before it crosses (1 when the ring is large enough that the crossing lies past the fan). */
+export function ringOpacity(o, n) {
+  const h = n / 2, a = Math.abs(o);
+  return a >= h ? 0 : Math.min(1, (h - a) / 0.5);
+}
+/** Ring: the positions v (focus + offset) that may need a node: lo..hi, at most 2 * fadeAt + 2 of them, each a different record. */
+export function ringRange(focus, n) {
+  if (!(n > 0)) return { lo: 0, hi: -1 };
+  const R = Math.min(LIB_KNOBS.fadeAt, n / 2), f = +focus || 0;
+  return { lo: Math.floor(f - R) + 1, hi: Math.ceil(f + R) - 1 };   // |v - focus| < R, strictly
 }
 
 // ── display helpers ──────────────────────────────────────────────────────────

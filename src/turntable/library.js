@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   libraryLayout, coverPose, visibleRange, POOL_SIZE, LIB_KNOBS, dragFocus, flingTarget, easeStep, wheelStep, keyStep,
-  formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex, fanShift, sleeveColumns, BOTTOM_KEEP, FOOT_H,
+  formatDuration, totalDuration, clipText, pad2, builtinTestPressing, isBuiltinAlbum, clampIndex, fanShift, isRing, wrapIndex, nearestTurn, ringOpacity, ringRange, sleeveColumns, BOTTOM_KEEP, FOOT_H,
 } from './library-layout.js';
 import { allowsGesture as guardAllows } from '../devicemode/guard.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
 import { createCoverCache, coverPixelSize, revokeCoverUrl, isTrackedCoverUrl, paintCover, specForAlbum } from './covers.js';
@@ -133,7 +133,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   const bprintT = el('span', 'tl-bprint-t', bprint); el('i', 'tl-bcode', bprint);
   const pick = el('div', 'tl-pick', root); pick.setAttribute('role', 'status'); pick.hidden = true;   // first-run nudge (setPickHint)
 
-  // covers: a fixed pool of nodes, node for album k = pool[k % POOL_SIZE]
+  // covers: a fixed pool of nodes; the node for position v (an album index on a line, a place on the ring) = pool[v mod POOL_SIZE]
   const pool = [];
   for (let p = 0; p < POOL_SIZE; p++) {
     const n = el('div', 'tl-cv', flow);
@@ -158,6 +158,11 @@ export function mountTurntableLibrary(container, deps = {}) {
   let rafH = 0, lastT = 0, drag = null, wheelTimer = 0, ro = null, mql = null;
   const pose = { x: 0, rot: 0, scale: 1, z: 0, shade: 0, opacity: 1 };
   let slotT = '';
+  // the record in front, and where record k stands nearest the focus: on a ring (src/turntable/library-layout.js isRing) the focus runs on round
+  // the shelf, so a record's index is the focus wrapped; on a line (one or two records) it is clamped to the ends
+  const ring = () => isRing(n);
+  const curIdx = () => (ring() ? wrapIndex(Math.round(focusPos), n) : clampIndex(Math.round(focusPos), n));
+  const toward = (k) => (ring() ? nearestTurn(k, focusPos, n) : k);
   const handlers = Object.create(null);
   for (const e of EVENTS) handlers[e] = [];
   const rows = [];
@@ -347,7 +352,7 @@ export function mountTurntableLibrary(container, deps = {}) {
         const th = el('span', 'tl-rec-art', b), t = el('span', 'tl-rec-t', b), d = el('span', 'tl-rec-k', b);
         th.setAttribute('aria-hidden', 'true');
         r = alsoRows[j] = { li, b, th, t, d, cv: null, album: null };
-        b.addEventListener('click', () => { if (live_() && may('coverflow-swipe') && r.idx >= 0 && r.idx < n) { target = r.idx; kick(); } });
+        b.addEventListener('click', () => { if (live_() && may('coverflow-swipe') && r.idx >= 0 && r.idx < n) { target = toward(r.idx); kick(); } });
       }
       const b = albums[i]; r.idx = i;
       r.t.textContent = clipText(b.title, 80);
@@ -384,14 +389,14 @@ export function mountTurntableLibrary(container, deps = {}) {
       if (force || r.on !== on) { r.on = on; r.li.className = (on ? 'tl-trk on' : 'tl-trk') + (r.unsup ? ' unsup' : ''); r.li.setAttribute('aria-selected', String(on)); }
     }
   }
-  function syncDisplay() { const k = clampIndex(Math.round(focusPos), n); if (k !== shownIdx) renderAlbum(k); }
+  function syncDisplay() { const k = curIdx(); if (k !== shownIdx) renderAlbum(k); }
 
   // ── coverflow ──────────────────────────────────────────────────────────────
   function bind(nd, k) {
     const a = albums[k];
     nd.idx = k; nd.lt = ''; nd.lz = -1; nd.ls = -1; nd.lo = -1; nd.cur = undefined;
     const cv = cache.get(a, pxSize);
-    if (cv && nd.canvas !== cv) {
+    if (cv && (nd.canvas !== cv || cv.parentNode !== nd.el)) {   // (a canvas is the album's: on a ring another node may have shown it)
       if (nd.canvas && nd.canvas.parentNode === nd.el) nd.el.removeChild(nd.canvas);
       nd.el.insertBefore(cv, nd.el.firstChild); nd.canvas = cv;
     }
@@ -402,17 +407,20 @@ export function mountTurntableLibrary(container, deps = {}) {
     nd.el.setAttribute('aria-posinset', String(k + 1)); nd.el.setAttribute('aria-setsize', String(n));
   }
   function updateFlow() {
-    const r = visibleRange(focusPos, n, K.coverWindow), cur = clampIndex(Math.round(focusPos), n);
-    // at the ends of the library the fan moves over by half its missing side, so it stands balanced in the tray (R3-04); the slot (the centre
-    // cover's place, which the sleeve and the tour measure) moves with it
-    const shift = fanShift(focusPos, n, cs, L.fan), st = Math.abs(shift) < 0.05 ? '' : 'translateX(' + shift.toFixed(1) + 'px)';
+    const rg = ring(), r = rg ? ringRange(focusPos, n) : visibleRange(focusPos, n, K.coverWindow), cur = curIdx();
+    // a line (one or two records): at its ends the fan moves over by half its missing side, so it stands balanced in the tray (R3-04); the
+    // slot (the centre cover's place, which the sleeve and the tour measure) moves with it. A ring has records on both sides: no shift.
+    const shift = rg ? 0 : fanShift(focusPos, n, cs, L.fan), st = Math.abs(shift) < 0.05 ? '' : 'translateX(' + shift.toFixed(1) + 'px)';
     if (st !== slotT) { slotT = st; slot.style.transform = st; }
     for (let p = 0; p < POOL_SIZE; p++) {
       const nd = pool[p];
-      const k = r.lo + ((p - (r.lo % POOL_SIZE) + POOL_SIZE) % POOL_SIZE);
-      if (k > r.hi || k < 0 || k >= n) { if (nd.lv) { nd.el.style.visibility = 'hidden'; nd.lv = false; nd.idx = -1; } continue; }
-      if (nd.idx !== k) bind(nd, k);
-      coverPose(k - focusPos, cs, pose, L.fan);
+      // node p shows position v (v mod POOL_SIZE = p); on a line v is the album's index, on a ring the album is v wrapped round the shelf
+      const v = r.lo + ((p - (((r.lo % POOL_SIZE) + POOL_SIZE) % POOL_SIZE) + POOL_SIZE) % POOL_SIZE);
+      const k = rg ? wrapIndex(v, n) : v;
+      if (v > r.hi || k < 0 || k >= n) { if (nd.lv) { nd.el.style.visibility = 'hidden'; nd.lv = false; } nd.idx = -1; continue; }
+      if (nd.idx !== k || (nd.canvas && nd.canvas.parentNode !== nd.el)) bind(nd, k);
+      coverPose(v - focusPos, cs, pose, L.fan);
+      if (rg) pose.opacity *= ringOpacity(v - focusPos, n);
       if (!pose.opacity) { if (nd.lv) { nd.el.style.visibility = 'hidden'; nd.lv = false; } continue; }
       if (!nd.lv) { nd.el.style.visibility = ''; nd.lv = true; }   // inherit: a hidden library hides its covers too ('visible' would override it)
       const tr = 'translateX(' + (pose.x + shift).toFixed(1) + 'px) perspective(' + K.perspectivePx + 'px) rotateY(' + pose.rot.toFixed(1) + 'deg) scale(' + pose.scale.toFixed(3) + ')';
@@ -447,7 +455,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   function kickIfNeeded() { if (drag || focusPos !== target) kick(); }
   function settle() {
     if (target !== Math.round(target)) return;           // a wheel gesture still in flight
-    const k = clampIndex(target, n);
+    const k = ring() ? wrapIndex(target, n) : clampIndex(target, n);
     if (k !== settledIdx) { settledIdx = k; emit('focus', k, albums[k] ? albums[k].id : undefined); }
   }
 
@@ -470,13 +478,13 @@ export function mountTurntableLibrary(container, deps = {}) {
     const dx = e.clientX - drag.x, dy = (e.clientY || 0) - drag.y;
     if (drag.flip) { drag.dy = dy; return; }
     // up or down on the centre cover turns the sleeve over (its own touch-action keeps the page from scrolling); sideways moves the fan
-    if (!drag.moved && Math.abs(dy) > K.dragSlopPx && Math.abs(dy) > Math.abs(dx) && drag.node && drag.nodeIdx === clampIndex(Math.round(focusPos), n)) { drag.flip = true; drag.dy = dy; return; }
+    if (!drag.moved && Math.abs(dy) > K.dragSlopPx && Math.abs(dy) > Math.abs(dx) && drag.node && drag.nodeIdx === curIdx()) { drag.flip = true; drag.dy = dy; return; }
     if (!drag.moved && Math.abs(dx) > K.dragSlopPx) drag.moved = true;
     if (!drag.moved) return;
     const ts = e.timeStamp || now(), dtm = ts - drag.lt;
     if (dtm > 0) { const inst = -(e.clientX - drag.lx) / (cs * K.stepRatio) / (dtm / 1000); drag.v = drag.v * 0.6 + inst * 0.4; }
     drag.lx = e.clientX; drag.lt = ts;
-    drag.pending = dragFocus(drag.f, dx, cs, n);
+    drag.pending = dragFocus(drag.f, dx, cs, n, ring());
     kick();
   }
   function onUp(e) {
@@ -487,13 +495,13 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (d.moved) {
       const stale = (e.timeStamp || now()) - d.lt > 90;
       if (d.pending != null) { focusPos = d.pending; updateFlow(); syncDisplay(); }
-      target = flingTarget(focusPos, stale ? 0 : d.v, n);
+      target = flingTarget(focusPos, stale ? 0 : d.v, n, ring());
       if (reduced()) { focusPos = target; updateFlow(); syncDisplay(); }
       kick(); return;
     }
     if (d.node && d.node.idx === d.nodeIdx && d.nodeIdx >= 0 && d.nodeIdx < n) {
-      if (d.nodeIdx === clampIndex(Math.round(focusPos), n)) emit('tapCover', albums[d.nodeIdx].id);
-      else { target = d.nodeIdx; kick(); }
+      if (d.nodeIdx === curIdx()) emit('tapCover', albums[d.nodeIdx].id);
+      else { target = toward(d.nodeIdx); kick(); }
     }
   }
   function cancelDrag() {
@@ -516,9 +524,9 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (!d && e.shiftKey) d = (e.deltaY || 0) * unit;
     if (!d || (Math.abs(e.deltaX || 0) < Math.abs(e.deltaY || 0) && !e.shiftKey)) return;   // vertical wheel scrolls the list
     if (e.preventDefault) e.preventDefault();
-    target = Math.max(0, Math.min(n - 1, target + wheelStep(d, cs)));
+    target = ring() ? target + wheelStep(d, cs) : Math.max(0, Math.min(n - 1, target + wheelStep(d, cs)));
     if (wheelTimer) win.clearTimeout(wheelTimer);
-    wheelTimer = win.setTimeout(() => { wheelTimer = 0; target = clampIndex(Math.round(target), n); kick(); }, K.wheelIdleMs);
+    wheelTimer = win.setTimeout(() => { wheelTimer = 0; target = ring() ? Math.round(target) : clampIndex(Math.round(target), n); kick(); }, K.wheelIdleMs);
     kick();
   }
   scroll.addEventListener('wheel', onWheel, { passive: false });
@@ -527,10 +535,10 @@ export function mountTurntableLibrary(container, deps = {}) {
   flow.addEventListener('keydown', (e) => {
     if (!live_() || n === 0 || !may('coverflow-swipe')) return;
     if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault(); const k = clampIndex(Math.round(focusPos), n);
+      e.preventDefault(); const k = curIdx();
       emit('tapCover', albums[k].id); return;
     }
-    const t = keyStep(wheelTimer ? Math.round(target) : target, e.key, n);
+    const t = keyStep(wheelTimer ? Math.round(target) : target, e.key, n, ring());
     if (t == null) return;
     e.preventDefault();
     if (wheelTimer) { win.clearTimeout(wheelTimer); wheelTimer = 0; }
@@ -544,7 +552,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   // ── the sleeve: turn over / back ───────────────────────────────────────────
   let flipped = false, flipDir = 1, anims = [];
   function stopAnims() { for (const a of anims) { try { a.cancel(); } catch { /* */ } } anims = []; }
-  function centreNode() { const k = clampIndex(Math.round(focusPos), n); return pool.find((nd) => nd.idx === k && nd.lv) || null; }
+  function centreNode() { const k = curIdx(); return pool.find((nd) => nd.idx === k && nd.lv) || null; }
   function rel(r, base) { return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height }; }
   /** where the turned-over sleeve sits: as large a square as the view allows, clear of the header row and the mini player / search key */
   function sleeveBox() {
@@ -731,7 +739,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   // ── public API ─────────────────────────────────────────────────────────────
   function setAlbums(next) {
     if (destroyed) return;
-    const prevId = albums[clampIndex(Math.round(focusPos), n)] && albums[clampIndex(Math.round(focusPos), n)].id;
+    const prevId = albums[curIdx()] && albums[curIdx()].id;
     let list2 = Array.isArray(next)
       ? next.filter((a) => a && typeof a === 'object' && a.id != null).map((a) => ({ ...a, title: String(a.title ?? 'Untitled'), artist: String(a.artist ?? ''), kind: a.kind === 'cd' ? 'cd' : 'vinyl', tracks: Array.isArray(a.tracks) ? a.tracks : [] }))
       : [];
@@ -742,7 +750,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     albums = list2; n = albums.length;
     cache.clear();
     let k = prevId != null ? albums.findIndex((a) => a.id === prevId) : -1;
-    if (k < 0) k = clampIndex(Math.round(focusPos), n);
+    if (k < 0) k = curIdx();
     focusPos = target = settledIdx = k;
     const wasEmpty = / tl-empty\b/.test(root.className);
     root.className = root.className.replace(' tl-empty', '') + (isEmptyState() ? ' tl-empty' : '');
@@ -762,7 +770,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     if (wheelTimer) { win.clearTimeout(wheelTimer); wheelTimer = 0; }
     settledIdx = k;                                       // programmatic: no 'focus' event
     if (opts && opts.animate === false || reduced()) { focusPos = target = k; updateFlow(); syncDisplay(); }
-    else { target = k; kick(); }
+    else { target = toward(k); kick(); }                  // on a ring, the shorter way round
   }
   function setOpacity(o) {
     const v = Math.max(0, Math.min(1, +o || 0));
@@ -802,7 +810,7 @@ export function mountTurntableLibrary(container, deps = {}) {
 
   return {
     setAlbums, setNowPlaying, focus: focusApi, setOpacity, show, hide, layout: layoutApi, destroy,
-    getFocus: () => clampIndex(Math.round(focusPos), n),
+    getFocus: () => curIdx(),
     /** the sleeve: turned over to its printed back (the tracklist)? openSleeve() / closeSleeve() for Back and the tour */
     isSleeveOpen: () => flipped,
     openSleeve: () => openSleeve(1),
