@@ -212,8 +212,10 @@ const YOU_CITY = { type: 'ai-you-city', id: 'you-city:home', name: 'You City Rad
 test('the set is one object: screen, meter, dial, knob, keys, presets, in that order', () => {
   const { t } = make();
   const order = t.el.children.map((c) => c.className.split(' ')[0]);
-  assert.deepEqual(order, ['set-top', 'dial-sub', 'set-screen', 'set-meter', 'tuner-glass', 'set-deck', 'set-presets', 'set-foot']);
+  assert.deepEqual(order, ['set-top', 'dial-sub', 'set-screen', 'set-meter', 'tuner-glass', 'set-deck', 'set-presets']);
   assert.ok(t.el.querySelector('.set-screen').querySelector('.ai-panel'), 'what is on air shows in the screen, not over a list');
+  assert.equal(t.el.querySelector('.set-foot').parentNode, t.el.querySelector('.set-freq-row'), "the show's voices are a key on the display, not a row hanging under the set");
+  assert.equal(t.slots.foot, t.el.querySelector('.set-foot'));
   assert.ok(t.el.querySelector('.set-knob'));
   assert.equal(t.el.querySelectorAll('.set-preset').length, 6);
 });
