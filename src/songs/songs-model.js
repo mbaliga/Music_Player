@@ -7,7 +7,8 @@
 //   view.rows[i].t           the library track            view.letters  [{ letter, index }] for the A-Z rail ([] when the sort has no letters)
 //   view.total / view.shown  all songs / songs after the search
 import { hashSeed, coverSpec } from '../turntable/covers.js';
-import { stripDiscLabel } from '../albums.js';
+import { stripDiscLabel, groupTracks, shelfItems } from '../albums.js';
+import { albumsToCoverflow } from '../turntable/library-layout.js';
 
 export const SORTS = Object.freeze([
   Object.freeze({ id: 'title', label: 'Title', letters: true }),
@@ -129,6 +130,25 @@ export function albumArtMap(tracks) {
     if (!a) { a = { url: null, hue: coverSpec(hashSeed(k)).hue }; m.set(k, a); }
     if (!a.url && typeof t.coverUrl === 'string' && t.coverUrl) a.url = t.coverUrl;
   }
+  return m;
+}
+/**
+ * R3-10: every song's record as the Records carousel draws it: track -> { id, title, artist, kind, coverSeed, coverUrl? }, built the way the
+ * library builds its shelf (src/library.js albums(): groupTracks -> shelfItems, then albumsToCoverflow), so a tile's cover is the very cover
+ * the carousel shows for that album (the same seed, title and artist painted by covers.js paintCover, or the same embedded artwork). A song
+ * with no album tag is left out: its tile keeps the plain letter disc. -> Map(track object -> album). Pure; O(tracks).
+ */
+export function songCovers(tracks) {
+  const m = new Map();
+  const list = Array.isArray(tracks) ? tracks.filter((t) => t && typeof t === 'object') : [];
+  const items = shelfItems(groupTracks(list));
+  const rows = items.map((it) => ({ id: it.id, kind: it.kind, album: it.label, artist: it.album.artist, coverUrl: (it.tracks.find((t) => t.coverUrl) || {}).coverUrl || null, tracks: [] }));
+  const covers = albumsToCoverflow(rows);
+  items.forEach((it, i) => {
+    const c = covers[i]; if (!c) return;
+    const a = { id: c.id, title: c.title, artist: c.artist, kind: c.kind, coverSeed: c.coverSeed, ...(c.coverUrl ? { coverUrl: c.coverUrl } : null) };
+    for (const t of it.tracks) if (String(t.album || '').trim()) m.set(t, a);
+  });
   return m;
 }
 /** The CSS background of a tile's label: the artwork, or the album's label gradient (as label-art.js paints it); '' for no album. */
