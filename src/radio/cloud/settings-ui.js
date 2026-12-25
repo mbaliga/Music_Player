@@ -301,7 +301,7 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     }
     for (const x of Object.values(panels)) x.paint();
     callMe.paint();
-    removeCity.disabled = !cfg.location;
+    removeCity.disabled = !cfg.location; removeCity.hidden = !cfg.location;   // nothing to remove until a city is set: no dormant key to read past
     cityLine.textContent = cfg.location ? (cfg.location.label ? `City: ${cfg.location.label}` : `Near ${cfg.location.lat}, ${cfg.location.lon} (from this phone)`) : 'No city yet.';
     paintModels();
   }
