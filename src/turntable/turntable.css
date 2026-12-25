@@ -203,7 +203,7 @@
 #pageAlbums .cd-view .cd-libbtn { justify-self: start; top: auto; min-height: 52px; }
 #pageAlbums .cd-view .cd-key .cd-key-ico { display: block; flex: none; }
 #pageAlbums .cd-view .cd-key.cd-key-play { min-width: 96px; height: 56px; padding: 0 16px; background: var(--violet); border-color: var(--tt-accent-rim); color: var(--on-accent); }
-#pageAlbums .cd-view .cd-key.cd-key-play.live { background: var(--tt-ink); border-color: var(--tt-ink); color: var(--hy-color-text-inverse) !important; }   /* !important: settings.css pins .cd-play to --on-accent */   /* playing: the lit key, as on the turntable */
+#pageAlbums .cd-view .cd-key.cd-key-play.live { background: var(--tt-ink); border-color: var(--tt-ink); color: var(--hy-color-text-inverse); }   /* playing: the lit key, as on the turntable */
 #pageAlbums .cd-view .cd-key:active, #pageAlbums .cd-view .cd-libbtn:active { background: var(--tt-key-press); }
 #pageAlbums .cd-view .cd-key.cd-key-play:active { background: color-mix(in srgb, var(--violet) 86%, var(--hy-color-palette-field-void)); }
 #pageAlbums .cd-view .cd-key:focus-visible, #pageAlbums .cd-view .cd-libbtn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
