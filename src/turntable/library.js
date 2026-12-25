@@ -125,6 +125,12 @@ export function mountTurntableLibrary(container, deps = {}) {
   turnBtn.title = 'Turn back to the cover';
   const list = el('ol', 'tl-tracks', back);
   list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Tracks'); list.setAttribute('data-lock-surface', '');
+  // R4-09: what a printed sleeve back carries besides the tracklist: under a short list, a panel of the record's own picture (washed into the
+  // board, as a back reproduces a photo from the front), and along the foot the pressing's small print and a barcode. The panel takes only the
+  // room the tracks leave (none on a long album, whose list scrolls); it is decoration, out of the accessibility tree.
+  const bpic = el('div', 'tl-bpic', back); bpic.setAttribute('aria-hidden', 'true');
+  const bprint = el('div', 'tl-bprint', back); bprint.setAttribute('aria-hidden', 'true');
+  const bprintT = el('span', 'tl-bprint-t', bprint); el('i', 'tl-bcode', bprint);
   const pick = el('div', 'tl-pick', root); pick.setAttribute('role', 'status'); pick.hidden = true;   // first-run nudge (setPickHint)
 
   // covers: a fixed pool of nodes, node for album k = pool[k % POOL_SIZE]
@@ -252,6 +258,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     const small = [a.kind === 'cd' ? 'CD' : 'LP', nt + (nt === 1 ? '\u00a0track' : '\u00a0tracks')];   // short, on the artist's line; a number never parts from its word
     if (tot != null) small.push(formatDuration(tot));
     bfoot.textContent = small.join(' · ');
+    bprintT.textContent = a.kind === 'cd' ? 'Stereo · Digital' : 'Stereo · 33⅓ rpm';
     renderPeek(a);
     markPlaying(true);
   }
@@ -275,11 +282,17 @@ export function mountTurntableLibrary(container, deps = {}) {
   const ALSO_HEAD = 30;                                       // px: the "More by ..." heading over the records under a short record
   function peekRoom() {
     peekPx = null;
-    if (!L.peekRows) return 0;
+    if (!L.portrait) return 0;
     try {
+      // measured even when the list is hidden now (the demo record had none): it is shown for the measurement and hidden again (round 4: a
+      // scan from Records left the list hidden, the estimate of a layout made before the scan saying there was no room)
       const rr = root.getBoundingClientRect(), sr = scroll.getBoundingClientRect();
-      if (rr && sr && rr.height > 0 && sr.height > 0 && peek.offsetParent === scroll) {
-        const bottom = Math.min(rr.bottom - BOTTOM_KEEP, sr.bottom - FOOT_H), top = sr.top - scroll.scrollTop + peek.offsetTop + 6;
+      const was = peek.hidden; if (was) peek.hidden = false;
+      const ok = rr && sr && rr.height > 0 && sr.height > 0 && peek.offsetParent === scroll;
+      const top = ok ? sr.top - scroll.scrollTop + peek.offsetTop + 6 : 0;
+      if (was) peek.hidden = true;
+      if (ok) {
+        const bottom = Math.min(rr.bottom - BOTTOM_KEEP, sr.bottom - FOOT_H);
         peekPx = Math.max(0, bottom - top);
         return peekFitNow(Math.floor(peekPx / L.rh));
       }
@@ -542,10 +555,11 @@ export function mountTurntableLibrary(container, deps = {}) {
       return { x: (W - S) / 2, y: top + Math.max(0, (H - top - bottom - S) / 2), w: S, h: S };
     }
     const S = Math.max(200, Math.min(H - 24, W * 0.56, 560));
-    return { x: Math.max(56, W * 0.3 - S / 2), y: (H - S) / 2, w: S, h: S };
+    return { x: Math.max(56, W * (L.col || 0.6) / 2 - S / 2), y: (H - S) / 2, w: S, h: S };
   }
   function paintFront(nd) {
     while (front.firstChild) front.removeChild(front.firstChild);
+    while (bpic.firstChild) bpic.removeChild(bpic.firstChild);
     const src = nd && nd.canvas;
     let tint = '';
     if (src && src.width) {
@@ -554,15 +568,24 @@ export function mountTurntableLibrary(container, deps = {}) {
         const g = c.getContext && c.getContext('2d');
         if (g) {
           g.drawImage(src, 0, 0); front.appendChild(c);
-          const t = doc.createElement('canvas'); t.width = 1; t.height = 1; const tg = t.getContext('2d');
-          tg.drawImage(src, 0, 0, 1, 1); const p = tg.getImageData(0, 0, 1, 1).data; tint = `rgb(${p[0]}, ${p[1]}, ${p[2]})`;
+          tint = coverTint(src);
+          // the back's picture panel: the same art, laid in under the board's wash (library.css .tl-bpic)
+          const pc = doc.createElement('canvas'); pc.width = src.width; pc.height = src.height;
+          const pg = pc.getContext && pc.getContext('2d'); if (pg) { pg.drawImage(src, 0, 0); bpic.appendChild(pc); }
         }
       } catch { /* a tainted or missing canvas: the sleeve front stays plain card */ }
     }
-    // the back is the same card stock as the front: a dark board washed with the cover's own colour (text contrast is kept by library.css's mix)
+    // the back is the same card stock as the front, printed in the cover's own colour (text contrast is kept by library.css's mix)
     if (tint) back.style.setProperty('--tl-tint', tint); else back.style.removeProperty && back.style.removeProperty('--tl-tint');
     front.className = 'tl-face tl-front' + (albums[shownIdx] && albums[shownIdx].kind === 'cd' ? ' cd' : '');
     back.className = 'tl-face tl-back' + (albums[shownIdx] && albums[shownIdx].kind === 'cd' ? ' cd' : '');
+  }
+  /** The cover's own colour for its back: the most colourful of an 8 x 8 sampling (a 1 x 1 average of a many-coloured cover is mud), its
+   *  lightness held down so the board it washes keeps ink.pure text readable. '' when the canvas cannot be read. */
+  function coverTint(src) {
+    const t = doc.createElement('canvas'); t.width = 8; t.height = 8; const tg = t.getContext('2d');
+    tg.drawImage(src, 0, 0, 8, 8);
+    return tintOf(tg.getImageData(0, 0, 8, 8).data);
   }
   function openSleeve(dir = 1, focusFirst = false) {
     if (flipped || !live_() || !albums[shownIdx]) return;
@@ -673,7 +696,10 @@ export function mountTurntableLibrary(container, deps = {}) {
     s.setProperty('--cs', L.cs + 'px'); s.setProperty('--ct', L.ct + 'px'); s.setProperty('--fh', L.fh + 'px');
     s.setProperty('--mh', L.mh + 'px'); s.setProperty('--f1', L.f1 + 'px'); s.setProperty('--f2', L.f2 + 'px');
     s.setProperty('--pad', L.pad + 'px'); s.setProperty('--rh', L.rh + 'px'); s.setProperty('--tbh', L.tbH + 'px');
+    s.setProperty('--fc', (Math.round((L.col || 1) * 1000) / 10) + '%');   // landscape: the tray's share of the width (library-layout.js flowCol)
     root.className = 'tl-lib' + (L.tbRows === 2 ? ' tl-two' : '') + (L.portrait ? ' tl-portrait' : ' tl-landscape') + (L.tight ? ' tl-tight' : '') + (isEmptyState() ? ' tl-empty' : '');
+    if (pickShown) root.className += ' tl-has-pick';   // the state classes the layout does not own stay (the pick strip, the sleeve in hand)
+    if (flipped) root.className += ' tl-flipped';
     const dpr = deps.dpr || win.devicePixelRatio || 1;
     const px = coverPixelSize(cs, dpr);
     if (px !== pxSize) { pxSize = px; }
@@ -718,10 +744,12 @@ export function mountTurntableLibrary(container, deps = {}) {
     let k = prevId != null ? albums.findIndex((a) => a.id === prevId) : -1;
     if (k < 0) k = clampIndex(Math.round(focusPos), n);
     focusPos = target = settledIdx = k;
+    const wasEmpty = / tl-empty\b/.test(root.className);
     root.className = root.className.replace(' tl-empty', '') + (isEmptyState() ? ' tl-empty' : '');
     for (const nd of pool) nd.idx = -1;
     shownIdx = -1; updateFlow(); syncDisplay();
     if (drag) { drag = null; }
+    if (laidOut && wasEmpty !== isEmptyState()) layoutApi();          // the first albums came in (or the last went): lay out for the library's own box now
   }
   function setNowPlaying(np) {
     nowPlaying = np && np.albumId != null ? { albumId: np.albumId, trackIndex: np.trackIndex } : null;
@@ -803,6 +831,21 @@ export function mountTurntableLibrary(container, deps = {}) {
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
+/** RGBA pixels -> 'rgb(r, g, b)': the mean of the more colourful half of the pixels (chroma = max - min), scaled down to a relative luminance
+ *  of at most 0.45 (a pale cover still prints a board dark enough for light text once library.css mixes it in). '' for no pixels. */
+export function tintOf(px) {
+  const all = [];
+  for (let i = 0; i + 3 < (px ? px.length : 0); i += 4) { if (px[i + 3] < 8) continue; const r = px[i], g = px[i + 1], b = px[i + 2]; all.push([Math.max(r, g, b) - Math.min(r, g, b), r, g, b]); }
+  if (!all.length) return '';
+  all.sort((a, b) => b[0] - a[0]);
+  const top = all.slice(0, Math.max(1, Math.ceil(all.length / 2)));
+  let r = 0, g = 0, b = 0; for (const p of top) { r += p[1]; g += p[2]; b += p[3]; }
+  r /= top.length; g /= top.length; b /= top.length;
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const Y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  if (Y > 0.45) { const k = (0.45 / Y) ** (1 / 2.2); r *= k; g *= k; b *= k; }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
 /** The nearest ancestor-or-self of `e` that carries a `__tl` tag, stopping at `stop`. */
 function ownerOf(e, stop) {
   while (e && e !== stop) { if (e.__tl) return e; e = e.parentNode; }

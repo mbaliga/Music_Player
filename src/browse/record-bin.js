@@ -19,17 +19,24 @@ export const BIN = Object.freeze({
   rise: 0.14,        // the sleeve under the finger rises this much of its size out of the crate
   window: 26,        // sleeves either side of the cursor that get a node
 });
-const STRIP = 0.22;  // the card file's clean top strip, as a fraction of the card: more than a card behind ever shows above the one in front
 export const CARD = Object.freeze({
-  tab: 0.13,         // portrait: each card behind stands this much of the card height above the one in front (its tab shows)
+  // portrait: the card file seen from a little above, like sleeves standing in a record bin. Each sleeve behind the front one stands higher by
+  // one band and shows that band of its own art (the top of its sleeve, darker the deeper it stands), so the stack fills the screen above
+  // the front sleeve the way a real bin's sleeves do (R4-08). The band is the room above the front card shared out among `bands` sleeves.
+  tab: 0.13,         // the band, as a fraction of the card, when no room is given (tests, a file not laid out yet)
+  minBand: 0.09,     // the band never closes below this much of the card (a sliver of art still reads)...
+  maxBand: 0.2,      // ...nor opens past this much (on a tall screen the stack stands a little lower instead of thinning out)
+  bands: 6,          // sleeves behind the front one that share the room above it (one more fades in at the top as the file moves)
+  recede: 0.88,      // each band further back is this much of the one in front of it
   depth: 34,         // px into depth per card
   shrink: 0.03,      // scale lost per card behind
   tilt: 7,           // deg each standing card leans back
+  persp: 1000,       // px: the perspective the cards are drawn in (record-bin.js paint)
   flip: 104,         // deg a card turns forward once flipped past
   behind: 7,         // cards behind the front one that are drawn
   ahead: 2,          // flipped cards still drawn (falling forward)
+  shade: 0.085,      // darkening per card behind (the deepest stays readable)
 });
-
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Abramowitz-Stegun 7.1.26 (|error| < 1.5e-7): the fan's gaps integrate a Gaussian
 function erf(x) {
@@ -66,26 +73,50 @@ export function binPoses(n, cursor, size, knobs = BIN) {
   return out;
 }
 
-/** Portrait card file: cards behind the cursor stand stacked into depth (their tabs show above), cards before it have flipped forward. */
-export function cardPoses(n, cursor, height, knobs = CARD) {
-  const out = [];
+/** The card file's first band: px the first card behind stands above the front one, from the room (px) above the front card's art shared by
+ *  `bands` cards (fractional while the file moves); each band further back is `recede` times the one before (a real bin's sleeves close up as
+ *  they stand further away). null room = CARD.tab. */
+export function cardBand(size, room = null, knobs = CARD, bands = knobs.bands) {
+  if (!(room > 0)) return knobs.tab * size;
+  let sum = 0; for (let k = 0; k < bands; k++) sum += knobs.recede ** Math.min(k, bands - 1) * Math.min(1, bands - k);
+  return clamp(room / sum, knobs.minBand * size, knobs.maxBand * size);
+}
+/** How far above the front card's top edge card d's top edge stands (px), for first band `band`: the receding bands summed, fractional d too. */
+export function cardRise(d, band, knobs = CARD) {
+  const q = knobs.recede, k = Math.floor(d), f = d - k;
+  let y = 0; for (let j = 0; j < k; j++) y += band * q ** j;
+  return y + f * band * q ** k;
+}
+/** How tall a card of scale s and height h shows when leaned back `tilt` deg in perspective P (it is hinged at its foot). */
+const leanFactor = (s, h, tilt, P) => { const a = tilt * Math.PI / 180; return Math.cos(a) * P / (P + s * h * Math.sin(a)); };
+/**
+ * Portrait card file: cards behind the cursor stand stacked into depth, each one band higher, so the top `band` px of each one's art shows
+ * above the card in front (record sleeves in a bin seen from above); cards before it have flipped forward. `size` is the card's art height;
+ * `room` the px above the front card's art the stack may fill (cardBand). y is the translateY that puts card d's top edge d bands above the
+ * front card's, whatever its scale and lean (the card scales and leans about its foot).
+ */
+export function cardPoses(n, cursor, size, knobs = CARD, room = null) {
+  // near the end of the library fewer sleeves stand behind: they share the room among themselves (each band wider, up to maxBand), so the file
+  // still fills the space above the front card (at least three bands' worth, so the last sleeve never stands alone at the top)
+  const out = [], band = cardBand(size, room, knobs, clamp(n - 1 - cursor, 3, knobs.bands));
   for (let i = 0; i < n; i++) {
     const d = i - cursor;
     if (d < -knobs.ahead || d > knobs.behind) { out.push({ i, visible: false }); continue; }
     if (d < 0) {                                             // flipped past: falling forward about its bottom edge, fading
       const f = Math.min(1, -d);
-      out.push({ i, visible: true, d, y: 0, zt: 0, scale: 1, rotX: -knobs.flip * f, opacity: clamp(1 + d * 1.25, 0, 1), z: 2000 + Math.round(d * 10), shade: 0 });   // gone by the time it lies flat (it never covers the caption)
+      out.push({ i, visible: true, d, y: 0, zt: 0, scale: 1, rotX: -knobs.flip * f, opacity: clamp(1 + d * 1.25, 0, 1), z: 2000 + Math.round(d * 10), shade: 0, band });   // gone by the time it lies flat (it never covers the caption)
       continue;
     }
+    const scale = 1 - knobs.shrink * d, rotX = knobs.tilt * Math.min(1, d);
+    const shown = scale * size * leanFactor(scale, size, rotX, knobs.persp);   // the art's height on screen, leaned back
     out.push({
-      i, visible: true, d,
-      y: -knobs.tab * height * d,
+      i, visible: true, d, band,
+      y: shown - size - cardRise(d, band, knobs),
       zt: -knobs.depth * d,
-      scale: 1 - knobs.shrink * d,
-      rotX: knobs.tilt * Math.min(1, d),
+      scale, rotX,
       opacity: d > knobs.behind - 1 ? clamp(knobs.behind - d, 0, 1) : 1,
       z: 1000 - Math.round(d * 10),
-      shade: Math.min(0.6, d * 0.11),
+      shade: Math.min(0.55, d * knobs.shade),
     });
   }
   return out;
@@ -151,41 +182,52 @@ export function mountRecordBin(host, opts) {
     const a = el('span', 'rbin-art', b); const pic = art && art(it, 'tile'); if (pic) a.appendChild(pic);
     el('i', 'rbin-shade', b).setAttribute('aria-hidden', 'true');
     if (!landscape) {
-      // the card's clean top strip (R2-19): a card behind shows its tab and this strip only, never a title sliced by the card in front. It is
-      // the tab's card stock, painted over the top of the art; it fades out as the card comes to the front, so the front card shows whole.
-      const st = el('i', 'rbin-strip', b); st.setAttribute('aria-hidden', 'true');
-      Object.assign(st.style, { position: 'absolute', left: '0', right: '0', top: '24px', height: 'calc(var(--rb-size) * ' + STRIP + ')', pointerEvents: 'none', opacity: '0',
-        borderRadius: '0 0 2px 2px', background: 'linear-gradient(180deg, var(--hy-control-surface-high), color-mix(in srgb, var(--hy-control-surface-high) 86%, var(--hy-color-palette-field-near)))',
-        boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--ink) 16%, transparent)' });
-      b.__strip = st;
+      // the card's index tab (the title's letter), standing above its top edge like a divider in a card file
       const t = el('span', 'rbin-tab', b); t.setAttribute('aria-hidden', 'true'); t.textContent = tabLetter(it.title); t.style.left = (6 + (tabLetter(it.title).charCodeAt(0) % 6) * 13) + '%'; }
     if (it.mark) b.dataset.mark = it.mark;
     b.__i = i;
     nodes[i] = b; return b;
   }
+  // the card file's front card stands FILE_FOOT px above the file's foot (the caption and the search key below it); the bin keeps BIN_CAP px
+  // under its crate for the caption (two lines of title and the artist), clear of the round search key at the bottom right (shelf.css)
+  const FILE_FOOT = 168, TAB = 24, BIN_CAP = 76;
+  let room = null;
   function measure() {
     const r = root.getBoundingClientRect();
     W = r.width || 360; H = r.height || 400;
-    size = landscape ? Math.round(Math.min(H * 0.58, W * 0.3)) : Math.round(Math.min(W * 0.74, H * 0.52));
+    if (landscape) {
+      // the crate: the sleeves (and the one rising out of it) over its lip, all above the caption: a sleeve's top rises 0.64 of its size
+      // above the row's middle, the lip's foot stands 0.6 below it (shelf.css .rbin-crate)
+      const zone = Math.max(120, H - BIN_CAP);
+      size = Math.round(Math.max(60, Math.min((zone - 8) / 1.26, W * 0.3)));
+      const mid = 4 + 0.64 * size + Math.max(0, zone - 8 - 1.24 * size) / 2;
+      root.style.setProperty('--rb-mid', mid.toFixed(1) + 'px');
+      root.style.setProperty('--rb-cap', (mid + 0.6 * size + 6).toFixed(1) + 'px');
+      room = null;
+    } else {
+      size = Math.round(Math.min(W * 0.74, H * 0.52));
+      // the room above the front card's art that the cards behind fill: up to the file's top, less the deepest card's tab and a margin
+      room = Math.max(0, H - FILE_FOOT - size - TAB - 10);
+      root.style.setProperty('--rb-foot', FILE_FOOT + 'px');
+    }
     root.style.setProperty('--rb-size', size + 'px');
   }
   // landscape: the row stands across the bin's width (binLayout): centred when it fits, else sliding so the cursor's sleeve sits under the
   // finger and the first and last sleeves stand whole at the ends
   function paint() {
     const BL = landscape ? binLayout(n, cursor, size, W) : null;
-    const poses = landscape ? binPoses(n, cursor, size, BL.knobs) : cardPoses(n, cursor, size);
+    const poses = landscape ? binPoses(n, cursor, size, BL.knobs) : cardPoses(n, cursor, size, CARD, room);
     const cur = Math.round(cursor);
     for (const p of poses) {
       if (!p.visible) { if (nodes[p.i]) nodes[p.i].style.display = 'none'; continue; }
       const b = node(p.i); b.style.display = '';
       b.style.transform = landscape
         ? `translateX(${(BL.anchor + p.x - size / 2).toFixed(1)}px) translateY(${p.y.toFixed(1)}px) perspective(900px) rotateY(${p.rotY.toFixed(1)}deg) rotateZ(${p.rotZ.toFixed(1)}deg)`
-        : `translateY(${p.y.toFixed(1)}px) perspective(1000px) rotateX(${p.rotX.toFixed(1)}deg) scale(${p.scale.toFixed(3)})`;   // scaled about its foot: each card behind shows its tab above the one in front
+        : `translateY(${p.y.toFixed(1)}px) perspective(${CARD.persp}px) rotateX(${p.rotX.toFixed(1)}deg) scale(${p.scale.toFixed(3)})`;   // scaled and leaned about its foot: each card behind shows a band of its art above the one in front
       b.style.zIndex = String(p.z);
       b.style.opacity = p.opacity == null || p.opacity >= 1 ? '' : String(Math.round(p.opacity * 100) / 100);
       b.style.visibility = p.opacity === 0 ? 'hidden' : '';
       b.firstChild.nextSibling.style.opacity = p.shade.toFixed(2);
-      if (b.__strip) b.__strip.style.opacity = String(Math.round(clamp(p.d, 0, 1) * 100) / 100);
       const on = p.i === cur;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = -1;
       if (on) root.setAttribute('aria-activedescendant', b.id);

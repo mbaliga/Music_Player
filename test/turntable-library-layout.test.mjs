@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   libraryLayout, coverPose, coverExtent, visibleRange, POOL_SIZE, dragFocus, flingTarget, easeStep, wheelStep, keyStep,
-  formatDuration, totalDuration, clipText, albumsToCoverflow, builtinTestPressing, isBuiltinAlbum, TEST_PRESSING_ID, LIB_KNOBS, cleanTrackTitle, FLOW_COL, fanShift,
+  formatDuration, totalDuration, clipText, albumsToCoverflow, builtinTestPressing, isBuiltinAlbum, TEST_PRESSING_ID, LIB_KNOBS, cleanTrackTitle, FLOW_COL, flowCol, LAND_SIDE_MIN, fanShift,
   flowHalfWidth, spreadFan, peekFit, BOTTOM_KEEP,
 } from '../src/turntable/library-layout.js';
 import { groupTracks, shelfItems } from '../src/albums.js';
@@ -36,7 +36,8 @@ for (const [w, h, portrait, f1, f2, mh, pad, rhProto, rh] of CASES) {
     assert.equal(L.rhProto, rhProto); assert.equal(L.rh, rh);
     assert.ok(L.rh >= 44, 'touch target');
     assert.equal(L.fh, L.ct + cs + Math.round(cs * 0.07));
-    const tray = (portrait ? w : w * FLOW_COL) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
+    const tray = w * L.col / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
+    assert.equal(L.col, portrait ? 1 : flowCol(w));
     assert.ok(coverExtent(3, cs, undefined, L.fan).right <= tray, 'the fan stays in its tray');
     if (portrait) {
       assert.ok(coverExtent(3, cs + 2, undefined, L.fan).right > tray, 'and the cover is as large as the tray allows');
@@ -56,6 +57,15 @@ for (const [w, h, portrait, f1, f2, mh, pad, rhProto, rh] of CASES) {
   });
 }
 
+test('flowCol: the tray gives way on a small landscape phone, so the column beside it keeps its room (R4-06)', () => {
+  assert.equal(flowCol(915), FLOW_COL); assert.equal(flowCol(1241), FLOW_COL);
+  for (const w of [780, 800, 846, 896]) { const c = flowCol(w); assert.ok(c <= FLOW_COL && c >= 0.5 && w * (1 - c) >= LAND_SIDE_MIN - 1e-9, `${w}: ${c}`); }
+  assert.equal(flowCol(500), 0.5, 'never under half the width');
+  const L = libraryLayout({ width: 780, height: 312, portrait: false });
+  assert.ok(L.tight && L.col < FLOW_COL, 'and its toolbar goes compact');
+  assert.equal(libraryLayout({ width: 412, height: 803, portrait: true }).col, 1);
+});
+
 test('peekFit and spreadFan', () => {
   assert.equal(peekFit(300, 48), 6); assert.equal(peekFit(95, 48), 0, 'one lone line is not shown'); assert.equal(peekFit(-5, 48), 0); assert.equal(peekFit(NaN, 44), 0);
   const cs = 200, base = flowHalfWidth(cs);
@@ -71,7 +81,7 @@ test('peekFit and spreadFan', () => {
 for (const [w, h, portrait] of [[360, 724, true], [412, 859, true], [393, 796, true], [915, 364, false], [852, 345, false]]) {
   test(`coverflow ${w}x${h}: three readable covers each side, receding, angled and overlapping, all inside the tray`, () => {
     const L = libraryLayout({ width: w, height: h, portrait }), cs = L.cs, K = LIB_KNOBS, fan = L.fan;
-    const tray = (portrait ? w : w * FLOW_COL) / 2 - K.trayInset;          // px from the flow's centre to the tray's inner edge
+    const tray = w * L.col / 2 - K.trayInset;          // px from the flow's centre to the tray's inner edge
     let prevOuter = coverExtent(0, cs, undefined, fan).right, prevScale = 1;
     near(prevOuter, cs / 2, 1e-6);
     for (let o = 1; o <= 3; o++) {

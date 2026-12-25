@@ -27,6 +27,12 @@
 .tt-disc { pointer-events: none; }
 .tt-libbg { position: absolute; inset: 0; background: var(--tt-ground); opacity: 0; pointer-events: none; }
 .tt-lib { position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; color: var(--tt-ink); }
+/* R4-06: on a landscape phone the view-switch bar stands in the header band (hyle.css), so the records library starts right under the header.
+   hyle.css says so with `:has(> .vswitch-row)`, which loses to its own portrait rule `:has(> .vswitch-row:not([hidden]))` (the :not([hidden])
+   weighs more): the library stood 56 px lower than the band it was laid out for and its foot ran off the screen at 780 x 360 and 915 x 412. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #shell #pageAlbums:has(> .vswitch-row:not([hidden])) #ttStage .tt-lib { top: 0; }
+}
 .tt-top .hit, .tt-top .ctl { cursor: pointer; outline: none; }
 /* Controls: a visible button shape (>= 3:1 against the black stage), light labels, a >= 44 px transparent hit area (stage.js sizes the rects).
    The selected speed is a filled light key; Play is the big light key with its Play / Stop label. */

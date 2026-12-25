@@ -105,7 +105,10 @@
   border-top: 1px solid var(--hy-color-border-hairline); font-size: max(var(--f1), 14px); cursor: pointer; color: var(--tl-ink-2); outline: none;
 }
 .tl-trk .n { white-space: nowrap; width: 3em; font-variant-numeric: tabular-nums; color: var(--tl-ink-3); font-size: max(var(--f2), 12px); }
-.tl-trk .t { flex: 1; min-width: 0; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a track's title in its own case, as the tags spell it (R4-21: never forced into spaced capitals; the sleeve's back prints it the same way), over
+   up to two lines of the row before it ends in an ellipsis */
+.tl-trk .t { flex: 1; min-width: 0; letter-spacing: .01em; line-height: 1.2; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .tl-trk .d { font-variant-numeric: tabular-nums; color: var(--tl-ink-3); font-size: max(var(--f2), 12px); }
 .tl-trk.on { color: var(--tl-ink); font-weight: 700; }
 .tl-trk.unsup { opacity: .45; }   /* the WebView cannot decode this file (wma, ALAC, ...): greyed, the right-hand text says why */
@@ -198,7 +201,7 @@
 /* landscape: the demo's tray on the left; title, line and the Scan chip in a column beside it */
 .tl-lib.tl-landscape.tl-empty .tl-scroll { display: grid; grid-template-columns: minmax(0, 54%) minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr;
   column-gap: 16px; justify-items: center; padding: 0 16px 0 0; }
-.tl-lib.tl-landscape.tl-empty .tl-flow { grid-column: 1; grid-row: 1 / -1; align-self: center; justify-self: stretch; margin: 0; }
+.tl-lib.tl-landscape.tl-empty .tl-flow { grid-column: 1; grid-row: 1 / -1; align-self: center; justify-self: stretch; margin: 0 0 0 8px; }   /* the tray clear of the screen's edge (R4-06) */
 .tl-lib.tl-landscape.tl-empty .tl-meta { grid-column: 2; grid-row: 2; }
 .tl-lib.tl-landscape.tl-empty .tl-hint { grid-column: 2; grid-row: 3; margin: 4px auto 12px; }
 .tl-lib.tl-landscape.tl-empty .tl-bar { grid-column: 2; grid-row: 4; }
@@ -214,7 +217,7 @@
 .tl-peek .tl-trk:last-child { border-bottom: 1px solid var(--hy-color-border-hairline); }
 .tl-peek .tl-more { justify-content: center; gap: 10px; color: var(--tl-ink); }
 .tl-peek .tl-more .n, .tl-peek .tl-more .d { display: none; }
-.tl-peek .tl-more .t { flex: none; letter-spacing: .08em; }
+.tl-peek .tl-more .t { flex: none; letter-spacing: .02em; }
 /* the sleeve-turn mark: a square turning over (two offset squares), as on the Tracklist key */
 .tl-peek .tl-more::after { content: ''; flex: none; width: 12px; height: 12px; border: 1.6px solid currentColor; border-radius: 2px; transform: perspective(40px) rotateX(38deg); }
 /* under a short record's tracks: the artist's other records, then the shelf's next ones (library.js renderAlso), each a tap to bring it round */
@@ -244,19 +247,29 @@
 @media (prefers-reduced-motion: reduce) {
   .tl-pill { transition: none; }
 }
+/* a rung past the carousel (the record bin, the grid) covers it: its toolbar must not peek out through the strip under the header band */
+.page.shelf-open .tl-lib .tl-bar, .page.shelf-open .tl-lib .tl-pick { visibility: hidden; }
 
 /* ── UX review: the "Pick an album" pill is docked in its own strip under the list (portrait) instead of floating over rows / the footer ── */
 .tl-has-pick:not(.tl-landscape) .tl-scroll { bottom: calc(env(safe-area-inset-bottom, 0px) + 66px); }
 /* ── landscape (R2-08): the tray takes the left 60 % of the screen at its full height (library-layout.js FLOW_COL; the cover is sized from the
    height); the toolbar, the album's title and keys and the library line stand in the column beside it ── */
-.tl-lib.tl-landscape:not(.tl-empty) .tl-scroll { display: grid; grid-template-columns: minmax(0, 60%) minmax(0, 1fr); grid-template-rows: minmax(var(--tbh), auto) minmax(0, 1fr) auto; overflow: hidden; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-bar { left: 60%; right: 0; width: auto; box-sizing: border-box; padding: 4px 12px 0; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-scroll { display: grid; grid-template-columns: minmax(0, var(--fc, 60%)) minmax(0, 1fr); grid-template-rows: minmax(var(--tbh), auto) minmax(0, 1fr) auto; overflow: hidden; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-bar { left: var(--fc, 60%); right: 0; width: auto; box-sizing: border-box; padding: 4px 12px 0; }
 .tl-lib.tl-landscape:not(.tl-empty) .tl-row1 { padding-right: 0; }
 .tl-lib.tl-landscape:not(.tl-empty) .tl-lbl { display: none; }   /* "Sort" in words would push the four sort chips past the column */
 .tl-lib.tl-landscape:not(.tl-empty) .tl-flow { grid-column: 1; grid-row: 1 / span 3; overflow: hidden; align-self: center; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { grid-column: 2; grid-row: 2; height: auto; min-height: 0; padding: 8px 16px 8px 12px; text-align: center; align-self: center; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-foot { grid-column: 2; grid-row: 3; padding: 4px 12px 12px; text-align: center; }
-.tl-lib.tl-landscape.tl-has-pick .tl-pick { left: 30%; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { grid-column: 2; grid-row: 2; height: auto; min-height: 0; padding: 8px 12px; text-align: center; align-self: safe center; white-space: nowrap; }
+/* R4-06: in the column beside the tray the title takes at most three lines and the artist line two, each ending in an ellipsis (the whole title
+   is on the sleeve's back and in the keys' names), and Play album, Make tape and the Tracklist key stand in one row (the column keeps
+   LAND_SIDE_MIN px for them, library-layout.js flowCol), so nothing runs under the toolbar above or the library line below */
+.tl-lib.tl-landscape:not(.tl-empty) .tl-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-playalb { padding: 0 16px 0 12px; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-maketape { margin-left: 6px; padding: 0 14px; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-flip { margin-left: 6px; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-foot { grid-column: 2; grid-row: 3; margin-right: 68px; padding: 4px 4px 12px 12px; text-align: center; }   /* clear of the round search key beside it */
+.tl-lib.tl-landscape.tl-has-pick .tl-pick { left: calc(var(--fc, 60%) / 2); }
 
 /* "Play album": a labelled button under the title (UX review: the cover tap was the only way to start an album from here, and it was not discoverable) */
 .tl-playalb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; padding: 0 22px 0 16px; border: 0; border-radius: 24px; background: var(--violet); color: var(--on-accent);
@@ -288,10 +301,25 @@
 .tl-face.cd { border-radius: 3px; }
 .tl-front { background: var(--tl-face); }
 .tl-front canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.tl-back { transform: rotateX(180deg); display: flex; flex-direction: column; padding: 8px 14px 4px; box-sizing: border-box;
+.tl-back { transform: rotateX(180deg); display: flex; flex-direction: column; padding: 8px 14px 6px; box-sizing: border-box;
+  /* R4-09: printed in the cover's own colour (--tl-tint, sampled from the art: library.js tintOf): a board washed deeper toward the foot, with
+     the paper's fine grain over it; at these mixes ink.pure text keeps well over 4.5:1 */
   background:
     repeating-linear-gradient(90deg, color-mix(in srgb, var(--tl-ink) 2.5%, transparent) 0 1px, transparent 1px 3px),
-    color-mix(in srgb, var(--tl-tint, var(--tl-face)) 18%, var(--hy-color-palette-field-near)); }
+    linear-gradient(180deg, color-mix(in srgb, var(--tl-tint, var(--tl-face)) 46%, var(--hy-color-palette-field-near)) 0%,
+      color-mix(in srgb, var(--tl-tint, var(--tl-face)) 30%, var(--hy-color-palette-field-void)) 100%); }
+/* the record's own picture, in the room a short tracklist leaves: washed into the board (multiplied into its colour, faded at its top edge) */
+.tl-bpic { position: relative; flex: 1 1 0; min-height: 0; margin: 6px 0 4px; border-radius: 3px; overflow: hidden; }
+.tl-bpic canvas { position: absolute; left: 0; top: 50%; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%); opacity: .5; mix-blend-mode: luminosity; }
+.tl-bpic::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tl-tint, var(--tl-face)) 40%, var(--hy-color-palette-field-near)) 0%, transparent 38%),
+    color-mix(in srgb, var(--tl-tint, var(--tl-face)) 22%, transparent); }
+/* the foot of the back: the pressing's small print, and a barcode (drawn, decorative) */
+.tl-bprint { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding-top: 5px; border-top: 1px solid var(--tl-hair); }
+.tl-bprint-t { font-size: 11px; line-height: 1.2; letter-spacing: .14em; text-transform: uppercase; color: var(--tl-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tl-bcode { flex: none; width: 54px; height: 18px; border-radius: 1px; background:
+  repeating-linear-gradient(90deg, var(--tl-ink) 0 1px, transparent 1px 3px, var(--tl-ink) 3px 5px, transparent 5px 6px, var(--tl-ink) 6px 7px, transparent 7px 10px) 0 0 / 100% 100%,
+  color-mix(in srgb, var(--tl-ink) 6%, transparent); opacity: .7; }
 .tl-bhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
   padding-bottom: 3px; border-bottom: 2px solid var(--tl-ink); touch-action: none; flex: none; }
 .tl-btitle { grid-column: 1; font-weight: 800; font-size: 16px; line-height: 1.15; letter-spacing: .08em; text-transform: uppercase; color: var(--tl-ink);
@@ -316,9 +344,9 @@
 .tl-flip[aria-expanded="true"]::after { background: var(--violet); }
 .tl-turn:focus-visible, .tl-flip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .tl-turn:active, .tl-flip:active { transform: scale(.96); }
-.tl-back .tl-tracks { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 0; margin: 4px 0 0; }
+.tl-back .tl-tracks { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 0; margin: 4px 0 0; }
 .tl-back .tl-tracks::-webkit-scrollbar { display: none; }
-.tl-back .tl-trk { height: 44px; gap: 10px; font-size: 14px; border-top: 1px solid var(--tl-hair); color: var(--tl-ink); }
+.tl-back .tl-trk { flex: none; height: 44px; gap: 10px; font-size: 14px; border-top: 1px solid var(--tl-hair); color: var(--tl-ink); }
 .tl-back .tl-trk:first-child { border-top: 0; }
 .tl-back .tl-trk .n { width: 2.4em; color: var(--tl-ink-2); font-size: 12px; }
 .tl-back .tl-trk .d { color: var(--tl-ink-2); font-size: 12px; }
@@ -335,7 +363,7 @@
 .tl-back .tl-two .tl-trk { height: auto; min-height: 44px; gap: 6px; font-size: 13px; }
 .tl-back .tl-two .tl-trk .n { width: 1.9em; flex: none; }
 .tl-back .tl-two .tl-trk .d { flex: none; }
-.tl-back .tl-two .tl-trk .t { letter-spacing: .02em; text-transform: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; }
+.tl-back .tl-two .tl-trk .t { display: block; -webkit-line-clamp: none; letter-spacing: .02em; text-transform: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; }
 .tl-back .tl-two .tl-trk.unsup .d { font-size: 12px; letter-spacing: 0; }
 .tl-back .tl-two .tl-trk[data-side] { margin-top: 16px; }
 .tl-back .tl-two .tl-trk[data-side]::before { top: -16px; }

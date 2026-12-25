@@ -53,7 +53,14 @@ export const LIB_KNOBS = Object.freeze({
 // the title and keys right under the tray. Landscape: the tray takes the left FLOW_COL of the width at the full height, the toolbar, title and keys
 // stand in the column beside it. One fan for both (the reference's): PORTRAIT_FAN is kept as its name for callers.
 export const PORTRAIT_FAN = LIB_KNOBS;
-export const FLOW_COL = 0.6;        // landscape: the tray's share of the width
+export const FLOW_COL = 0.6;        // landscape: the tray's share of the width, at most
+export const LAND_SIDE_MIN = 352;   // landscape: px the column beside the tray keeps at least (the toolbar, and Play album / Make tape / Tracklist in one row)
+/** Landscape: the tray's share of the width. FLOW_COL on a wide phone; on a smaller one (780 x 360) the tray gives way so the column beside it
+ *  keeps LAND_SIDE_MIN px, and never below half the width (R4-06). */
+export function flowCol(width) {
+  const w = Math.max(1, +width || 1);
+  return Math.max(0.5, Math.min(FLOW_COL, 1 - LAND_SIDE_MIN / w));
+}
 export const BOTTOM_KEEP = 72;           // px kept clear at the foot for the round search key (bottom right)
 const TRAY_GAP = 16;                // portrait: px between the toolbar and the tray's top edge
 const PEEK_GAP = 6;                 // portrait: px between the album's keys and its first tracks
@@ -65,7 +72,8 @@ export const FOOT_H = 24;           // portrait: the library line under the trac
  *   f1  main font px          f2  small font px      pad  track-list side padding
  *   rh  track row height (>= 44: the prototype's 34..48 clamped up to a touch target); rhProto = the prototype's own
  *   step  px per album while dragging / the first neighbour's x offset;  fan  the fan's spacing (coverPose)
- *   tbRows / tbH  toolbar rows (always 1: Scan and the Sort and filter key; the chips open in a panel over the cover) and height;  tight  = width < 400 (compact chips)
+ *   tbRows / tbH  toolbar rows (always 1: Scan and the Sort and filter key; the chips open in a panel over the cover) and height
+ *   col   the tray's share of the width (1 in portrait; flowCol() in landscape);  tight  the toolbar's row is under 400 px wide (compact chips)
  *   peekRows  portrait: how many of the centred record's tracks stand under its keys (each a tap to play), filling the height down to the
  *             library line and the search key, so no band of empty screen is left under the carousel (R3-04); 0 in landscape (the tray has
  *             the height, the column beside it the title and keys) and when fewer than two would fit
@@ -80,7 +88,8 @@ export function libraryLayout({ width, height, portrait } = {}) {
   const mh = Math.round(f1 * 4.4), metaH = mh + 58 + 34;       // title + sub, the keys row, and the line under them
   // the cover: as large as the tray holds its fan, and as the height leaves room for (portrait: toolbar, tray, title and keys)
   const want = Math.round(port ? pw * 0.7 : ph * 0.64);
-  const room = (port ? pw : pw * FLOW_COL) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
+  const col = port ? 1 : flowCol(pw);
+  const room = pw * col / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
   const tall = port ? (ph - tbH - TRAY_GAP - metaH - BOTTOM_KEEP) / 1.16 : (ph - 24) / 1.16;
   const cs = fitCover(Math.max(1, Math.min(want, Math.floor(tall))), room, fan);
   // landscape: the height sets the cover, and the tray (the reference's own wide shape) is wider than the fan needs: the fan opens out to fill
@@ -99,8 +108,8 @@ export function libraryLayout({ width, height, portrait } = {}) {
     pad: Math.round(pw * 0.07),
     rh, rhProto, peekRows,
     step: cs * fan.stepRatio, fan,
-    tbRows, tbH,
-    tight: pw < 400,                         // narrow: short scan label, tighter chips, no 'Sort' caption
+    tbRows, tbH, col,
+    tight: (port ? pw : pw * (1 - col)) < 400,   // narrow (a portrait phone, or the column beside the tray): short scan label, tighter chips, no 'Sort' caption
   };
 }
 /** The fan with its spacing opened out (never closed up) so its outermost cover reaches `room` px from the centre, at most twice as wide. */

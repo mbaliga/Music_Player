@@ -5,7 +5,8 @@ Needs: ffmpeg, Playwright for Python, node (for build:web size), the dev server 
 Usage:  python3 scripts/verify-tour.py [outdir]        TOUR_PUBLISH=1 also copies the 1x screenshots to docs/screenshots/tour/
 Exit code non-zero when an assertion fails or the console / network log has anything beyond the known stations/ 404 noise.
 
-Tour (portrait 360x780 and 412x915, touch, DSF 2; then one landscape pass 915x412):
+Tour (portrait 360x780 and 412x915, touch, DSF 2; then one landscape pass 915x412, and Records at 780x360 / 846x390 / 896x405 with a
+75-character album title):
   first run -> walkthrough -> Albums: play, stop / resume, speed, scratch, dimple seek, pinch to the library, scan, coverflow swipe, pick a
   track from another album, a CD album opens the CD view -> Search overlay (song / album / artist / station) -> Mixtapes: a tape from 3 albums
   through search, hit the 20-song cap, side B, style, save, search finds the tape, a short tape plays with AUTO on (flips to B) and off
@@ -47,9 +48,17 @@ ALBUMS = [  # folder, album, artist, albumartist, genre, year, disc, [(title, se
     ('Double Set/CD2', 'Double Set', 'Cold Front', '', 'Rock', 1999, 2, [(f'Back {i}', 10, 500 + 30 * i, None) for i in range(1, 4)]),
     ('Various Voices', 'Various Voices', 'Various', 'Various Artists', 'Pop', 2005, 0, [('Anthem', 8, 330, 'Ada North'), ('Ballad', 8, 360, 'Bo South'), ('Chorus', 8, 390, 'Cy East'), ('Dirge', 8, 420, 'Di West'), ('Encore', 8, 450, 'Ada North')]),
 ]
-def make_tour_fixtures():
-    for (folder, album, artist, aa, genre, year, disc, tracks) in ALBUMS:
-        d = os.path.join(TLIB, folder); os.makedirs(d, exist_ok=True)
+# R4-06: real-world tags at their longest: a 75-character album title and long track titles (the small-landscape pass scans this library)
+TLIB_LONG = os.path.join(OUTDIR, 'tour-lib-long')
+LONG_TITLE = 'Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition)'
+LONG_ALBUMS = [
+    ('Long', LONG_TITLE, 'Godspeed You! Black Emperor', '', 'Rock', 2000, 0, [('Storm: Lift Yr. Skinny Fists, Like Antennas to Heaven', 4, 220, None), ('Static', 4, 260, None), ('Sleep', 4, 300, None), ('Antennas to Heaven', 4, 340, None)]),
+    ('Short', 'Tidal', 'Low Tide Orchestra', '', 'Jazz', 1995, 0, [('Tide Table 1', 4, 320, None), ('Tide Table 2', 4, 360, None)]),
+    ('Other', 'Orchard Hum', 'Sigur Ros', '', 'Electronic', 2011, 0, [('Orchard Song 1', 4, 420, None), ('Orchard Song 2', 4, 460, None)]),
+]
+def make_tour_fixtures(root=None, albums=None):
+    for (folder, album, artist, aa, genre, year, disc, tracks) in (albums or ALBUMS):
+        d = os.path.join(root or TLIB, folder); os.makedirs(d, exist_ok=True)
         for i, (title, sec, hz, tartist) in enumerate(tracks, 1):
             out = os.path.join(d, f'{i:02d} - {title.replace(" ", "_")}.mp3')
             if os.path.exists(out): continue
@@ -182,8 +191,11 @@ def scan_chip(page):
     fc.value.set_files(TLIB)
     page.wait_for_function(f'{APP}.albums.length >= 7 && {APP}.albums.every(a => !a.builtin)', timeout=40000)
     page.wait_for_timeout(1500)
-    # a first scan with nothing playing lands on the stacks (the Library home, main.js announceLibrary); the Records stack opens the carousel
-    if page.evaluate(f'{APP}.shell().current') == 'library': open_records(page)
+    # a scan started inside Records ends in Records (R4-20); one started elsewhere with nothing playing lands on the stacks (the Library home,
+    # main.js announceLibrary), where the Records stack opens the carousel
+    landed = page.evaluate(f'(() => ({{ section: {APP}.shell().current, z: {APP}.stage.player.z, focus: {APP}.tlib.getFocus(), playing: {APP}.stage.player.playing }}))()')
+    if landed['section'] == 'library': open_records(page)
+    return landed
 
 # R2-14: the empty Records library offers ONE way to scan and the demo second, and nothing in it is cut off by the screen's edge
 EMPTY_JS = """() => { const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden]');
@@ -889,7 +901,9 @@ def tour(b, w, h, tag, landscape=False):
         check_empty_records(page, tag)
         ex = page.evaluate(STAGE_EXPOSED_JS)
         check(not ex, f'{tag}: with the records library open no turntable key is left for TalkBack or Tab under it ({ex})')
-        scan_chip(page)
+        landed = scan_chip(page)
+        check(landed['section'] == 'albums' and landed['z'] == 1 and landed['focus'] == 0 and not landed['playing'],
+              f'{tag}: a scan started in Records ends in Records, on the first album, with nothing playing (R4-20: {landed})')
         A = page.evaluate(f'{APP}.albums.map(a => [a.title, a.kind, a.tracks.length])')
         names = [a[0] for a in A]
         check(len(A) == 7 and sum(1 for a in A if a[1] == 'cd') == 2, f'{tag}: the scan fills the library: {len(A)} albums, {sum(1 for a in A if a[1] == "cd")} CD cases ({names})')
@@ -1555,6 +1569,67 @@ def tour_landscape(b):
     step('landscape songs arc', s_arc)
     ctx.close()
 
+# R4-06: what stands on a landscape Records screen, as boxes: nothing off the screen, no two of them overlapping (a title under a key, a chip cut
+# by the edge, the caption under the round search key). `sels` names what to measure on this screen (only what is visible counts).
+LAND_GEOM_JS = """(sels) => { const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], [inert]');
+  const items = [];
+  for (const s of sels) for (const e of document.querySelectorAll(s)) if (vis(e)) { const r = e.getBoundingClientRect(); if (r.width && r.height) items.push({ n: s.split(' ').pop(), l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+  const off = items.filter((a) => a.l < -0.5 || a.t < -0.5 || a.r > innerWidth + 0.5 || a.b > innerHeight + 0.5).map((a) => `${a.n} ${Math.round(a.l)},${Math.round(a.t)}-${Math.round(a.r)},${Math.round(a.b)}`);
+  const hit = [];
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) { const a = items[i], b = items[j];
+    if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) hit.push(a.n + ' / ' + b.n); }
+  return { n: items.length, off, hit, names: items.map((a) => a.n) }; }"""
+KEY = '.page:not([hidden]) .rt-search-key'
+CAROUSEL_SELS = ['#pageAlbums .tl-title', '#pageAlbums .tl-sub', '#pageAlbums .tl-playalb', '#pageAlbums .tl-maketape', '#pageAlbums .tl-flip', '#pageAlbums .tl-scan',
+                 '#pageAlbums .tl-toolkey', '#pageAlbums .tl-foot', '#pageAlbums .tl-cv[aria-selected="true"]', KEY]
+BIN_SELS = ['#pageAlbums .rbin-cap-t', '#pageAlbums .rbin-cap-s', '#pageAlbums .rbin-sl[aria-selected="true"]', KEY]
+EMPTY_SELS = ['#pageAlbums .tl-cv[aria-selected="true"]', '#emptyRecords .er-title', '#emptyRecords .er-body', '#emptyRecords .er-scan', '#emptyRecords .er-demo', KEY]
+
+def tour_small_landscape(b):
+    """R4-06: Records on smaller landscape phones (a 360-wide phone turned sideways, then RedMagic-like sizes) and with a 75-character album
+    title: the empty library, the carousel and the record bin, nothing cut by the screen's edge and no text under a control."""
+    w, h, tag = 780, 360, 'landscape-780x360'
+    print(f'\n=== tour {tag} (long titles) ===', flush=True)
+    make_tour_fixtures(TLIB_LONG, LONG_ALBUMS)
+    shot = shooter(tag, lambda fn: False)
+    ctx, page, _ = boot(b, w, h, tag, wt_done=True, dsf=1)
+    def geom(sels, what):
+        g = page.evaluate(LAND_GEOM_JS, sels)
+        vw = page.viewport_size
+        check(g['n'] >= len(sels) - 1 and not g['off'] and not g['hit'], f'{tag} {vw["width"]}x{vw["height"]}: {what}: nothing off the screen, nothing overlapping ({g["n"]} boxes; off {g["off"]}; overlaps {g["hit"]})')
+        return g
+    def s():
+        page.click('#btnLibrary'); page.wait_for_function(f'{APP}.stage.player.z === 1', timeout=5000); page.wait_for_timeout(900)
+        geom(EMPTY_SELS, 'the empty Records library (the demo cover in its tray, the card)')
+        fl = page.evaluate("document.querySelector('#pageAlbums .tl-flow').getBoundingClientRect().left")
+        check(fl >= 4, f'{tag}: the empty library\'s tray stands clear of the left edge ({fl:.0f} px)')
+        shot(page, 'records-empty')
+        with page.expect_file_chooser() as fc: page.click('#emptyRecords .er-scan')
+        fc.value.set_files(TLIB_LONG)
+        page.wait_for_function(f'{APP}.albums.length >= 3 && {APP}.albums.every(a => !a.builtin)', timeout=40000); page.wait_for_timeout(1500)
+        landed = page.evaluate(f'(() => ({{ section: {APP}.shell().current, z: {APP}.stage.player.z, focus: {APP}.tlib.getFocus() }}))()')
+        check(landed['section'] == 'albums' and landed['z'] == 1 and landed['focus'] == 0, f'{tag}: a scan from Records ends in Records, on the first album (R4-20: {landed})')
+        if landed['section'] == 'library': open_records(page)
+        li = page.evaluate(f'{APP}.albums.findIndex(a => a.title === {json.dumps(LONG_TITLE)})')
+        page.evaluate(f'{APP}.tlib.focus({li}, {{ animate: false }})'); page.wait_for_timeout(700)
+        for (W, H) in [(780, 360), (846, 390), (915, 412)]:
+            page.set_viewport_size({'width': W, 'height': H}); page.wait_for_timeout(900)
+            geom(CAROUSEL_SELS, 'the carousel with a 75-character title (title, keys, toolbar, library line, search key)')
+            row = page.evaluate("['.tl-playalb', '.tl-maketape', '.tl-flip'].map(s => Math.round(document.querySelector('#pageAlbums ' + s).getBoundingClientRect().top))")
+            check(max(row) - min(row) <= 2, f'{tag} {W}x{H}: Play album, Make tape and the Tracklist key stand in one row (tops {row})')
+            if W == 780: shot(page, 'carousel-long-title')
+        page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(700)
+        page.click('#pageAlbums .shelf-rungs [data-rung="bin"]'); page.wait_for_timeout(900)
+        cap = page.evaluate("(document.querySelector('#pageAlbums .rbin-cap-t') || {}).textContent || ''")
+        check(cap.startswith('Lift Your'), f'{tag}: the record bin opens on the record in front ({cap[:30]!r})')
+        for (W, H) in [(780, 360), (846, 390), (896, 405), (915, 412)]:
+            page.set_viewport_size({'width': W, 'height': H}); page.wait_for_timeout(700)
+            geom(BIN_SELS, 'the record bin (the sleeve in front, its caption, the search key)')
+            if W == 780: shot(page, 'bin-long-title')
+        page.keyboard.press('Escape'); page.wait_for_timeout(400)
+    step('small landscape records', s)
+    ctx.close()
+
 # ═══ extra phases ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 def phase_5k(b):
     print('\n=== 5,000-track library ===', flush=True)
@@ -1919,6 +1994,7 @@ def main():
         for (w, h) in [(360, 780), (412, 915)]:
             if want(str(w)): tour(b, w, h, f'{w}x{h}')
         if want('landscape'): tour_landscape(b)
+        if want('landscape') or want('small'): tour_small_landscape(b)      # TOUR_ONLY=small runs this pass alone
         if want('journey'): phase_journey(b); phase_journey(b, 360, 780)
         if want('native'): phase_native(b)
         if want('5k'): phase_5k(b)

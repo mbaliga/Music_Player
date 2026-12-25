@@ -94,13 +94,16 @@ export function thS(s) { const t = Tp(s); return Math.atan2(t.y - DISC.cy, t.x -
 export function phiOf(s) { return thS(s) - thG(s); }
 
 /** Control centres (stage units). Counter-rotated about these in portrait. In portrait the columns (stage y) are spread a little (stage.js) so each key keeps a >= 48 px hit area. */
+// R4-10: the three speeds stand together, in order, in the left column: 78 at the top, 45, then 33 (faster is up, as on a fader), so in landscape
+// the column reads 78 / 45 / 33 from the top and in portrait (the stage turned a quarter, stage y running right to left) the row reads 33 45 78
+// from the left. The nudges stand beside them in the right column, + above - (again faster is up; in portrait - then +), under Play.
 export const BTN = Object.freeze({
   play: { x: 1321, y: 298 },
-  b78: { x: 1215, y: 298 },   // ADDED (the app's 78 rpm): the free cell left of Play
-  b33: { x: 1215, y: 378 },
-  b45: { x: 1322, y: 378 },
-  bm: { x: 1215, y: 458 },    // rows 80 apart (218 / 298 / 378 / 458): a >= 48 px hit area per key on a phone
-  bp: { x: 1322, y: 458 },
+  b78: { x: 1215, y: 298 },   // ADDED (the app's 78 rpm)
+  b45: { x: 1215, y: 378 },
+  b33: { x: 1215, y: 458 },
+  bp: { x: 1322, y: 378 },    // rows 80 apart (218 / 298 / 378 / 458): a >= 48 px hit area per key on a phone
+  bm: { x: 1322, y: 458 },
   prev: { x: 1215, y: 218 },  // Previous / Next: the transport row above the speed keys (UX review: no visible prev / next on the stage)
   next: { x: 1322, y: 218 },
 });
