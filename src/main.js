@@ -1880,6 +1880,8 @@ function wireLibrary() {
     // The cover you tapped is the record you get, unless that would cut off a tape / station that is playing: leaving the library is then just a zoom back.
     if (a && !a.builtin && a.kind !== 'cd' && state.albumId !== a.id && !state.jumping && !foreignPlaying()) { stage.dispatch({ type: 'stop', s: 0 }); await loadAlbum(ai, 0); }
     if (a && a.kind === 'cd' && state.queue && state.queue.kind === 'cd') delete el('pageAlbums').dataset.lib;
+    // the built-in demo record (an empty library): taking it out plays it, as a real cover does, never a silent zoom back to a still platter
+    if (a && a.builtin && coverTapPlays() && !foreignPlaying() && state.albumId === TEST_PRESSING_ID && !(stage.player.playing || stage.player.starting)) await onToggle();
   });
   // swipe sideways: when the carousel settles on another album, load it (debounced: a fling past covers decodes nothing)
   let focusTimer = 0;
