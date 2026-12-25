@@ -4,11 +4,11 @@
 // cast's voices. Browser glue only; styles and the element helper come from the You Radio panel so the two cards match.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { ensureStyles, el } from '../offline/panel.js';
+import { ensureStyles, el, captionScroller } from '../offline/panel.js';
 
 const CSS = `
 .pw-label .ai-dot{background:var(--violet)}
-.pw-cap-bit{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;border:1px solid var(--border);font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);vertical-align:1px}
+.pw-cap-bit{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;border:1px solid var(--border);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2);vertical-align:1px}
 .pw-voice-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;margin-top:8px;font-size:13px}
 .pw-voice-row span{min-width:0}
 .pw-voice-row small{display:block;color:var(--ink2);font-size:11px}
@@ -37,8 +37,8 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
     if (signing) session.stop(); else session.signOff();
   } }, 'Stop');
   const mode = (m) => { if (onMode) { try { onMode(m); } catch { /* the meter is decoration */ } } };
-  const voicesBody = el(doc, 'div', { 'data-voices': '' });
-  const voices = el(doc, 'details', { class: 'ai-voices' }, el(doc, 'summary', {}, 'Cast and voices'), voicesBody);
+  const voicesBody = el(doc, 'div', { class: 'ai-voices-body', 'data-voices': '' });
+  const voices = el(doc, 'details', { class: 'ai-voices' }, el(doc, 'summary', { 'aria-label': 'Cast and voices' }, el(doc, 'span', { class: 'ai-voices-t' }, 'Cast and voices')), voicesBody);
   const label = el(doc, 'div', { class: 'ai-label pw-label', role: 'note', 'data-pw-label': '' },
     el(doc, 'span', { class: 'ai-dot' }), 'Works offline', el(doc, 'small', {}, ' · a show written in advance, read aloud by this phone’s voice, with your own songs between'));
   if (inSet) {
@@ -49,9 +49,11 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
   } else container.append(el(doc, 'div', { class: 'ai-card' }, label, el(doc, 'div', {}, stationLine, title, sub), caps, note, el(doc, 'div', { class: 'ai-controls' }, skip, stop), voices));
 
   let lines = [];
+  const scroller = inSet ? captionScroller(caps) : null;
   const renderCaps = () => {
     caps.replaceChildren(...lines.slice(-3).map((l, i, a) => el(doc, 'div', { class: `ai-cap ${l.live ? 'live' : i === a.length - 1 ? '' : 'old'}${l.idle ? ' idle' : ''}`.trim() },
       el(doc, 'b', {}, `${l.name}:`), l.text, l.bit ? el(doc, 'span', { class: 'pw-cap-bit', title: 'A scripted bit, not a real caller' }, 'bit') : null)));
+    if (scroller) scroller.shown();
   };
 
   const fillVoices = () => {
@@ -78,6 +80,7 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
     if (e.type === 'now') { title.textContent = e.track.title || 'Unknown title'; sub.textContent = [e.track.artist, e.track.album].filter((x) => x && !/^unknown/i.test(x)).join(' · '); fillVoices(); mode('music'); }
     else if (e.type === 'caption') { lines = lines.map((l) => ({ ...l, live: false })); lines.push({ name: e.name, text: e.text, live: true, bit: !!e.bit }); if (lines.length > 12) lines.shift(); renderCaps(); mode('talk'); }
     else if (e.type === 'caption-clear') { lines = lines.map((l) => ({ ...l, live: false })); renderCaps(); mode('music'); }
+    else if (e.type === 'speech' && e.state === 'idle') mode('music');   // the host has stopped: the meter and the display go back to the song at once
     else if (e.type === 'caption-fade') { lines = lines.map((l) => ({ ...l, live: false, idle: true })); renderCaps(); mode('music'); }
     else if (e.type === 'notice') { note.textContent = e.text; note.classList.add('warn'); }
     else if (e.type === 'signing-off') { signing = true; if (stop) stop.textContent = 'Stop now'; note.textContent = 'Signing off…'; note.classList.remove('warn'); }
@@ -94,7 +97,7 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
   doc.addEventListener('visibilitychange', onVis);
 
   return function unmount() {
-    off();
+    off(); if (scroller) scroller.stop();
     doc.removeEventListener('visibilitychange', onVis);
     container.replaceChildren();
     container.classList.add('hidden');

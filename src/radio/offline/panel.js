@@ -21,8 +21,7 @@ const CSS = `
 .ai-cap{color:var(--ink2);transition:color .2s,opacity .4s}
 .ai-cap b{font-weight:700;margin-right:6px}
 .ai-cap.live{color:var(--ink)}
-.ai-cap.old{opacity:.55}
-.ai-cap.idle{opacity:.4}
+.ai-cap.old,.ai-cap.idle{color:var(--ink3,var(--ink2))}
 .ai-controls{display:flex;gap:8px}
 .ai-controls button{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
 .ai-controls button:disabled{opacity:.5;cursor:default}
@@ -42,6 +41,31 @@ export function ensureStyles(doc) {
   s.setAttribute('data-ai-panel', '');
   s.textContent = CSS;
   doc.head.append(s);
+}
+
+/**
+ * The captions box on the radio set's display is a few lines high: a long line starts at its beginning and then steps down a line at a
+ * time, about as fast as it is read out (a jump, not an animation). `.more` marks a box with words still below (a fade at the bottom).
+ * Returns { shown() } to call after each render; it cancels the previous line's steps.
+ */
+export function captionScroller(box, { stepMs = 2600 } = {}) {
+  let t = 0;
+  const mark = () => box.classList.toggle('more', box.scrollHeight - box.scrollTop - box.clientHeight > 2);
+  return {
+    shown() {
+      clearInterval(t); t = 0;
+      box.scrollTop = 0;
+      mark();
+      if (box.scrollHeight <= box.clientHeight + 2) return;
+      const line = parseFloat(getComputedStyle(box).lineHeight) || 17;
+      t = setInterval(() => {
+        box.scrollTop = Math.min(box.scrollHeight, box.scrollTop + line);
+        mark();
+        if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) { clearInterval(t); t = 0; }
+      }, stepMs);
+    },
+    stop() { clearInterval(t); t = 0; },
+  };
 }
 
 export const el = (doc, tag, props = {}, ...kids) => {
@@ -77,9 +101,9 @@ export function mountYouPanel(container, session, { onStop, doc = document, stat
   const mode = (m) => { if (onMode) { try { onMode(m); } catch { /* the meter is decoration */ } } };
   const selA = el(doc, 'select', { 'aria-label': 'Host one voice', 'data-host': 'a' });
   const selB = el(doc, 'select', { 'aria-label': 'Host two voice', 'data-host': 'b' });
-  const voices = el(doc, 'details', { class: 'ai-voices' }, el(doc, 'summary', {}, 'Host voices'),
-    el(doc, 'label', {}, 'Casey', selA), el(doc, 'label', {}, 'Jo', selB),
-    el(doc, 'div', { class: 'ai-note', 'data-voice-note': '' }));
+  const voices = el(doc, 'details', { class: 'ai-voices' }, el(doc, 'summary', { 'aria-label': 'Host voices' }, el(doc, 'span', { class: 'ai-voices-t' }, 'Host voices')),
+    el(doc, 'div', { class: 'ai-voices-body' }, el(doc, 'label', {}, 'Casey', selA), el(doc, 'label', {}, 'Jo', selB),
+      el(doc, 'div', { class: 'ai-note', 'data-voice-note': '' })));
   const label = el(doc, 'div', { class: 'ai-label', role: 'note', 'data-ai-label': '' },
     el(doc, 'span', { class: 'ai-dot' }), 'Automated host', el(doc, 'small', {}, ' · lines written on your phone, read by its built-in voice'));
   // the call key: Hyle pill, its own row (the station takes calls only when its session offers them)
@@ -89,7 +113,7 @@ export function mountYouPanel(container, session, { onStop, doc = document, stat
     sheet = openCallSheet({ session, mode, question, stationName, doc, onClose: () => { sheet = null; try { callKey && callKey.focus({ preventScroll: true }); } catch { /* */ } } });
   };
   const callKey = session.call ? el(doc, 'button', { type: 'button', class: inSet ? 'set-key call-in-key' : 'hy-btn primary call-in-key', 'data-act': 'call-in', 'aria-haspopup': 'dialog', onclick: () => openSheet('in') }, 'Call in') : null;
-  const callNote = callKey ? el(doc, 'span', { class: 'call-row-note', 'data-part': 'call-row-note' }, 'Talk to the show or ask for a song') : null;
+  const callNote = callKey ? el(doc, 'span', { class: 'call-row-note', 'data-part': 'call-row-note', 'data-phase': 'idle' }, 'Talk to the show or ask for a song') : null;
   const callRow = callKey ? (inSet ? el(doc, 'div', { class: 'call-row' }, callNote) : el(doc, 'div', { class: 'call-row' }, callKey, callNote)) : null;
   const card = inSet
     ? el(doc, 'div', { class: 'ai-card in-set' }, label, el(doc, 'div', { class: 'ai-now' }, title, sub), caps, note, callRow)
@@ -98,8 +122,10 @@ export function mountYouPanel(container, session, { onStop, doc = document, stat
   if (inSet) { keys.replaceChildren(skip, ...(callKey ? [callKey] : [])); if (foot) foot.replaceChildren(voices); else card.append(voices); }
 
   let lines = [];
+  const scroller = inSet ? captionScroller(caps) : null;
   const renderCaps = () => {
     caps.replaceChildren(...lines.slice(-3).map((l, i, a) => el(doc, 'div', { class: `ai-cap ${l.live ? 'live' : i === a.length - 1 ? '' : 'old'}${l.idle ? ' idle' : ''}`.trim() }, el(doc, 'b', {}, `${l.name}:`), l.text)));
+    if (scroller) scroller.shown();
   };
 
   const fillVoices = () => {
@@ -125,6 +151,7 @@ export function mountYouPanel(container, session, { onStop, doc = document, stat
     if (e.type === 'now') { title.textContent = e.track.title || 'Unknown title'; sub.textContent = [e.track.artist, e.track.album].filter((x) => x && !/^unknown/i.test(x)).join(' · '); fillVoices(); mode('music'); }
     else if (e.type === 'caption') { lines = lines.map((l) => ({ ...l, live: false })); lines.push({ name: e.name, text: e.text, live: true }); if (lines.length > 12) lines.shift(); renderCaps(); mode('talk'); }
     else if (e.type === 'caption-clear') { lines = lines.map((l) => ({ ...l, live: false })); renderCaps(); mode('music'); }
+    else if (e.type === 'speech' && e.state === 'idle') mode('music');   // the host has stopped: the meter and the display go back to the song at once
     else if (e.type === 'caption-fade') { lines = lines.map((l) => ({ ...l, live: false, idle: true })); renderCaps(); mode('music'); }
     else if (e.type === 'notice') { note.textContent = e.text; note.classList.add('warn'); }
     else if (e.type === 'ring' && session.call && !sheet && !doc.hidden) {
@@ -132,7 +159,7 @@ export function mountYouPanel(container, session, { onStop, doc = document, stat
     }
     else if (e.type === 'call' && callRow) {
       const n = callRow.querySelector('[data-part="call-row-note"]');
-      if (n) n.textContent = e.phase === 'queued' ? 'Your call is on air in the next break' : e.phase === 'airing' ? 'You are on air' : 'Talk to the show or ask for a song';
+      if (n) { n.textContent = e.phase === 'queued' ? 'Your call is on air in the next break' : e.phase === 'airing' ? 'You are on air' : 'Talk to the show or ask for a song'; n.dataset.phase = e.phase === 'queued' || e.phase === 'airing' ? e.phase : 'idle'; }
     }
     else if (e.type === 'state') {
       if (e.phase === 'empty' && e.error) { note.textContent = e.error.message; note.classList.remove('warn'); title.textContent = 'Nothing to play yet'; skip.disabled = true; }
@@ -148,7 +175,7 @@ export function mountYouPanel(container, session, { onStop, doc = document, stat
   doc.addEventListener('visibilitychange', onVis);
 
   return function unmount() {
-    off();
+    off(); if (scroller) scroller.stop();
     if (ring) { ring.remove(); ring = null; }
     if (sheet) { sheet.close(); sheet = null; }
     doc.removeEventListener('visibilitychange', onVis);

@@ -16,6 +16,8 @@
 //                letting go settles like a drag on the glass. Visual + pointer only: the glass is the keyboard / TalkBack control.
 //   keys         hard square Hyle keys: Play (the tuned station), Stop (whatever is on air), then the session's own keys (Skip, Call in).
 //   presets      six numbered keys: You Radio, You City, then favourites, then the offline shows. A press tunes, never starts.
+//   voices       while a show is on, its cast's voices are one key on the display (beside the star): it opens them over the set and a tap
+//                anywhere else, or Escape, puts them away (the set keeps its size; nothing hangs under it).
 // Settling on a station never starts it: Play does, through the Radio tab's own play / stop flow (ctx.play).
 //   zoom out     fingers together (or ctrl+wheel down) over the tuner cross one step of the shared zoom ladder: ctx.onZoomOut()
 //                opens the radio shelf (src/browse/shelf.js) with the same stations as tiles.
@@ -113,8 +115,9 @@ export function createTuner(ctx) {
   const nowEl = h('span', { class: 'rr-now', 'data-now': '', role: 'status' });
   const setupKey = h('button', { type: 'button', class: 'hy-btn set-setup', 'data-act': 'setup', hidden: true });
   const star = h('button', { type: 'button', class: 'radio-star set-star', 'aria-pressed': 'false', hidden: true, onclick: () => { const st = current(); if (st && ctx.toggleFav) ctx.toggleFav(st.station); } }, '☆');
+  const foot = h('div', { class: 'set-foot' });   // the session's voices: a key on the display, its list over the set
   const read = h('div', { class: 'tuner-read' },
-    h('div', { class: 'set-freq-row' }, h('div', { class: 'tuner-freq' }, freqB, bandS), star),
+    h('div', { class: 'set-freq-row' }, h('div', { class: 'tuner-freq' }, freqB, bandS), foot, star),
     kindEl, nameEl, tagEl, h('div', { class: 'set-read-acts' }, setupKey, nowEl));
   const panel = h('div', { class: 'ai-panel hidden', 'data-part': 'now-playing' });
   const noticeTxt = h('span', { class: 'set-notice-t' });
@@ -146,8 +149,13 @@ export function createTuner(ctx) {
     return b;
   });
   const presets = h('div', { class: 'set-presets', role: 'group', 'aria-label': 'Presets' }, ...presetBtns);
-  const foot = h('div', { class: 'set-foot' });   // the session's voices, and the Radio tab's own status line
-  const el = h('section', { class: 'tuner radio-set', 'aria-label': 'Radio' }, head, note, screen, meter, glass, deck, presets, foot);
+  const el = h('section', { class: 'tuner radio-set', 'aria-label': 'Radio', 'data-meter': 'idle' }, head, note, screen, meter, glass, deck, presets);
+  // the voices list is a pop-over: a tap outside it, or Escape, closes it
+  const shut = () => { for (const d of foot.querySelectorAll('details[open]')) d.open = false; };
+  const onDocDown = (e) => { if (!foot.contains(e.target)) shut(); };
+  const onKey = (e) => { if (e.key === 'Escape' && foot.querySelector('details[open]')) { shut(); try { foot.querySelector('summary')?.focus(); } catch { /* */ } } };
+  if (typeof document.addEventListener === 'function') document.addEventListener('pointerdown', onDocDown, true);
+  el.addEventListener('keydown', onKey);
 
   // ── drawing ────────────────────────────────────────────────────────────────
   function drawScale() {
@@ -416,6 +424,7 @@ export function createTuner(ctx) {
     const m = mode === 'talk' || mode === 'music' ? mode : 'idle';
     if (meter.dataset.mode === m) return;
     meter.dataset.mode = m;
+    el.dataset.meter = m;   // the display's slot follows it: the song while music plays, the host's words while a host talks
     meter.setAttribute('aria-label', m === 'talk' ? 'Meter: the host is talking' : m === 'music' ? 'Meter: music playing' : 'Meter: off air');
   }
 
@@ -440,7 +449,7 @@ export function createTuner(ctx) {
     /** Re-read kind labels, taglines, setup keys and the star for the settled station (a writer or a favourite changed). */
     repaint() { const st = current(); if (st && !drag && !knobDrag && !anim) paintRead(st); },
     focus() { try { glass.focus({ preventScroll: true }); } catch { /* */ } },
-    destroy() { stop(); detachPinch(); el.remove(); },
+    destroy() { stop(); detachPinch(); if (typeof document.removeEventListener === 'function') document.removeEventListener('pointerdown', onDocDown, true); el.remove(); },
   };
 }
 

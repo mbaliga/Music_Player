@@ -609,7 +609,7 @@ export function mountFxSection(root, deps) {
     const beat = ctl.tempoState === 'analysing' ? 'Listening for the tempo…' : beatLabel(ctl.beat);
     pSub.textContent = m === 'repeat' || m === 'stutter' ? `${needsTempo(m) ? beat : ''}${o.sliceMs ? ` · loops ${Math.round(o.sliceMs)} ms` : ''}` : needsTempo(m) ? beat : '';
     const ax = AXES[m];
-    axX.textContent = ax ? ax.x : (HINTS[m] || '') + (m === 'scratch' && !api.hasPlatter ? (api.host.view() === 'cd' ? ' · BLEND is for vinyl only' : ' · BLEND needs a playing record') : ''); axY.textContent = ax ? ax.y : ''; axY.style.display = ax ? '' : 'none';
+    axX.textContent = ax ? ax.x : (HINTS[m] || '') + (m === 'scratch' && !api.hasPlatter ? (api.host.view() === 'cd' ? ' · BLEND is for vinyl only' : ' · BLEND needs a playing record on Albums') : ''); axY.textContent = ax ? ax.y : ''; axY.style.display = ax ? '' : 'none';
     plate.classList.toggle('xy', !!ax);
     const bpmTxt = needsTempo(m) || ctl.tempo ? `${Math.round(ctl.beat.bpm)}` : '—';
     if (bpmV.textContent !== bpmTxt) bpmV.textContent = bpmTxt;
