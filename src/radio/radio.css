@@ -281,7 +281,7 @@
 @media (orientation: landscape) and (max-height: 560px) {
   #paneRadio .radio-scroll { padding: 6px 12px 8px; }
   .radio-set { display: grid; max-width: 1080px; column-gap: 14px; row-gap: 8px; padding: 8px 12px 10px;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr;   /* the right column the widest: its three presets keep a station's one-word name whole (Rattletrap, Lamplight) at 780 x 360 */
     grid-template-areas: "screen top deck" "screen meter deck" "screen glass presets"; }
   .radio-set > .set-help { grid-area: auto / 1 / auto / -1; }   /* an implicit row, only when shown: no empty gap */
   .radio-set > .set-screen { align-self: stretch; min-height: 0; }

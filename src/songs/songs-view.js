@@ -36,7 +36,7 @@ import { createLadder, ZoomCursor, attachPinchLadder } from '../vendor/zoom-ladd
 import { createViewSwitch, placeViewSwitch } from '../ui/view-switch.js';
 
 export const ROW_H = 56;
-const MORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="5.5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="18.5" cy="12" r="1.9" fill="currentColor"/></svg>';
+const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="7.25" y="2.75" width="9.5" height="18.5" rx="1.2" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="7.1" r="1.75" fill="currentColor"/><circle cx="12" cy="12" r="1.75" fill="currentColor"/><circle cx="12" cy="16.9" r="1.75" fill="currentColor"/></svg>';   // Hyle's more (share): the outlet plate of the Sort and filter key, alone: a hard-cornered plate with three round ports (hyle.css)
 let toolSeq = 0;
 const OVERSCAN = 8;
 const LONG_PRESS_MS = 480;

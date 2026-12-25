@@ -276,6 +276,13 @@
 .tl-lib.tl-landscape:not(.tl-empty) .tl-flip { margin-left: 6px; }
 .tl-lib.tl-landscape:not(.tl-empty) .tl-foot { grid-column: 2; grid-row: 3; margin-right: 68px; padding: 4px 4px 12px 12px; text-align: center; }   /* clear of the round search key beside it */
 .tl-lib.tl-landscape.tl-has-pick .tl-pick { left: calc(var(--fc, 60%) / 2); }
+/* a short library (library.js fitMeta: the page made room for a card, or a short phone): the column steps down until the title, its line and
+   the keys fit between the toolbar and the library line, so the line never runs over Play album */
+.tl-lib.tl-landscape:not(.tl-empty)[data-fit] .tl-title { -webkit-line-clamp: 2; }
+.tl-lib.tl-landscape:not(.tl-empty):is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .tl-foot { display: none; }
+.tl-lib.tl-landscape:not(.tl-empty):is([data-fit="3"], [data-fit="4"]) .tl-title { -webkit-line-clamp: 1; }
+.tl-lib.tl-landscape:not(.tl-empty)[data-fit="3"] .tl-sub { -webkit-line-clamp: 1; }
+.tl-lib.tl-landscape:not(.tl-empty)[data-fit="4"] .tl-sub { display: none; }
 
 /* "Play album": a labelled button under the title (UX review: the cover tap was the only way to start an album from here, and it was not discoverable) */
 .tl-playalb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; padding: 0 22px 0 16px; border: 0; border-radius: 24px; background: var(--violet); color: var(--on-accent);

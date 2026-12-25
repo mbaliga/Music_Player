@@ -155,7 +155,7 @@ const view = { kind: 'all', sort: 'artist' };
 
 // ── settings: read before first paint (theme, accent, text size, motion), see src/settings/ and docs/SETTINGS.md ──────────────
 const settings = initSettings({ onWriteError: () => toast('Could not save that setting: this phone\u2019s storage is full or blocked. It works until you close the app, then it resets.', 8000, { tone: 'warn' }) });
-settings.onFirstLight(() => toast('Light changes menus only; players stay dark', 6500));   // the players are dark objects in every theme (src/shell/chrome.css)
+settings.onFirstLight(() => toast('Light changes the screens you browse; the players stay dark', 6500));   // the players are dark objects in every theme (src/shell/chrome.css)
 const lsOk = () => { try { return window.localStorage; } catch { return null; } };
 /** Settings, scrolled to one group and opened (the page mounts lazily, so the group is waited for). */
 function openSettingsGroup(name) {

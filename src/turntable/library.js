@@ -240,6 +240,7 @@ export function mountTurntableLibrary(container, deps = {}) {
     parts.push(nt + (nt === 1 ? ' track' : ' tracks'));
     if (tot != null) parts.push(formatDuration(tot));
     subEl.textContent = parts.join(' · ');
+    fitMeta();                                             // a longer title may need the short form of the column (landscape)
     const count = Math.min(nt, K.maxTrackRows);
     for (let i = 0; i < count; i++) {
       const r = rowAt(i), t = a.tracks[i];
@@ -727,6 +728,22 @@ export function mountTurntableLibrary(container, deps = {}) {
     for (const nd of pool) nd.idx = -1;                  // rebind (repaint at the new pixel size when it changed)
     updateFlow();
     if (albums[shownIdx]) { renderPeek(albums[shownIdx]); markPlaying(true); }   // the height decides how many tracks stand under the keys
+    fitMeta();
+  }
+  /** Landscape: the title, its line and the keys must fit the column's middle row however short the library is (a 780 x 360 phone whose
+   *  page made room for a "Tape made" card: about 284 px, or 133 px with the mini player up): it steps down until they do, never letting the
+   *  library line under them run over Play album: the title to two lines, then the library line goes, then the title to one line and the
+   *  artist line to one, then the artist line goes. The whole title is on the sleeve's back and in the keys' names. */
+  function fitMeta() {
+    if (root.removeAttribute) root.removeAttribute('data-fit');
+    if (L.portrait || / tl-empty\b/.test(root.className) || typeof win.getComputedStyle !== 'function' || !root.setAttribute) return;
+    for (let f = 0; f <= 4; f++) {
+      if (f) root.setAttribute('data-fit', String(f));
+      let cs0 = null; try { cs0 = win.getComputedStyle(scroll); } catch { return; }
+      const rows = String((cs0 && cs0.gridTemplateRows) || '').split(' ').map(parseFloat).filter((v) => !Number.isNaN(v));
+      if (rows.length < 2) return;          // not laid out as the landscape grid (no layout engine, or the empty state)
+      if (meta.scrollHeight <= rows[1] + 1) return;
+    }
   }
   function measure() {
     const r = container.getBoundingClientRect ? container.getBoundingClientRect() : null;

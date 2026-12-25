@@ -227,10 +227,10 @@
    column beside it, over MIX / LEVEL (ui.js moves .fx-plate-head there), so only the hint band is under the face; to the right the deck strip
    (or the first-visit tip) over the rack and the effect pads side by side. All of that is on screen above the mini bar from 780 x 360 up; the
    switches and knobs follow below. The face: the screen's height less its padding and the hint band, and never so wide that the rack (three
-   ~62 px chips a row) and the pads (four ~70 px a row) lose their width. ─────────────────────────────────────────────────────────────────── */
+   ~66 px chips a row) and the pads (four ~70 px a row) lose their width. ─────────────────────────────────────────────────────────────────── */
 @media (orientation: landscape) and (max-height: 640px) {
   .fx-screen {
-    --gap: 6px; --fx-side: 96px; --fx-rackw: 196px; --fx-padsw: 290px;
+    --gap: 6px; --fx-side: 96px; --fx-rackw: 208px; --fx-padsw: 290px;   /* the rack: three 66 px chips, so the chosen name in its heavier weight (SCRATCH, 63 px) stays inside its chip */
     --plate: clamp(120px, min(calc(100cqh - 16px - 38px - var(--safe-bottom, 0px)), calc(100cqw - 20px - var(--fx-side) - 3 * var(--gap) - var(--fx-rackw) - var(--fx-padsw))), 330px);
     padding: 8px 10px calc(8px + var(--safe-bottom, 0px));
     grid-template-columns: var(--plate) var(--fx-side) minmax(var(--fx-rackw), 2fr) minmax(var(--fx-padsw), 3fr);
