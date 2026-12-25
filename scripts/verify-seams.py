@@ -231,7 +231,11 @@ def sec_snackbar(b, URL):
     pg.evaluate("""() => { const a = window.__rt.app(); a.state.mixtapes.startFrom({ trackIds: a.shelf[0].tracks.map((t) => t.id), name: 'Doomed' }); }"""); pg.wait_for_selector('.ed', timeout=5000); pg.wait_for_timeout(400)
     pg.click('.ed-bar .sv'); pg.wait_for_selector('.ed', state='detached'); pg.wait_for_timeout(800)
     n0 = pg.locator('.cs-card').count(); check(n0 >= 1, f'a tape is on the shelf ({n0})')
-    pg.evaluate("(() => { const m = window.__rt.app().state.mixtapes; m.deleteTape(m.list[0].id); })()"); pg.wait_for_timeout(600)
+    pg.evaluate("(() => { const m = window.__rt.app().state.mixtapes; m.deleteTape(m.list[0].id); })()")
+    # it asks first, in the Hyle confirmation pop-up (src/ui/confirm.js): the accent key deletes, "Take me back" keeps the tape
+    pg.wait_for_selector('[data-part="confirm-go"]', timeout=5000)
+    check('Take me back' in pg.inner_text('[data-part="confirm-back"]'), 'the delete asks first, with "Take me back" to keep the tape')
+    pg.click('[data-part="confirm-go"]'); pg.wait_for_timeout(600)
     check(pg.locator('.cs-card').count() == n0 - 1, f'the tape is gone from the shelf ({pg.locator(".cs-card").count()} cards)')
     check(pg.locator('.rt-snack').count() == 1 and 'Doomed' in pg.inner_text('.rt-snack'), f'the snackbar names it ({pg.locator(".rt-snack").count()})')
     sc = center_of(pg, '.rt-snack-btn'); sbox = pg.evaluate("(() => { const r = document.querySelector('.rt-snack').getBoundingClientRect(); return [r.bottom, innerHeight, r.width]; })()")
