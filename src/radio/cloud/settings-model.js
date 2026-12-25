@@ -28,19 +28,50 @@ export const ASOM_BASE = 'http://127.0.0.1:11435/v1';
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-/** A server's base URL as typed -> the base the API paths hang off ('…/v1' added to a bare host), or null when it is not an http(s) URL.
- *  Credentials in the URL are refused: a key goes in the key field, where it is kept out of the settings blob. */
-export function normalizeBaseUrl(raw) {
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+/** This phone itself: the one place the Android build lets plain http go (its network security config; other hosts need https). */
+export const isPhoneHost = (host) => LOOPBACK.has(String(host || '').toLowerCase());
+
+/**
+ * A server's base URL as typed -> { ok: true, url } (the base the API paths hang off, '…/v1' added to a bare host) or { ok: false, error,
+ * plainHttp? } in words. A bare address means https, except for this phone itself (127.0.0.1 / localhost), which is plain http. Plain http
+ * to any other machine is refused: the Android app only reaches other machines over https, so an http address there could never connect.
+ * Credentials in the URL are refused too: a key goes in the key field, where it is kept out of the settings blob.
+ */
+export function checkBaseUrl(raw) {
   const s = str(raw, 300);
-  if (!s) return null;
+  if (!s) return { ok: false, error: 'Add the server address.' };
   let u;
-  try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${s}`); } catch { return null; }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-  if (u.username || u.password) return null;
-  if (u.search || u.hash) return null;
+  try {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) u = new URL(s);
+    else { const host = s.split(/[/:]/)[0]; u = new URL(`${isPhoneHost(host) || host.startsWith('[') ? 'http' : 'https'}://${s}`); }
+  } catch { return { ok: false, error: 'That is not a web address. Use one like https://llm.example.com or https://api.example.com/v1.' }; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'The address must start with https://.' };
+  if (u.username || u.password) return { ok: false, error: 'Put the key in the Key field, not in the address.' };
+  if (u.search || u.hash) return { ok: false, error: 'Leave out anything after ? or # in the address.' };
+  if (u.protocol === 'http:' && !isPhoneHost(u.hostname)) {
+    return { ok: false, plainHttp: true, error: 'The server needs https: the app reaches other machines only over https, like https://llm.example.com. Plain http works only on this phone (http://127.0.0.1:8080).' };
+  }
   const path = u.pathname.replace(/\/+$/, '');
-  return `${u.protocol}//${u.host}${path || '/v1'}`;
+  return { ok: true, url: `${u.protocol}//${u.host}${path || '/v1'}` };
 }
+
+/** checkBaseUrl's address, or null when it is refused. */
+export function normalizeBaseUrl(raw) { const r = checkBaseUrl(raw); return r.ok ? r.url : null; }
+
+/**
+ * The models a phone can run, from ASOM's starter catalogue (catalogue.starter.v1, chat models for phones; December 2026). Shown in
+ * Settings > Radio whether or not ASOM is there, so the choice is visible before anything is installed. ASOM downloads and runs them;
+ * Runout never downloads a model file. sizeBytes is the download; ramBytes the free memory ASOM asks for.
+ */
+export const PHONE_MODELS = Object.freeze([
+  { id: 'qwen3-1.7b', name: 'Qwen3 1.7B', sizeBytes: 1834426016, ramBytes: 2384461824, licence: 'Apache-2.0', pick: true, goodFor: 'The best talk a phone can run: links that follow the songs and the weather. Needs a recent phone.' },
+  { id: 'smollm2-1.7b-instruct-q4km', name: 'SmolLM2 1.7B', sizeBytes: 1055609536, ramBytes: 1773142016, licence: 'Apache-2.0', goodFor: 'Good, plain talk from a smaller download.' },
+  { id: 'qwen3-0.6b', name: 'Qwen3 0.6B', sizeBytes: 639446688, ramBytes: 1189085184, licence: 'Apache-2.0', goodFor: 'Short, simple links; quick on older phones.' },
+  { id: 'qwen2.5-0.5b-instruct-q4km', name: 'Qwen2.5 0.5B', sizeBytes: 491400032, ramBytes: 831520768, licence: 'Apache-2.0', goodFor: 'The smallest that still reads well: one or two lines a break.' },
+  { id: 'smollm2-360m-instruct-q8', name: 'SmolLM2 360M', sizeBytes: 386404992, ramBytes: 785383424, licence: 'Apache-2.0', goodFor: 'Very small and fast; the talk repeats itself.' },
+  { id: 'smollm2-135m-instruct-q4km', name: 'SmolLM2 135M', sizeBytes: 105454432, ramBytes: 467664896, licence: 'Apache-2.0', goodFor: 'Tiny: a quick check that the setup works, not for listening.' },
+].map((m) => Object.freeze(m)));
 
 function readBlob(storage) {
   try { const j = JSON.parse(storage.getItem(SETTINGS_STORE)); return j && typeof j === 'object' ? j : null; } catch { return null; }

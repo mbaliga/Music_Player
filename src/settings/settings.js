@@ -22,6 +22,8 @@ const RPMS = [33.333, 45, 78];
 /** Field table: path -> { type, values?, default, validate(v) -> value|undefined }. Order is the order the Settings page uses. */
 export const FIELDS = Object.freeze({
   'appearance.theme':      { type: 'enum', values: THEMES, default: 'dark' },   // fresh installs: the soft dark palette (OLED black and Light stay one tap away; saved choices are kept)
+  'appearance.auto':       { type: 'bool', default: false },     // Auto: follow the phone's light / dark setting (Light, or the dark tone below)
+  'appearance.darkTone':   { type: 'enum', values: ['dark', 'oled'], default: 'dark' },   // the dark ground Dark and Auto use: soft, or OLED black
   'appearance.accent':     { type: 'accent', default: 'violet' },
   'appearance.reduceMotion': { type: 'enum', values: MOTION, default: 'system' },
   'haptics':               { type: 'bool', default: true },
@@ -63,6 +65,8 @@ export function validate(raw) {
   const out = defaults();
   if (!raw || typeof raw !== 'object') return out;
   for (const p of PATHS) { const v = checkField(p, getPath(raw, p)); if (v !== undefined) setPath(out, p, v); }
+  // a blob from before the dark tone was its own setting: the tone is the dark theme it chose
+  if (checkField('appearance.darkTone', getPath(raw, 'appearance.darkTone')) === undefined && out.appearance.theme !== 'light') out.appearance.darkTone = out.appearance.theme;
   return out;
 }
 
@@ -132,6 +136,10 @@ export function createSettingsStore({ storage = null, onWriteError = null } = {}
       if (v === undefined) return false;
       if (getPath(settings, path) === v) return true;
       setPath(settings, path, v);
+      // the theme and the dark tone stay in step: choosing Dark or OLED black is also the tone Auto and the sun/moon switch come back to;
+      // choosing a tone while a dark theme shows changes what shows
+      if (path === 'appearance.theme' && v !== 'light') settings.appearance.darkTone = v;
+      if (path === 'appearance.darkTone' && settings.appearance.theme !== 'light') settings.appearance.theme = v;
       persist(); mirror(path); emit(path);
       return true;
     },

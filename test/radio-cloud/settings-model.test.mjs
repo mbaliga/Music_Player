@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { memStorage } from './helpers.mjs';
 import {
+  checkBaseUrl, PHONE_MODELS, isPhoneHost,
   loadStationSettings, saveStationSetting, saveSecret, readSecret, normalizeBaseUrl, providerReady, youCityReady, writerLabel,
   SETTINGS_STORE, SECRET_STORES, LOCATION_STORE,
 } from '../../src/radio/cloud/settings-model.js';
@@ -31,14 +32,14 @@ test('a Claude key saved by the first build (no choice saved) means Claude write
 test('secrets live under their own keys, never in the settings blob', () => {
   const st = memStorage();
   saveStationSetting(st, 'provider', 'openai');
-  saveStationSetting(st, 'openai.baseUrl', 'http://192.168.1.20:8080');
+  saveStationSetting(st, 'openai.baseUrl', 'https://192.168.1.20:8080');
   saveStationSetting(st, 'openai.model', 'qwen3-4b');
   saveSecret(st, 'openai', '  secret-openai-key-123  ');
   saveSecret(st, 'asom', 'tok-asom-999');
   assert.equal(readSecret(st, 'openai'), 'secret-openai-key-123');
   const blob = st.getItem(SETTINGS_STORE);
   assert.doesNotMatch(blob, /secret|tok-asom/);
-  assert.deepEqual(JSON.parse(blob), { provider: 'openai', openai: { baseUrl: 'http://192.168.1.20:8080/v1', model: 'qwen3-4b' }, asom: {} });
+  assert.deepEqual(JSON.parse(blob), { provider: 'openai', openai: { baseUrl: 'https://192.168.1.20:8080/v1', model: 'qwen3-4b' }, asom: {} });
   const s = loadStationSettings(st);
   assert.equal(s.openai.hasKey, true);
   assert.equal(s.asom.hasToken, true);
@@ -57,8 +58,9 @@ test('saveStationSetting refuses unknown paths, unknown writers and bad addresse
   assert.equal(saveStationSetting(st, 'openai.baseUrl', ''), true, 'clearing is fine');
 });
 
-test('normalizeBaseUrl: adds /v1 to a bare host, keeps a given path, drops a trailing slash', () => {
-  assert.equal(normalizeBaseUrl('192.168.1.20:8080'), 'http://192.168.1.20:8080/v1');
+test('normalizeBaseUrl: adds /v1 to a bare host, keeps a given path, drops a trailing slash; a bare address is https except on this phone', () => {
+  assert.equal(normalizeBaseUrl('192.168.1.20:8080'), 'https://192.168.1.20:8080/v1');
+  assert.equal(normalizeBaseUrl('localhost:8080'), 'http://localhost:8080/v1');
   assert.equal(normalizeBaseUrl('http://localhost:11434/'), 'http://localhost:11434/v1');
   assert.equal(normalizeBaseUrl('https://openrouter.ai/api/v1/'), 'https://openrouter.ai/api/v1');
   assert.equal(normalizeBaseUrl('http://127.0.0.1:8080/v1'), 'http://127.0.0.1:8080/v1');
@@ -81,7 +83,7 @@ test('readiness: each writer says what it is missing; You City needs a writer an
   assert.equal(writerLabel(s), 'Claude');
   saveStationSetting(st, 'provider', 'openai');
   assert.match(providerReady(loadStationSettings(st)).why, /server address/);
-  saveStationSetting(st, 'openai.baseUrl', 'http://10.0.0.2:8080');
+  saveStationSetting(st, 'openai.baseUrl', 'https://10.0.0.2:8080');
   assert.match(providerReady(loadStationSettings(st)).why, /model name/);
   saveStationSetting(st, 'openai.model', 'qwen3-4b');
   assert.equal(writerLabel(loadStationSettings(st)), 'qwen3-4b');
@@ -89,4 +91,30 @@ test('readiness: each writer says what it is missing; You City needs a writer an
   assert.match(providerReady(loadStationSettings(st)).why, /ASOM model/);
   saveStationSetting(st, 'asom.model', 'qwen3-1.7b');
   assert.equal(writerLabel(loadStationSettings(st)), 'qwen3-1.7b via ASOM');
+});
+
+test('checkBaseUrl (R1-04): plain http only to this phone; any other machine needs https, said in one line with an https example', () => {
+  for (const ok of ['https://192.168.1.20:8080', 'https://llm.example.com', 'http://127.0.0.1:8080', 'http://localhost:11434', 'http://[::1]:8080']) assert.equal(checkBaseUrl(ok).ok, true, ok);
+  for (const lan of ['http://192.168.1.20:8080', 'http://10.0.0.2:11434', 'http://my-pc.local:1234', 'http://llm.example.com']) {
+    const r = checkBaseUrl(lan);
+    assert.equal(r.ok, false, lan); assert.equal(r.plainHttp, true, lan);
+    assert.match(r.error, /needs https/); assert.match(r.error, /https:\/\/llm\.example\.com/);
+    assert.equal(normalizeBaseUrl(lan), null, 'refused everywhere, so it is never saved and never tried');
+  }
+  assert.equal(saveStationSetting(memStorage(), 'openai.baseUrl', 'http://192.168.1.20:8080'), false);
+  // an address saved by an older build that could never connect loads as "no address", so the panel asks for an https one
+  const st = memStorage({ [SETTINGS_STORE]: JSON.stringify({ provider: 'openai', openai: { baseUrl: 'http://192.168.1.20:8080/v1', model: 'm' } }) });
+  assert.equal(loadStationSettings(st).openai.baseUrl, '');
+  assert.equal(isPhoneHost('LOCALHOST'), true); assert.equal(isPhoneHost('192.168.1.2'), false);
+});
+
+test('PHONE_MODELS (R1-20): names, download sizes, memory, licence and what each is good for, all phone-sized', () => {
+  assert.ok(PHONE_MODELS.length >= 4);
+  assert.equal(PHONE_MODELS.filter((m) => m.pick).length, 1, 'one pick');
+  for (const m of PHONE_MODELS) {
+    assert.ok(m.id && m.name && m.licence && m.goodFor.length > 10, m.id);
+    assert.ok(m.sizeBytes > 1e7 && m.sizeBytes < 2.5e9, `${m.id} fits a phone`);
+    assert.ok(m.ramBytes > m.sizeBytes, `${m.id} memory`);
+    assert.ok(Object.isFrozen(m));
+  }
 });

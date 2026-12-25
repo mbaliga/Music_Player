@@ -5,8 +5,11 @@
  *   capsules (.hy-cap)       docs/reference/capsule-fields.html: the full pill, the left status badge, the tinted wash that spreads from the
  *                            badge like a light turning on, the round disc toggle (white pill, grey off / red off for a bad outcome / green on,
  *                            the pill turns clockwise to switch on, anticlockwise to switch off, the colour change instant)
- *   cell buttons (.hy-cells) the Hyle Cell Buttons: each option its own tile, the shared walls leaning, the chosen name in the accent with an
- *                            underline and no highlight box
+ *   choice capsule (.hy-cells) src/hyle/cells.ts (24 Dec 2026): a capsule outside, tiles inside with irregular seams, the chosen tile
+ *                            filled with the accent ink and its name in contrast text (fill and weight, so it reads in greyscale too)
+ *   capsule field (.hy-capf) src/hyle/capsule.ts: the left status badge (dot, tick, "!", asterisk, off bar) and its wash
+ *   theme switch (.hy-theme) src/hyle/theme.ts: the sun/moon capsule with Auto fused beside it
+ *   confirm sheet (.hy-sheet) the 8 Dec pop-up: one large question, one accent-filled answer, plain "Take me back"
  *   type                     Archivo (font.family.sans) for the interface, JetBrains Mono (font.family.mono) for numbers and data
  * Player surfaces (turntable, cassette deck, CD view) keep their own materials; this file sets the chrome around them. */
 
@@ -16,45 +19,59 @@
 @property --hy-t { syntax: '<number>'; inherits: true; initial-value: 0; }
 
 /* ── the app's tokens, mapped onto Hyle ──
- * "OLED black" is pixels off (#000, the one place Hyle allows pure black); "Dark" stands on Hyle's inky ground (field.near); Light is the
- * capsule reference's light palette. The accent stays user-selectable: Settings writes --violet inline on <html>, which wins over this. */
+ * "OLED black" is pixels off (#000, the one place Hyle allows pure black); "Dark" stands on Hyle's inky ground (field.near); Light is Hyle's
+ * light palette. The accent stays user-selectable: Settings writes --violet, --on-accent and --accent-ink-* inline on <html>, which win.
+ * Text levels are contrast-checked (test/hyle-contrast.test.mjs): --ink2 and --ink3 read at 4.5:1 or better on every surface below.
+ * The role names other screens use (--hy-ground, --hy-ink-2, --hy-accent-ink, --hy-deck-*, --hy-paper-*) are in tokens.css. */
 :root {
   --ui-font: Archivo, system-ui, sans-serif;
   --ui-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   --violet: var(--hy-color-palette-accent-violet);
   --on-accent: var(--hy-color-action-on-primary);
-  --bg: #000;
-  --surface: var(--hy-color-palette-field-raised);
+  --bg: #000000;
+  --surface: #121212;
   --surface2: #1e1e1e;
-  --border: var(--hy-color-palette-hairline-default);
-  --ink: var(--hy-color-palette-ink-pure);
-  --ink2: rgba(236, 232, 228, .64);
-  --ink3: rgba(236, 232, 228, .38);
+  --border: rgba(255, 255, 255, 0.08);
+  --ink: #ece8e4;
+  --ink2: rgba(236, 232, 228, 0.68);
+  --ink3: rgba(236, 232, 228, 0.56);
   --ease: var(--hy-easing-standard);
   /* capsule parts (dark) */
   --hy-h: 52px;
   --hy-base: #1e1e1e;
-  --hy-badge: #2e2e2e;
+  --hy-badge: #34343d;
   --hy-chev: #6a6a6a;
-  --hy-on: #a5be00;
-  --hy-off: #989898;
-  --hy-err: var(--hy-color-palette-signal-danger);
-  --hy-ok: #3ebd54;
-  --hy-w-err: rgba(255, 80, 80, .38);
-  --hy-w-ok: rgba(70, 220, 110, .34);
-  --hy-w-focus: rgba(160, 149, 255, .34);
-  --hy-lean: 10px;          /* how far a shared wall leans across a cell's height (Hyle seam slope, about 0.2) */
-  --hy-gap: 3px;            /* the strip of ground between cells */
+  --hy-err: var(--hy-signal);
+  --hy-w-err: rgba(255, 92, 32, 0.40);
+  --hy-w-ok: rgba(48, 165, 104, 0.42);
+  --hy-w-focus: color-mix(in srgb, var(--violet) 38%, transparent);
+  --hy-lean: 8px;           /* the room a choice capsule's inner seam may lean and kink in */
+  --hy-gap: 2px;            /* the strip of ground between tiles */
 }
 :root[data-theme="dark"][data-tone="soft"] {
-  --bg: var(--hy-color-palette-field-near); --surface: var(--hy-color-palette-field-raised); --surface2: #1e1e1e; --border: var(--hy-color-palette-hairline-default);
-  --ink: var(--hy-color-palette-ink-pure); --ink2: rgba(236, 232, 228, .64);
+  --bg: #0a0809; --surface: #121212; --surface2: #1e1e1e; --border: rgba(255, 255, 255, 0.08);
+  --ink: #ece8e4; --ink2: rgba(236, 232, 228, 0.68); --ink3: rgba(236, 232, 228, 0.56);
 }
 :root[data-theme="light"] {
-  --bg: #ffffff; --surface: #f9f9f9; --surface2: #f1f1f1; --border: #e8e8e8;
-  --ink: #2c2c2c; --ink2: rgba(44, 44, 44, .72); --ink3: rgba(44, 44, 44, .4);
-  --hy-base: #f4f4f4; --hy-badge: #ffffff; --hy-chev: #dddddd;
-  --hy-w-err: #ffbaba; --hy-w-ok: #a6ffb5; --hy-w-focus: rgba(160, 149, 255, .30);
+  --bg: #ffffff; --surface: #f9f9f9; --surface2: #f1f1f1; --border: #e3e3e8;
+  --ink: #17171c; --ink2: #4d4d57; --ink3: #65656f;
+  --hy-base: #f4f4f6; --hy-badge: #ffffff; --hy-chev: #d6d6dc;
+  --hy-w-err: rgba(255, 92, 32, 0.34); --hy-w-ok: rgba(48, 165, 104, 0.36); --hy-w-focus: color-mix(in srgb, var(--violet) 34%, transparent);
+}
+
+/* the player surfaces stay dark in every theme (src/shell/chrome.css sets their --bg/--ink there). The role names are re-declared on the
+ * same elements so that anything inside reads the dark roles, not the light ones it would inherit from <html>. .hy-deck is the same
+ * context for any other dark surface. */
+.hy-deck,
+:root[data-theme="light"] #pageAlbums,
+:root[data-theme="light"] .tp,
+:root[data-theme="light"] .card:has(#pageAlbums:not([hidden])) .minibar {
+  --ink3: rgba(232, 232, 240, 0.56); --hy-base: #1e1e1e; --hy-badge: #34343d; --hy-chev: #6a6a6a;
+  --hy-ground: var(--bg); --hy-pane: var(--surface); --hy-control: var(--surface2); --hy-field: var(--hy-base); --hy-line: var(--border);
+  --hy-pressed: #2c2c34; --hy-edge: #74747f;
+  --hy-ink: var(--ink); --hy-ink-2: var(--ink2); --hy-ink-3: var(--ink3);
+  --hy-accent-ink: var(--accent-ink-dark); --hy-on-accent-ink: #07070a;
+  --hy-signal-ink: #ff7a47; --hy-ok-ink: #4fc486; --hy-local-ink: #ccec75; --hy-cloud-ink: #3ed4ff; --hy-rail: #050506;
 }
 
 html, body { font-family: var(--ui-font); }
@@ -83,10 +100,10 @@ button, input, textarea, select { font-family: inherit; }
   border-radius: 50%; background: var(--c0); box-shadow: inset 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); }
 .hy-disc i { position: absolute; left: 50%; top: 50%; width: calc(var(--d) * .167); height: calc(var(--d) * .917); margin: calc(var(--d) * -.4585) 0 0 calc(var(--d) * -.0835); border-radius: 999px; background: #fff;
   box-shadow: 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); transform: rotate(90deg); transition: transform 180ms cubic-bezier(.2, .8, .2, 1); }
-.hy-row[aria-checked="true"] .hy-disc { background: var(--hy-on); }
+.hy-row[aria-checked="true"] .hy-disc { background: var(--hy-ok); }
 .hy-row[aria-checked="true"] .hy-disc i { transform: rotate(180deg); }
 .hy-row.neg .hy-disc { --c0: var(--hy-err); }
-.hy-row:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.hy-row:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 
 /* the info key and its note: explanatory copy lives here, not on the surface */
 .hy-swrap { position: relative; }
@@ -95,35 +112,60 @@ button, input, textarea, select { font-family: inherit; }
 .hy-info { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
   cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
 .hy-info::before { content: 'i'; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: italic 600 11px/1 Georgia, 'Times New Roman', serif; }
-.hy-info[aria-expanded="true"] { color: var(--violet); }
-.hy-info:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+.hy-info[aria-expanded="true"] { color: var(--hy-accent-ink); }
+.hy-info:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: -2px; }
 .hy-note { margin: 8px 0 0; padding: 0 calc(var(--hy-h) * .3); font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
 .hy-note[hidden] { display: none; }
 
-/* ── Hyle cell buttons ── */
-.hy-cells { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; }
-.hy-cells > .hy-cell { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; border: 0; border-radius: 0; background: var(--surface2); color: var(--ink2);
-  font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; padding: 8px calc(var(--hy-lean) + 6px);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; -webkit-tap-highlight-color: transparent;
-  clip-path: polygon(var(--hy-lean) 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); }
+/* ── the Hyle choice capsule (24 Dec 2026; ported from src/hyle/cells.ts and membrane.ts) ──
+ * The outside is one capsule with a rim; the inside is tiles split by seams that lean and kink a little, each seam its own shape but always
+ * the same for that place in the row. Between tiles a 2 px strip of ground shows. The chosen tile is FILLED with the accent ink and its
+ * name is set in the contrast colour at a heavier weight: no underline, no hue-only state. Markup: .hy-cells > button.hy-cell
+ * [aria-checked|aria-pressed] > .hy-cell-l (+ optional <small>). Names wrap onto two lines rather than being cut. */
+.hy-cells { --cell-h: 48px; position: relative; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: var(--cell-h);
+  border-radius: 999px; background: var(--hy-ground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 55%, transparent); isolation: isolate; }
+.hy-cells > .hy-cell { position: relative; flex: 1 1 0; min-width: 0; min-height: var(--cell-h); margin: 0; border: 0; border-radius: 0;
+  background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; cursor: pointer; padding: 6px calc(var(--hy-lean) + 5px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; -webkit-tap-highlight-color: transparent; outline: 0;
+  --pa: 0px; --pb: 0px; --pc: 0px; --py: 50%; --ra: 0px; --rb: 0px; --rc: 0px; --ry: 50%;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%,
+    calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py));
+  transition: color 120ms ease, background-color 120ms ease; }
 .hy-cells > .hy-cell + .hy-cell { margin-left: calc(var(--hy-gap) - var(--hy-lean)); }
-.hy-cells > .hy-cell:first-child { border-radius: 12px 0 0 12px; clip-path: polygon(0 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); padding-left: 10px; }
-.hy-cells > .hy-cell:last-child { border-radius: 0 12px 12px 0; clip-path: polygon(var(--hy-lean) 0, 100% 0, 100% 100%, 0 100%); padding-right: 10px; }
-.hy-cells > .hy-cell:only-child { border-radius: 12px; clip-path: none; }
-.hy-cell .hy-cell-l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-decoration: underline 2px transparent; text-underline-offset: 6px;
-  transition: color 160ms ease, text-decoration-color 160ms ease; }
-.hy-cell small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.hy-cell[aria-checked="true"], .hy-cell[aria-pressed="true"] { color: var(--violet); }
-.hy-cell[aria-checked="true"] .hy-cell-l, .hy-cell[aria-pressed="true"] .hy-cell-l { text-decoration-color: currentColor; font-weight: 600; }
-.hy-cell:focus-visible { outline: none; background: color-mix(in srgb, var(--surface2) 80%, var(--violet)); }
-.hy-cells.dense > .hy-cell { font-size: 13.5px; padding-left: calc(var(--hy-lean) + 2px); padding-right: calc(var(--hy-lean) + 2px); }
+.hy-cells > .hy-cell:first-child { border-radius: 999px 0 0 999px; padding-left: 14px;
+  clip-path: polygon(0 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%, 0 100%); }
+.hy-cells > .hy-cell:last-child { border-radius: 0 999px 999px 0; padding-right: 14px;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, 100% 0, 100% 100%, calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py)); }
+.hy-cells > .hy-cell:only-child { border-radius: 999px; clip-path: none; }
+/* the seams: seam k sits between tiles k and k+1 (a = top, b = the kink, c = bottom, measured in from the left tile's right edge; y = the kink's height) */
+.hy-cells > .hy-cell:nth-child(1) { --ra: 5.5px; --rb: 2px;   --rc: 2.5px; --ry: 42%; }
+.hy-cells > .hy-cell:nth-child(2) { --pa: 5.5px; --pb: 2px;   --pc: 2.5px; --py: 42%; --ra: 2.5px; --rb: 6px;   --rc: 5.5px; --ry: 60%; }
+.hy-cells > .hy-cell:nth-child(3) { --pa: 2.5px; --pb: 6px;   --pc: 5.5px; --py: 60%; --ra: 4.5px; --rb: 1.5px; --rc: 3.5px; --ry: 55%; }
+.hy-cells > .hy-cell:nth-child(4) { --pa: 4.5px; --pb: 1.5px; --pc: 3.5px; --py: 55%; --ra: 3px;   --rb: 6.5px; --rc: 4.5px; --ry: 38%; }
+.hy-cells > .hy-cell:nth-child(5) { --pa: 3px;   --pb: 6.5px; --pc: 4.5px; --py: 38%; --ra: 6px;   --rb: 3px;   --rc: 2px;   --ry: 50%; }
+.hy-cells > .hy-cell:nth-child(6) { --pa: 6px;   --pb: 3px;   --pc: 2px;   --py: 50%; --ra: 2px;   --rb: 5px;   --rc: 6px;   --ry: 46%; }
+.hy-cells > .hy-cell:nth-child(7) { --pa: 2px;   --pb: 5px;   --pc: 6px;   --py: 46%; --ra: 5px;   --rb: 2.5px; --rc: 4px;   --ry: 58%; }
+.hy-cells > .hy-cell:nth-child(8) { --pa: 5px;   --pb: 2.5px; --pc: 4px;   --py: 58%; --ra: 3.5px; --rb: 6px;   --rc: 3px;   --ry: 44%; }
+.hy-cell .hy-cell-l { display: block; max-width: 100%; white-space: normal; overflow-wrap: normal; text-wrap: balance; hyphens: manual; }
+.hy-cell small { display: block; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--hy-ink-2); white-space: normal; text-wrap: balance; }
+.hy-cells > .hy-cell:active { background: var(--hy-pressed); }
+/* chosen: filled, contrast name, heavier weight (the fill differs from a resting tile by 3:1 or more in luminance in every theme) */
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
+.hy-cells > .hy-cell[aria-checked="true"] small, .hy-cells > .hy-cell[aria-pressed="true"] small { color: inherit; font-weight: 500; }
+/* keyboard focus: a short bar under the name (an outline would be cut by the tile's shape) */
+.hy-cells > .hy-cell:focus-visible::after { content: ''; position: absolute; left: 32%; right: 32%; bottom: 5px; height: 2px; border-radius: 1px; background: currentColor; }
+.hy-cells > .hy-cell:disabled, .hy-cells > .hy-cell[aria-disabled="true"] { color: var(--hy-ink-3); cursor: default; }
+.hy-cells.dense > .hy-cell { font-size: 13px; padding-left: calc(var(--hy-lean) + 2px); padding-right: calc(var(--hy-lean) + 2px); }
+.hy-cells.dense > .hy-cell:first-child { padding-left: 11px; } .hy-cells.dense > .hy-cell:last-child { padding-right: 11px; }
+@media (forced-colors: active) { .hy-cells > .hy-cell { border: 1px solid ButtonText; clip-path: none; } .hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: Highlight; color: HighlightText; } }
 
 /* ── buttons: pills. Primary is filled with the accent (Hyle: dark text on the violet); the rest sit on the surface; text buttons are bare ── */
 .hy-btn, .st-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--surface2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
 .hy-btn.primary, .st-btn.primary { background: var(--violet); color: var(--on-accent); font-weight: 600; }
 .hy-btn.text { background: none; color: var(--ink2); padding: 0 8px; }
-.st-btn.danger[data-armed="true"] { background: var(--hy-err); color: #fff; }
-.hy-btn:focus-visible, .st-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.st-btn.danger { color: var(--hy-signal-ink); }
+.hy-btn:focus-visible, .st-btn:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 .hy-btn:disabled, .st-btn:disabled { opacity: .4; cursor: default; }
 
 /* micro-labels: Hyle's uppercase tracked labels */
@@ -150,6 +192,8 @@ button, input, textarea, select { font-family: inherit; }
 .st-input { min-height: var(--hy-h); padding: 0 20px; border: 0; border-radius: 999px; background: var(--hy-base); font-size: 15px; }
 .st-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--hy-err); }
 .st-note[data-tone="ok"] { box-shadow: inset 3px 0 0 var(--hy-ok); }
+.st-note[data-tone="ok"]::before { content: "\2713  "; font-weight: 700; }
+.st-note[data-tone="err"]::before { content: "!  "; font-weight: 800; color: var(--hy-signal-ink); }
 .st-note[data-tone="err"] { box-shadow: inset 3px 0 0 var(--hy-err); }
 .st-pre { border: 0; border-radius: 16px; background: var(--hy-base); }
 .st-note, .st-numbers { border: 0; border-radius: 16px; background: var(--hy-base); padding: 12px 16px; }
@@ -158,14 +202,14 @@ button, input, textarea, select { font-family: inherit; }
 .st-pv-chip.off { border: 0; }
 .st-sw { border-width: 0; box-shadow: none; }
 .st-sw[aria-checked="true"] { border: 0; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--sw); }
-.st-sw:focus-visible { outline: 2px solid var(--violet); outline-offset: 6px; }
+.st-sw:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 6px; }
 
 /* Hyle hairline slider (the tactile kit's): a recessed 3 px rail, the accent fill, a lifted round thumb */
 .st-range { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; }
-.st-range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--hy-base); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
-.st-range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11.5px; border-radius: 50%; background: linear-gradient(158deg, #2c2c34, #212128 55%, #16161a);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1.5px 0 rgba(255, 255, 255, .16), 0 3px 8px rgba(0, 0, 0, .88); }
-:root[data-theme="light"] .st-range::-webkit-slider-thumb { background: linear-gradient(158deg, #fff, #f1f3f8 55%, #e4e6ec); box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 8px rgba(0, 0, 0, .18); }
+.st-range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--hy-rail); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.st-range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11.5px; border-radius: 50%; background: linear-gradient(158deg, var(--hy-deck-pressed), var(--hy-deck-control) 55%, var(--hy-deck-pane));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1.5px 0 var(--hy-deck-rim), 0 3px 8px rgba(0, 0, 0, .88); }
+:root[data-theme="light"] .st-range::-webkit-slider-thumb { background: linear-gradient(158deg, var(--hy-ground), var(--hy-control) 55%, var(--hy-pressed)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 8px rgba(0, 0, 0, .18); }
 .st-val { font-family: var(--ui-mono); font-weight: 500; }
 
 /* ── shared chrome on Hyle ──
@@ -175,7 +219,7 @@ button, input, textarea, select { font-family: inherit; }
   font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease), border-color 120ms var(--ease); }
 .sort-chip.active, .sort-chip[aria-pressed="true"], .radio-chips .sort-chip.active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .radio-chips .sort-chip.active::before { content: none; }
-.sort-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sort-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 .lib-scan { border-radius: 999px; background: var(--violet); color: var(--on-accent); box-shadow: none; font-weight: 600; letter-spacing: .01em; }
 .tb-btn { background: var(--surface2); border: 0; box-shadow: none; }
 .tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
@@ -184,7 +228,7 @@ button, input, textarea, select { font-family: inherit; }
 /* ── Radio on Hyle (the tuner, src/radio/tuner.js, heads the tab; the dial cards follow it) ──
  * cards lose their outlines; chosen = the violet ring (Hyle's selected shape); the search field is a capsule; Play is the primary pill */
 #paneRadio .radio-input { height: var(--hy-h); padding: 0 48px 0 22px; border: 0; border-radius: 999px; background: var(--hy-base); color: var(--ink); }
-#paneRadio .radio-input:focus { box-shadow: 0 0 0 2px var(--violet); }
+#paneRadio .radio-input:focus { box-shadow: 0 0 0 2px var(--hy-accent-ink); }
 .radio-go { border-radius: 999px; }
 .radio-sec-head { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); color: var(--ink2); }
 .radio-sec-head .hy-info { margin-left: 2px; }
@@ -222,9 +266,9 @@ button, input, textarea, select { font-family: inherit; }
 .minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
 
 /* ── the cassette deck's keys and chips: Hyle pills (the deck itself keeps its machined look) ── */
-.tp .tp-back, .tp-chip, .tp-songs-btn { border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; background: transparent; font-weight: 500; }
+.tp .tp-back, .tp-chip, .tp-songs-btn { border: 1px solid var(--hy-deck-line); border-radius: 999px; background: transparent; font-weight: 500; }
 .tp-chip { padding: 0 14px; }
-.tp-chip[aria-pressed="true"] { background: #ece8e4; color: #0a0809; border-color: #ece8e4; }
+.tp-chip[aria-pressed="true"] { background: var(--hy-deck-ink); color: var(--hy-deck-ground); border-color: var(--hy-deck-ink); font-weight: 600; }
 .mt-sug-chip { border: 0; border-radius: 20px; background: var(--hy-base); }
 .mt-sug-create { border-radius: 999px; background: var(--violet); color: var(--on-accent); font-weight: 600; }
 .mt-view { border: 0; border-radius: 999px; background: var(--surface2); }
@@ -232,18 +276,21 @@ button, input, textarea, select { font-family: inherit; }
 .mt-menu-item { border-radius: 16px; }
 
 /* specificity guards: rules injected at runtime (the You Radio panel) and settings.css's older segment fill must not win over Hyle */
-.hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; background: var(--surface2); }
-.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { color: var(--violet); }
+.hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; }
+.hy-cells > .hy-cell[aria-checked="false"], .hy-cells > .hy-cell[aria-pressed="false"] { background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2); }
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); }
 #paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
 #paneRadio .ai-panel { border-top: 0; }
 #paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
 
-/* the mixtapes view switch as Hyle cell buttons */
-.mt-view { border: 0; border-radius: 0; background: none; overflow: visible; }
-.mt-view-btn { background: var(--surface2); color: var(--ink2); font-weight: 500; padding: 0 calc(var(--hy-lean) + 8px);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--hy-lean)) 100%, 0 100%); border-radius: 12px 0 0 12px; }
-.mt-view-btn + .mt-view-btn { margin-left: calc(var(--hy-gap) - var(--hy-lean)); clip-path: polygon(var(--hy-lean) 0, 100% 0, 100% 100%, 0 100%); border-radius: 0 12px 12px 0; }
-.mt-view-btn.active { background: var(--surface2); color: var(--violet); text-decoration: underline 2px; text-underline-offset: 6px; }
+/* the mixtapes view switch (Stack / Spines) as a two-tile choice capsule, the same as .hy-cells */
+.mt-view { display: inline-flex; border: 0; border-radius: 999px; background: var(--hy-ground); overflow: visible; box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 55%, transparent); }
+.mt-view-btn { border: 0; background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2); font-weight: 500;
+  padding: 0 calc(var(--hy-lean) + 12px) 0 16px; border-radius: 999px 0 0 999px; text-decoration: none;
+  clip-path: polygon(0 0, calc(100% - 5.5px) 0, calc(100% - 2px) 42%, calc(100% - 2.5px) 100%, 0 100%); }
+.mt-view-btn + .mt-view-btn { margin-left: calc(var(--hy-gap) - var(--hy-lean)); padding: 0 16px 0 calc(var(--hy-lean) + 12px); border-radius: 0 999px 999px 0;
+  clip-path: polygon(calc(var(--hy-lean) - 5.5px) 0, 100% 0, 100% 100%, calc(var(--hy-lean) - 2.5px) 100%, calc(var(--hy-lean) - 2px) 42%); }
+.mt-view-btn.active, .mt-view-btn[aria-pressed="true"], .mt-view-btn[aria-checked="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; text-decoration: none; }
 .st-swatches { gap: 4px; }
 
 /* ── Booth: the tactile kit's faceplates (Hyle control tokens), no hairline boxes; the tip is a quiet note with a pill ── */
@@ -274,7 +321,7 @@ button, input, textarea, select { font-family: inherit; }
 /* Songs: its sort and select keys are Hyle chips (hairline, transparent; the chosen one inverse), its search field a capsule */
 .sg-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); }
 .sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.sg-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sg-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 .sg-search { border-radius: 999px; border: 1px solid var(--border); background: transparent; font-family: var(--ui-font); }
 
 /* Lyrics key in every page header: a plain round icon key like the menu key, never a filled tile */
@@ -296,3 +343,87 @@ button, input, textarea, select { font-family: inherit; }
    so it shows under the header instead, over the record. Everywhere else it stays above the mini player. */
 body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack,
 body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) #rtToast { top: calc(env(safe-area-inset-top, 0px) + 64px) !important; bottom: auto !important; }   /* #rtToast sets its place inline */
+
+/* ── the capsule text field (src/settings/controls.js capField; Hyle capsule.ts) ──
+ * full pill on the field colour, the status badge at the left (dot at rest, tick when valid or when a secret is saved, "!" when wrong, the
+ * violet asterisk when needed, a bar when off), the wash spreading from the badge, the reason under the field in words */
+.hy-capf { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.hy-capf > .hy-cap { min-height: var(--hy-h); height: var(--hy-h); --hy-reach: calc(var(--hy-h) * 1.1); }
+.hy-capf > .hy-cap[data-wash] { --hy-t: 1; }
+.hy-capf > .hy-cap[data-wash]::before { opacity: 1; transition: opacity 50ms linear; }
+.hy-capf > .hy-cap[data-wash="focus"] { --hy-c: var(--hy-w-focus); }
+.hy-capf > .hy-cap[data-wash="ok"] { --hy-c: var(--hy-w-ok); }
+.hy-capf > .hy-cap[data-wash="signal"] { --hy-c: var(--hy-w-err); --hy-reach: calc(var(--hy-h) * 1.6); }
+.hy-fbadge { position: absolute; left: 0; top: 0; width: var(--hy-h); height: var(--hy-h); pointer-events: none; z-index: 2; overflow: visible; }
+.hy-fbadge > g { opacity: 0; transform: scale(.75); transition: opacity 240ms, transform 240ms; }
+.hy-cap[data-glyph="dot"] .hy-fbadge .dot, .hy-cap[data-glyph="off"] .hy-fbadge .off, .hy-cap[data-glyph="alert"] .hy-fbadge .alert,
+.hy-cap[data-glyph="check"] .hy-fbadge .check, .hy-cap[data-glyph="star"] .hy-fbadge .star { opacity: 1; transform: none; }
+.hy-fbadge .plain { fill: var(--hy-badge); }
+.hy-fbadge .dot .plain { stroke: var(--hy-edge); stroke-opacity: .55; stroke-width: 5; }
+.hy-fbadge .alert .bg { fill: var(--hy-signal); } .hy-fbadge .check .bg { fill: var(--hy-ok); }
+.hy-fbadge .mk { fill: var(--hy-color-palette-field-near); } .hy-fbadge .tick { fill: none; stroke: var(--hy-color-palette-field-near); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.hy-fbadge .st { fill: var(--hy-accent-ink); }
+.hy-capf-in { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; outline: 0; background: none; color: var(--hy-ink); font: inherit; font-size: 16px;
+  border-radius: 999px; padding: 0 calc(var(--hy-h) * .45) 0 calc(var(--hy-h) * 1.02); -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; min-width: 0; }
+.hy-capf.mono .hy-capf-in { font-family: var(--ui-mono); font-size: 15px; letter-spacing: .02em; }
+.hy-capf-in::placeholder { color: var(--hy-ink-3); opacity: 1; }
+.hy-capf-in:disabled { color: var(--hy-ink-3); -webkit-text-fill-color: var(--hy-ink-3); }
+.hy-capf-hint { padding: 0 calc(var(--hy-h) * .35); font-size: 13.5px; line-height: 1.45; color: var(--hy-ink); }
+.hy-capf-hint::before { content: '! '; font-weight: 800; color: var(--hy-signal-ink); }
+.hy-capf-hint[hidden] { display: none; }
+/* a field with its key beside it (Save, Find): the field takes the room, the key keeps its word */
+.st-hexrow { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.st-hexrow > .hy-capf { flex: 1 1 180px; }
+.st-hexrow > .st-btn { flex: none; min-height: var(--hy-h); }
+.st-hexrow > .hy-capf.hex { flex: 0 1 172px; }
+
+/* ── light, dark and Auto (src/settings/controls.js themeSwitch; Hyle theme.ts): the sun sets as the moon rises; Auto is fused beside ── */
+.hy-theme { position: relative; display: inline-flex; gap: 4px; align-self: flex-start; }
+.hy-theme-neck { position: absolute; left: 90px; top: 22px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.hy-theme-neck path { fill: var(--hy-field); }
+.hy-theme > button { position: relative; height: 44px; border: 0; margin: 0; padding: 0; background: var(--hy-field); color: var(--hy-ink); font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer; border-radius: 999px; outline: 0; -webkit-tap-highlight-color: transparent; }
+.hy-theme-sky { width: 112px; padding-left: 46px !important; text-align: left; overflow: hidden; isolation: isolate; }
+.hy-theme-wheel { position: absolute; left: 22px; top: 52px; width: 0; height: 0; transform: rotate(var(--a, 0deg)); transition: transform 900ms cubic-bezier(.45, .05, .3, 1); }
+.hy-theme-wheel i { position: absolute; left: -6px; top: -36px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transform-origin: 6px 36px; }
+.hy-theme-wheel .sun { background: var(--hy-color-palette-provenance-native); box-shadow: 0 0 12px 4px color-mix(in srgb, var(--hy-color-palette-provenance-native) 70%, transparent),
+  0 0 0 1.5px var(--hy-color-palette-field-near); }
+.hy-theme-wheel .moon { transform: rotate(180deg); background: #f4f2ee; box-shadow: 0 0 10px 3px rgba(255, 255, 255, .45); }
+.hy-theme-auto { width: 44px; color: var(--hy-ink-2) !important; }
+.hy-theme-auto svg { width: 28px; height: 28px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; overflow: visible; }
+.hy-theme-auto .pend { transform-origin: 20px 6px; transform: rotate(0deg); }
+.hy-theme-auto[aria-pressed="true"] { color: var(--hy-ink) !important; }
+.hy-theme-auto[aria-pressed="true"] .pend { transform: rotate(22deg); animation: hy-swing .9s ease-in-out infinite alternate; }
+.hy-theme-auto[aria-pressed="true"] circle { fill: currentColor; }
+@keyframes hy-swing { from { transform: rotate(-27deg); } to { transform: rotate(27deg); } }
+.hy-theme > button:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .hy-theme-wheel { transition: none; } .hy-theme-auto[aria-pressed="true"] .pend { animation: none; } }
+:root[data-motion="reduce"] .hy-theme-auto[aria-pressed="true"] .pend { animation: none; transform: rotate(22deg); }
+
+/* ── the confirmation pop-up (src/ui/confirm.js; the 8 Dec ruling): one large centred question, the answer filled with the accent and
+ * set in its contrast colour, a plain "Take me back" under it. Full screen on a phone, a card on a wide screen. ── */
+.hy-sheet { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); border: 0; background: var(--hy-ground); color: var(--hy-ink);
+  font-family: var(--ui-font); display: flex; flex-direction: column; align-items: center; }
+.hy-sheet:not([open]) { display: none; }
+.hy-sheet::backdrop { background: rgba(7, 7, 10, .6); }
+.hy-sheet[open] { animation: hy-in 220ms ease; }
+.hy-sheet-q { flex: 1; display: grid; place-items: center; text-align: center; max-width: 420px; margin: 0; font-size: 26px; line-height: 1.32; font-weight: 500; overflow-wrap: anywhere; }
+.hy-sheet button { width: 100%; max-width: 420px; border: 0; font: inherit; font-size: 20px; cursor: pointer; border-radius: 14px; outline: 0; -webkit-tap-highlight-color: transparent; }
+.hy-sheet .hy-sheet-go { min-height: 72px; background: var(--hy-accent); color: var(--hy-on-accent); font-weight: 650; }
+.hy-sheet .hy-sheet-back { min-height: 60px; margin-top: 6px; background: none; color: var(--hy-ink); font-weight: 500; }
+.hy-sheet button:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 3px; }
+@media (min-width: 761px), (orientation: landscape) and (min-width: 600px) {
+  .hy-sheet { inset: 0; margin: auto; width: 400px; height: min(440px, calc(100% - 32px)); padding: 0 22px 18px; border-radius: 32px; background: var(--hy-pane);
+    box-shadow: var(--hy-shadow-lg), 0 0 0 100vmax rgba(7, 7, 10, .6); }
+  .hy-sheet-q { font-size: 23px; }
+}
+@keyframes hy-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .hy-sheet[open] { animation: none; } }
+
+/* Settings > Radio: the models a phone can run (always shown) */
+.st-models { display: flex; flex-direction: column; gap: 8px; }
+.st-bq { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border: 0; border-radius: 20px; background: var(--hy-field); }
+.st-bq[data-installed="true"] { box-shadow: inset 0 0 0 2px var(--hy-ok); }
+.st-bq .st-label { font-size: 15px; }
+.st-bq-mark { flex: none; font-size: 13px; font-weight: 600; color: var(--hy-ok-ink); }

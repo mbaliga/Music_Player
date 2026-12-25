@@ -16,16 +16,20 @@
 //     deviceMode: { open() },                          Device mode's own options sheet (src/devicemode/sheet.js); omit to hide the group
 //     privacy: { clearSearches() },
 //     about: { build: string, walkthrough?() },
+//     confirm?: confirmDialog-shaped ({ message, confirm }) -> Promise<boolean>; defaults to src/ui/confirm.js (tests pass a stub)
 //   }
 import { ACCENT_PRESETS, resolveAccent, onAccent } from '../theme.js';
-import { h, seg, sw, labelled, tip } from './controls.js';
+import { h, seg, sw, labelled, tip, capField, themeSwitch } from './controls.js';
+import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
+import { confirmDialog } from '../ui/confirm.js';
 
-function confirmBtn(label, armedLabel, run, { disabled = () => false } = {}) {
-  let t = 0;
-  const b = h('button', { type: 'button', class: 'st-btn danger', onclick: () => {
-    if (b.dataset.armed === 'true') { clearTimeout(t); b.dataset.armed = 'false'; b.textContent = label; run(); return; }
-    b.dataset.armed = 'true'; b.textContent = armedLabel; t = setTimeout(() => { b.dataset.armed = 'false'; b.textContent = label; }, 4000);
+/** A destructive key that asks first, with the Hyle confirmation pop-up (src/ui/confirm.js): the question, the answer, then run(). */
+function confirmBtn(label, question, answer, run, { disabled = () => false, confirm = confirmDialog } = {}) {
+  const b = h('button', { type: 'button', class: 'st-btn danger', onclick: async () => {
+    if (b.disabled) return;
+    let ok = false; try { ok = !!(await confirm({ message: question, confirm: answer })); } catch { ok = false; }
+    if (ok) run();
   } }, label);
   b.refresh = () => { b.disabled = !!disabled(); };
   return b;
@@ -45,13 +49,13 @@ export function serverStatusText(st) {
 }
 
 /** Settings > Sources: server address, user name, password, Test, Sync now, the transcode switch. Built from the Hyle helpers. */
-function sourcesGroup(sv, { group, row, reg, painters }) {
+function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
   const cur = () => { try { return sv.get(); } catch { return { url: '', user: '', hasPassword: false }; } };
-  const field = (type, label, attrs) => h('input', { class: 'st-input', type, 'aria-label': label, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', ...attrs });
-  const urlIn = field('url', 'Server address', { inputmode: 'url', placeholder: 'https://music.example.com' });
-  const userIn = field('text', 'User name', { autocomplete: 'username', placeholder: 'User name' });
-  const passIn = field('password', 'Password', { autocomplete: 'current-password' });
-  const httpNote = h('div', { class: 'st-note', role: 'note', hidden: true }, 'The Android app only connects to other machines over https. Plain http works only for 127.0.0.1 or localhost (this phone itself).');
+  const urlF = capField({ label: 'Server address', inputmode: 'url', placeholder: 'https://music.example.com', autocomplete: 'off',
+    check: (v) => { const c = sv.checkUrl(v); return c.ok ? null : c.error; } });
+  const userF = capField({ label: 'User name', placeholder: 'User name', autocomplete: 'username' });
+  const passF = capField({ label: 'Password', type: 'password', placeholder: 'Password', autocomplete: 'current-password', saved: () => !!cur().hasPassword });
+  const [urlIn, userIn, passIn] = [urlF.input, userF.input, passF.input];
   const result = h('div', { class: 'st-note', role: 'status', 'aria-live': 'polite', hidden: true });
   const statusLine = h('div', { class: 'st-hint', role: 'status' });
   const show = (r) => { if (!r || !r.text) { result.hidden = true; return; } result.hidden = false; result.dataset.tone = r.ok ? 'ok' : 'err'; result.textContent = r.text; };
@@ -60,22 +64,15 @@ function sourcesGroup(sv, { group, row, reg, painters }) {
     if (document.activeElement !== urlIn) urlIn.value = c.url || '';
     if (document.activeElement !== userIn) userIn.value = c.user || '';
     passIn.placeholder = c.hasPassword ? 'Saved on this phone' : 'Password';
+    urlF.settle(); userF.settle(); passF.settle();
   };
-  const checkUrl = () => {
-    const v = urlIn.value.trim();
-    const chk = v ? sv.checkUrl(v) : { ok: true };
-    httpNote.hidden = !chk.plainHttp;
-    if (chk.ok) urlIn.removeAttribute('aria-invalid'); else urlIn.setAttribute('aria-invalid', 'true');
-    return chk;
-  };
-  urlIn.addEventListener('input', checkUrl);
   const save = () => {
     const r = sv.save({ url: urlIn.value, user: userIn.value, password: passIn.value });
     if (r.ok) { passIn.value = ''; fill(); }
     show(r.ok ? null : r);
     return r;
   };
-  for (const inp of [urlIn, userIn, passIn]) inp.addEventListener('change', () => { if (!checkUrl().ok && inp === urlIn) { show({ ok: false, text: sv.checkUrl(urlIn.value).error }); return; } save(); });
+  for (const inp of [urlIn, userIn, passIn]) inp.addEventListener('change', () => { if (inp === urlIn && urlIn.value.trim() && !urlF.report()) return; save(); });
   const busy = (b, label, run) => async () => {
     if (b.disabled) return;
     const was = b.textContent; b.disabled = true; b.textContent = label;
@@ -89,21 +86,20 @@ function sourcesGroup(sv, { group, row, reg, painters }) {
     const r = save(); if (!r.ok) return r;
     return sv.sync({ onProgress: (p) => { if (p && (p.songs || p.albumsRead)) syncBtn.textContent = `Syncing… ${p.songs || p.albumsRead}`; } });
   }));
-  const forget = h('button', { type: 'button', class: 'st-btn danger', onclick: () => {
-    if (forget.dataset.armed !== 'true') { forget.dataset.armed = 'true'; forget.textContent = 'Tap again to forget'; setTimeout(() => { forget.dataset.armed = 'false'; forget.textContent = 'Forget this server'; }, 4000); return; }
-    forget.dataset.armed = 'false'; forget.textContent = 'Forget this server';
-    sv.forget(); urlIn.value = ''; userIn.value = ''; passIn.value = ''; show(null); checkUrl(); fill(); paintStatus();
-  } }, 'Forget this server');
+  const forget = confirmBtn('Forget this server', 'Forget this server? Its songs leave your library and the saved password is deleted from this phone.', 'Forget server', () => {
+    sv.forget(); urlIn.value = ''; userIn.value = ''; passIn.value = ''; show(null); fill(); paintStatus();
+  }, { disabled: () => !cur().url, confirm });
   const paintStatus = () => { try { statusLine.textContent = serverStatusText(sv.status()); } catch { statusLine.textContent = ''; } };
-  painters.push(fill, paintStatus); fill(); paintStatus();
+  painters.push(fill, paintStatus, forget.refresh); fill(); paintStatus(); forget.refresh();
   if (sv.subscribe) { try { sv.subscribe(() => paintStatus()); } catch { /* */ } }
   const transcode = reg(sw('Transcode to MP3 on weak networks', 'Your server sends a smaller MP3 (192 kbps) instead of the original file. Uses less data; applies from the next song.', () => sv.transcode(), (v) => sv.setTranscode(v)));
   const shown = reg(sw('Show my server’s music', 'Off hides the server’s albums and songs without forgetting the server.', () => sv.shown(), (v) => sv.setShown(v)));
   return group('Sources', 'music server',
     h('div', { class: 'st-text' }, 'Play the music on your own Subsonic or Navidrome server next to the songs on this phone. The password stays on this phone.'),
-    row('Server address', 'The address you open your server at, starting with https://.', h('div', { class: 'st-grow' }, urlIn)), httpNote,
-    row('User name', null, userIn),
-    row('Password', 'Kept on this phone only. Runout sends the server a one-time code made from it, never the password itself.', passIn),
+    h('div', { class: 'st-text', 'data-part': 'https-needed' }, h('b', {}, 'The server needs https, '), 'like https://music.example.com: the app reaches other machines only over https. A server at http://192.168.… on your Wi-Fi needs an https address first (for example Navidrome behind Caddy, or a Tailscale https name).'),
+    row('Server address', 'The address you open your server at, starting with https://. Plain http works only for a server on this phone (127.0.0.1).', h('div', { class: 'st-grow' }, urlF.el)),
+    row('User name', null, userF.el),
+    row('Password', 'Kept on this phone only. Runout sends the server a one-time code made from it, never the password itself.', passF.el),
     h('div', { class: 'st-btns' }, testBtn, syncBtn), result, statusLine,
     transcode, shown,
     h('div', { class: 'st-btns' }, forget));
@@ -117,24 +113,39 @@ export function mountSettings(host, deps) {
   const group = (title, sub, ...body) => h('details', { class: 'st-group', 'data-group': title.toLowerCase().replace(/[^a-z]+/g, '-') }, h('summary', {}, title, sub ? h('span', { class: 'st-sub' }, sub) : null), h('div', { class: 'st-body' }, ...body));
   const S = (path) => () => store.get(path);
   const T = (path) => (v) => store.set(path, v);
+  const confirm = deps.confirm || confirmDialog;
 
   // ── Appearance ──
-  const theme = reg(seg('Theme', [{ value: 'dark', label: 'Dark', sub: 'soft' }, { value: 'oled', label: 'OLED black', sub: 'pure black' }, { value: 'light', label: 'Light' }], S('appearance.theme'), T('appearance.theme')));
+  // Light and dark: the Hyle sun/moon capsule with Auto fused beside it; the dark ground (soft or OLED black) is its own choice below.
+  const mq = (() => { try { return typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null; } catch { return null; } })();
+  const sysLight = () => !!(mq && mq.matches);
+  const shownTheme = () => planAppearance(store.get(), { systemLight: sysLight() }).theme;
+  const theme = reg(themeSwitch({
+    isLight: () => shownTheme() === 'light',
+    isAuto: () => !!store.get('appearance.auto'),
+    setLight: (on) => { store.set('appearance.auto', false); store.set('appearance.theme', on ? 'light' : store.get('appearance.darkTone')); },
+    setAuto: (on) => { const now = shownTheme(); store.set('appearance.auto', !!on); if (!on) store.set('appearance.theme', now); },
+  }));
+  try { if (mq && mq.addEventListener) mq.addEventListener('change', () => { for (const p of painters) { try { p(); } catch { /* */ } } }); } catch { /* the switch repaints on the next store change */ }
+  const tone = reg(seg('Dark ground', [{ value: 'dark', label: 'Soft' }, { value: 'oled', label: 'OLED black' }], S('appearance.darkTone'), T('appearance.darkTone')));
   const swatches = h('div', { class: 'st-swatches', role: 'radiogroup', 'aria-label': 'Accent colour' });
-  const hex = h('input', { class: 'st-hex', type: 'text', inputmode: 'text', maxlength: '7', placeholder: '#8E7BFF', 'aria-label': 'Custom accent colour as a hex code', autocomplete: 'off', spellcheck: 'false' });
+  const hexF = capField({ label: 'Custom accent colour as a hex code', placeholder: '#8E7BFF', mono: true,
+    check: (v) => { const t = v.trim(); return /^#?[0-9a-fA-F]{6}$/.test(t) ? null : 'Six hex digits, like #FE5031.'; } });
+  hexF.el.classList.add('hex');
+  const hex = hexF.input; hex.setAttribute('maxlength', '7');
   const hexMsg = h('div', { class: 'st-hint', 'aria-live': 'polite' });
-  const sws = ACCENT_PRESETS.map((a) => h('button', { type: 'button', class: 'st-sw', role: 'radio', 'data-id': a.id, 'aria-label': a.label, title: a.label, style: `--sw:${a.hex};--sw-ink:${onAccent(a.hex)}`, onclick: () => { store.set('appearance.accent', a.id); hex.value = ''; hexMsg.textContent = ''; hex.removeAttribute('aria-invalid'); } }));
+  const sws = ACCENT_PRESETS.map((a) => h('button', { type: 'button', class: 'st-sw', role: 'radio', 'data-id': a.id, 'aria-label': a.label, title: a.label, style: `--sw:${a.hex};--sw-ink:${onAccent(a.hex)}`, onclick: () => { store.set('appearance.accent', a.id); hexF.clear(); hexMsg.textContent = ''; } }));
   swatches.append(...sws);
   const accentPaint = () => {
     const cur = store.get('appearance.accent');
     for (const b of sws) b.setAttribute('aria-checked', String(b.dataset.id === cur));
-    const r = resolveAccent(cur); if (r && !ACCENT_PRESETS.some((a) => a.id === cur) && document.activeElement !== hex) hex.value = r.hex;
+    const r = resolveAccent(cur); if (r && !ACCENT_PRESETS.some((a) => a.id === cur) && document.activeElement !== hex) { hex.value = r.hex; hexF.settle(); }
   };
   hex.addEventListener('input', () => {
     let v = hex.value.trim(); if (v && v[0] !== '#') v = '#' + v;
-    if (!v || v === '#') { hexMsg.textContent = ''; hex.removeAttribute('aria-invalid'); return; }
-    if (/^#[0-9a-fA-F]{6}$/.test(v) && store.set('appearance.accent', v)) { hexMsg.textContent = 'Applied.'; hex.removeAttribute('aria-invalid'); }
-    else { hexMsg.textContent = 'Six hex digits, like #FE5031.'; hex.setAttribute('aria-invalid', 'true'); }
+    if (!v || v === '#') { hexMsg.textContent = ''; return; }
+    if (/^#[0-9a-fA-F]{6}$/.test(v) && store.set('appearance.accent', v)) hexMsg.textContent = 'Applied.';
+    else hexMsg.textContent = '';
   });
   painters.push(accentPaint); accentPaint();
   const preview = h('div', { class: 'st-preview', 'aria-label': 'Preview', role: 'group' },
@@ -167,8 +178,10 @@ export function mountSettings(host, deps) {
   const haptics = reg(sw('Haptics', 'A short buzz on record gaps and cassette keys.', S('haptics'), T('haptics')));
 
   const appearance = group('Appearance', null,
-    row('Theme', 'Applies to menus and settings. Player surfaces stay dark: the turntable, library, CD view and cassette player look the same in every theme.', theme), row('Accent colour', 'The colour of buttons and highlights.', swatches),
-    h('div', { class: 'st-row' }, h('div', { class: 'st-hint' }, 'Or enter your own colour code'), h('div', { class: 'st-hexrow' }, hex, hexMsg)), preview,
+    row('Light or dark', 'Tap the capsule to switch. Auto, the clock beside it, follows your phone’s own setting. Applies to menus and settings. Player surfaces stay dark: the turntable, library, CD view and cassette player look the same in every theme.', theme),
+    row('Dark ground', 'Soft is Hyle’s inky dark. OLED black turns the pixels off, which saves battery on an OLED screen.', tone),
+    row('Accent colour', 'The colour of buttons and highlights.', swatches),
+    h('div', { class: 'st-row' }, h('div', { class: 'st-hint' }, 'Or enter your own colour code'), h('div', { class: 'st-hexrow' }, hexF.el, hexMsg)), preview,
     row('Reduce motion', 'Follow system uses your phone’s own setting.', motion), customRow, layoutRow, haptics);
 
   // ── Library ── (driven by src/library-prefs.js; the scan itself belongs to the library / device source)
@@ -214,8 +227,8 @@ export function mountSettings(host, deps) {
     libBody.push(bool('parseUntagged', 'Read song details from the files', 'Slower the first time, better titles.'));
     const btns = [];
     if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone (same as Albums)' : 'Rescan music folder (same as Albums)')));
-    if (lib.clearCache) btns.push(confirmBtn('Clear library cache', 'Tap again to clear', () => lib.clearCache()));
-    btns.push(confirmBtn('Reset library options', 'Tap again to reset', () => prefs.reset()));
+    if (lib.clearCache) btns.push(confirmBtn('Clear library cache', 'Clear the library cache? Your music files stay; Runout reads them again on the next scan.', 'Clear cache', () => lib.clearCache(), { confirm }));
+    btns.push(confirmBtn('Reset library options', 'Reset the library options to how they started?', 'Reset', () => prefs.reset(), { confirm }));
     libBody.push(h('div', { class: 'st-btns' }, ...btns));
     if (typeof prefs.subscribe === 'function') prefs.subscribe(() => { for (const p of painters) { try { p(); } catch { /* */ } } });
   } else {
@@ -226,7 +239,7 @@ export function mountSettings(host, deps) {
   const library = group('Library', null, ...libBody);
 
   // ── Sources ── (a self-hosted Subsonic / Navidrome server; src/sources/. The password goes in, never comes back out: the field stays empty)
-  const sources = deps.sources ? sourcesGroup(deps.sources, { group, row, reg, painters }) : null;
+  const sources = deps.sources ? sourcesGroup(deps.sources, { group, row, reg, painters, confirm }) : null;
 
   // ── Playback ──
   const rpm = reg(seg('Default speed', [{ value: 33.333, label: '33⅓' }, { value: 45, label: '45' }, { value: 78, label: '78' }], S('playback.defaultRpm'), T('playback.defaultRpm')));
@@ -270,34 +283,33 @@ export function mountSettings(host, deps) {
   }
 
   // ── Radio ──
+  // You and You City come first and are always there (who writes the talk, the Claude key, the city, the models); the rest follows.
   const rd = deps.radio || {};
-  const ai = reg(sw('You Radio: offline shows from your library', 'Adds a station that plays your own songs with hosts talking in between. The talk is pre-written templates filled in with your song names, not generated by AI. Runs on this phone; no account needed.', S('radio.aiStations'), T('radio.aiStations')));
-  const clearFav = confirmBtn('Clear favourites', 'Tap again to clear', () => { rd.clearFavourites && rd.clearFavourites(); refreshRadio(); }, { disabled: () => !(rd.favouriteCount && rd.favouriteCount() > 0) });
-  const clearRec = confirmBtn('Clear recents', 'Tap again to clear', () => { rd.clearRecents && rd.clearRecents(); refreshRadio(); }, { disabled: () => !(rd.recentCount && rd.recentCount() > 0) });
-  const resetVoices = confirmBtn('Reset host voices', 'Tap again to reset', () => { rd.resetVoices && rd.resetVoices(); });
+  const ai = reg(sw('Show You and You City on the Radio tab', 'They play your own songs with hosts talking in between. What the hosts say comes from the writer chosen above; with Off, pre-written lines filled in with your song names, not generated by AI.', S('radio.aiStations'), T('radio.aiStations')));
+  const clearFav = confirmBtn('Clear favourites', 'Clear all your favourite stations?', 'Clear favourites', () => { rd.clearFavourites && rd.clearFavourites(); refreshRadio(); }, { disabled: () => !(rd.favouriteCount && rd.favouriteCount() > 0), confirm });
+  const clearRec = confirmBtn('Clear recents', 'Clear the stations you played recently?', 'Clear recents', () => { rd.clearRecents && rd.clearRecents(); refreshRadio(); }, { disabled: () => !(rd.recentCount && rd.recentCount() > 0), confirm });
+  const resetVoices = confirmBtn('Reset host voices', 'Give every show its first host voices back?', 'Reset voices', () => { rd.resetVoices && rd.resetVoices(); }, { confirm });
   const radioMsg = h('div', { class: 'st-hint' });
   const refreshRadio = () => { clearFav.refresh(); clearRec.refresh(); try { radioMsg.textContent = `${rd.favouriteCount ? rd.favouriteCount() : 0} favourites, ${rd.recentCount ? rd.recentCount() : 0} recents saved on this phone.`; } catch { radioMsg.textContent = ''; } };
   painters.push(refreshRadio); refreshRadio();
-  // You and You City (who writes the talk, the city): its own module, fetched the first time this group is opened, so neither the
-  // providers nor the settings model load with Settings.
-  const stationsHost = h('div', { class: 'st-row', 'data-part': 'stations-host' });
+  // You and You City (who writes the talk, the city, the models): its own module, fetched the first time this group is opened, so neither
+  // the providers nor the settings model load with Settings. Shown whatever the switch says.
+  const stationsHost = h('div', { class: 'st-row', 'data-part': 'stations-host' }, h('div', { class: 'st-hint' }, 'Loading You and You City…'));
   let stationsUi = null, stationsLoading = false;
   const loadStations = () => {
-    if (stationsUi || stationsLoading || !store.get('radio.aiStations')) return;
+    if (stationsUi || stationsLoading) return;
     stationsLoading = true;
     import('../radio/cloud/settings-ui.js')
-      .then((m) => { let st = null; try { st = window.localStorage; } catch { /* private window */ } stationsUi = m.mountStationSettings(stationsHost, { storage: st }); })
-      .catch(() => { stationsHost.textContent = 'The station settings could not load.'; })
+      .then((m) => { let st = null; try { st = window.localStorage; } catch { /* private window */ } stationsHost.replaceChildren(); stationsUi = m.mountStationSettings(stationsHost, { storage: st, confirm }); })
+      .catch(() => { stationsHost.textContent = 'The You and You City settings could not load. Close Settings and open it again.'; })
       .finally(() => { stationsLoading = false; });
   };
-  painters.push(() => { stationsHost.hidden = !store.get('radio.aiStations'); if (radioGroup.open) loadStations(); });
-  const radio = group('Radio', null, ai, stationsHost,
+  const radio = group('Radio', 'You and You City', stationsHost, ai,
     h('div', { class: 'st-text' }, h('b', {}, 'Pre-written shows'), ' always work, even with no internet.'),
     h('div', { class: 'st-text' }, h('b', {}, 'Host voices'), ' are chosen on each show’s own card.'),
     h('div', { class: 'st-btns' }, clearFav, clearRec, resetVoices), radioMsg);
-  const radioGroup = radio;
   radio.addEventListener('toggle', () => { if (radio.open) loadStations(); });
-  stationsHost.hidden = !store.get('radio.aiStations');
+  painters.push(() => { if (radio.open) loadStations(); });
 
   // ── Booth ──
   const bt = deps.booth || {};

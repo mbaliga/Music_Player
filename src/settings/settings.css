@@ -1,11 +1,6 @@
 /* settings.css — theme tones, text size, motion override, accent follow-ups, and the Settings page. Tokens only: every colour is a var. */
 
-/* "Dark" (soft): a dark palette that is not pure black. "OLED black" is the original palette in index.html (no data-tone). A custom theme sets
-   --bg etc. inline and always wins over these. */
-:root[data-theme="dark"][data-tone="soft"] {
-  --bg: #14141a; --surface: #1d1d26; --surface2: #282833; --border: rgba(255,255,255,.09);
-  --ink: #ececf4; --ink2: rgba(236,236,244,.66);
-}
+/* The theme palettes (OLED black, the soft Dark, Light) are set in src/hyle/hyle.css; a custom theme sets --bg etc. inline and wins. */
 
 /* accent follow-ups: the few places that hard-coded the violet gradient follow --violet now (default look unchanged) */
 .rpms button.active, .rpms button:hover, .brake.active {
@@ -28,7 +23,7 @@
 .st-group > summary::-webkit-details-marker { display: none; }
 .st-group > summary::after { content: ''; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--ink2); border-bottom: 2px solid var(--ink2); transform: rotate(45deg); transition: transform .2s var(--ease); }
 .st-group[open] > summary::after { transform: rotate(-135deg); }
-.st-group > summary:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
+.st-group > summary:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: -2px; }
 .st-sub { font-size: 12px; font-weight: 400; color: var(--ink2); }
 .st-body { padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
 .st-row { display: flex; flex-direction: column; gap: 8px; }
@@ -39,14 +34,11 @@
 .st-text b { color: var(--ink); font-weight: 600; }
 .st-grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 
-.st-seg { display: flex; gap: 6px; flex-wrap: wrap; }
-.st-seg button { flex: 1 1 64px; min-width: 0; white-space: nowrap; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink2); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; text-align: center; }
-.st-seg.dense button { flex-basis: 0; padding: 8px 2px; font-size: 12.5px; }
-.st-seg button small { display: block; font-size: 12px; font-weight: 500; opacity: 1; margin-top: 1px; }
-.st-seg button[aria-checked="true"] { color: var(--on-accent, #111); background: var(--violet); border-color: var(--violet); box-shadow: 0 2px 12px var(--violet-glow); }
-.st-seg button:focus-visible, .st-btn:focus-visible, .st-switch:focus-visible, .st-sw:focus-visible, .st-hex:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+/* .st-seg is a Hyle choice capsule (.hy-cells, src/hyle/hyle.css) */
+.st-btn:focus-visible, .st-switch:focus-visible, .st-sw:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 
 .st-switch { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; border-radius: 12px; }
+/* the older switch track, still used by the Radio tab's You Radio switch (src/radio-player.js); Settings' own switches are Hyle disc toggles */
 .st-switch .st-track { flex: none; width: 48px; height: 28px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--border); position: relative; transition: background .2s var(--ease); }
 .st-switch .st-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink2); transition: transform .2s var(--ease), background .2s; }
 .st-switch[aria-checked="true"] .st-track { background: var(--violet); border-color: var(--violet); }
@@ -56,13 +48,8 @@
 .st-sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); background: var(--sw); cursor: pointer; padding: 0; position: relative; }
 .st-sw[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--sw); }
 .st-sw[aria-checked="true"]::after { content: ''; position: absolute; left: 14px; top: 8px; width: 9px; height: 17px; border-right: 3px solid var(--sw-ink); border-bottom: 3px solid var(--sw-ink); transform: rotate(40deg); }
-.st-hexrow { display: flex; gap: 8px; align-items: center; }
-.st-hex { width: 112px; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; user-select: text; }
-.st-hex[aria-invalid="true"] { border-color: #e5484d; }
-
 .st-btn { min-height: 44px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
 .st-btn.primary { background: var(--violet); border-color: var(--violet); color: var(--on-accent, #111); }
-.st-btn.danger[data-armed="true"] { background: #c5282d; border-color: #c5282d; color: #fff; }
 .st-btn:disabled { opacity: .5; cursor: default; }
 .st-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -82,13 +69,10 @@
 .st-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.8; color: var(--ink2); }
 .st-list code { font-size: 12px; color: var(--ink); }
 .st-area { width: 100%; min-height: 76px; padding: 10px 12px; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; resize: vertical; user-select: text; -webkit-user-select: text; }
-.st-area:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
-/* Settings > Sources: the music server's address, user name and password */
-.st-input { width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--ink); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; user-select: text; -webkit-user-select: text; box-sizing: border-box; }
-.st-input:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
-.st-input[aria-invalid="true"] { border-color: #e5484d; }
+.st-area:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+/* Settings > Sources and the station fields are Hyle capsule fields (.hy-capf, src/hyle/hyle.css) */
 .st-note[data-tone="ok"] { color: var(--ink); }
-.st-note[data-tone="err"] { color: var(--ink); border-color: #e5484d; }
+.st-note[data-tone="err"] { color: var(--ink); border-color: var(--hy-signal); }
 .st-note[hidden] { display: none; }
 .st-scancard { display: block; }
 
@@ -96,18 +80,16 @@
 .st-rangehead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .st-val { font-size: 13px; font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .st-range { width: 100%; min-height: 44px; accent-color: var(--violet); background: none; cursor: pointer; }
-.st-range:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 8px; }
+.st-range:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; border-radius: 8px; }
 
 /* Library numbers: what the last scan found (src/device/summary.js) */
 .st-numbers { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface2, rgba(255,255,255,.05)); }
 .st-num-head { font-size: 15px; font-weight: 700; color: var(--ink); }
 .st-num { font-size: 13px; line-height: 1.5; color: var(--ink2); }
 
-/* Settings > Radio > You and You City (src/radio/cloud/settings-ui.js) */
-.st-hex.st-field { flex: 1 1 auto; width: auto; min-width: 0; }
-.st-hex.st-field[aria-invalid="true"] { border-color: var(--ink); border-style: dashed; }
+/* Settings > Radio > You and You City (src/radio/cloud/settings-ui.js); the model rows (.st-bq) are in src/hyle/hyle.css */
 .st-panel { padding-left: 2px; }
 .st-result { padding: 0 2px; color: var(--ink); }
 .st-result[data-state="busy"] { color: var(--ink2); }
-.st-bq { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
-.st-bq[data-installed="true"] { border-color: var(--violet); }
+.st-stations { gap: 16px; }
+.st-sec { font-size: 16px; }
