@@ -104,12 +104,14 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 #pageAlbums .er-title { margin: 6px 0 6px; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; }
 #pageAlbums .er-body { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: var(--tl-ink-2, rgba(236, 232, 228, .68)); text-wrap: pretty; }
 #pageAlbums .er-box .hy-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0 0 10px; }
-@media (orientation: landscape) {
-  /* side by side under the cover: the two keys share a row so the column stays short */
-  #pageAlbums .er-box { max-width: 560px; padding-bottom: 16px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
-  #pageAlbums .er-title, #pageAlbums .er-body { grid-column: 1 / -1; }
-  #pageAlbums .er-body { margin-bottom: 10px; }
+/* landscape: the card stands beside the cover (right of the tray's centre, clear of the round search key), so the Scan key is on the first
+   screen instead of below the fold */
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; text-align: left;
+  left: calc(50% + var(--cs, 160px) / 2 + 28px); right: max(calc(var(--rt-key-zone) + 12px), env(safe-area-inset-right, 0px)); max-width: 360px;
 }
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-body { margin-bottom: 12px; font-size: 14px; }
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box .hy-btn { min-height: 44px; margin-bottom: 8px; }
 
 /* ── Tracks and options (R2-18): the sheet's last rows scroll clear of the round search key, and every heading in it is the same micro-label
    ("Repeat" was set as a sentence-case row label between PLAY ORDER and SLEEP TIMER) ── */
