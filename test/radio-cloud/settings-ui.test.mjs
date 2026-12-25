@@ -69,7 +69,7 @@ test('Claude: the key goes to its own storage entry, the field is cleared, only 
     await flush(); await flush();
     assert.equal(created.length, 1);
     assert.equal(created[0].p.max_tokens, 256);
-    assert.deepEqual(note(host).slice(-1), ['✓ Claude answered. Your key works.']);
+    assert.deepEqual(note(host).slice(-1), ['✓ Claude Opus 5.5 answered. Your key works.']);
     assert.equal(capOf(field).getAttribute('data-glyph'), 'check', 'a saved key shows the tick, with the field empty');
     // R1-19: Remove key asks first; "Take me back" keeps the key
     byText(host, 'button', 'Remove key').click(); await flush();
@@ -209,4 +209,25 @@ test('static: the Stations settings never log, and keys never reach the settings
   const page = readFileSync(new URL('../../src/settings/page.js', import.meta.url), 'utf8');
   assert.match(page, /import\('\.\.\/radio\/cloud\/settings-ui\.js'\)/, 'the Stations settings load lazily, from the Radio group');
   assert.doesNotMatch(page, /^import .*radio\/cloud/m, 'and never statically with Settings');
+});
+
+test('R5-18: Settings > Radio offers the Claude model as a choice capsule, Opus 5.5 chosen, each by its exact id; Test asks the chosen one', async () => {
+  const { host, uninstall } = installDom();
+  try {
+    const st = memStorage({ [SETTINGS_STORE]: JSON.stringify({ provider: 'anthropic' }), [SECRET_STORES.anthropic]: 'sk-ant-api03-FAKEFAKEFAKEFAKE-wxyz' });
+    const created = [];
+    class Anthropic { constructor(o) { this.beta = { messages: { create: async (p) => { created.push(p); return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] }; } } }; } }
+    mountStationSettings(host, { storage: st, loadSdk: async () => ({ Anthropic }), geo: null });
+    const group = host.find((e) => e.getAttribute('data-part') === 'claude-model');
+    const opts = group.findAll((e) => e.getAttribute('role') === 'radio');
+    assert.deepEqual(opts.map((e) => e.textContent), ['Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5']);
+    assert.deepEqual(opts.map((e) => e.getAttribute('data-v')), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+    assert.equal(opts[0].getAttribute('aria-checked'), 'true', 'Opus 5.5 by default');
+    for (const id of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']) assert.ok(host.textContent.includes(id), `${id} is named on the page`);
+    opts[1].click();
+    assert.equal(loadStationSettings(st).anthropic.model, 'claude-sonnet-5-5');
+    assert.match(host.find((e) => e.getAttribute('data-part') === 'claude-model-line').textContent, /^claude-sonnet-5-5\. /);
+    byText(host, 'button', 'Test').click(); await flush(); await flush();
+    assert.equal(created[0].model, 'claude-sonnet-5-5');
+  } finally { uninstall(); }
 });

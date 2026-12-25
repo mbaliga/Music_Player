@@ -81,7 +81,7 @@ test('readiness: each writer says what it is missing; You City needs a writer an
   const s = loadStationSettings(st);
   assert.deepEqual(s.location, { lat: 17.4, lon: 78.5, label: 'Hyderabad, Telangana, India' }, 'city level only');
   assert.equal(youCityReady(s).ok, true);
-  assert.equal(writerLabel(s), 'Claude');
+  assert.equal(writerLabel(s), 'Claude Opus 5.5', 'the default Claude, named');
   saveStationSetting(st, 'provider', 'openai');
   assert.match(providerReady(loadStationSettings(st)).why, /server address/);
   saveStationSetting(st, 'openai.baseUrl', 'https://10.0.0.2:8080');
@@ -120,4 +120,22 @@ test('PHONE_MODELS (R1-20): names, download sizes, memory, licence and what each
     assert.ok(m.ramBytes > m.sizeBytes, `${m.id} memory`);
     assert.ok(Object.isFrozen(m));
   }
+});
+
+test('R5-18: the Claude model is a non-secret setting, Opus 5.5 by default, kept beside the other settings', () => {
+  const st = memStorage();
+  assert.equal(loadStationSettings(st).anthropic.model, 'claude-opus-5-5');
+  saveStationSetting(st, 'openai.model', 'qwen3-4b');
+  assert.equal(saveStationSetting(st, 'anthropic.model', 'claude-sonnet-5-5'), true);
+  saveStationSetting(st, 'provider', 'anthropic');
+  const s = loadStationSettings(st);
+  assert.equal(s.anthropic.model, 'claude-sonnet-5-5');
+  assert.equal(s.openai.model, 'qwen3-4b', 'other settings survive');
+  saveStationSetting(st, 'callMe', true);
+  assert.equal(loadStationSettings(st).anthropic.model, 'claude-sonnet-5-5', 'and it survives other saves');
+  saveSecret(st, 'anthropic', 'sk-ant-api03-ABCDEFGHIJKL');
+  assert.equal(writerLabel(loadStationSettings(st)), 'Claude Sonnet 5.5');
+  st.setItem(SETTINGS_STORE, JSON.stringify({ provider: 'anthropic', anthropic: { model: 'claude-opus-4-1' } }));
+  assert.equal(loadStationSettings(st).anthropic.model, 'claude-opus-5-5', 'an old or unknown id reads as the default');
+  assert.ok(!st.getItem(SETTINGS_STORE).includes('sk-ant'), 'no key in the settings blob');
 });

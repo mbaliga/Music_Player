@@ -12,17 +12,24 @@
 //   carry a key: they are built here from the status and the server's own error text, and the key is scrubbed from that text too.
 //
 // anthropic  The listener's own Claude API key, called from the phone through the official SDK (vendored at src/vendor/anthropic-sdk.mjs).
-//            Claude Opus 5.5, structured JSON output, low effort, server-side refusal fallbacks. Thinking is left at the model's default
-//            (adaptive; Opus 5.5 refuses a request that turns it off), and a short break at low effort needs little of it.
+//            The model is the listener's choice in Settings > Radio (settings-model.js ANTHROPIC_MODELS: Opus 5.5 by default, Sonnet 5.5,
+//            Haiku 5.5, by their exact ids). Structured JSON output, low effort, server-side refusal fallbacks where the model has them (Opus
+//            and Sonnet; Haiku 5.5 has none, so its request leaves them out). Thinking is left at the model's default (adaptive; these
+//            models refuse a request that turns it off), and a short break at low effort needs little of it. Nothing is ever sent without
+//            the listener's own key: with none saved, the provider throws no_key before the SDK is even loaded.
 // openai     Any OpenAI-compatible server: base URL + optional key + model name, POST {base}/chat/completions. This is also how GGUF
 //            models are reached: llama.cpp's server, Ollama and LM Studio all serve this API.
 // asom       ASOM (A System of Models), the owner's on-device model daemon: OpenAI-compatible on http://127.0.0.1:11435, bearer token
 //            from ASOM's pairing. Its catalogue's downloadable models are listed as the "bouquet"; ASOM, not Runout, downloads them, from
 //            its own Models tab. Runout never fetches a model file and has no download URL.
 
-import { ASOM_BASE, asomBase } from './settings-model.js';
+import { ASOM_BASE, asomBase, ANTHROPIC_MODELS, ANTHROPIC_DEFAULT_MODEL, anthropicModelId } from './settings-model.js';
 
-export const ANTHROPIC_MODEL = 'claude-opus-5-5';
+export { ANTHROPIC_MODELS };
+/** The default Claude model (the listener can choose another in Settings > Radio). */
+export const ANTHROPIC_MODEL = ANTHROPIC_DEFAULT_MODEL;
+/** The models with server-side refusal fallbacks (Haiku 5.5 has none: the field would be refused). */
+const HAS_FALLBACKS = new Set(['claude-opus-5-5', 'claude-sonnet-5-5']);
 export const TIMEOUT_MS = 15000;
 export const TEST_TIMEOUT_MS = 20000;
 export const ASOM_ADMIN = ASOM_BASE.replace(/\/v1$/, '/admin');
@@ -137,13 +144,13 @@ export function extractJson(text) {
 
 // ── anthropic ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Pure: the Messages API request for one break. */
-export function anthropicParams({ system, prompt, schema, maxTokens = 4096 }) {
+/** Pure: the Messages API request for one break. model: one of ANTHROPIC_MODELS' ids (anything else reads as the default). */
+export function anthropicParams({ system, prompt, schema, maxTokens = 4096, model = ANTHROPIC_MODEL }) {
+  const id = anthropicModelId(model);
   return {
-    model: ANTHROPIC_MODEL,
+    model: id,
     max_tokens: maxTokens,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    ...(HAS_FALLBACKS.has(id) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     output_config: { effort: 'low', ...(schema ? { format: { type: 'json_schema', schema } } : {}) },
     messages: [{ role: 'user', content: prompt }],
@@ -160,8 +167,9 @@ function anthropicErrorKind(e) {
   return 'error';
 }
 
-/** deps = { getKey() -> string, loadSdk() -> Promise<{ Anthropic }>, timeoutMs } */
-export function anthropicProvider({ getKey, loadSdk, timeoutMs = TIMEOUT_MS } = {}) {
+/** deps = { getKey() -> string, loadSdk() -> Promise<{ Anthropic }>, timeoutMs, model } */
+export function anthropicProvider({ getKey, loadSdk, timeoutMs = TIMEOUT_MS, model = ANTHROPIC_MODEL } = {}) {
+  const modelId = anthropicModelId(model);
   let client = null, clientKey = null;
   const key = () => String((getKey && getKey()) || '').trim();
   const getClient = async (k, timeout) => {
@@ -185,9 +193,9 @@ export function anthropicProvider({ getKey, loadSdk, timeoutMs = TIMEOUT_MS } = 
     return msg;
   };
   return {
-    id: 'anthropic', label: 'Claude',
+    id: 'anthropic', label: 'Claude', model: modelId,
     async complete({ system, prompt, schema, maxTokens }) {
-      const msg = await call(anthropicParams({ system, prompt, schema, maxTokens }));
+      const msg = await call(anthropicParams({ system, prompt, schema, maxTokens, model: modelId }));
       if (msg.stop_reason === 'refusal') throw new ProviderError('refusal', describeError('refusal', 'anthropic'));
       if (msg.stop_reason === 'max_tokens') throw new ProviderError('too_long', describeError('too_long'));
       const block = (msg.content || []).find((b) => b.type === 'text');
@@ -197,8 +205,9 @@ export function anthropicProvider({ getKey, loadSdk, timeoutMs = TIMEOUT_MS } = 
     async test() {
       try {
         // The smallest useful request: a one-word answer. Any answer at all (even a cut-off one) proves the key, the credit and the model.
-        await call(anthropicParams({ system: 'Answer with the single word: ok', prompt: 'Ready?', maxTokens: 256 }), TEST_TIMEOUT_MS);
-        return { ok: true, message: 'Claude answered. Your key works.' };
+        await call(anthropicParams({ system: 'Answer with the single word: ok', prompt: 'Ready?', maxTokens: 256, model: modelId }), TEST_TIMEOUT_MS);
+        const label = (ANTHROPIC_MODELS.find((m) => m.id === modelId) || ANTHROPIC_MODELS[0]).label;
+        return { ok: true, message: `Claude ${label} answered. Your key works.` };
       } catch (e) { return { ok: false, message: e.message, kind: e.kind }; }
     },
   };
@@ -352,7 +361,7 @@ export function asomProvider({ getToken = () => '', model, http, timeoutMs = 300
 export function providerFromSettings(settings, { readSecret = () => '', http = pickHttp(), loadSdk, timeoutMs } = {}) {
   if (!settings) return null;
   switch (settings.provider) {
-    case 'anthropic': return settings.anthropic.hasKey ? anthropicProvider({ getKey: () => readSecret('anthropic'), loadSdk, timeoutMs }) : null;
+    case 'anthropic': return settings.anthropic.hasKey ? anthropicProvider({ getKey: () => readSecret('anthropic'), loadSdk, timeoutMs, model: settings.anthropic.model }) : null;
     case 'openai': return settings.openai.baseUrl && settings.openai.model
       ? openAICompatibleProvider({ baseUrl: settings.openai.baseUrl, getKey: () => readSecret('openai'), model: settings.openai.model, http, timeoutMs }) : null;
     case 'asom': return settings.asom.model ? asomProvider({ getToken: () => readSecret('asom'), model: settings.asom.model, http, port: settings.asom.port }) : null;

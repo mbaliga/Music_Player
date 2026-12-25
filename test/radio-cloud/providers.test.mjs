@@ -263,3 +263,44 @@ test('extractJson and scrub', () => {
   assert.equal(scrub('Authorization: Bearer xyz.abc failed'), 'Authorization: [key] failed');
   assert.equal(scrub('got sk-ant-api03-abcdefghij back'), 'got [key] back');
 });
+
+// ── R5-18: the listener chooses which Claude writes; only the current models, by their exact ids; never without their own key ──
+test('R5-18: the Claude models are exactly Opus 5.5 (default), Sonnet 5.5 and Haiku 5.5, by their exact ids', async () => {
+  const { ANTHROPIC_MODELS } = await import('../../src/radio/cloud/providers.js');
+  assert.deepEqual(ANTHROPIC_MODELS.map((m) => m.id), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+  assert.equal(ANTHROPIC_MODEL, 'claude-opus-5-5');
+  for (const m of ANTHROPIC_MODELS) assert.doesNotMatch(m.id, /\d{8}/, 'no dated snapshot ids');
+});
+
+test('R5-18: the chosen model goes into the request; nothing else about the request changes (fallbacks only where the model has them)', () => {
+  const base = anthropicParams({ system: 'SYS', prompt: 'BREAK', schema: SCRIPT_SCHEMA });
+  const sonnet = anthropicParams({ system: 'SYS', prompt: 'BREAK', schema: SCRIPT_SCHEMA, model: 'claude-sonnet-5-5' });
+  assert.deepEqual({ ...sonnet, model: base.model }, base, 'Sonnet: the same request, its own model id');
+  assert.equal(sonnet.model, 'claude-sonnet-5-5');
+  const haiku = anthropicParams({ system: 'SYS', prompt: 'BREAK', schema: SCRIPT_SCHEMA, model: 'claude-haiku-5-5' });
+  assert.equal(haiku.model, 'claude-haiku-5-5');
+  assert.ok(!('fallbacks' in haiku) && !('betas' in haiku), 'Haiku 5.5 has no server-side fallback, so the field is left out');
+  const { betas, fallbacks, ...rest } = base;
+  assert.deepEqual({ ...haiku, model: base.model }, rest, 'otherwise Haiku gets the same request');
+  assert.equal(anthropicParams({ system: 'S', prompt: 'P', model: 'claude-opus-4-1' }).model, 'claude-opus-5-5', 'an unknown or old id falls back to the default');
+});
+
+test('R5-18: the provider uses the model from Settings; with no key nothing is sent and the SDK is never loaded', async () => {
+  const st = memStorage();
+  saveStationSetting(st, 'provider', 'anthropic');
+  assert.equal(saveStationSetting(st, 'anthropic.model', 'claude-haiku-5-5'), true);
+  assert.equal(saveStationSetting(st, 'anthropic.model', 'gpt-x'), false, 'only the listed models are kept');
+  assert.equal(providerFromSettings(loadStationSettings(st), { readSecret: (n) => readSecret(st, n) }), null, 'no key saved: no provider at all');
+  const sdk = fakeSdk({ stop_reason: 'end_turn', content: [{ type: 'text', text: SCRIPT_JSON }] });
+  const bare = anthropicProvider({ getKey: () => '', loadSdk: sdk.loadSdk, model: 'claude-haiku-5-5' });
+  await assert.rejects(bare.complete({ system: 'S', prompt: 'P' }), (e) => e.kind === 'no_key');
+  assert.equal((await bare.test()).kind, 'no_key');
+  assert.equal(sdk.loads(), 0, 'without the listener’s own key the SDK is not even loaded');
+  saveSecret(st, 'anthropic', KEY);
+  const p = providerFromSettings(loadStationSettings(st), { readSecret: (n) => readSecret(st, n), loadSdk: sdk.loadSdk });
+  await p.complete({ system: 'S', prompt: 'P', schema: SCRIPT_SCHEMA });
+  assert.equal(sdk.made[0].opts.apiKey, KEY, 'the listener’s own key, and only it');
+  assert.equal(sdk.made[0].created[0].model, 'claude-haiku-5-5');
+  const t = await anthropicProvider({ getKey: () => KEY, loadSdk: sdk.loadSdk, model: 'claude-sonnet-5-5' }).test();
+  assert.deepEqual([t.ok, t.message], [true, 'Claude Sonnet 5.5 answered. Your key works.']);
+});

@@ -10,7 +10,7 @@
 // keeps a key, nothing here logs one, and a test result shows the server's words with any key scrubbed out (providers.js).
 // Removing a key, the ASOM token or the city asks first, with the Hyle confirmation pop-up (src/ui/confirm.js).
 import { h, seg, sw, labelled, tip, capField } from '../../settings/controls.js';
-import { loadStationSettings, saveStationSetting, readSecret, saveSecret, checkBaseUrl, LOCATION_STORE, PHONE_MODELS } from './settings-model.js';
+import { loadStationSettings, saveStationSetting, readSecret, saveSecret, checkBaseUrl, LOCATION_STORE, PHONE_MODELS, ANTHROPIC_MODELS } from './settings-model.js';
 import { providerFromSettings, anthropicProvider, openAICompatibleProvider, asomProvider, pickHttp, describeError } from './providers.js';
 import { geocodeCity } from './weather.js';
 import { HOME_HTTP_NOTE } from '../../net/home-network.js';
@@ -73,8 +73,8 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
     key.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     const test = async () => {
       if (!readSecret(storage, 'anthropic')) { note.show(false, 'Save your key first.'); return; }
-      note.show(null, 'Asking Claude…');
-      const r = await anthropicProvider({ getKey: () => readSecret(storage, 'anthropic'), loadSdk }).test();
+      note.show(null, `Asking Claude ${modelOf().label}…`);
+      const r = await anthropicProvider({ getKey: () => readSecret(storage, 'anthropic'), loadSdk, model: cfg.anthropic.model }).test();
       note.show(r.ok, r.message);
     };
     const remove = async () => {
@@ -83,13 +83,25 @@ export function mountStationSettings(host, { storage, http = pickHttp(), loadSdk
       saveSecret(storage, 'anthropic', ''); reload(); note.show(true, 'Key removed.'); paint();
     };
     const removeBtn = button('Remove key', remove, 'danger');
+    // which Claude writes (R5-18): the current models by their exact ids, Opus 5.5 unless the listener picks another
+    const modelOf = () => ANTHROPIC_MODELS.find((m) => m.id === cfg.anthropic.model) || ANTHROPIC_MODELS[0];
+    const modelLine = h('div', { class: 'st-hint', 'data-part': 'claude-model-line' });
+    const modelChoice = seg('Claude model', ANTHROPIC_MODELS.map((m) => ({ value: m.id, label: m.label })), () => cfg.anthropic.model,
+      (v) => { saveStationSetting(storage, 'anthropic.model', v); reload(); note.hide(); paint(); });
+    modelChoice.el.dataset.part = 'claude-model';
     panels.anthropic = {
       el: h('div', { class: 'st-row st-panel' },
         labelled('Claude API key', 'Create a key at console.anthropic.com (an Anthropic account, billed to you). It is kept on this phone and sent only to Anthropic, with each break the show asks Claude to write.',
           h('div', { class: 'st-hexrow' }, key.el, button('Save', save, 'primary', 'keep'))),
+        labelled('Claude model', `Which Claude writes the talk, on your key. ${ANTHROPIC_MODELS.map((m) => `${m.label} (${m.id}): ${m.note.charAt(0).toLowerCase()}${m.note.slice(1)}`).join(' ')}`,
+          modelChoice.el),
+        modelLine,
         h('div', { class: 'st-btns' }, button('Test', test, '', 'find'), removeBtn),
         note.el),
       paint() {
+        const m = modelOf();
+        modelLine.textContent = `${m.id}. ${m.note}`;
+        if (modelChoice.paint) modelChoice.paint();
         const k = readSecret(storage, 'anthropic');
         key.input.placeholder = k ? `Key saved, ${ending(k)}` : 'sk-ant-…';
         removeBtn.disabled = !k; key.settle();

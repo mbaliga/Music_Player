@@ -27,7 +27,7 @@ export function initSettings({ win = window, doc = document, storage = safeStora
       const t = shown(); const ic = b.querySelector('.ic') || b;
       ic.textContent = t === 'light' ? '☀' : t === 'oled' ? '●' : '☾';
       const name = t === 'light' ? 'Light' : t === 'oled' ? 'OLED' : 'Dark';
-      const note = 'Light changes menus only; players stay dark.';   // the players (turntable, tape, library) are dark objects in every theme
+      const note = 'Light changes the screens you browse; the players stay dark.';   // the players (turntable, tape deck, CD) are dark objects in every theme; the records library follows the theme (R5-13)
       b.setAttribute('aria-label', `Theme: ${name}. Tap to change. ${note}`); b.title = `Theme: ${name}. Tap to change (Light, Dark, OLED). ${note}`;
     }
   }
@@ -47,7 +47,7 @@ export function initSettings({ win = window, doc = document, storage = safeStora
     /** A custom theme was applied / reset (main.js): re-apply and tell the Settings page. */
     customThemeChanged() { apply(); for (const f of [...listeners]) { try { f(); } catch { /* */ } } },
     onCustomTheme(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    /** Light was picked for the first time on this device (the note 'Light changes menus only; players stay dark'). */
+    /** Light was picked for the first time on this device (the note 'Light changes the screens you browse; the players stay dark'). */
     onFirstLight(fn) { lightListeners.add(fn); return () => lightListeners.delete(fn); },
     /** Is Light on screen now (Auto resolved)? The Settings sun/moon switch reads this. */
     isLight() { return shown() === 'light'; },
