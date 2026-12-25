@@ -9,6 +9,7 @@ Usage: python3 scripts/verify-songs.py [outdir]   Screenshots at 360x780, 412x91
 JS side only: SD-card ids, the OS permission dialog, Java and 20k scroll performance on a phone are in docs/HANDOFF.md.
 """
 import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch, Songs tools)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from basics_common import *
 from playwright.sync_api import sync_playwright
@@ -45,18 +46,18 @@ try:
             check(titles(pg)[:3] == ['Alpha T1', 'Alpha T2', 'Night Shift T1'], f'{tag}: flat alphabetical list ({titles(pg)[:3]})')
             check('9 songs' in ctext(pg), f'{tag}: visible count says 9 songs ({ctext(pg)})')
             pg.screenshot(path=f'{OUT}/{tag}-songs.png')
-            small = pg.evaluate("[...document.querySelectorAll('.sg-chip,.sg-main,.sg-add')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 44 || r.width < 44); }).map(e => e.className + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height))")
+            small = pg.evaluate("[...document.querySelectorAll('.sg-chip,.sg-main,.sg-add,.sg-views .vswitch-rung')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 44 || r.width < 44); }).map(e => e.className + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height))")
             check(not small, f'{tag}: song controls are >= 44 px ({small[:3]})')
             # search
-            pg.fill('.sg-search', 'night'); pg.wait_for_timeout(500)
+            vc.songs_filter(pg, 'night'); pg.wait_for_timeout(500)
             check(titles(pg) == ['Night Shift T1', 'Night Shift T2', 'Night Shift T3'], f'{tag}: search narrows the list ({titles(pg)})')
-            pg.fill('.sg-search', 'zzzz'); pg.wait_for_timeout(400)
+            vc.songs_filter(pg, 'zzzz'); pg.wait_for_timeout(400)
             check(pg.evaluate("!document.querySelector('.sg-empty').hidden"), f'{tag}: search with no match says so')
-            pg.fill('.sg-search', ''); pg.wait_for_timeout(400)
+            vc.songs_filter(pg, ''); pg.wait_for_timeout(400)
             # sort by length: the list reorders but still has all nine
-            pg.click('.sg-chip[data-sort="duration"]'); pg.wait_for_timeout(400)
+            vc.songs_sort(pg, 'duration'); pg.wait_for_timeout(400)
             check(len(titles(pg)) == 9, f'{tag}: sort by length keeps every song')
-            pg.click('.sg-chip[data-sort="title"]'); pg.wait_for_timeout(400)
+            vc.songs_sort(pg, 'title'); pg.wait_for_timeout(400)
             if W == 412:
                 # tap-to-play: the tapped song's own tone, then next follows list order
                 pg.locator('.sg-item .sg-main').nth(3).click()      # Night Shift T2

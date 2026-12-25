@@ -12,6 +12,7 @@ It generates a tagged FLAC library (flac carries durations, so the caps are exac
 NOT a substitute for the on-device checks (drag-reorder feel, flip animation frame rate, 5k-track scrolling, haptics, the Android WebView).
 """
 import json, os, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 from playwright.sync_api import sync_playwright
 import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
@@ -71,7 +72,7 @@ def boot(b, w, h, blob=None, reduced=False):
     ctx.add_init_script(init); ctx.add_init_script(BUS_HOOK)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/index.json' not in m.text and '404' not in m.text else None)
+    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/index.json' not in m.text and '404' not in m.text else None)
     page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
     page.wait_for_timeout(500)
@@ -284,12 +285,12 @@ def run_viewport(b, w, h):
     shot(page, 'shelf-stack')
     lab = page.get_attribute('#pageMixtapes .tc-case[aria-label^="Mixtape: Café Road"]', 'aria-label') or ''
     check(lab.endswith('7 songs · C30'), f'{tag}: the crate names the new tape with its songs and tape ({lab!r})')
-    page.click('.mt-view-cell[data-view="spines"]'); page.wait_for_timeout(500); shot(page, 'shelf-spines')
+    page.click(vc.rung('#pageMixtapes', 'spines')); page.wait_for_timeout(500); shot(page, 'shelf-spines')   # the spines: a rung of the one view switch (R2-09)
     # spines: the badge no longer sits on the tape name; every spine has a caption line and a visible 44px menu button
     check(page.locator('.cs-meta').count() == 0, f'{tag}: spines carry no overlapping badge')
     caps = page.eval_on_selector_all('.cs-rowmain .cs-cap', 'els => els.map(e => e.textContent)')
     check(any('Side A 4 songs' in c and 'Side B 3 songs' in c for c in caps), f'{tag}: spines say what is on each side in words ({caps})')
-    page.click('.mt-view-cell[data-view="stack"]'); page.wait_for_timeout(400)
+    page.click(vc.rung('#pageMixtapes', 'bespoke')); page.wait_for_timeout(400)
     # reload: persisted
     page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)'); page.wait_for_timeout(1200)
     to_section(page, 'mixtapes')
@@ -406,7 +407,8 @@ def acc_name_ok(page, sel):
       const vis = (e.textContent || '').replace(/[\u2190-\u21ff]/g, '').trim().toLowerCase();
       const own = (n) => n.nodeType === 3 ? n.textContent : (n.nodeType === 1 && n.getAttribute('aria-hidden') !== 'true' ? [...n.childNodes].map(own).join('') : '');
       const name = (e.getAttribute('aria-label') || own(e)).trim().toLowerCase();
-      return name.startsWith(vis) && vis.length > 0 ? 'ok' : `name "${name}" vs visible "${vis}"`; }""", sel)
+      if (!vis) return name.length > 1 ? 'ok' : 'an icon key with no accessible name';   // an icon-only key: it needs a name (WCAG 2.5.3 has no visible text to match)
+      return name.startsWith(vis) ? 'ok' : `name "${name}" vs visible "${vis}"`; }""", sel)
 
 
 def run_layout(b, w, h):
@@ -481,14 +483,19 @@ def run_layout(b, w, h):
     check(dk[2] >= w - 2 and dk[3] >= h - 4, f'{tag}: Tracks and options is a full page ({dk})')
     shot(page, 'deck')
     page.tap('.tt-sheet-close'); page.wait_for_timeout(200)
-    page.evaluate("import('/src/devicemode/sheet.js').then((m) => m.openSheet({ settings: { get: () => ({}), set() {} } }))"); page.wait_for_selector('.dm-sheet-card'); page.wait_for_timeout(200)
-    dm = rect('.dm-sheet-card')
-    check(near(dm, [0, 0, w, h]), f'{tag}: the Device mode sheet is a full page ({dm})')
-    page.keyboard.press('Escape'); page.wait_for_timeout(200)
-    trap_check(page, tag, 'device mode sheet', '.page:not([hidden]) .hamburger', lambda: page.evaluate("import('/src/devicemode/sheet.js').then((m) => m.openSheet({ settings: { get: () => ({}), set() {} } }))"), '.dm-sheet-card')
-    page.evaluate("import('/src/devicemode/sheet.js').then((m) => m.openSheet({ settings: { get: () => ({}), set() {} } }))"); page.wait_for_selector('.dm-sheet-card'); page.wait_for_timeout(200)
-    page.tap('.dm-done'); page.wait_for_timeout(200)
-    check(page.locator('.dm-sheet').count() == 0, f'{tag}: Done closes the Device mode page')
+    OPEN_DM = "import('/src/devicemode/sheet.js').then((m) => m.openSheet({ settings: { get: () => ({}), set() {} } }))"
+    try: page.evaluate(OPEN_DM); dm_err = None
+    except Exception as e: dm_err = str(e).splitlines()[0]
+    check(dm_err is None, f'{tag}: the Device mode sheet opens without an error ({dm_err})')
+    if dm_err is None:
+        page.wait_for_selector('.dm-sheet-card'); page.wait_for_timeout(200)
+        dm = rect('.dm-sheet-card')
+        check(near(dm, [0, 0, w, h]), f'{tag}: the Device mode sheet is a full page ({dm})')
+        page.keyboard.press('Escape'); page.wait_for_timeout(200)
+        trap_check(page, tag, 'device mode sheet', '.page:not([hidden]) .hamburger', lambda: page.evaluate(OPEN_DM), '.dm-sheet-card')
+        page.evaluate(OPEN_DM); page.wait_for_selector('.dm-sheet-card'); page.wait_for_timeout(200)
+        page.tap('.dm-done'); page.wait_for_timeout(200)
+        check(page.locator('.dm-sheet').count() == 0, f'{tag}: Done closes the Device mode page')
     # the first-run tour is a dialog too: focus in, trapped, Escape closes, focus back
     trap_check(page, tag, 'walkthrough', '.page:not([hidden]) .hamburger', lambda: page.evaluate("import('/src/walkthrough.js').then((m) => { window.__wt = new m.Walkthrough(); window.__wt.show(0); })"), '.wt-card')
     check(errs == [], f'{tag}: no page errors {errs[:3]}')
@@ -516,8 +523,11 @@ def run_ux(b, w, h):
     small = lambda sel: page.evaluate("""(s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [(e.id || e.className || e.tagName).toString().slice(0, 28), Math.round(r.width), Math.round(r.height)]; }).filter((x) => x[1] < 44 || x[2] < 44)""", sel)
     # ── shelf bar: labelled, no jargon, every target >= 44 px
     check(page.locator('#mtBar .sort-chip:has-text("Edit")').count() == 0 and page.locator('.pk-sel-toggle').count() == 0, f'{tag}: no stray Edit chip in the shelf bar')
-    check([t.strip() for t in page.eval_on_selector_all('.mt-view-cell', 'els => els.map(e => e.textContent)')] == ['Stack', 'Spines'], f'{tag}: the view switch is Stack | Spines')
-    SHELF_KEYS = '#mtBar button, .mt-view-cell, .mt-sug button, #pageMixtapes .tc-key, #pageMixtapes .tc-pill'
+    # R2-09: one view switch for the pinch ladder: the crate (its own view) first, the spines as a rung between the small grid and the list;
+    # every rung is an icon key with a name
+    rg = page.eval_on_selector_all('#pageMixtapes .vswitch-rung', 'els => els.map(e => [e.dataset.rung, e.getAttribute("aria-label") || "", e.getAttribute("role")])')
+    check([r[0] for r in rg] == ['bespoke', 'grid', 'grid-small', 'spines', 'list'] and all(r[1] and r[2] == 'radio' for r in rg), f'{tag}: the view switch runs crate | grid | small grid | spines | list, each a named radio ({rg})')
+    SHELF_KEYS = '#mtBar button, #pageMixtapes .vswitch-rung, .mt-sug button, #pageMixtapes .tc-key, #pageMixtapes .tc-pill'
     check(not small(SHELF_KEYS), f'{tag}: shelf targets (+New, Import, view switch, suggestions, Edit look, tape menu) are >= 44 px ({small(SHELF_KEYS)[:4]})')
     # ── suggestions: one quiet line of named keys, each opening a draft
     chips = page.locator('.mt-sug-open').count()
@@ -562,15 +572,19 @@ def run_ux(b, w, h):
     open_tape(page, 'Road Songs'); page.wait_for_timeout(300)
     shot(page, 'player')
     # the now-playing block prints the tape's NAME and its side only (the owner's rule); the song is said to a screen reader, not shown
-    np_ = page.inner_text('.tp-np')
-    check(page.inner_text('.tp-np-tape') == 'Road Songs' and page.inner_text('.tp-np-side') == 'Side A', f'{tag}: the tape name and side are printed upright ({np_[:40]!r})')
+    # what is PRINTED: the block's text without the visually hidden (.tp-sr) line a screen reader hears; the side is read as written
+    # (textContent: the CSS prints it in capitals)
+    np_ = page.evaluate("(() => { const c = document.querySelector('.tp-np').cloneNode(true); c.querySelectorAll('.tp-sr').forEach((e) => e.remove()); return c.textContent; })()")
+    check(page.inner_text('.tp-np-tape') == 'Road Songs' and page.text_content('.tp-np-side').strip() == 'Side A', f'{tag}: the tape name and side are printed upright ({np_[:40]!r})')
     said = page.evaluate("document.querySelector('.tp-np-song').textContent")
     check(said.startswith('Now playing Harbor Lights by Mara Quill, side A, song 1 of 3') and page.get_attribute('.tp-np-song', 'aria-live') == 'polite', f'{tag}: the song under the head is said to a screen reader ({said!r})')
-    check('Harbor Lights' not in np_, f'{tag}: ... and is not printed on screen')
+    sr = page.evaluate("(() => { const r = document.querySelector('.tp-np-song').getBoundingClientRect(); return r.width <= 1 && r.height <= 1; })()")
+    check('Harbor Lights' not in np_ and sr, f'{tag}: ... and is not printed on screen (visible text {np_[:40]!r}, the spoken line is a 1 px box: {sr})')
     check(page.evaluate("[...document.querySelectorAll('.tp-np, .tp-np *')].every((e) => getComputedStyle(e).writingMode === 'horizontal-tb' && (getComputedStyle(e).transform === 'none'))"), f'{tag}: the now-playing text is not rotated')
-    labels = [t.strip() for t in page.eval_on_selector_all('.tp-top button, .tp-songs-btn', 'els => els.map(e => e.textContent)')]
-    for want in ['Back', 'Songs', 'Look: Pocket']:
-        check(any(want in l for l in labels), f'{tag}: a control is labelled "{want}" ({labels})')
+    # the deck keeps the app's standard header (R2-24): Back and the look key are icon keys, named by aria-label; Songs keeps its word
+    labels = [t.strip() for t in page.eval_on_selector_all('.tp-top button, .tp-songs-btn', 'els => els.map(e => ((e.getAttribute("aria-label") || "") + " | " + e.textContent).trim())')]
+    for want in ['back', 'songs', 'look: pocket']:
+        check(any(want in l.lower() for l in labels), f'{tag}: a control is named "{want}" ({labels})')
     check(not any(x in l for l in labels for x in ('Auto-flip', 'Click sounds', 'Vibration', 'Haptics')), f'{tag}: AUTO and FLIP are the deck\'s own keys and the sound / vibration switches live in Settings: no chips for them ({labels})')
     check(acc_name_ok(page, '.tp-back') == 'ok' and acc_name_ok(page, '.tp-songs-btn') == 'ok', f'{tag}: Back / Songs accessible names start with their visible text ({acc_name_ok(page, ".tp-back")}, {acc_name_ok(page, ".tp-songs-btn")})')
     check(not small('.tp-top button, .tp-songs-btn'), f'{tag}: every player control is >= 44 px ({small(".tp-top button, .tp-songs-btn")})')
@@ -600,14 +614,14 @@ def run_ux(b, w, h):
     check(page.get_attribute('.tp [data-key=auto]', 'aria-pressed') == 'true', f'{tag}: ... and latches again')
     page.locator('.tp [data-key=flip]').click(); page.wait_for_timeout(1500)
     said = page.evaluate("document.querySelector('.tp-np-song').textContent")
-    check(page.inner_text('.tp-np-side') == 'Side B' and 'Salt and Ember' in said, f'{tag}: FLIP shows side B and says its song ({page.inner_text(".tp-np-side")!r}, {said!r})')
+    check(page.text_content('.tp-np-side').strip() == 'Side B' and 'Salt and Ember' in said, f'{tag}: FLIP shows side B and says its song ({page.text_content(".tp-np-side")!r}, {said!r})')
     shot(page, 'player-side-b')
     page.tap('.tp-back'); page.wait_for_timeout(500)
     check(page.locator('.tp:not(.hidden)').count() == 0, f'{tag}: Back closes the player')
     # ── wide: the shelf uses the width
     if w >= 700:
         check(page.locator('#pageMixtapes .tc.tc-wide').count() == 1, f'{tag}: a wide screen lays the crate out wide')
-        page.locator('.mt-view-cell[data-view="spines"]').tap(); page.wait_for_timeout(400)
+        page.locator(vc.rung('#pageMixtapes', 'spines')).tap(); page.wait_for_timeout(400)
         xs = page.evaluate("[...document.querySelectorAll('.cs-row')].map((e) => Math.round(e.getBoundingClientRect().x))")
         check(len(set(xs)) >= 2, f'{tag}: ... and the spines too ({xs})')
         shot(page, 'spines-wide')

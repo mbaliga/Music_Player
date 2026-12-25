@@ -1,6 +1,7 @@
 """Shared harness for scripts/verify-basics.py: the dev server, the audio tap (measures what the engine really outputs) and a mocked phone library of
 real tone files, so every claim is the dominant frequency of the output, never app state."""
 import json, os, re, socket, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CH = os.environ.get('CHROME', '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome')
@@ -56,7 +57,7 @@ def open_app(b, URL, albums, secs=60, viewport=None, scan=True, ctx=None):
     ctx.add_init_script(device_script(albums, secs))
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL); pg.wait_for_function(READY, timeout=30000); pg.wait_for_timeout(800)
     if scan:
         pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
@@ -111,7 +112,7 @@ def open_app_pb(b, URL, albums, secs=60, viewport=None, ctx=None):
     ctx.add_init_script(PLAYBACK_MOCK)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL); pg.wait_for_function(READY, timeout=30000); pg.wait_for_timeout(800)
     pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
     pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=30000)

@@ -89,6 +89,11 @@ def key_center(page):
     return r
 def lock(page, T):
     x, y, _, _ = key_center(page); T.tap(x, y); time.sleep(0.25)
+# the lock key over the cassette player: the deck keeps the app's standard header (R2-24), so its key sits in the player's own header
+# (.tp .page-actions .dm-key) and the floating key stands down while the player is open; the floating key is the fallback
+DECK_LOCK_JS = """() => { const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  const k = [...document.querySelectorAll('.tp:not(.hidden) .page-actions .dm-key, .dm-key-float')].find(vis); if (!k) return null;
+  const r = k.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, k.classList.contains('dm-key-float') ? 'float' : 'header']; }"""
 def unlock_hold(page, T, ms=1000):
     x, y, _, _ = key_center(page); T.down((x, y)); time.sleep(ms / 1000); T.up(); time.sleep(0.3)
 def set_cfg(page, **kw): page.evaluate("p => runoutDeviceMode.settings.set(p)", kw)
@@ -230,8 +235,13 @@ def run_size(p, w, h):
     # a stray touch does not wake; a button works; double tap wakes
     T.tap(w / 2, 300); time.sleep(0.5)
     check(dm(page)['aod'], f'{tag}: a single stray touch does not wake the AOD')
-    px, py = center(page, '#tt-b78'); T.tap(px, py); time.sleep(0.4)
-    check(dm(page)['aod'] and page.evaluate("document.getElementById('tt-b78').getAttribute('aria-pressed')") == 'true', f'{tag}: an AOD button works directly and the AOD stays')
+    # review R1-36 (quiet AOD): only the clock, the title and a thin disc arc are lit; every key goes dark, the lock key alone stays. So the
+    # speed keys are not drawn, a tap where one sat does nothing, and the AOD stays (the docs' older "AOD buttons work directly" is superseded)
+    px, py = center(page, '#tt-b78'); before = page.evaluate("document.getElementById('tt-b78').getAttribute('aria-pressed')")
+    drawn = page.evaluate("(() => { const vis = (e) => getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; return ['#tt-b78', '#tt-playBtn', '#tt-bp'].filter((q) => vis(document.querySelector(q))); })()")
+    lockvis = page.evaluate("[...document.querySelectorAll('.dm-key')].some((k) => getComputedStyle(k).visibility === 'visible' && k.getBoundingClientRect().width > 0)")
+    T.tap(px, py); time.sleep(0.4)
+    check(dm(page)['aod'] and not drawn and lockvis and page.evaluate("document.getElementById('tt-b78').getAttribute('aria-pressed')") == before, f'{tag}: the AOD draws no keys but the lock key; a tap where the 78 key sat does nothing and the AOD stays (drawn {drawn}, lock key shown {lockvis})')
     T.tap(w / 2, 250); time.sleep(0.12); T.tap(w / 2, 252); time.sleep(0.6)
     check(not dm(page)['aod'] and dm(page)['locked'], f'{tag}: double-tap anywhere wakes the AOD (still locked)')
     check('aod' not in attr(page) and page.evaluate("window.requestAnimationFrame.toString().indexOf('native code') >= 0"), f'{tag}: rAF restored after AOD')
@@ -306,12 +316,13 @@ def run_size(p, w, h):
         page.wait_for_selector('#pageMixtapes .tc-case.popped', timeout=8000)      # the Stack view is a crate: a tap on the popped tape plays it
         page.locator('#pageMixtapes .tc-case.popped').tap(); page.wait_for_selector('.tp:not(.hidden)', timeout=8000); page.wait_for_timeout(2500)
     def mx_teardown():
+        page.evaluate("(() => { const c = document.querySelector('.ly-ov:not([hidden]) .ly-close'); if (c) c.click(); })()"); page.wait_for_timeout(400)
         page.evaluate("document.querySelector('.tp .btn-close') && document.querySelector('.tp .btn-close').click()"); page.wait_for_timeout(500)
     to_section(page, 'mixtapes')
     mx_setup(); shot('mixtapes-normal')
-    check(page.evaluate("getComputedStyle(document.querySelector('.dm-key-float')).display") != 'none', f'{tag}: the floating lock key shows over the cassette player')
-    fk = page.evaluate("() => { const r = document.querySelector('.dm-key-float').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
-    T.tap(*fk); time.sleep(0.3)
+    fk = page.evaluate(DECK_LOCK_JS)
+    check(fk is not None and fk[2] == 'header', f'{tag}: the lock key shows in the cassette player\'s own header ({fk})')
+    T.tap(fk[0], fk[1]); time.sleep(0.3)
     check(dm(page)['locked'], f'{tag}: Mixtapes: the floating key locks while the player is open')
     keys = page.evaluate("document.querySelectorAll('.tp [role=button]').length")
     shot('mixtapes-locked')
@@ -320,6 +331,10 @@ def run_size(p, w, h):
     cx, cy = center(page, '.tp-chip'); T.tap(cx, cy); time.sleep(0.3)
     chip_after = page.evaluate("[...document.querySelectorAll('.tp-chip')].map(c => c.getAttribute('aria-pressed') + c.textContent).join()")
     check(chip_before == chip_after, f'{tag}: Mixtapes: skin chips are frozen while locked')
+    # ... and the press on the frozen key goes nowhere: it must not fall through the deck onto a live key of the page under it
+    leak = page.evaluate("(() => { const o = document.querySelector('.ly-ov:not([hidden]), .search-ov:not(.hidden), .mt-menu-ov'); return o ? o.className : ''; })()")
+    check(not leak, f'{tag}: Mixtapes: a tap on the frozen Look key opens nothing ({leak or "nothing opened"})')
+    # (if something opened, mx_teardown closes it once the deck is unlocked again, so the steps after it still run)
     kx, ky = page.evaluate("() => { const k = document.querySelector('.tp [data-key=play]') || document.querySelector('.tp [data-key]'); const r = k.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
     page.evaluate("window.__keyHits = 0; document.querySelectorAll('.tp [data-key]').forEach(k => k.addEventListener('pointerdown', () => window.__keyHits++))")
     T.tap(kx, ky); time.sleep(0.4)
@@ -366,11 +381,12 @@ def run_size(p, w, h):
     check(page.evaluate("document.querySelectorAll('.dm-gear').length") == 0, f'{tag}: the temporary lock-sheet gear is gone from the page headers')
     page.evaluate("document.querySelector('.st-group[data-group=\"device-mode\"]') && (document.querySelector('.st-group[data-group=\"device-mode\"]').open = true)")
     page.locator('.st-group[data-group="device-mode"] .st-btn').first.click(); time.sleep(0.4)
-    check(page.evaluate("!!document.querySelector('.dm-sheet')"), f'{tag}: the Device mode sheet opens from Settings > Device mode')
-    sh = page.evaluate('''(() => { const o = document.querySelector('.dm-sheet').getBoundingClientRect(), c = document.querySelector('.dm-sheet-card').getBoundingClientRect(); const sm = [...document.querySelectorAll('.dm-sheet button, .dm-sheet [role=switch], .dm-sheet input')].filter(b => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44).map(b => b.className + ':' + b.getBoundingClientRect().width + 'x' + b.getBoundingClientRect().height);
+    opened = page.evaluate("!!document.querySelector('.dm-sheet')")
+    check(opened, f'{tag}: the Device mode sheet opens from Settings > Device mode' + ('' if opened else f' (page errors: {errs[-1:]})'))
+    sh = None if not opened else page.evaluate('''(() => { const o = document.querySelector('.dm-sheet').getBoundingClientRect(), c = document.querySelector('.dm-sheet-card').getBoundingClientRect(); const sm = [...document.querySelectorAll('.dm-sheet button, .dm-sheet [role=switch], .dm-sheet input')].filter(b => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44).map(b => b.className + ':' + b.getBoundingClientRect().width + 'x' + b.getBoundingClientRect().height);
       return { full: Math.abs(o.width - innerWidth) < 1 && Math.abs(o.height - innerHeight) < 1 && c.width >= innerWidth - 1, native: document.querySelectorAll('.dm-sheet select, .dm-sheet input[type=checkbox]').length, switches: document.querySelectorAll('.dm-sheet [role=switch]').length, segs: document.querySelectorAll('.dm-sheet [role=radiogroup]').length, small: sm, scrollW: document.querySelector('.dm-sheet-card').scrollWidth <= innerWidth }; })()''')
-    check(sh['full'] and sh['native'] == 0 and sh['switches'] >= 6 and sh['segs'] >= 3 and not sh['small'] and sh['scrollW'], f'{tag}: the Device mode sheet is full-screen on the phone, uses switches / segmented choices (no native checkbox or select) with >= 44 px controls ({sh})')
-    shot('settings-sheet'); page.evaluate("document.querySelector('.dm-done').click()")
+    if sh: check(sh['full'] and sh['native'] == 0 and sh['switches'] >= 6 and sh['segs'] >= 3 and not sh['small'] and sh['scrollW'], f'{tag}: the Device mode sheet is full-screen on the phone, uses switches / segmented choices (no native checkbox or select) with >= 44 px controls ({sh})')
+    if sh: shot('settings-sheet'); page.evaluate("document.querySelector('.dm-done').click()")
 
     check(not errs, f'{tag}: no page errors {errs[:3]}')
     b.close()
@@ -421,7 +437,12 @@ def new_ui_albums(p, w, h):
     T.drag(T.line(w * 0.75, fy, w * 0.2, fy, 8)); time.sleep(1.2)
     title1 = page.evaluate("document.querySelector('.tl-title').textContent")
     check(title1 != title0, f'{tag}: [control] a coverflow swipe changes the focused album when unlocked ("{title0}" -> "{title1}")')
-    rx, ry = center(page, '.tl-trk'); T.tap(rx, ry); time.sleep(0.8)
+    # the tracklist is printed on the sleeve's back: its key turns the sleeve over, then a row tap picks the track
+    # (the swipe may have brought the demo record round, which has no sleeve to turn: put a scanned album in the centre first)
+    page.evaluate(f"(() => {{ const a = {APP}; const k = a.tlib.getFocus(); if (a.albums[k] && a.albums[k].builtin) a.tlib.focus(a.albums.findIndex((x) => !x.builtin), {{ animate: false }}); }})()"); time.sleep(0.5)
+    fx_, fy_ = center(page, '.tl-flip'); T.tap(fx_, fy_); time.sleep(0.8)
+    check(page.evaluate(f'{APP}.tlib.isSleeveOpen()'), f'{tag}: [control] the Tracklist key turns the sleeve over when unlocked')
+    rx, ry = center(page, '.tl-back .tl-trk'); T.tap(rx, ry); time.sleep(0.8)
     check(page.evaluate('window.__sel') >= 1, f'{tag}: [control] a track-row tap selects a track when unlocked')
     T.pinch(w / 2, h / 2, 20, 120); time.sleep(0.9)            # spread: back to the player (still unlocked)
     page.evaluate(f'{APP}.stage.dispatch({{type: "zoomTo", z: 0}})'); time.sleep(1.2)
@@ -460,7 +481,12 @@ def new_ui_albums(p, w, h):
     fy = center(page, '.tl-slot')[1]
     T.drag(T.line(w * 0.75, fy, w * 0.2, fy, 8)); time.sleep(1.0)
     check(page.evaluate("document.querySelector('.tl-title').textContent") == t_before, f'{tag}: LOCKED: a coverflow swipe does nothing')
-    rx, ry = center(page, '.tl-trk'); T.tap(rx, ry); time.sleep(0.5)
+    page.evaluate(f"(() => {{ const a = {APP}; const k = a.tlib.getFocus(); if (a.albums[k] && a.albums[k].builtin) a.tlib.focus(a.albums.findIndex((x) => !x.builtin), {{ animate: false }}); }})()"); time.sleep(0.5)
+    fx_, fy_ = center(page, '.tl-flip'); T.tap(fx_, fy_); time.sleep(0.6)
+    check(not page.evaluate(f'{APP}.tlib.isSleeveOpen()'), f'{tag}: LOCKED: the Tracklist key does not turn the sleeve')
+    page.evaluate(f'{APP}.tlib.openSleeve()'); time.sleep(0.6)            # turned over through the test hook, its rows must still refuse a tap
+    rx, ry = center(page, '.tl-back .tl-trk'); T.tap(rx, ry); time.sleep(0.5)
+    page.evaluate(f'{APP}.tlib.closeSleeve(false)'); time.sleep(0.3)
     cvx, cvy = center(page, '.tl-cv[aria-selected="true"], .tl-cv'); T.tap(cvx, cvy); time.sleep(0.5)
     check(page.evaluate('window.__sel') == 0 and page.evaluate('window.__cov') == 0, f'{tag}: LOCKED: track-row and cover taps do nothing (sel {page.evaluate("window.__sel")}, cover {page.evaluate("window.__cov")})')
     chip = page.evaluate("document.querySelector('.tl-f[aria-pressed=false], .tl-f') && document.querySelector('.tl-f:not([aria-pressed=true])') ? 1 : 0")
@@ -507,8 +533,8 @@ def new_ui_cassette(p, w, h):
     check(shown, f'{tag}: [control] tapping the tape reveals the song list when unlocked')
     T.tap(tx, ty - 40); time.sleep(0.3)
     a0 = auto(); s0 = side()
-    fk = page.evaluate("() => { const r = document.querySelector('.dm-key-float').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
-    T.tap(*fk); time.sleep(0.3)
+    fk = page.evaluate(DECK_LOCK_JS)
+    T.tap(fk[0], fk[1]); time.sleep(0.3)
     check(dm(page)['locked'], f'{tag}: locked with the cassette player open')
     page.evaluate("document.querySelector('.tp-list').classList.add('hidden')")
     T.tap(tx, ty - 40); time.sleep(0.4)
@@ -585,10 +611,12 @@ def minibar_locked(p, w, h):
     check(page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == 'settings', f'{tag}: LOCKED: the mini bar title does not navigate')
     jump(page, 61000); time.sleep(0.5)
     check(dm(page)['aod'], f'{tag}: AOD on with the mini bar')
-    ol = page.evaluate("getComputedStyle(document.querySelector('.minibar-toggle')).outlineStyle")
-    check(ol == 'solid', f'{tag}: AOD: the mini bar Pause key is drawn lit ({ol})')
-    tx, ty = center(page, '.minibar-toggle'); T.tap(tx, ty); time.sleep(0.8)
-    check(dm(page)['aod'] and not playing(), f'{tag}: AOD: the mini bar Pause works directly and the AOD stays')
+    # review R1-36 (quiet AOD): only the clock, the title and a thin disc arc are lit, the lock key alone stays; the mini bar goes dark with
+    # the rest of the shell, so its Pause is not drawn, a tap where it sat changes nothing and the AOD stays
+    mbv = page.evaluate("getComputedStyle(document.querySelector('.minibar-toggle')).visibility")
+    check(mbv == 'hidden', f'{tag}: AOD: the mini bar is not drawn (visibility {mbv})')
+    was = playing(); tx, ty = center(page, '.minibar-toggle'); T.tap(tx, ty); time.sleep(0.8)
+    check(dm(page)['aod'] and playing() == was, f'{tag}: AOD: a tap where the mini bar Pause sat changes nothing and the AOD stays')
     check(not errs, f'{tag}: no page errors {errs[:3]}')
     b.close()
 
@@ -643,7 +671,7 @@ def aod_new_ui(p, w, h):
         cnt = page.evaluate("""() => new Promise((res) => { let n = 0; const loop = () => { n++; requestAnimationFrame(loop); }; requestAnimationFrame(loop); setTimeout(() => res(n), 5200); })""")
         check(cnt <= 7, f'{tag}: {sec}: rAF callbacks in 5.2 s of AOD: {cnt} (<= 1 per second)')
         vis = page.evaluate("[...document.querySelectorAll('canvas')].filter(c => { const r = c.getBoundingClientRect(); return r.width > 4 && getComputedStyle(c).visibility !== 'hidden' && getComputedStyle(c).display !== 'none'; }).map(c => c.className || c.id)")
-        check(vis == ([ 'tt-layer tt-disc' ] if sec == 'albums' else []), f'{tag}: {sec}: visible canvases in AOD: {vis}')
+        check(vis == [], f'{tag}: {sec}: no canvas is drawn in the quiet AOD (R1-36: clock, title and a thin arc only): {vis}')
         if sec == 'albums':
             page.screenshot(path=f'{SHOTS}/{tag}-albums-aod-outline.png')
             # the stage is static in AOD: count canvas repaints (clearRect on the disc canvas) and arm placements over 5.2 s while the record plays

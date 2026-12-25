@@ -11,6 +11,7 @@ cassette never moves the drawer; vinyl scrub still changes the rate; tap on the 
 last section is remembered; a playing radio station and a playing mixtape survive section changes and show the mini bar.
 """
 import json, math, os, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(ROOT, 'scripts/verify-canned-radio.py')).read()
 src = src[:src.index('def run():')]
@@ -75,7 +76,7 @@ def boot(b, w, h, tag, seed_mix=True, speech=False, light=False):
     if speech: ctx.add_init_script(FAKE_SPEECH)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/index.json' not in m.text and '404' not in m.text else None)
+    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/index.json' not in m.text and '404' not in m.text else None)
     page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
     page.wait_for_timeout(600)
@@ -85,7 +86,7 @@ def scan_albums(page, folder, n=1):
     """the library is the stage's zoomed-out view: scan through its toolbar button"""
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(800)
     with page.expect_file_chooser() as fc:
-        page.click('.tl-scan')
+        vc.click_scan(page)
     fc.value.set_files(folder)
     page.wait_for_function('n => window.__rt.app().albums.filter(a => !a.builtin).length >= n', arg=n, timeout=30000)
     page.wait_for_timeout(900)
@@ -102,7 +103,7 @@ def pick(page, kind):
     """zoom out, focus the first album of `kind`, tap its first track (the library is the stage's zoomed-out view)"""
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(700)
     page.evaluate("k => { const a = window.__rt.app(); a.tlib.focus(a.albums.findIndex(x => x.kind === k && !x.builtin), {animate: false}); }", kind); page.wait_for_timeout(500)
-    page.locator('.tl-trk').first.click(); page.wait_for_timeout(2500)
+    vc.open_sleeve(page).first.click(); page.wait_for_timeout(2500)   # the tracklist is printed on the sleeve's back: turn it over first
 
 with sync_playwright() as p:
     b = launch(p)
@@ -123,9 +124,9 @@ with sync_playwright() as p:
         shot('albums-closed')
         # the Vinyl player fills the card (src/turntable/); the library is its zoomed-out view
         m = page.evaluate('(() => { const s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect(); return { sw: s.width, sh: s.height, cw: c.width, ch: c.height }; })()')
-        hd = page.evaluate('(() => { const h = document.querySelector("#pageAlbums .page-head").getBoundingClientRect(), s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(); return { h: h.height, bottom: h.bottom, stageTop: s.top, title: (document.querySelector("#pageAlbums .page-title").innerText || "").trim(), titleShown: getComputedStyle(document.querySelector("#pageAlbums .page-title")).display !== "none" }; })()')
+        hd = page.evaluate('(() => { const h = document.querySelector("#pageAlbums .page-head").getBoundingClientRect(), s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(); return { h: h.height, bottom: h.bottom, stageTop: s.top, title: (document.querySelector("#pageAlbums .page-title").innerText || "").trim(), want: (document.querySelector(".drawer-item[data-section=albums]").firstChild.textContent || "").trim(), titleShown: getComputedStyle(document.querySelector("#pageAlbums .page-title")).display !== "none" }; })()')
         check(abs(m['sw'] - m['cw']) < 2 and abs(m['sh'] + hd['h'] - m['ch']) < 2, f'{tag}: the stage fills the Albums card below its header ({m["sw"]:.0f}x{m["sh"]:.0f} + {hd["h"]:.0f} header in {m["cw"]:.0f}x{m["ch"]:.0f})')
-        check(hd['title'] == 'Albums' and hd['titleShown'] and hd['bottom'] <= hd['stageTop'] + 1, f'{tag}: Albums has its own header (title "{hd["title"]}") and the menu button covers no part of the stage')
+        check(hd['title'] and hd['title'] == hd['want'] and hd['titleShown'] and hd['bottom'] <= hd['stageTop'] + 1, f'{tag}: the player has its own header, titled as the menu names it (title "{hd["title"]}", menu "{hd["want"]}") and the menu button covers no part of the stage')
         small = page.evaluate('[...document.querySelectorAll(".page .page-head button, .page .tt-details-btn")].filter(b => b.offsetParent && (b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44)).map(b => b.className + " " + b.getBoundingClientRect().width + "x" + b.getBoundingClientRect().height)')
         check(not small, f'{tag}: every header control on Albums is at least 44x44 ({small})')
         # the edge tab is drawn only while the edge is in use or hinted (R1-30): at rest it is gone, never left over the record or the lists
@@ -362,9 +363,13 @@ with sync_playwright() as p:
     nm = page.evaluate("""() => { const own = (n) => n.nodeType === 3 ? n.textContent : (n.nodeType === 1 && n.getAttribute('aria-hidden') !== 'true' ? [...n.childNodes].map(own).join('') : '');
       const ok = (s) => { const e = document.querySelector(s); if (!e) return 'missing ' + s; const vis = (e.textContent || '').replace(/[\u2190-\u21ff]/g, '').trim().toLowerCase(); const name = (e.getAttribute('aria-label') || own(e)).trim().toLowerCase(); return name.startsWith(vis) && vis ? 'ok' : `${s}: name "${name}" vs visible "${vis}"`; };
       const lb = document.getElementById('btnLibrary');
-      return { x1: ok('#themeX1'), x2: ok('#themeX2'), lib: lb ? { pressed: lb.hasAttribute('aria-pressed'), label: lb.getAttribute('aria-label'), text: lb.textContent.trim() } : null }; }""")
+      return { x1: ok('#themeX1'), x2: ok('#themeX2'), lib: lb ? { pressed: lb.getAttribute('aria-pressed'), label: lb.getAttribute('aria-label'), text: lb.textContent.trim() } : null }; }""")
     check(nm['x1'] == 'ok' and nm['x2'] == 'ok', f'the theme overlay Back buttons: accessible name starts with the visible text ({nm["x1"]}; {nm["x2"]})')
-    check(nm['lib'] and not nm['lib']['pressed'] and nm['lib']['label'] is None and nm['lib']['text'] == 'Records', f'the Records button uses ONE naming pattern: its visible label is its name, no aria-pressed / aria-label ({nm["lib"]})')
+    # R2-11: the Records key keeps ONE name (its visible label, no aria-label) and states open / closed with aria-pressed, never by renaming
+    check(nm['lib'] and nm['lib']['pressed'] == 'false' and nm['lib']['label'] is None and nm['lib']['text'] == 'Records', f'the Records button uses ONE naming pattern: its visible label is its name, no aria-label, not pressed while the records are down ({nm["lib"]})')
+    page.click('#pageAlbums #btnLibrary'); page.wait_for_timeout(900)
+    lb2 = page.evaluate("(() => { const lb = document.getElementById('btnLibrary'); return { pressed: lb.getAttribute('aria-pressed'), label: lb.getAttribute('aria-label'), text: lb.textContent.trim(), z: window.__rt.app().shell && document.querySelector('#pageAlbums .tl-lib') ? !document.querySelector('#pageAlbums .tl-lib').hasAttribute('inert') : null }; })()")
+    check(lb2['pressed'] == 'true' and lb2['label'] is None and lb2['text'] == 'Records' and lb2['z'], f'pressed, it opens the records and says so with aria-pressed, keeping its one name ({lb2})')
     ctx.close()
 
     # ---- landscape + small phone: usable, no horizontal scroll
