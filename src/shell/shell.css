@@ -11,15 +11,13 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-@supports (background: color-mix(in srgb, red, blue)) {
-  :root { --peek: color-mix(in srgb, var(--violet) 38%, var(--bg)); }
-}
+/* R6-15: the card peeking under the pulled-aside card is another card (the surface's own grey), not a slab of the accent or a green */
 /* Light theme, built-in palette only (a custom theme sets --bg inline and brings its own colours): the reference's soft grey. */
 :root[data-theme="light"]:not([style*="--bg"]) {
   --shell-bg: linear-gradient(165deg, #e9eaed 0%, #d6d8dc 100%);
   --card-bg: #fbfbfc;
   --card-veil: rgba(40,42,50,.07);
-  --peek: #7fa58a;
+  --peek: #c9cbd1;
 }
 
 .shell {

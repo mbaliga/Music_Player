@@ -81,10 +81,10 @@ test('R2-10: Settings keys carry their act; destructive keys are drawn as remove
   } finally { d.uninstall(); }
 });
 
-test('R2-10: state controls are squarish outside; one chosen look (accent-ink fill, contrast name) for chips, sorts and speeds', () => {
-  assert.match(rule('.hy-cells.state'), /border-radius: var\(--hy-hard-cell, 2\.4px\)/);
+test('R2-10 / R6-04: no squarish second outline for one-of choices; one chosen look (accent-ink fill, contrast name) for chips, sorts and speeds', () => {
+  assert.ok(!css.includes('.hy-cells.state'), 'a one-of choice is always the capsule (R6-04)');
   const chosen = css.slice(css.indexOf(':root :is(.sort-chip.active'), css.indexOf('}', css.indexOf(':root :is(.sort-chip.active')));
-  for (const s of ['.sort-chip.active', '.so-chip.on', '.sg-chip[aria-pressed="true"]', '.tl-chip[aria-pressed="true"] .tl-pill']) assert.ok(chosen.includes(s), s);
+  for (const s of ['.sort-chip.active', '.so-chip.on', '.sg-chip[aria-pressed="true"]', '.tl-grp > .tl-chip[aria-pressed="true"]']) assert.ok(chosen.includes(s), s);
   assert.match(chosen, /background: var\(--hy-accent-ink\)/); assert.match(chosen, /color: var\(--hy-on-accent-ink\)/);
   assert.doesNotMatch(css, /\.so-chip\.on \{ background: var\(--ink\)/, 'no second (cream) chosen look');
   const songs = read('src/songs/songs.css');
@@ -93,14 +93,14 @@ test('R2-10: state controls are squarish outside; one chosen look (accent-ink fi
   assert.match(spoke, /background-color: var\(--hy-accent-ink\)/);
 });
 
-test('R2-10: Repeat and the sleep timer are state controls; other segments stay choices', async () => {
+test('R6-04: Repeat, the sleep timer and every other segment are the one choice capsule (an old { state } flag changes nothing)', async () => {
   const d = installDom();
   try {
     const { seg } = await import('../src/settings/controls.js');
-    assert.match(seg('Repeat', [{ value: 'off', label: 'Off' }, { value: 'all', label: 'All' }], () => 'off', () => {}).el.className, /\bstate\b/);
-    assert.match(seg('Sleep timer', [{ value: 0, label: 'Off' }], () => 0, () => {}).el.className, /\bstate\b/);
-    assert.doesNotMatch(seg('Dark ground', [{ value: 'dark', label: 'Soft' }], () => 'dark', () => {}).el.className, /\bstate\b/);
-    assert.match(seg('Anything', [{ value: 1, label: 'One' }], () => 1, () => {}, { state: true }).el.className, /\bstate\b/);
+    for (const [label, opts] of [['Repeat', {}], ['Sleep timer', { state: true }], ['Dark ground', {}], ['Anything', { state: true }]]) {
+      const cls = seg(label, [{ value: 1, label: 'One' }, { value: 2, label: 'Two' }], () => 1, () => {}, opts).el.className;
+      assert.match(cls, /\bhy-cells\b/, label); assert.doesNotMatch(cls, /\bstate\b/, label);
+    }
   } finally { d.uninstall(); }
 });
 

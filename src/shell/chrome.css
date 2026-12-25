@@ -53,6 +53,15 @@
   background: var(--surface2); color: var(--ink); border: 1px solid var(--border); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .drawer-pill .ic { width: 22px; text-align: center; font-size: 17px; color: var(--ink2); }
+/* R6-15: drawn glyphs (Hyle's equalizer for Audiophile, a ringed question mark for Help), never typed characters */
+.drawer-pill .ig { display: inline-flex; width: 22px; justify-content: center; color: var(--ink2); line-height: 0; }
+.drawer-pill .ig svg { display: block; }
+.drawer-pill[aria-pressed="true"] .ig { color: inherit; }
+/* the theme: the Settings capsule itself (.hy-theme, hyle.css); its first-Light note under it */
+.drawer-theme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.drawer-theme .hy-theme { align-self: flex-start; }
+.drawer-note { max-width: min(30ch, calc(var(--open-w, 56vw) - 40px)); margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink2); }
+.drawer-note[hidden] { display: none; }
 .drawer-pill:active { transform: scale(.96); }
 .drawer-pill[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--on-accent, #111); }
 .drawer-pill[aria-pressed="true"] .ic { color: inherit; }

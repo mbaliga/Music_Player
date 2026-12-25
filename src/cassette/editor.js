@@ -23,7 +23,7 @@ import { note, noteUndo, noteScreenChanged } from './shared-ui.js';   // the app
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
   createMixtape, NEW_TAPE_STYLE_ID, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
-  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur, tapeMark, autoNote,
+  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur, tapeMark,
   TAPES, TAPE_IDS, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
 } from '../mixtape.js';
 import { createPicker } from '../mixtape-pick.js';
@@ -135,7 +135,8 @@ export function openEditor(ctx) {
   const top = h('div', { class: 'ed-top' }, prevWrap, h('div', { class: 'ed-gauges', role: 'group', 'aria-label': 'Tape capacity per side' }, gA, gB));
   const TABS = [['tape', 'Tape'], ['add', 'Add'], ['tracks', 'Tracks'], ['style', 'Style']];
   const tabBtns = {};
-  const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, ...TABS.map(([id, label]) => (tabBtns[id] = h('button', { type: 'button', role: 'tab', id: 'edtab-' + id, onclick: () => api.goTab(id) }, label))));
+  // the four tabs are one Hyle choice capsule (R6-04: the 24 Dec ruling; the recessed bar with a floating pill was ruled out on 8 Dec)
+  const tabs = h('div', { class: 'ed-tabs hy-cells', role: 'tablist', 'aria-label': 'Mixtape editor' }, ...TABS.map(([id, label]) => (tabBtns[id] = h('button', { type: 'button', role: 'tab', class: 'hy-cell', id: 'edtab-' + id, onclick: () => api.goTab(id) }, h('span', { class: 'hy-cell-l' }, label)))));
   const panels = {};
   const panel = h('div', { class: 'ed-panel' });
   // the round search key (R4-17), bottom-right as on every page and last in the tab order. In the editor, search means finding songs for the
@@ -311,13 +312,12 @@ export function openEditor(ctx) {
     w.value = m.cfg.wear; g.value = m.cfg.gloss;
     w.addEventListener('input', () => { m = withWear(m, +w.value); retape(); });
     g.addEventListener('input', () => { m = withGloss(m, +g.value); retape(); });
-    const note = h('input', { class: 'fld light', maxlength: MAX_NOTE, autocomplete: 'off', placeholder: autoNote(m), 'aria-label': 'Note on the label' });
-    note.value = m.cfg.text.note;
-    note.addEventListener('focus', () => { note.placeholder = autoNote(m); });   // what a blank note prints: this tape's own side and count, not an example
+    const note = h('input', { class: 'fld light', maxlength: MAX_NOTE, autocomplete: 'off', placeholder: 'A few small words under the name', 'aria-label': 'Note on the label' });
+    note.value = m.cfg.text.note;   // a blank note prints nothing (R6-20: the label's side letter and the gauges say the side and the count)
     note.addEventListener('input', () => { m = withText(m, { note: note.value }); retape(); });
     styleP.append(h('div', { class: 'ed-h' }, 'Cassette type'), grid, h('div', { class: 'ed-h' }, 'Handwriting'), pens, h('div', { class: 'ed-h' }, 'Ink'), inks,
       h('label', { class: 'rng' }, 'Wear', w), h('label', { class: 'rng' }, 'Gloss', g),
-      h('label', { class: 'ed-l light' }, 'Note on the label (blank = side and song count)', note));
+      h('label', { class: 'ed-l light' }, 'Note on the label', note));
   }
 
   panels.add = addTab.el; panels.tracks = tracksTab.el;

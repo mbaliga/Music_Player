@@ -326,7 +326,10 @@ const global = typeof window !== 'undefined' ? window : globalThis;
       var s = pen.upper ? String(str).toUpperCase() : String(str);
       return '<text x="' + x0 + '" y="' + y + '" font-family="' + pen.family + '" font-size="' + size.toFixed(1) + '" fill="' + ink + '" fill-opacity="' + op + '" letter-spacing="' + pen.ls + '" data-fit="' + maxW + '" data-size="' + size.toFixed(1) + '" transform="rotate(' + pen.tilt + ' ' + x0 + ' ' + y + ')">' + esc(s) + '</text>';
     }
-    out += line(105, T.title, 36 * pen.k, 0.95) + line(67, T.subtitle, 19 * pen.k, 0.8) + line(131, T.note, 14.5 * pen.k, 0.72);
+    // R6-20: the automatic second line ("Side A · 12 songs", src/mixtape.js autoNote) is not drawn: at a phone's size it came out about 5 px
+    // high, and the big side letter on the label and the editor's gauges already say both. A note the owner of the tape wrote is drawn.
+    var note = /^side [ab] · \d+ songs?$/i.test(String(T.note || '').trim()) ? '' : T.note;
+    out += line(105, T.title, 36 * pen.k, 0.95) + line(67, T.subtitle, 19 * pen.k, 0.8) + line(131, note, 14.5 * pen.k, 0.72);
     return out + '</g></g>';
   }
 

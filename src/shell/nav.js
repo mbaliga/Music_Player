@@ -74,8 +74,8 @@ export function createShell(opts = {}) {
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'drawer-item'; b.dataset.section = s.id; b.textContent = s.label;
+    if (s.icon === 'gear') { const g = document.createElement('span'); g.className = 'drawer-glyph'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = GEAR; b.append(g); }   // beside the name, the line under it
     if (s.sub) { const t = document.createElement('span'); t.className = 'drawer-sub'; t.textContent = s.sub; b.append(' ', t); }
-    if (s.icon === 'gear') { const g = document.createElement('span'); g.className = 'drawer-glyph'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = GEAR; b.append(g); }
     b.addEventListener('click', () => go(s.id));
     li.append(b); menu.append(li);
     return b;
