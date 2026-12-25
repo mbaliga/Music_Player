@@ -233,7 +233,7 @@ button, input, textarea, select { font-family: inherit; }
  *   find    a disc and a bar                 a lens and its handle (find, test)
  *   remove  a disc bitten out of the square  it is let go (forget, delete, clear)
  *   (data-form="more") one round outlet for each way out   the outlets become the choices (a key that opens choices): three round ports
- *           standing clear of the square's right edge
+ *           set into a plate in the square's right end
  * Primary is filled with the accent and set in its contrast colour; the rest sit on the surface. The parts are drawn by the key's own
  * ::before / ::after (no markup), so a key's words can change freely. --hy-ah is the key's height, which every part is measured from. */
 .hy-btn, .st-btn { --hy-ah: 48px; --hy-hard: calc(var(--hy-ah) * .05); --act-fill: var(--surface2); --act-ink: var(--ink); --act-mark: var(--hy-ink-3);
