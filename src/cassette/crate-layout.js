@@ -37,7 +37,8 @@ export function crateGeometry(w, h, count = Infinity) {
   return {
     w: W, h: H, landscape, caseW, caseH, cx, cy, back, front, step,
     lean: landscape ? 5 : 11, frontLean: landscape ? 6 : 9, lift: caseH * 0.05,
-    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: caseW },
+    // landscape: the name and the keys share one row under the case, so the row is wider than a small case (never past the stage's edge)
+    info: { x: cx - caseW / 2, y: cy + caseH / 2 + 18, w: landscape ? Math.max(caseW, Math.min(420, W - (cx - caseW / 2) - 12)) : caseW },
   };
 }
 

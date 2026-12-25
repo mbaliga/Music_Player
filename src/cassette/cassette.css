@@ -92,7 +92,9 @@
 .tp-back:focus-visible,.tp-chip:focus-visible,.tp-songs-btn:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
 .tp-np{width:100%;max-width:640px;display:grid;gap:4px;color:var(--cs-ink);min-width:0;padding-right:60px}   /* the lock key floats at the bottom right: keep clear of it */
 /* a tall portrait phone: the lock key sits well below this row, so Songs lines up with the deck's right edge */
-@media (orientation:portrait) and (min-height:700px){.tp-np{padding-right:0}}
+@media (orientation:portrait) and (min-height:700px){.tp-np{padding-right:0}
+  /* the deck and its name sit centred in the room under the top row, not stuck to it over an empty band */
+  .tp:not(.hidden) > .tp-host{margin-top:auto}.tp:not(.hidden) > .tp-np{margin-bottom:auto}}
 .tp-np-main{display:flex;align-items:center;gap:12px;min-width:0}
 .tp-np-text{flex:1;min-width:0;display:grid;gap:2px}
 .tp-np-tape{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.005em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -102,7 +104,7 @@
   .tp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:20px;row-gap:10px;align-items:start;justify-items:stretch;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
   .tp-host{grid-column:1;grid-row:1 / span 2;width:calc((100dvh - 16px) * var(--ar,.667));align-self:center}
   .tp-top{grid-column:2;grid-row:1;max-width:none}
-  .tp-np{grid-column:2;grid-row:2;max-width:none;align-self:start;gap:6px;padding-right:56px}
+  .tp-np{grid-column:2;grid-row:2;max-width:none;align-self:start;gap:6px;padding-right:0}   /* the lock key is at the bottom: Songs lines up with the Look chip above it */
   .tp-np-tape{font-size:26px}
 }
 .tp-list{position:absolute;left:12px;right:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));max-height:min(48%,420px);overflow-y:auto;z-index:4;list-style:none;margin:0;padding:0;background:color-mix(in srgb,var(--cs-surface) 96%,transparent);border:1px solid var(--cs-hair2);border-radius:20px;backdrop-filter:blur(8px)}
@@ -387,6 +389,16 @@
 .mt-sug-open svg{flex:none;color:var(--hy-accent-ink)}
 .mt-sug-hide{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
 .mt-sug-open:focus-visible,.mt-sug-hide:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+/* a short landscape phone: the suggestions are a slim column beside the crate instead of a line under it (under it, the line was cut in
+   half by the bottom of the page and the crate's keys by the bottom of its stage) */
+@media (orientation:landscape) and (max-height:520px){
+  #pageMixtapes .mt-shelf.mt-crate-on{display:grid;grid-template-columns:minmax(0,1fr) 208px;column-gap:12px;align-items:start}
+  #pageMixtapes .mt-crate-on > .mt-sug-line{display:grid;grid-template-columns:1fr 44px;grid-template-rows:auto minmax(0,1fr);align-items:center;gap:4px 4px;margin:0;align-self:stretch;min-height:0;contain:size}   /* size containment: the column takes the crate's height, never sets it */
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-head{grid-column:1;grid-row:1}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-hide{grid-column:2;grid-row:1}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-row{grid-column:1 / span 2;grid-row:2;flex-direction:column;align-items:stretch;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y proximity;max-height:100%;min-height:0;padding:0 0 18px;-webkit-mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent)}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-open{width:100%;box-sizing:border-box;white-space:normal;text-align:left;line-height:1.2;padding:6px 14px 6px 10px}
+}
 
 /* ── shelf bar, view switch (Hyle cell buttons), per-tape menu, spines rows, wide grid ─────────── */
 #mtBar{gap:6px;align-items:center}
@@ -426,9 +438,9 @@
 .cj-name{flex:1 1 auto;min-width:0;font-family:var(--cj-pen,cursive);font-size:15px;font-size:6.6cqw;line-height:1.05;color:var(--cj-ink,#2B2A28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.9cqw}
 .cj-len{flex:none;font:600 11px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:max(11px,4.4cqw);letter-spacing:.12em;color:var(--cj-ink,#2B2A28);padding-bottom:.9cqw}
 /* printed text a listener reads, or none: the tape length shows only where it prints at 11 px or more (the tile under a small jacket says it
-   in the app's own type), and the handwritten name only where the pen is at least 12 px (a smaller jacket keeps a blank spine strip) */
+   in the app's own type), and the handwritten name only where the pen is at least 10 px (a smaller jacket keeps a blank spine strip) */
 @container (max-width:239px){.cj-len{display:none}}
-@container (max-width:181px){.cj-name{visibility:hidden}}
+@container (max-width:149px){.cj-name{visibility:hidden}}
 .cj-tape{position:absolute;left:4.2%;right:4.2%;top:19%;bottom:3.6%}
 .cj .cj-tape > svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .7cqw .9cqw rgba(0,0,0,.38))}
 .cj-glass{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
@@ -454,9 +466,10 @@
 .tc-meta{margin-top:3px;font:400 12.5px/1.3 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);color:var(--ink2);font-variant-numeric:tabular-nums}
 .tc-keys{display:flex;align-items:center;gap:8px}
 .tc-pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;flex:none;-webkit-tap-highlight-color:transparent}
-.tc-key{display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--hy-base,var(--surface2));color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tc-key{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--hy-base,var(--surface2));color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tc-pill:focus-visible,.tc-key:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
-.tc-keys .hy-info{width:44px;height:44px;margin:0}   /* a full 44 px key, like its neighbours */
+.tc-keys .hy-info{flex:none;width:44px;height:44px;margin:0}   /* a full 44 px key, like its neighbours */
+.tc-info{min-width:min(236px,calc(100vw - 24px))}   /* Edit look, More and the info key always fit on one row, even beside a small case */
 .tc-info .tc-note{position:absolute;left:0;bottom:calc(100% + 10px);width:max(100%,260px);max-width:calc(100vw - 32px);box-sizing:border-box;margin:0;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.45)}
 /* landscape: name and keys on one row under the popped case */
 .tc.tc-wide .tc-info{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}

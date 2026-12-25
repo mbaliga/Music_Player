@@ -46,3 +46,14 @@ test('an editor note takes the status line for its time, then the line is repain
   await new Promise((r) => setTimeout(r, 120));
   assert.equal(ended, 10, 'a cleared note does not call back; one that runs out repaints its line');
 });
+
+test('landscape: the name and the keys get one row under the case (wider than a small case, never past the stage)', () => {
+  for (const [w, h] of [[695, 196], [915, 300], [520, 200]]) {
+    const g = crateGeometry(w, h);
+    assert.ok(g.info.w >= Math.min(380, w - g.info.x - 12) - 1e-6, `${w}x${h}: info ${g.info.w}`);
+    assert.ok(g.info.x + g.info.w <= w - 12 + 1e-6, `${w}x${h}: ends inside the stage`);
+    assert.ok(g.info.w >= g.caseW);
+  }
+  const p = crateGeometry(360, 600);
+  assert.equal(p.info.w, p.caseW, 'portrait keeps the info block the width of the case');
+});
