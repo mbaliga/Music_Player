@@ -188,7 +188,11 @@ export class MixtapeUI {
     } catch { /* no matchMedia */ }
     this.render();
     this._ensureShelf();   // its view switch stands under the header from the start, over the crate too
+    this._syncSwitch();
   }
+
+  /** The view switch shows only when there are tapes to show another way (an empty page has nothing to zoom out to). */
+  _syncSwitch() { if (this._shelf && this._shelf.row) this._shelf.row.hidden = !this.list.length; }
 
   /** Re-render after the library changed (persisted restore / re-link). */
   refresh() { if (this.listEl) this.render(); }
@@ -212,9 +216,11 @@ export class MixtapeUI {
         h('p', {}, sug ? 'No mixtapes yet. Tap “+ New”, or start from a suggestion below.' : noLib && this.d.scanMusic ? 'No mixtapes yet, and no music to put on one. Scan your music first.' : 'No mixtapes yet. Tap “+ New” to make one from your library.'),
         noLib && this.d.scanMusic ? h('button', { class: 'lib-scan mt-scan', type: 'button', onclick: async () => { try { await this.d.scanMusic(); } catch { /* cancelled */ } this.refresh(); } }, 'Scan music') : null));
       if (sug) el.append(sug);
-      if (this._shelf) this._shelf.refresh();
+      if (this._shelf) { this._shelf.close(); this._shelf.refresh(); }
+      this._syncSwitch();
       return;
     }
+    this._syncSwitch();
     const onMenu = (it) => { const m = this.byId(it.id); if (m) this._tapeMenu(m); };
     const host = h('div', { class: 'mt-tapes' });
     el.append(host);

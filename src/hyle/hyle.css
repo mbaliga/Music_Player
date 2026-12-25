@@ -176,7 +176,8 @@ button, input, textarea, select { font-family: inherit; }
  * full width up to 460 px. Its cells are icons (the rung's name is the accessible name); the chosen one is filled with the accent ink and
  * its strokes are heavier, so it reads in greyscale too. A shelf that is a direct child of its page starts under it (src/browse/shelf.css). */
 #shell .page { --vswitch-h: 0px; }
-#shell .page:has(> .vswitch-row) { --vswitch-h: 56px; }
+#shell .page:has(> .vswitch-row:not([hidden])) { --vswitch-h: 56px; }
+.vswitch-row[hidden] { display: none !important; }
 #shell #pageAlbums:not([data-browse="1"]) { --vswitch-h: 0px; }
 .vswitch-row { flex: none; position: relative; z-index: 305; box-sizing: border-box; height: 56px; margin: 0;
   padding: 4px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; justify-content: center; }
@@ -184,7 +185,7 @@ button, input, textarea, select { font-family: inherit; }
  * box starts under it (library.js fits the carousel to that box); on the player itself there is no bar */
 #shell #pageAlbums > .vswitch-row { position: absolute; left: 0; right: 0; top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); background: #000; }
 #shell #pageAlbums:not([data-browse="1"]) > .vswitch-row { display: none; }
-#shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 56px; }
+#shell #pageAlbums:has(> .vswitch-row:not([hidden])) .tt-lib { top: 56px; }
 /* a landscape phone has about 410 px of height: the bar moves up into the header band (between the title or Back and the header's keys) on
  * every page, so it still stands in one place on every rung and costs no height */
 @media (orientation: landscape) and (max-height: 520px) {
