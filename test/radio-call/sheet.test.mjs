@@ -59,7 +59,7 @@ test('ready -> recording -> sent: the status says when it airs, the music is duc
     assert.equal(s.open, true);
     assert.equal(sh.state(), 'ready');
     assert.equal(part(sh.el, 'call-status').textContent, 'On air in the next break.');
-    assert.ok(sh.el.find((e) => e.textContent === 'Call You City'));
+    assert.ok(sh.el.find((e) => e.textContent === 'Call You City Radio'), 'the full station name, never "Call You City" (R1-33)');
     // the privacy note sits behind the info key
     const key = part(sh.el, 'call-privacy');
     const note = sh.el.find((e) => e.className === 'hy-note' && e.textContent === PRIVACY_NOTE);
@@ -143,6 +143,7 @@ test('the ring card: Answer, Decline, or missed after the timeout', async () => 
     const timers = { setTimeout: (f) => { fire = f; return 1; }, clearTimeout: () => { fire = null; } };
     const a = mountRingCard(host, { question: 'How is your day going so far?', stationName: 'You', onAnswer: () => seen.push('answer'), onDecline: (w) => seen.push(w), timers });
     assert.equal(host.children[0], a.el);
+    assert.ok(a.el.find((e) => e.textContent === 'You Radio is calling'), 'a bare "You" is named in full');
     assert.ok(a.el.find((e) => e.textContent === 'How is your day going so far?'));
     act(a.el, 'answer').click();
     assert.deepEqual(seen, ['answer']); assert.equal(host.children.length, 0); assert.equal(fire, null);
@@ -179,7 +180,7 @@ test('the You panel: a "Call in" key when the session takes calls (none otherwis
     s.fire({ type: 'ring', callId: 'r1', question: 'What are you up to right now?' });
     const ring = part(host, 'call-ring');
     assert.ok(ring, 'the incoming-call card');
-    assert.ok(ring.find((e) => e.textContent === 'You City is calling'));
+    assert.ok(ring.find((e) => e.textContent === 'You City Radio is calling'));
     act(ring, 'decline').click();
     assert.equal(part(host, 'call-ring'), null);
     s.fire({ type: 'call', phase: 'queued', callId: 'c1' });
@@ -189,4 +190,13 @@ test('the You panel: a "Call in" key when the session takes calls (none otherwis
     mountYouPanel(host2, make(false), { doc });
     assert.equal(act(host2, 'call-in'), null, 'no calls offered: no key');
   } finally { uninstall(); }
+});
+
+test('R1-33: the call sheet and ring card always use the full station name', async () => {
+  const { fullStationName } = await import('../../src/radio/call/sheet.js');
+  assert.equal(fullStationName('You'), 'You Radio');
+  assert.equal(fullStationName('You City'), 'You City Radio');
+  assert.equal(fullStationName('You Radio'), 'You Radio');
+  assert.equal(fullStationName(''), 'You Radio');
+  assert.equal(fullStationName(null), 'You Radio');
 });
