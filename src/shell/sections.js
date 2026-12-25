@@ -15,14 +15,16 @@ export const PLACE = Object.freeze({ home: 'Library', records: 'Records', player
  *  `browse`: a browse screen (the crate, the tuner, the songs arc and their grids and lists). Its header's top-left key is Back to the
  *  stacks instead of the menu (the menu stays one edge-drag away). Albums is a browse screen only while its carousel is open (main.js). */
 export const HOME_SECTION = 'library';
+// R6-15: every entry has a plain-word line under its name (none named a place twice: the drawer's Turntable is the record player, and the
+// records themselves are Records, the stack and the header key that open them)
 export const SECTIONS = Object.freeze([
   Object.freeze({ id: 'library', label: PLACE.home, sub: 'Your stacks' }),   // home: Records, Mixtapes and Songs as stacks; Back always returns here
-  Object.freeze({ id: 'albums', label: PLACE.player, sub: 'Records and CDs' }),   // the player: the records library opens over it (main.js)
+  Object.freeze({ id: 'albums', label: PLACE.player, sub: 'The record player' }),   // the player: the records library opens over it (main.js)
   Object.freeze({ id: 'songs', label: 'Songs', sub: 'Every song', browse: true }),   // the flat A-Z list of everything on the phone
-  Object.freeze({ id: 'mixtapes', label: 'Mixtapes', browse: true }),
-  Object.freeze({ id: 'radio', label: 'Radio', browse: true }),
-  Object.freeze({ id: 'booth', label: BOOTH_LABEL, sub: 'Effects' }),   // `sub`: a small line under the drawer entry (a working name needs a plain-word gloss)
-  Object.freeze({ id: 'settings', label: 'Settings', icon: 'gear' }),   // last, and the only one with a glyph (a simple gear)
+  Object.freeze({ id: 'mixtapes', label: 'Mixtapes', sub: 'Make and play tapes', browse: true }),
+  Object.freeze({ id: 'radio', label: 'Radio', sub: 'Stations and shows', browse: true }),
+  Object.freeze({ id: 'booth', label: BOOTH_LABEL, sub: 'Effects' }),   // `sub`: the small line under the drawer entry (a working name needs a plain-word gloss)
+  Object.freeze({ id: 'settings', label: 'Settings', sub: 'Look, sound, sources', icon: 'gear' }),   // last, and the only one with a glyph (a simple gear)
 ]);
 
 export const DEFAULT_SECTION = 'albums';

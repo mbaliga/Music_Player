@@ -133,7 +133,7 @@ button, input, textarea, select { font-family: inherit; }
  * name is set in the contrast colour at a heavier weight: no underline, no hue-only state. Markup: .hy-cells > button.hy-cell
  * [aria-checked|aria-pressed] > .hy-cell-l (+ optional <small>). Names wrap onto two lines rather than being cut. */
 .hy-cells { --cell-h: 48px; position: relative; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: var(--cell-h);
-  border-radius: 999px; background: var(--hy-ground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 55%, transparent); isolation: isolate; }
+  border-radius: 999px; background: var(--hy-ground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); isolation: isolate; }   /* the rim: Hyle's .rim, the edge at .8 */
 .hy-cells > .hy-cell { position: relative; flex: 1 1 0; min-width: 0; min-height: var(--cell-h); margin: 0; border: 0; border-radius: 0;
   background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2);
   font: inherit; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; cursor: pointer; padding: 6px calc(var(--hy-lean) + 5px);
@@ -161,8 +161,8 @@ button, input, textarea, select { font-family: inherit; }
 .hy-cell small { display: block; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--hy-ink-2); white-space: normal; text-wrap: balance; }
 .hy-cells > .hy-cell:active { background: var(--hy-pressed); }
 /* chosen: filled, contrast name, heavier weight (the fill differs from a resting tile by 3:1 or more in luminance in every theme) */
-.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
-.hy-cells > .hy-cell[aria-checked="true"] small, .hy-cells > .hy-cell[aria-pressed="true"] small { color: inherit; font-weight: 500; }
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"], .hy-cells > .hy-cell[aria-selected="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
+.hy-cells > .hy-cell[aria-checked="true"] small, .hy-cells > .hy-cell[aria-pressed="true"] small, .hy-cells > .hy-cell[aria-selected="true"] small { color: inherit; font-weight: 500; }
 /* keyboard focus: a ring drawn inside the tile, clear of its leaning seams (an outline would be cut by the tile's shape). Not a bar under the
    name: under the 24 Dec choice-capsule ruling an underline reads as "chosen", and the shelf focuses the chosen rung when it opens. */
 .hy-cells > .hy-cell:focus-visible::after { content: ''; position: absolute; inset: 5px calc(var(--hy-lean, 6px) + 4px); border: 2px solid currentColor; border-radius: 12px; pointer-events: none; }
@@ -203,20 +203,15 @@ button, input, textarea, select { font-family: inherit; }
 .vswitch-ic svg { display: block; flex: none; }
 .hy-cells.vswitch > .hy-cell[aria-checked="true"] svg { stroke-width: 2.3; }
 
-/* ── state controls (24 Dec 2026): the same tissue of tiles with irregular seams, but hard and squarish OUTSIDE. A state is how the
- * machine runs now (Repeat, the sleep timer, Select); a choice picks a value (a view, a sort, a voice) and keeps the capsule above. ── */
-.hy-cells.state { border-radius: var(--hy-hard-cell, 2.4px); }
-.hy-cells.state > .hy-cell:first-child { border-radius: var(--hy-hard-cell, 2.4px) 0 0 var(--hy-hard-cell, 2.4px); padding-left: 12px; }
-.hy-cells.state > .hy-cell:last-child { border-radius: 0 var(--hy-hard-cell, 2.4px) var(--hy-hard-cell, 2.4px) 0; padding-right: 12px; }
-.hy-cells.state > .hy-cell:only-child { border-radius: var(--hy-hard-cell, 2.4px); }
+/* (R6-04) No second outline for one-of choices: Hyle's <hy-cells choice="one"> is a capsule unless a page asks otherwise, and its hard
+ * squares are the ACTION keys (below). Repeat and the sleep timer pick one value each, so they wear the capsule like every other choice;
+ * a caller's old { state } flag changes nothing (src/settings/controls.js). */
 
 /* ── one chosen look, app-wide (R2-10): the chosen option is filled with the accent ink, its name in the contrast colour and heavier. The
  * choice capsule above sets it for .hy-cells; the chips and keys of other screens take the same fill here (no violet / cream split). ── */
 :root :is(.sort-chip.active, .sort-chip[aria-pressed="true"], .so-chip.on, .so-chip[aria-checked="true"], .sg-chip[aria-pressed="true"]),
-#shell .tl-chip[aria-pressed="true"] .tl-pill {
+#shell .tl-grp > .tl-chip[aria-pressed="true"] {
   background: var(--hy-accent-ink); border-color: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; text-decoration: none; }
-#shell .tl-chip[aria-pressed="true"] .tl-pill { font-weight: 800; }   /* the chip's own box stays clear, so its weight carries the choice in greyscale */
-@media (hover: hover) { #shell .tl-chip[aria-pressed="true"]:hover .tl-pill { color: var(--hy-on-accent-ink); } }
 /* the deck's speed keys (SVG, src/turntable): the chosen speed in the same fill */
 #shell .tt-top .ctl.on .bg { fill: var(--hy-accent-ink); stroke: var(--hy-accent-ink); }
 #shell .tt-top .ctl.on text { fill: var(--hy-on-accent-ink); }
@@ -651,3 +646,72 @@ body .rt-snack .rt-snack-btn:focus-visible { outline-color: var(--hy-deck-accent
  * landscape light sweep: the light theme's darker accent ink sat 2.5:1 on the dark face). */
 .sa-dial { --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }
 .sa-dial .sa-spoke:not(.on) { font-weight: 500; }
+
+/* ── R6-04: ONE look for every one-of choice, the 24 Dec choice capsule (above). Markup that other modules draw with their own classes takes
+ * the capsule here, unchanged in behaviour: Records' Sort and filter (src/turntable/library.js: .tl-grp > button.tl-chip[aria-pressed]),
+ * the mixtape editor's side choice on Add and Tracks (.pk-seg > button.pk-sidebtn.on) and its tape length (.ed-lens > button.ed-len.on).
+ * The recessed bar with a floating pill and the loose outline pills are gone (the 8 Dec ruling ruled the bar out; 24 Dec: "a better
+ * defined capsule with internals ... fill colour with contrast text"). Tiles are counted by type (a label may stand first in a group). ── */
+#shell .tl-grp, .ed .pk-seg, .ed .ed-lens {
+  --cell-h: 44px; position: relative; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: var(--cell-h); padding: 0;
+  border-radius: 999px; background: var(--hy-ground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); isolation: isolate; }
+.ed .ed-lens { --cell-h: 58px; grid-template-columns: none; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) {
+  position: relative; flex: 1 1 0; min-width: 0; height: auto; min-height: var(--cell-h); margin: 0; border: 0; border-radius: 0;
+  background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; cursor: pointer; padding: 5px calc(var(--hy-lean) + 4px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; -webkit-tap-highlight-color: transparent; outline: 0;
+  --pa: 0px; --pb: 0px; --pc: 0px; --py: 50%; --ra: 0px; --rb: 0px; --rc: 0px; --ry: 50%;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%,
+    calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py));
+  transition: color 120ms ease, background-color 120ms ease; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) + :is(.tl-chip, .pk-sidebtn, .ed-len) { margin-left: calc(var(--hy-gap) - var(--hy-lean)); }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):first-of-type { border-radius: 999px 0 0 999px; padding-left: 14px;
+  clip-path: polygon(0 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%, 0 100%); }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):last-of-type { border-radius: 0 999px 999px 0; padding-right: 14px;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, 100% 0, 100% 100%, calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py)); }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(1) { --ra: 5.5px; --rb: 2px;   --rc: 2.5px; --ry: 42%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(2) { --pa: 5.5px; --pb: 2px;   --pc: 2.5px; --py: 42%; --ra: 2.5px; --rb: 6px;   --rc: 5.5px; --ry: 60%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(3) { --pa: 2.5px; --pb: 6px;   --pc: 5.5px; --py: 60%; --ra: 4.5px; --rb: 1.5px; --rc: 3.5px; --ry: 55%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(4) { --pa: 4.5px; --pb: 1.5px; --pc: 3.5px; --py: 55%; --ra: 3px;   --rb: 6.5px; --rc: 4.5px; --ry: 38%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(5) { --pa: 3px;   --pb: 6.5px; --pc: 4.5px; --py: 38%; --ra: 6px;   --rb: 3px;   --rc: 2px;   --ry: 50%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):active { background: var(--hy-pressed); }
+/* chosen: the accent-ink fill, the name in the contrast ink and heavier */
+:is(#shell .tl-grp > .tl-chip[aria-pressed="true"], .ed .pk-seg > .pk-sidebtn.on, .ed .ed-lens > .ed-len.on) { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
+:is(.ed .pk-seg > .pk-sidebtn.on, .ed .ed-lens > .ed-len.on) :is(b, small) { color: inherit; opacity: 1; }
+:is(.ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) b { font-size: 14px; font-weight: inherit; }
+:is(.ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) small { font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--hy-ink-2); white-space: normal; text-wrap: balance; }
+:is(.ed .pk-seg > .pk-sidebtn.on, .ed .ed-lens > .ed-len.on) small { color: inherit; font-weight: 500; }
+.ed .ed-lens > .ed-len { padding-left: calc(var(--hy-lean) + 1px); padding-right: calc(var(--hy-lean) + 1px); }
+.ed .ed-lens > .ed-len:first-of-type { padding-left: 12px; } .ed .ed-lens > .ed-len:last-of-type { padding-right: 12px; }
+.ed .ed-lens > .ed-len b { white-space: normal; text-wrap: balance; }
+/* keyboard focus: the ring inside the tile, as .hy-cell */
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):focus-visible::after { content: ''; position: absolute; inset: 5px calc(var(--hy-lean) + 4px);
+  border: 2px solid currentColor; border-radius: 12px; pointer-events: none; }
+@media (forced-colors: active) { :is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) { border: 1px solid ButtonText; clip-path: none; } }
+/* the chip's inner pill is now only its name */
+#shell .tl-grp > .tl-chip .tl-pill, #shell .tl-lib.tl-tight .tl-grp > .tl-chip .tl-pill { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: inherit;
+  font: inherit; letter-spacing: .01em; text-transform: none; line-height: 1.15; outline: 0; }
+@media (hover: hover) { #shell .tl-grp > .tl-chip:hover .tl-pill { color: inherit; border-color: transparent; } }
+
+/* R6-17: the Sort and filter pop-over is a solid Hyle surface (nothing shows through it), as wide as the capsules want, a heading over each */
+#shell .tl-lib .tl-tools { align-self: center; width: min(100%, 440px); margin-top: 6px; padding: 8px 12px 12px; border-radius: 20px;
+  background: var(--tl-face); box-shadow: 0 0 0 1px var(--tl-hair), 0 12px 28px rgba(0, 0, 0, .5); }
+#shell .tl-lib .tl-tools .tl-row { flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; overflow: visible; padding: 0; touch-action: auto; }
+#shell .tl-lib .tl-tools .tl-row + .tl-row { margin-top: 10px; }
+#shell .tl-lib .tl-tools .tl-row::before { content: 'Show' / ''; padding: 0 4px; font: 600 12px/1.2 var(--ui-font); letter-spacing: .12em; text-transform: uppercase; color: var(--tl-ink-2); }
+#shell .tl-lib .tl-tools .tl-row3::before { content: 'Sort by' / ''; }
+#shell .tl-lib .tl-tools .tl-grp { margin: 0; flex: none; }
+#shell .tl-lib .tl-tools .tl-lbl { display: none; }   /* the heading over the capsule says it */
+/* the mixtape editor's tabs are a .hy-cells capsule (src/cassette/editor.js): none of the old bar's well around them */
+.ed .ed-tabs.hy-cells { --cell-h: 46px; padding: 0; gap: 0; background: var(--hy-ground); }
+.ed .ed-tabs.hy-cells > .hy-cell { font-size: 15px; white-space: nowrap; }
+
+/* R6-23: "Rescan folder" is upkeep, not music, so it no longer stands over the carousel. In a library with records it lives in the Sort and
+ * filter pop-over (at its foot, under a hairline), the place for "how this shelf is kept"; the empty library keeps its one primary Scan key
+ * (src/browse/empty-records.js) and Settings > Library keeps its Rescan. The Sort and filter key stands alone, centred. */
+#shell .tl-lib:not(.tl-empty) .tl-row1 > .tl-toolkey { margin-left: auto; margin-right: auto; }
+#shell .tl-lib:not(.tl-empty) .tl-bar:not(:has(> .tl-tools:not([hidden]))) .tl-row1 > .tl-scan { display: none; }
+#shell .tl-lib:not(.tl-empty) .tl-bar:has(> .tl-tools:not([hidden])) .tl-row1 > .tl-scan { position: absolute; z-index: 1; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; }
+#shell .tl-lib:not(.tl-empty) .tl-tools { position: relative; padding-bottom: 72px; }
+#shell .tl-lib:not(.tl-empty) .tl-tools::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 64px; height: 1px; background: var(--tl-hair); }

@@ -67,7 +67,7 @@
 /* R3-10 (round 3's own fix painted each tile's label in its album's two hues, and they came out nearly alike): a song on an album wears that album's sleeve, the same cover the Records carousel shows (songs-view.js paints it, or sets the
    embedded artwork as its background), with the record peeking out of its open side, so the grid reads as records and each album as itself */
 .sg-grid .sg-art[data-art="cover"] { position: relative; width: 104px; height: 88px; border-radius: 0; background: none; box-shadow: none;
-  align-self: flex-start; margin-left: max(0px, min(calc((100% - 104px) / 2), calc(100% - 134px))); }   /* centred, but clear of the tile's + key (top right) */
+  align-self: flex-start; margin-left: max(0px, min(calc((100% - 104px) / 2), calc(100% - 148px))); }   /* centred, but clear of the tile's More key (top right, 48 px): R6-18 */
 .sg-grid .sg-art[data-art="cover"] .sg-art-l { display: none; }
 .sg-grid .sg-art[data-art="cover"]::before { content: ''; position: absolute; right: 0; top: 4px; width: 80px; height: 80px; border-radius: 50%;
   background: radial-gradient(circle, var(--hy-control-surface) 0 3px, color-mix(in srgb, var(--hy-color-palette-field-void) 60%, transparent) 3.5px 15px, transparent 15.5px),
@@ -78,6 +78,21 @@
   box-shadow: 0 0 0 1px var(--hy-control-rim-soft), 3px 0 8px color-mix(in srgb, var(--hy-color-palette-field-void) 45%, transparent); }
 .sg-cover canvas { display: block; width: 100%; height: 100%; }
 .sg-cover canvas[hidden] { display: none; }
+/* R6-18: the More key never stands on the art. A narrow tile (a 360 px phone, a small landscape phone's five columns) draws the sleeve and
+   its record smaller, so both fit left of the key with a gap; each tile is its own size container. */
+.sg-grid .sg-item { container: sgtile / inline-size; }
+.sg-grid .sg-art:not([data-art="cover"]) { align-self: flex-start; margin-left: max(0px, min(calc((100% - 84px) / 2), calc(100% - 128px))); }
+@container sgtile (max-width: 151.98px) { .sg-grid .sg-art:not([data-art="cover"]) { width: 70px; height: 70px; margin-left: max(0px, min(calc((100% - 70px) / 2), calc(100% - 114px))); } }
+@container sgtile (max-width: 167.98px) {
+  .sg-grid .sg-art[data-art="cover"] { width: 86px; height: 72px; margin-left: max(0px, min(calc((100% - 86px) / 2), calc(100% - 130px))); }
+  .sg-grid .sg-art[data-art="cover"]::before { top: 3px; width: 66px; height: 66px; }
+  .sg-grid .sg-art[data-art="cover"] .sg-cover { width: 72px; height: 72px; }
+}
+@container sgtile (max-width: 151.98px) {
+  .sg-grid .sg-art[data-art="cover"] { width: 74px; height: 62px; margin-left: max(0px, min(calc((100% - 74px) / 2), calc(100% - 118px))); }
+  .sg-grid .sg-art[data-art="cover"]::before { top: 3px; width: 56px; height: 56px; }
+  .sg-grid .sg-art[data-art="cover"] .sg-cover { width: 62px; height: 62px; }
+}
 /* title and artist wrap (two lines each at most, whole words) instead of being cut with an ellipsis; the tile is tall enough for both */
 .sg-grid .sg-title, .sg-grid .sg-sub { max-width: 100%; white-space: normal; overflow-wrap: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .sg-grid .sg-title { font-size: 14px; line-height: 1.25; }

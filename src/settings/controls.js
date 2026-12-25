@@ -46,12 +46,10 @@ export function labelled(label, hint, control, cls = '') {
   return row;
 }
 
-// A state control sets how the machine runs now (Repeat, the sleep timer); the 24 Dec ruling draws it hard and squarish outside, with the
-// same irregular seams inside. A choice (a value: a ground, a size, a writer) keeps the capsule. Callers that do not pass { state } yet are
-// recognised by their label.
-const STATE_LABELS = new Set(['Repeat', 'Sleep timer']);
-export function seg(label, options, get, set, { state = STATE_LABELS.has(label) } = {}) {
-  const wrap = h('div', { class: 'st-seg hy-cells' + (options.length > 4 ? ' dense' : '') + (state ? ' state' : ''), role: 'radiogroup', 'aria-label': label });
+// One look for every one-of choice (R6-04): Hyle's <hy-cells choice="one"> is a capsule, and its hard squares are the action keys. Repeat and
+// the sleep timer pick one value each, so they are capsules too; the old { state } option is accepted and changes nothing.
+export function seg(label, options, get, set, _opts = {}) {
+  const wrap = h('div', { class: 'st-seg hy-cells' + (options.length > 4 ? ' dense' : ''), role: 'radiogroup', 'aria-label': label });
   const btns = options.map((o) => h('button', { type: 'button', role: 'radio', class: 'hy-cell', 'data-v': String(o.value), onclick: () => { set(o.value); paint(); } }, h('span', { class: 'hy-cell-l' }, o.label), o.sub ? h('small', {}, o.sub) : null));
   const paint = () => { const cur = String(get()); btns.forEach((b) => { const on = b.dataset.v === cur; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }); };
   wrap.addEventListener('keydown', (e) => {

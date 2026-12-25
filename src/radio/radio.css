@@ -222,7 +222,8 @@
 .set-preset.air .set-preset-held { border: 0; background: var(--set-ink); }
 .set-preset.air[aria-pressed="true"] .set-preset-held { background: var(--hy-on-accent-ink); }
 
-/* the show's voices: a round key on the display, beside the star (a little microphone), and the list as a pop-over on the set.
+/* the show's voices: a round key on the display, beside the star (the cast: two people; R6-14, the header's microphone is Lyrics), and the
+   list as a pop-over on the set.
    The key is filled while the list is open (a shape change, not only a colour). */
 .set-screen { position: relative; }
 .set-foot:empty { display: none; }
@@ -231,8 +232,8 @@
 .set-foot .ai-voices > summary { list-style: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; color: var(--screen-dim); -webkit-tap-highlight-color: transparent; }
 .set-foot .ai-voices > summary::-webkit-details-marker { display: none; }
 .set-foot .ai-voices > summary::before { content: ""; width: 20px; height: 20px; background: currentColor;
-  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><rect x='9' y='3' width='6' height='11' rx='3'/><path d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7'/></svg>") center / contain no-repeat;
-          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><rect x='9' y='3' width='6' height='11' rx='3'/><path d='M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7'/></svg>") center / contain no-repeat; }
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'><circle cx='9' cy='8.5' r='3.2'/><path d='M3 20c.4-3.6 2.8-5.8 6-5.8s5.6 2.2 6 5.8'/><circle cx='16.6' cy='7.4' r='2.6'/><path d='M16.2 12.6c2.7.1 4.5 2 4.8 5'/></svg>") center / contain no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'><circle cx='9' cy='8.5' r='3.2'/><path d='M3 20c.4-3.6 2.8-5.8 6-5.8s5.6 2.2 6 5.8'/><circle cx='16.6' cy='7.4' r='2.6'/><path d='M16.2 12.6c2.7.1 4.5 2 4.8 5'/></svg>") center / contain no-repeat; }
 .set-foot .ai-voices > summary:focus-visible { outline: 2px solid var(--violet); outline-offset: -2px; }
 .set-foot .ai-voices[open] > summary { color: var(--hy-control-screen); background: var(--hy-control-screen-ink); }
 .set-foot .ai-voices-t { display: none; }   /* the key's name is its aria-label */

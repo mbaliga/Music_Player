@@ -21,6 +21,7 @@
 import { ACCENT_PRESETS, resolveAccent, onAccent } from '../theme.js';
 import { cellPath } from '../hyle/cell.js';
 import { h, seg, sw, labelled, tip, capField, themeSwitch } from './controls.js';
+import { LIGHT_NOTE, claimFirstLight } from './wire.js';
 import { planAppearance } from './apply.js';
 import { mountSleep } from '../sleep-ui.js';
 import { confirmDialog } from '../ui/confirm.js';
@@ -221,8 +222,16 @@ export function mountSettings(host, deps) {
   const layoutRow = sizes.length ? row('Disc size', 'The record on the turntable. Smaller records sit further in; the tonearm follows.', reg(seg('Disc size', sizes.map((d) => ({ value: d.id, label: d.label, sub: d.sub })), S('turntable.discSize'), T('turntable.discSize')))) : null;
   const haptics = reg(sw('Haptics', 'A short buzz on record gaps, the tuner, the songs dial and the tape keys.', S('haptics'), T('haptics')));
 
+  // R6-13 / R6-22: the help says what Light really changes (LIGHT_NOTE, one sentence for the whole app), and the first time Light is picked
+  // here the same sentence shows UNDER the switch, on this page only (wire.js hands it here while the page is on screen; no floating note)
+  const themeRow = row('Light or dark', 'Tap the capsule to switch. Auto, the clock beside it, follows your phone’s own setting. ' + LIGHT_NOTE, theme);
+  const lightNote = h('p', { class: 'hy-note st-lightnote', role: 'status', hidden: true }, LIGHT_NOTE);
+  theme.after(lightNote);
+  painters.push(() => { if (shownTheme() !== 'light') lightNote.hidden = true; });
+  const shownNow = () => { const r = lightNote.parentNode && lightNote.parentNode.getClientRects ? lightNote.parentNode.getClientRects() : []; return !!lightNote.isConnected && r.length > 0; };
+  const unclaim = claimFirstLight(() => { if (!shownNow()) return false; lightNote.hidden = false; return true; });
   const appearance = group('Appearance', null,
-    row('Light or dark', 'Tap the capsule to switch. Auto, the clock beside it, follows your phone’s own setting. Applies to menus and settings. Player surfaces stay dark: the turntable, library, CD view and cassette player look the same in every theme.', theme),
+    themeRow,
     row('Dark ground', 'Soft is Hyle’s inky dark. OLED black turns the pixels off, which saves battery on an OLED screen.', tone),
     row('Accent colour', 'The colour of buttons and highlights.', swatches),
     h('div', { class: 'st-row' }, h('div', { class: 'st-hint' }, 'Or enter your own colour code'), h('div', { class: 'st-hexrow' }, hexF.el, hexMsg)), preview,
@@ -401,7 +410,7 @@ export function mountSettings(host, deps) {
     onShow() { try { store.refresh(); } catch { /* */ } repaint(); },
     onHide() {},
     repaint,
-    unmount() { unsub(); page.remove(); },
+    unmount() { unsub(); unclaim(); page.remove(); },
     page,
   };
 }

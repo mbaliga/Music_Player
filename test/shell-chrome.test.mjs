@@ -36,7 +36,10 @@ test('lock hints are short', () => {
 test('user-facing settings copy has no file names or docs-style phrases', () => {
   const src = readFileSync(new URL('../src/settings/page.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/devicemode/sheet.js', import.meta.url), 'utf8');
   for (const bad of [/\.md\b/, /SHELL|SEARCH\.md|FX\.md/, /backend is ever/i, /folder picker scan/i, /stay in Deck details/i, /JSON;/]) assert.ok(!bad.test(src), 'docs wording: ' + bad);
-  assert.ok(/Player surfaces stay dark/.test(src), 'Settings explains that player surfaces stay dark');
+  // R6-13: one true sentence (src/settings/wire.js LIGHT_NOTE) in the Settings help, under the switch the first time, and in the drawer
+  const wire = readFileSync(new URL('../src/settings/wire.js', import.meta.url), 'utf8');
+  assert.match(wire, /export const LIGHT_NOTE = 'Light changes the screens you browse\. The players \(turntable, CD, tape deck, radio set and Booth\) stay dark\.'/);
+  assert.ok(/LIGHT_NOTE/.test(src) && !/Player surfaces stay dark/.test(src), 'Settings uses the one sentence, not the old one that called the library a player');
 });
 
 test('pickNowPlaying carries canPrev (the mini bar\'s Previous button)', () => {
