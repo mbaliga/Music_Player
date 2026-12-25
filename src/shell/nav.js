@@ -307,12 +307,35 @@ export function createShell(opts = {}) {
       try { shell.dispatchEvent(new CustomEvent('rt-nowplaying', { detail: { source: now } })); } catch { /* no CustomEvent */ }
     }
   }
+  // The sub line ("Right now · paused · 3 of 10 · shuffle") is never cut: where the bar is short of room (a 360 px phone with the Up next
+  // key) its parts step aside, the play mode first, then the source, then "paused" (the key and the grey dot say it too); the position stays.
+  const DROP = (seg, i, n) => (/^\d+ of \d+$/.test(seg) ? 0 : /^(shuffle|repeat (all|one))$/.test(seg) ? 1 : i === 0 && n > 1 ? 2 : /^paused$/.test(seg) ? 3 : 1);
+  function setSub(text) {
+    const segs = String(text || '').split(' · ').filter(Boolean);
+    miniSub.replaceChildren(...segs.map((seg, i) => {
+      const sp = document.createElement('span');
+      if (i) { const sep = document.createElement('span'); sep.className = 'mb-sep'; sep.textContent = ' · '; sp.append(sep); }
+      sp.append(document.createTextNode(seg));
+      const d = DROP(seg, i, segs.length); if (d) sp.dataset.drop = String(d);
+      return sp;
+    }));
+  }
+  function fitSub() {
+    const parts = [...miniSub.querySelectorAll('[data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
+    for (const p of parts) p.hidden = false;
+    const over = () => miniSub.scrollHeight > miniSub.clientHeight + 1 || miniSub.scrollWidth > miniSub.clientWidth + 1;
+    for (const p of parts) { if (!over()) break; p.hidden = true; }
+    // the first part shown never starts with the separator
+    let first = true;
+    for (const sp of miniSub.children) { sp.classList.toggle('mb-first', first && !sp.hidden); if (!sp.hidden) first = false; }
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!mini.hidden) fitSub(); }).observe(mini);
   function updateMini() {
     const vis = miniBarVisible(np, cur, browsingOver.has(cur));
     mini.hidden = !vis;
     card.dataset.mini = String(vis);
     if (vis) {
-      miniTitle.textContent = np.title; miniSub.textContent = np.sub;
+      miniTitle.textContent = np.title; setSub(np.sub);
       mini.dataset.source = np.source; mini.dataset.playing = String(np.playing); mini.dataset.provenance = np.provenance || 'native';   // Hyle's mark: radium (on the phone) or alien (off it)
       miniMain.setAttribute('aria-label', `Now playing ${np.title}. Open ${np.home === cur && browsingOver.has(cur) ? 'the player' : labelOf(np.home)}`);
       miniStop.hidden = !(np.source === 'radio' && npActions.stop);
@@ -322,6 +345,7 @@ export function createShell(opts = {}) {
       miniNext.hidden = !(np.canNext && npActions.next);
       miniPrev.hidden = !(np.canPrev && npActions.prev);
       miniQueue.hidden = !(np.source === 'album' && npActions.queue);
+      fitSub();
     }
   }
 

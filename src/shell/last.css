@@ -193,3 +193,4 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 
 /* the mini bar's Up next key: the bar's own round key look (src/shell/nav.js adds it while an album, CD or song queue is the bar's) */
 .minibar .minibar-queue[hidden] { display: none; }
+#shell .minibar-sub .mb-first > .mb-sep { display: none; }   /* a part that stepped aside (nav.js fitSub) leaves no separator in front */
