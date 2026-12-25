@@ -2052,7 +2052,7 @@ function installLibrary() {
             onPlay: () => { newIntent(); },   // the tap is the intent (not the show's first song load, which would also supersede a tape the user opened a moment after the tap)
             onActive: (on) => { state.radioOn = on; state.engine.setPlaying(!on); if (on) { newIntent(); parkTapeUnderStation(); } },   // a station and a tape never share the engine
             libraryEmpty: () => !!libLoaded && !libHasAlbums(),   // offline shows need songs: say so on the card instead of starting an empty session
-            openAlbums: () => { try { shell.go('albums', { close: true }); } catch { /* */ } },
+            openAlbums: () => { try { shell.go('albums', { close: true }); openLibrary(); } catch { /* */ } },   // 'Open Records' (R2-11): the records library, where the one Scan key is
             openRadioSettings: () => openSettingsGroup('radio'),   // "Set up a writer" / "Add your city": Settings > Radio, opened
             aiHost: makeAiHost(library), // You Radio (src/radio/offline) plays your library through this engine
             buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the tuner settling on a station: a light tick
