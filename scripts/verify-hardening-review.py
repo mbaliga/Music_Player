@@ -72,7 +72,17 @@ def goto(pg, sec):
     if section(pg) == sec: return
     open_menu(pg); pg.wait_for_timeout(400)
     pg.click(f'.drawer-item[data-section="{sec}"]'); pg.wait_for_timeout(900)
-def toast(pg): return pg.evaluate("(document.getElementById('rtToast')||{}).textContent || ''")
+# the app's one toast (src/ui/toast.js): #rtToast holds a badge and the words (.rt-toast-msg); notes queue one at a time
+def toast(pg): return pg.evaluate("(() => { const e = document.getElementById('rtToast'), m = e && !e.hidden && e.querySelector('.rt-toast-msg'); return m ? m.textContent : ''; })()")
+def toast_wait(pg, pattern, timeout=15000):
+    try: pg.wait_for_function("(re) => { const e = document.getElementById('rtToast'), m = e && !e.hidden && e.querySelector('.rt-toast-msg'); return !!m && new RegExp(re, 'i').test(m.textContent); }", arg=pattern, timeout=timeout)
+    except Exception: pass
+    return toast(pg)
+# the Radio tab is a tuner (src/radio/tuner.js): tune by station key, then its one Play key
+def tune_play(pg, key):
+    pg.wait_for_function('window.__rt.app().radio() && window.__rt.app().radio().tuner && document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=15000)
+    pg.evaluate("k => window.__rt.app().radio().tuner.tuneTo(k, { animate: false })", key); pg.wait_for_timeout(200)
+    pg.evaluate("document.querySelector('.tuner-play').click()")
 def dom(pg): return pg.evaluate('window.__dom()') or 0
 def near(f, want): return f and abs(f - want) < want * 0.04
 
@@ -87,7 +97,7 @@ def test_A(p):
     url = 'http://127.0.0.1:1/x.mp3'   # never reached: only the state "a station is on" matters
     store = {'v': 1, 'favs': [{'k': 'radio-browser|rb:1', 'type': 'radio-browser', 'id': 'rb:1', 'at': 1, 'snap': {'name': 'Local FM', 'streamUrl': url, 'streamUrls': [url], 'tags': [], 'country': '', 'codec': 'MP3', 'bitrate': 128}}], 'recents': [], 'last': None}
     b, pg = page(p, lib(), extra_init="if(!localStorage.getItem('seedr')){localStorage.setItem('seedr','1');localStorage.setItem('runout.radio.v1',%s)}" % json.dumps(json.dumps(store)))
-    goto(pg, 'radio'); pg.wait_for_selector('.rr-play', timeout=15000); pg.click('.rr-play >> nth=0'); pg.wait_for_timeout(800)
+    goto(pg, 'radio'); tune_play(pg, 'radio-browser|rb:1'); pg.wait_for_timeout(800)      # the seeded favourite
     goto(pg, 'booth'); pg.wait_for_selector('.fx-idle .fx-go', state='attached', timeout=15000); pg.wait_for_timeout(600)
     visible = pg.evaluate("(() => { const b = document.querySelector('.fx-idle .fx-go'); return !!(b && b.getBoundingClientRect().width && !b.hidden); })()")
     check(visible, '[A] the Booth shows its "Open Radio" button while a station is on')
@@ -117,11 +127,10 @@ def test_C(p):
     ids = pg.evaluate("window.__rt.app().library.tracks.map(t=>t.id)")
     pg.evaluate("ids=>window.__rt.app().actions().addToMixtape(ids)", ids); pg.wait_for_timeout(1200)
     pg.click('.ed-ov button:has-text("Save")'); pg.wait_for_timeout(900)
-    t = toast(pg)
+    t = toast_wait(pg, 'could not save')
     check('could not save' in t.lower() and 'storage' in t.lower(), f'[C] saving a tape with full storage says so ({t!r})')
-    pg.evaluate("document.getElementById('rtToast').textContent = ''")
     pg.evaluate("window.__rt.app().settingsStore.set('playback.shuffle', true)"); pg.wait_for_timeout(400)
-    t = toast(pg)
+    t = toast_wait(pg, 'could not save.*setting|setting.*could not save')      # it queues behind the first note
     check('could not save' in t.lower() and 'setting' in t.lower(), f'[C] changing a setting with full storage says so ({t!r})')
     b.close()
 
@@ -134,6 +143,7 @@ def test_D(p):
     os.makedirs(os.path.join(d, 's2'), exist_ok=True); shutil.copy(os.path.join(d, 's1', 'dup.mp3'), os.path.join(d, 's2', 'dup.mp3'))
     b, pg = page(p)
     def scan():
+        if section(pg) != 'albums': goto(pg, 'albums')      # a first scan lands on the Library stacks (R1-08)
         pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(600)
         with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
         fc.value.set_files(os.path.join(TMP, 'folder', 'Music')); pg.wait_for_timeout(4000)
@@ -176,14 +186,13 @@ def test_E(p):
 
 def test_F(p):
     b, pg = page(p, lib(6, 40))
-    goto(pg, 'radio'); pg.wait_for_selector('.dial-play', timeout=15000)
-    pg.evaluate("document.querySelectorAll('.dial-play')[1].click()"); pg.wait_for_timeout(3500)
-    n = pg.evaluate("document.querySelectorAll('.radio-resume').length")
-    check(n == 0, f'[F] no Resume banner while that show is on air ({n})')
+    # the tuner has no Resume banner: the band stays on the show, and its Play key names it once it is off air
+    goto(pg, 'radio'); tune_play(pg, 'canned|pirate-1400'); pg.wait_for_timeout(3500)
+    st = pg.evaluate("(() => { const p = document.querySelector('.tuner-play'), s = document.querySelector('.radio-stop'); return { play: !p.hidden, stop: !s.hidden, lamp: document.querySelector('.tuner [data-part=\"on-air\"]').dataset.on }; })()")
+    check(not st['play'] and st['stop'] and st['lamp'] == 'true', f'[F] while the show is on air: Stop, no Play, the lamp lit ({st})')
     pg.evaluate('window.__rt.app().radio().stop()'); pg.wait_for_timeout(800)
-    n = pg.evaluate("document.querySelectorAll('.radio-resume').length")
-    check(n == 1, f'[F] the Resume banner is back after Stop ({n})')
-    check(pg.evaluate("document.querySelector('.radio-resume') && document.querySelector('.radio-resume').textContent").startswith('▶Resume'), '[F] and it names the show')
+    st = pg.evaluate("(() => { const p = document.querySelector('.tuner-play'); return { play: !p.hidden, label: p.getAttribute('aria-label') || '', vt: document.querySelector('.tuner-glass').getAttribute('aria-valuetext') }; })()")
+    check(st['play'] and st['label'].startswith('Play Salt & Static'), f'[F] after Stop the band stays on the show and Play names it ({st})')
     b.close()
 
 ONLY = set(sys.argv[1:])
