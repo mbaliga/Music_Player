@@ -1363,6 +1363,9 @@ function syncNow() {
   if (!stage) return;
   const n = nowInfo();
   stage.setNow(n ? { mode: n.mode, title: n.title, sub: n.sub } : { show: false });
+  // R3-12: while the line asks for an album (after a reload whose last record cannot be put back, before the first pick) the platter shows the
+  // bare mat and a dark display, never the built-in record or a stopped station's song as if it were the user's record
+  if (stage.setBare) stage.setBare(!!n && n.mode === 'pick');
   nowTimeOn = !!(n && n.time);
   if (!nowTimeOn) stage.setNowTime('');
   stage.setSeek({ enabled: nowTimeOn && !!state.vinylOwned && state.view === 'vinyl' });
