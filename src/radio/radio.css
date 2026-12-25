@@ -1,178 +1,133 @@
-/* radio.css — the Radio section: search + genres, results, station rows, the dial's cards, the now-playing card, the AI switch.
-   Tokens only (every theme works). Loaded from index.html after the shell sheets. */
+/* radio.css — the Radio tab: the radio set (src/radio/tuner.js), the now-playing part of its screen (the sessions' panels), the shelf's
+   tiles and the call sheet. Colours are Hyle tokens only (src/hyle/tokens.css): the set's body, screen and keys use Hyle's control
+   materials (--hy-control-*), which do not change with the light or dark theme, like the turntable and the cassette deck; the accent
+   (--violet, the user's accent choice) lights the needle, the Play key and the tuned preset. Loaded from index.html after the shell sheets.
+   Local custom properties (all derived from tokens): --set-ink, --set-dim, --set-faint (the set's printing), --set-lit (accent glow). */
 
 #paneRadio { position: relative; }
 
-/* ── search + genres ───────────────────────────────────────────────────────────────────────────────────────────────── */
-#paneRadio .radio-bar { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; padding: 0 0 8px; border-bottom: 0; background: var(--card-bg, var(--bg)); }
-.radio-bar > * { min-width: 0; max-width: 100%; }
-.radio-search { display: flex; gap: 8px; align-items: center; }
-.radio-field { flex: 1; min-width: 0; position: relative; }
-.radio-input { width: 100%; box-sizing: border-box; height: 48px; padding: 0 44px 0 14px; font-size: 16px; -webkit-appearance: none; appearance: none; }
-.radio-input::-webkit-search-cancel-button { display: none; }
-.radio-input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px var(--violet-glow, transparent); }
-.radio-clear { position: absolute; right: 2px; top: 2px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink2); font-size: 24px; line-height: 1; cursor: pointer; }
-.radio-clear.hidden { display: none; }
-.radio-go { min-height: 48px; min-width: 84px; padding: 0 20px; font-size: 15px; }
-#paneRadio .radio-chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 28px 2px 0; margin-right: -14px;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
-.radio-chips::-webkit-scrollbar { display: none; }
-.radio-chips .sort-chip { flex: 0 0 auto; min-height: 44px; padding: 0 16px; font-size: 14px; display: inline-flex; align-items: center; }
-.radio-chips .sort-chip.active { background: var(--violet); color: var(--on-accent, #111); border-color: var(--violet); }
-.radio-chips .sort-chip.active::before { content: "✓"; margin-right: 6px; font-weight: 800; }
-.radio-search button:focus-visible, .radio-chips .sort-chip:focus-visible, .radio-clear:focus-visible, .radio-back:focus-visible, .rr-play:focus-visible, .radio-star:focus-visible, .radio-status .sort-chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+/* the scroller: the set, then one status line. Room at the bottom for the app's round search key (it floats bottom-right). */
+#paneRadio .radio-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px calc(80px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch; }
 
-/* the scroller holds everything, the search bar included: it stays on top while you scroll on a tall screen, and scrolls away on a short one */
-#paneRadio .lib-grid-wrap { flex: 1 1 0; min-height: 190px; padding-top: 0; position: relative; scroll-padding-bottom: 12px; }
-@media (min-height: 640px) { #paneRadio:not([data-playing]) .lib-grid-wrap { scroll-padding-top: 130px; } }
-@media (min-height: 640px) { #paneRadio:not([data-playing]) .radio-bar { position: sticky; top: 0; z-index: 4; padding-top: 10px; } }
-@media (max-height: 639px) { #paneRadio .radio-bar { padding-top: 10px; } }
-
-/* ── results first: while a search is on, the rest of the tab steps aside ──────────────────────────────────────────── */
-.radio-res-head { display: none; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0 6px; }
-.radio-pane[data-mode="results"] .radio-res-head { display: flex; }
-.radio-pane[data-mode="results"] .radio-ai-sec, .radio-pane[data-mode="results"] .radio-saved, .radio-pane[data-mode="results"] .radio-dial,
-.radio-pane[data-mode="results"] .radio-net-head, .radio-pane[data-mode="results"] .radio-settings { display: none; }
-.radio-back { min-height: 44px; padding: 0 14px 0 10px; border-radius: 22px; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.radio-res-title { flex: 1 1 140px; min-width: 0; font-size: 16px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
-
-.radio-status { font-size: 13px; color: var(--ink2); padding: 8px 2px 12px; text-align: center; line-height: 1.5; }
-.radio-status:empty { display: none; }
-.radio-status.busy { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 18px 2px; font-size: 14px; }
-.radio-status.err { color: #ff8a8a; }
-.radio-status.empty b { display: block; font-size: 16px; color: var(--ink); margin-bottom: 4px; }
-.radio-status.empty { padding: 28px 8px; font-size: 14px; }
-.radio-status-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
-.radio-status .sort-chip { min-height: 44px; padding: 0 16px; font-size: 14px; }
-.radio-spin { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--violet); animation: rSpin .8s linear infinite; flex: none; }
-@keyframes rSpin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .radio-spin { animation: none; border-top-color: var(--border); border-right-color: var(--violet); } }
-
-/* ── station rows (internet, favourites, recents, You Radio) ───────────────────────────────────────────────────────── */
-.radio-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
-.radio-row { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 14px; min-height: 72px; cursor: pointer; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.radio-row.on { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet) inset; }
-.radio-row-main { flex: 1; min-width: 0; padding: 2px 0; }
-.rr-name { font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rr-meta { font-size: 12.5px; color: var(--ink2); margin-top: 2px; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rr-now { font-size: 12px; font-weight: 700; color: var(--violet); }
-.rr-now:empty { display: none; }
-.rr-now[data-phase="playing"] { color: #5ad18a; }
-.rr-now[data-phase="reconnecting"] { color: #f5c542; }
-.rr-now[data-phase="error"] { color: #ff8a8a; }
-.rr-play, .dial-card .dial-play[data-play] { flex: none; min-width: 80px; min-height: 44px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--violet); background: var(--violet); color: var(--on-accent, #111); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.rr-play.stop, .dial-card .dial-play[data-play].stop { background: none; color: var(--violet); }
-.radio-saved { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
-.radio-saved:empty { display: none; }
-.radio-sec-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); padding: 0 2px 6px; }
-.radio-resume { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 11px 14px; border-radius: 10px; cursor: pointer; text-align: left;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--secondary); font: inherit; font-size: 14px; }
-.radio-resume-go { color: var(--secondary); font-size: 12px; }
-.radio-resume-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.radio-star { flex: 0 0 auto; width: 44px; height: 44px; margin: 0; border: none; background: none; color: var(--ink2); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 50%; }
-.radio-star.on { color: #f5c542; }
-.radio-remove { min-height: 44px; padding: 0 14px; }
-.radio-row.missing { cursor: default; }
-.radio-ai-sec { margin-bottom: 12px; }
-.radio-ai-sec .radio-list { grid-template-columns: 1fr; }
-
-/* ── the dial: offline show cards ──────────────────────────────────────────────────────────────────────────────────── */
-.dial-sec { margin-bottom: 14px; }
-.dial-sub { font-size: 13px; color: var(--ink2); margin: 0 2px 10px; line-height: 1.45; }
-.dial-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-items: start; }
-.dial-card { position: relative; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--ink); cursor: pointer; text-align: left; }
-.dial-card.on { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet) inset; }
-.dial-card:has(.dial-play:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
-.dial-card.grey { opacity: .62; }
-.dial-play { display: block; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.dial-play:focus { outline: none; }
-.dial-play::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
-/* a style card's whole top row is the expand button (>= 44 px) */
-.dial-card[data-style] .dial-play { width: 100%; min-height: 44px; }
-.dial-card .dial-info { position: relative; z-index: 1; cursor: auto; }
-.dial-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding-right: 44px; }
-.dial-card[data-style] .dial-top { padding-right: 0; }
-.dial-name { font-size: 17px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
-.dial-num { font-size: 12px; font-weight: 700; color: var(--ink2); border: 1px solid var(--border); border-radius: 8px; padding: 0 6px; white-space: nowrap; }
-.dial-tag { font-size: 14px; margin-top: 3px; }
-.dial-vibe { font-size: 12.5px; color: var(--ink2); margin-top: 4px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.dial-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.dial-chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); color: var(--ink); }
-.dial-chip.dim { color: var(--ink2); }
-.dial-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 12px; color: var(--ink2); align-items: center; }
-.dial-badge { font-weight: 700; color: var(--ink); }
-.dial-badge.soon { color: var(--ink2); }
-.dial-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-.dial-star { position: absolute; top: 0; right: 0; z-index: 2; width: 44px; height: 44px; margin: 0; }
-.dial-bar { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; margin-top: 8px; display: flex; }
-.dial-bar i { display: block; height: 100%; background: var(--violet); }
-.dial-bar b { display: block; height: 100%; background: var(--border); }
-.dial-info { margin-top: 10px; font-size: 13px; line-height: 1.4; border-top: 1px solid var(--border); padding-top: 10px; }
-.dial-info dl { margin: 6px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; }
-.dial-info dt { color: var(--ink2); }
-.dial-info dd { margin: 0; }
-.dial-host { margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--surface2); }
-.dial-host button { margin-top: 6px; min-height: 44px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
-.dial-aud { min-height: 1.2em; font-size: 12px; color: var(--ink2); margin-top: 4px; }
-
-/* ── AI stations switch (same switch as Settings) ──────────────────────────────────────────────────────────────────── */
-.radio-setting { padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
-.radio-setting .st-switch { align-items: center; }
-.radio-setting .st-hint { display: block; }
-
-/* ── the now-playing card: part of the column, under the list, so it pushes the list up instead of covering it ─────── */
-.ai-panel.hidden { display: none; }
-.radio-now.info .alb-artist { color: var(--ink2); white-space: normal; }
-.ai-panel:not(.hidden) + .radio-now { display: none; }
-.ai-panel:not(.hidden) { flex: 0 1 auto; display: flex; flex-direction: column; max-height: 46%; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; border-top: 1px solid var(--border); }
-.ai-panel .ai-card { margin: 6px 12px; padding: 10px 12px; gap: 6px; flex: 0 0 auto; min-width: 0; }
-.ai-panel .ai-captions { min-height: 2.7em; max-height: 6.5em; overflow-y: auto; }
-.ai-panel .ai-label small { display: none; }
-.ai-panel .ai-voices[open] > div { max-height: 30vh; overflow-y: auto; }
-.ai-panel .ai-controls button { min-height: 44px; }
-.ai-panel .ai-voices summary { min-height: 44px; display: flex; align-items: center; }
-.radio-now.reconnecting .alb-artist { color: #f5c542; white-space: normal; }
-.radio-now { display: flex; align-items: center; gap: 10px; padding: 12px 16px; flex-shrink: 0; background: var(--surface); border-top: 1px solid var(--border); }
-.radio-now-main { flex: 1; min-width: 0; }
-.radio-now.playing .alb-artist { color: #5ad18a; }
-.radio-now.error .alb-artist { color: #ff8a8a; white-space: normal; }
-.radio-now .theme-btn, .radio-now .sort-chip { min-height: 44px; padding: 0 16px; }
-.radio-pill { position: fixed; left: 12px; bottom: 12px; z-index: 90; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.5); }
-.radio-pill.hidden { display: none; }
-.radio-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--secondary); flex: 0 0 auto; }
-.radio-pill.playing .radio-pill-dot { background: #5ad18a; }
-.radio-pill.reconnecting .radio-pill-dot { background: #f5c542; }
-.radio-pill.error .radio-pill-dot { background: #ff6b6b; }
-.radio-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.radio-pill-stop { width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--surface2); color: var(--ink); cursor: pointer; }
-
-/* short, wide screens (a phone on its side): search and genres share a row, the list is two columns */
-@media (max-height: 520px) and (min-width: 600px) {
-  #paneRadio .radio-bar { flex-direction: row; align-items: center; gap: 10px; }
-  .radio-search { flex: 1 1 55%; }
-  .radio-chips { flex: 1 1 45%; }
-  .ai-panel:not(.hidden) { max-height: 60%; }
+/* ── the set: one object ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.radio-set {
+  --set-ink: var(--hy-color-palette-ink-full);
+  --set-dim: var(--hy-color-palette-ink-dim);
+  --set-faint: var(--hy-color-palette-ink-faint);
+  --set-lit: color-mix(in srgb, var(--violet) 70%, transparent);
+  display: flex; flex-direction: column; gap: 10px;
+  max-width: 560px; margin: 0 auto; padding: 12px 12px 14px; box-sizing: border-box;
+  border-radius: 28px; color: var(--set-ink);
+  background:
+    linear-gradient(180deg, var(--hy-control-surface-raised) 0%, var(--hy-control-surface) 46%, var(--hy-control-groove) 100%);
+  box-shadow: inset 0 1px 0 var(--hy-control-rim), inset 0 -1px 0 var(--hy-control-rim-soft), 0 18px 40px color-mix(in srgb, var(--hy-color-palette-field-void) 55%, transparent);
 }
+.radio-set > .set-top { grid-area: top; }
+.radio-set > .set-help.hy-note { grid-area: help; margin: 0; padding: 0 4px; color: var(--set-dim); }
+.radio-set > [hidden] { display: none; }
+.radio-set > .set-screen { grid-area: screen; }
+.radio-set > .set-meter { grid-area: meter; }
+.radio-set > .tuner-glass { grid-area: glass; }
+.radio-set > .set-deck { grid-area: deck; }
+.radio-set > .set-presets { grid-area: presets; }
+.radio-set > .set-foot { grid-area: foot; }
+.radio-set button { font: inherit; -webkit-tap-highlight-color: transparent; }
+.radio-set button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 
-/* ── UX review: one Stop while a show plays (the panel's, beside Skip); the recents row and the dial card keep their "Now playing" label, a tap on the row still stops it ── */
-body:has(.ai-panel:not(.hidden) .ai-card) :is(.radio-row.on .rr-play.stop, .dial-card.on .dial-play[data-play].stop) { display: none; }
-/* the last row ("Cast and voices") was cut by the screen edge */
-.ai-panel:not(.hidden) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); scroll-padding-bottom: 24px; }
-.ai-panel .ai-card:last-child { margin-bottom: 14px; }
-.dial-card .dial-play:focus-visible, .rr-play:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--violet); }
+/* top bar: the wordmark, the on-air lamp, All stations */
+.set-top { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 2px 0 6px; }
+.set-brand { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; font-size: var(--hy-font-size-label); letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--set-dim); }
+.set-brand b { font-weight: 700; letter-spacing: var(--hy-font-tracking-title); color: var(--set-ink); }
+.set-brand .hy-info { align-self: center; color: var(--set-dim); }
+.set-lamp { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: var(--hy-font-size-label); letter-spacing: .08em; text-transform: uppercase; color: var(--set-dim); white-space: nowrap; }
+/* the lamp: hollow when off, filled and glowing when on (a shape change, not only a colour) */
+.set-lamp-dot { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-dim); }
+.set-lamp[data-on="true"] { color: var(--set-ink); }
+.set-lamp[data-on="true"] .set-lamp-dot { border: 0; background: var(--hy-color-provenance-native); box-shadow: 0 0 8px color-mix(in srgb, var(--hy-color-provenance-native) 70%, transparent); }
+.set-lamp[data-phase="error"] .set-lamp-dot { border: 0; border-radius: 1px; background: var(--hy-color-feedback-danger); box-shadow: none; }
+.set-all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 6px 22px 22px 6px; cursor: pointer;
+  background: var(--hy-control-surface-high); color: var(--set-ink); font-size: var(--hy-font-size-sm); font-weight: 500;
+  box-shadow: inset 0 1px 0 var(--hy-control-rim); }
+.set-all-ic { display: grid; grid-template-columns: 6px 6px; gap: 2px; }
+.set-all-ic i { width: 6px; height: 6px; border-radius: 1px; background: currentColor; }
 
-/* ── the tuner: the tab's own view (src/radio/tuner.js). A dark glass band, ink ticks, one lit needle in the accent; the readout under it ── */
-.tuner { margin: 4px 0 18px; }
-.radio-pane[data-mode="results"] .tuner { display: none; }
-.tuner-head { padding-bottom: 8px; }
-.tuner-head .tuner-all { min-height: 48px; font-size: 13px; letter-spacing: 0; text-transform: none; }
-.tuner-glass { position: relative; height: 112px; overflow: hidden; border-radius: 22px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
-  --static: 0; --tn-ink: rgba(236, 232, 228, .92); --tn-dim: rgba(236, 232, 228, .42);
+/* ── the screen ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.set-screen { display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 12px 16px; box-sizing: border-box; border-radius: 16px;
+  background: radial-gradient(130% 120% at 30% 0%, color-mix(in srgb, var(--violet) 9%, var(--hy-control-screen)) 0%, var(--hy-control-screen) 60%);
+  color: var(--hy-control-screen-ink);
+  box-shadow: inset 0 2px 6px color-mix(in srgb, var(--hy-color-palette-field-void) 70%, transparent), inset 0 0 0 1px var(--hy-control-rim-soft), 0 1px 0 var(--hy-control-rim-soft); }
+.tuner-read { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.set-freq-row { display: flex; align-items: flex-start; gap: 8px; width: 100%; }
+.tuner-freq { display: flex; align-items: baseline; gap: 6px; font-family: var(--ui-mono, var(--hy-font-family-mono)); color: var(--hy-control-screen-ink); }
+.tuner-freq b { font-size: 40px; font-weight: 500; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tuner-band { font-size: 13px; font-weight: 600; color: var(--hy-control-screen-dim); letter-spacing: .12em; }
+.set-star { margin: -6px -8px 0 auto; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--hy-control-screen-dim); font-size: 22px; line-height: 1; }
+.set-star.on { color: var(--hy-control-screen-ink); }
+.set-star[hidden] { display: none; }
+.tuner-kind { min-height: 1.3em; color: var(--hy-control-screen-dim); }
+.tuner-kind:empty { visibility: hidden; }
+.tuner-name { font-size: var(--hy-font-size-xl); font-weight: 600; line-height: 1.25; overflow-wrap: break-word; max-width: 100%; }
+.tuner-tag { font-size: 13.5px; color: var(--hy-control-screen-dim); line-height: 1.4; max-width: 46ch; min-height: 1.4em; overflow-wrap: break-word; }
+.tuner-read.empty .tuner-name { color: var(--hy-control-screen-dim); font-weight: 500; }
+.tuner-read.live .set-read-acts { visibility: hidden; }   /* mid-turn: the keys belong to the station the band settles on */
+.set-read-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
+.set-read-acts:has(> .set-setup[hidden]):has(> .rr-now:empty) { display: none; }
+.radio-set .set-setup { min-height: 44px; padding: 0 16px; border-radius: 6px 22px 22px 6px; background: var(--hy-control-surface-high); color: var(--hy-control-screen-ink); }
+.radio-set .set-setup[hidden] { display: none; }
+.rr-now { font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--hy-control-screen-ink); }
+.rr-now:empty { display: none; }
+.rr-now[data-phase="error"] { text-decoration: underline; text-underline-offset: 3px; }
+.set-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--hy-control-rim-soft); font-size: 14px; line-height: 1.4; }
+.set-notice[hidden], .radio-set .set-notice-act[hidden] { display: none; }
+.set-notice-t { flex: 1 1 180px; min-width: 0; overflow-wrap: break-word; }
+.radio-set .set-notice-act { min-height: 44px; padding: 0 16px; border-radius: 6px 22px 22px 6px; background: var(--hy-control-surface-high); color: var(--hy-control-screen-ink); }
+
+/* the session's now-playing part, in the screen (the panels in src/radio/offline/panel.js and src/radio/canned/panel.js, "in-set") */
+.radio-set .ai-panel.hidden { display: none; }
+.radio-set[data-onair="other"] .ai-panel { display: none; }   /* tuned away: the screen shows the tuned station; the notice names what still plays */
+#paneRadio .radio-set .ai-panel .ai-card.in-set { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--hy-control-rim-soft); border-radius: 0; background: none; color: var(--hy-control-screen-ink); }
+.radio-set .ai-card.in-set .ai-label { color: var(--hy-control-screen-dim); }
+.radio-set .ai-card.in-set .ai-label small { display: none; }
+.radio-set .ai-card.in-set .ai-now-title { font-size: var(--hy-font-size-md); white-space: normal; overflow-wrap: break-word; }
+.radio-set .ai-card.in-set .ai-now-sub { color: var(--hy-control-screen-dim); white-space: normal; overflow-wrap: break-word; }
+.radio-set .ai-card.in-set .ai-captions { min-height: 2.8em; max-height: 6.2em; overflow-y: auto; font-size: 14px; }
+.radio-set .ai-card.in-set .ai-cap { color: var(--hy-control-screen-dim); }
+.radio-set .ai-card.in-set .ai-cap.live { color: var(--hy-control-screen-ink); }
+.radio-set .ai-card.in-set .ai-note { color: var(--hy-control-screen-dim); }
+.radio-set .ai-card.in-set .ai-note.warn { color: var(--hy-control-screen-ink); font-weight: 600; }
+.radio-set .ai-card.in-set .ai-note.warn::before { content: "! "; }
+.radio-set .call-row { font-size: 13px; }
+.radio-set .call-row-note { color: var(--hy-control-screen-dim); white-space: normal; overflow: visible; }
+.radio-set .call-ring { margin-top: 4px; background: var(--hy-control-surface-raised); box-shadow: 0 0 0 2px var(--violet); }
+
+/* ── the meter: TALK | MUSIC ────────────────────────────────────────────────────────────────────────────────────────────────── */
+.set-meter { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; min-height: 40px; padding: 0 6px; }
+.set-meter-l { display: inline-flex; align-items: center; gap: 8px; font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: var(--hy-font-size-label); letter-spacing: .14em; text-transform: uppercase; color: var(--set-dim); }
+.set-meter-l[data-side="music"] { justify-self: end; }
+/* each side's lamp: a hollow square, filled when that side is live (shape and weight, not colour alone) */
+.set-meter-l i { width: 10px; height: 10px; border-radius: 2px; box-sizing: border-box; border: 1.5px solid var(--set-dim); }
+.set-meter[data-mode="talk"] .set-meter-l[data-side="talk"], .set-meter[data-mode="music"] .set-meter-l[data-side="music"] { color: var(--set-ink); font-weight: 700; }
+.set-meter[data-mode="talk"] .set-meter-l[data-side="talk"] i, .set-meter[data-mode="music"] .set-meter-l[data-side="music"] i { border: 0; background: var(--set-ink); box-shadow: 0 0 8px var(--set-lit); }
+.set-meter-dial { position: relative; width: 92px; height: 40px; overflow: hidden; }
+.set-meter-arc { position: absolute; left: 6px; right: 6px; top: 6px; height: 80px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-faint); border-bottom-color: transparent; }
+.set-meter-needle { position: absolute; left: 50%; bottom: -2px; width: 2px; height: 36px; margin-left: -1px; border-radius: 1px; transform-origin: 50% 100%;
+  background: var(--violet); box-shadow: 0 0 8px var(--set-lit); transform: rotate(-58deg); transition: transform var(--hy-duration-calm) var(--hy-easing-standard); }
+.set-meter[data-mode="idle"] .set-meter-needle { background: var(--set-dim); box-shadow: none; }
+.set-meter[data-mode="talk"] .set-meter-needle { transform: rotate(-30deg); animation: set-talk 1.1s ease-in-out infinite; }
+.set-meter[data-mode="music"] .set-meter-needle { transform: rotate(28deg); animation: set-music .7s ease-in-out infinite alternate; }
+@keyframes set-talk { 0%, 100% { transform: rotate(-34deg); } 40% { transform: rotate(-22deg); } 70% { transform: rotate(-30deg); } }
+@keyframes set-music { from { transform: rotate(22deg); } to { transform: rotate(36deg); } }
+@media (prefers-reduced-motion: reduce) { .set-meter-needle { animation: none !important; transition: none; } }
+:root[data-motion="reduce"] .set-meter-needle { animation: none !important; transition: none; }
+
+/* ── the dial glass: one long scale behind a fixed, lit needle ──────────────────────────────────────────────────────────────── */
+.tuner-glass { position: relative; height: 96px; overflow: hidden; border-radius: 14px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  --static: 0; --tn-ink: var(--hy-color-palette-ink-full); --tn-dim: var(--hy-color-palette-ink-dim); --tn-num: color-mix(in srgb, var(--hy-color-palette-ink-pure) 66%, transparent);
   background:
     radial-gradient(120% 150% at 50% -10%, color-mix(in srgb, var(--violet) 14%, transparent), transparent 58%),
-    linear-gradient(180deg, #0e0c12 0%, #060509 62%, #030205 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 -22px 34px rgba(0, 0, 0, .55), 0 12px 30px rgba(0, 0, 0, .32); }
+    linear-gradient(180deg, var(--hy-color-palette-field-deep) 0%, var(--hy-control-groove) 62%, var(--hy-color-palette-field-void) 100%);
+  box-shadow: inset 0 1px 0 var(--hy-control-rim-soft), inset 0 -22px 34px color-mix(in srgb, var(--hy-color-palette-field-void) 55%, transparent), 0 1px 0 var(--hy-control-rim-soft); }
 .tuner-glass.dragging { cursor: grabbing; }
 .tuner-glass:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
 /* the grain of the glass: always faint, stronger between stations (a texture, not a sound) */
@@ -181,56 +136,116 @@ body:has(.ai-panel:not(.hidden) .ai-card) :is(.radio-row.on .rr-play.stop, .dial
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 /* the ends of the scale fade into the glass instead of stopping at a line */
 .tuner-glass::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(90deg, #060509 0, transparent 22%, transparent 78%, #060509 100%); }
-.tuner-strip { position: absolute; left: 50%; top: 0; height: 100%; will-change: transform; }
+  background: linear-gradient(90deg, var(--hy-control-groove) 0, transparent 22%, transparent 78%, var(--hy-control-groove) 100%); }
+.tuner-strip { position: absolute; left: 50%; top: -8px; height: 100%; will-change: transform; }
 .tuner-scale { display: block; overflow: visible; }
 .tuner-scale .tn-tick { stroke: var(--tn-dim); stroke-width: 1; }
 .tuner-scale .tn-tick.mid { stroke-width: 1.2; }
 .tuner-scale .tn-tick.major { stroke: var(--tn-ink); stroke-width: 1.4; }
-.tuner-scale text { font-family: var(--ui-font); font-size: 11px; fill: var(--tn-dim); }
-.tuner-scale .tn-num { font-family: var(--ui-mono); font-size: 11px; fill: rgba(236, 232, 228, .66); }
-.tuner-scale .tn-bandname { font-family: var(--ui-mono); font-size: 11px; font-weight: 600; letter-spacing: .12em; fill: color-mix(in srgb, var(--violet) 70%, #ece8e4); }
-.tn-st circle { fill: rgba(236, 232, 228, .78); }
-.tn-st[data-kind="offline"] text, .tn-st[data-kind="you"] text { fill: rgba(236, 232, 228, .74); font-weight: 600; }
+.tuner-scale text { font-family: var(--ui-font, var(--hy-font-family-sans)); font-size: 11px; fill: var(--tn-dim); }
+.tuner-scale .tn-num { font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: 11px; fill: var(--tn-num); }
+.tuner-scale .tn-bandname { font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: 11px; font-weight: 600; letter-spacing: .12em; fill: color-mix(in srgb, var(--violet) 70%, var(--hy-color-palette-ink-pure)); }
+.tn-st circle { fill: color-mix(in srgb, var(--hy-color-palette-ink-pure) 78%, transparent); }
+.tn-st[data-kind="offline"] text, .tn-st[data-kind="you"] text, .tn-st[data-kind="you-city"] text { fill: color-mix(in srgb, var(--hy-color-palette-ink-pure) 74%, transparent); font-weight: 600; }
 .tn-st.near circle { fill: var(--violet); filter: drop-shadow(0 0 4px var(--violet)); }
-.tn-st.near text { fill: #ece8e4; }
-.tuner-needle { position: absolute; z-index: 3; left: 50%; top: 10px; bottom: 10px; width: 2px; margin-left: -1px; border-radius: 1px; pointer-events: none;
+.tn-st.near text { fill: var(--hy-color-palette-ink-pure); }
+.tuner-needle { position: absolute; z-index: 3; left: 50%; top: 8px; bottom: 8px; width: 2px; margin-left: -1px; border-radius: 1px; pointer-events: none;
   background: linear-gradient(180deg, transparent, var(--violet) 14%, var(--violet) 86%, transparent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--violet) 80%, transparent), 0 0 22px color-mix(in srgb, var(--violet) 35%, transparent); }
-
-.tuner-read { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 8px 0; min-height: 168px; box-sizing: border-box; }
-.tuner-freq { display: flex; align-items: baseline; gap: 6px; font-family: var(--ui-mono); color: var(--ink); }
-.tuner-freq b { font-size: 34px; font-weight: 500; letter-spacing: -.01em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.tuner-band { font-size: 13px; font-weight: 600; color: var(--ink2); letter-spacing: .1em; }
-.tuner-kind { min-height: 1.4em; margin-top: 2px; }
-.tuner-kind:empty { visibility: hidden; }
-.tuner-name { font-size: 18px; font-weight: 600; color: var(--ink); line-height: 1.25; overflow-wrap: anywhere; max-width: 32ch; }
-.tuner-tag { font-size: 13.5px; color: var(--ink2); line-height: 1.4; max-width: 40ch; min-height: 1.4em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tuner-read.empty .tuner-name { color: var(--ink2); font-weight: 500; }
-.tuner-acts { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 12px; min-height: 48px; }
-.tuner-read.live .tuner-acts { visibility: hidden; }   /* mid-drag: the pill belongs to the station the band settles on */
-.tuner-play { min-width: 128px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent, #111); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.tuner-play.stop { background: var(--surface2); color: var(--ink); }
-.tuner-play[hidden] { display: none; }
-.tuner-play:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
-@media (max-height: 520px) and (min-width: 600px) {   /* a phone on its side: the readout beside nothing, just shorter */
-  .tuner-glass { height: 104px; }
-  .tuner-read { min-height: 0; padding-top: 8px; }
-  .tuner-freq b { font-size: 28px; }
-}
 @media (prefers-reduced-motion: reduce) { .tn-st.near circle { filter: none; } }
 :root[data-motion="reduce"] .tn-st.near circle { filter: none; }
+
+/* ── the deck: the tuning knob and the keys ─────────────────────────────────────────────────────────────────────────────────── */
+.set-deck { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 14px; }
+.set-knob { position: relative; width: 120px; height: 120px; border-radius: 50%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(circle at 50% 50%, var(--hy-control-groove) 0 58%, transparent 59%),
+    conic-gradient(from 0deg, var(--hy-control-edge), var(--hy-control-surface-high), var(--hy-control-edge), var(--hy-control-surface-high), var(--hy-control-edge));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--hy-color-palette-field-void) 60%, transparent), inset 0 1px 0 var(--hy-control-rim); }
+.set-knob.turning { cursor: grabbing; }
+/* the cap turns with the band: knurled edge, a lit notch for its position */
+.set-knob-cap { position: absolute; inset: 14px; border-radius: 50%;
+  background: repeating-conic-gradient(var(--hy-control-surface-high) 0 4deg, var(--hy-control-surface-raised) 4deg 8deg);
+  box-shadow: inset 0 0 0 8px var(--hy-control-surface-raised), inset 0 2px 0 8px var(--hy-control-rim), 0 2px 6px color-mix(in srgb, var(--hy-color-palette-field-void) 60%, transparent); }
+.set-knob-mark { position: absolute; left: 50%; top: 10px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--violet); box-shadow: 0 0 8px var(--set-lit); }
+.set-knob-l { position: absolute; left: 0; right: 0; top: 50%; margin-top: -.6em; text-align: center; pointer-events: none; font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: var(--hy-font-size-micro); letter-spacing: .2em; text-transform: uppercase; color: var(--set-dim); }
+
+/* keys: hard squares with one round end where the key sends something out (Hyle's 24 Dec action buttons) */
+.set-keys { display: flex; flex-wrap: wrap; gap: 8px; align-content: center; min-width: 0; }
+.set-session { display: contents; }
+#paneRadio .radio-set .set-keys .set-key { flex: 1 1 80px; min-width: 0; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 6px; cursor: pointer;
+  background: var(--hy-control-surface-high); color: var(--set-ink); font-size: 15px; font-weight: 600; line-height: 1.2; white-space: normal; overflow-wrap: normal; hyphens: none;
+  box-shadow: inset 0 1px 0 var(--hy-control-rim), 0 2px 0 var(--hy-control-groove); }
+#paneRadio .radio-set .set-keys .set-key:active { transform: translateY(1px); box-shadow: inset 0 1px 0 var(--hy-control-rim-soft); }
+#paneRadio .radio-set .set-keys .set-key.primary { flex-basis: 100%; border-radius: 6px 24px 24px 6px; background: var(--violet); color: var(--on-accent); }
+#paneRadio .radio-set .set-keys .radio-stop { flex-basis: 100%; }
+#paneRadio .radio-set .set-keys .set-key[hidden] { display: none; }
+#paneRadio .radio-set .set-keys .set-key:disabled { opacity: .45; cursor: default; }
+
+/* presets: six numbered keys; the tuned one holds a disc inside its square (Hyle's "keep": shape, not only colour) */
+.set-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.set-preset { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 2px; min-height: 52px; padding: 7px 10px 8px; border: 0; border-radius: 6px; cursor: pointer; text-align: left;
+  background: var(--hy-control-surface-raised); color: var(--set-ink); box-shadow: inset 0 1px 0 var(--hy-control-rim-soft), 0 2px 0 var(--hy-control-groove); }
+.set-preset:active { transform: translateY(1px); }
+.set-preset:disabled { cursor: default; opacity: .4; }
+.set-preset-n { font-family: var(--ui-mono, var(--hy-font-family-mono)); font-size: 12px; font-weight: 600; color: var(--set-dim); }
+.set-preset-name { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: none; }   /* the glass's short names fit whole; a long saved name wraps as a last resort */
+.set-preset-held { position: absolute; right: 9px; top: 9px; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--set-faint); }
+.set-preset[aria-pressed="true"] { background: var(--hy-control-surface-high); box-shadow: inset 0 0 0 2px var(--violet), 0 2px 0 var(--hy-control-groove); }
+.set-preset[aria-pressed="true"] .set-preset-n { color: var(--set-ink); }
+.set-preset[aria-pressed="true"] .set-preset-held { border: 0; background: var(--violet); box-shadow: 0 0 8px var(--set-lit); }
+/* the preset that is on air carries a second mark: a small bar under its number */
+.set-preset.air .set-preset-n { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* foot: the session's voices ("Cast and voices" / "Host voices") */
+.set-foot:empty { display: none; }
+.set-foot .ai-voices { padding: 0 4px; }
+.set-foot .ai-voices summary { min-height: 44px; display: flex; align-items: center; font-size: 13px; color: var(--set-dim); cursor: pointer; }
+.set-foot .ai-voices[open] > div { max-height: 40vh; overflow-y: auto; }
+.set-foot .ai-note { color: var(--set-dim); }
+.set-foot select { min-height: 40px; }
+
+/* the line under the set (internet stations unreachable / offline) */
+.radio-status { max-width: 560px; margin: 12px auto 0; padding: 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink2); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.radio-status:empty { display: none; }
+
+/* a wide, short screen (a phone on its side): two columns, the screen and the dial on the left, knob, keys and presets on the right */
+@media (orientation: landscape) and (max-height: 560px) {
+  #paneRadio .radio-scroll { padding: 6px 12px 8px; padding-right: calc(84px + env(safe-area-inset-right, 0px)); }
+  /* left: the screen, the meter and the dial; right: the top bar, the knob and keys, the presets (fits 915 x 412 without scrolling) */
+  .radio-set { display: grid; max-width: 980px; column-gap: 16px; row-gap: 10px; padding: 8px 12px;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas: "screen top" "screen deck" "meter presets" "glass presets"; }
+  .radio-set > .set-help, .radio-set > .set-foot { grid-area: auto / 1 / auto / -1; }   /* implicit rows, only when shown: no empty gaps */
+  .radio-set > .set-presets { align-self: start; }
+  .radio-set > .set-screen { align-self: stretch; }
+  .set-screen { min-height: 0; padding: 10px 14px; gap: 6px; }
+  .tuner-freq b { font-size: 30px; }
+  .tuner-name { font-size: var(--hy-font-size-lg); }
+  .tuner-glass { height: 96px; }
+  .set-deck { grid-template-columns: 112px minmax(0, 1fr); align-self: start; }
+  .set-knob { width: 112px; height: 112px; }
+  .set-knob-cap { inset: 12px; }
+  .radio-set .ai-card.in-set .ai-captions { max-height: 4.2em; }
+}
+/* a very narrow phone: a smaller knob, so the keys keep room for whole words */
+@media (max-width: 340px) {
+  .set-deck { grid-template-columns: 104px minmax(0, 1fr); gap: 10px; }
+  .set-knob { width: 104px; height: 104px; }
+  .set-knob-cap { inset: 11px; }
+  .tuner-freq b { font-size: 34px; }
+}
+
 
 /* the shelf's generated tiles: the frequency large in mono and the name, on a colour from the station's id, with the glass's grain */
 #paneRadio > .shelf { z-index: 6; }
 .tuner-tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; box-sizing: border-box; padding: 12px; overflow: hidden;
-  color: #ece8e4; background: linear-gradient(160deg, var(--tile-a, #2a2733), var(--tile-b, #0c0a10)); }
+  color: var(--hy-color-palette-ink-pure); background: linear-gradient(160deg, var(--tile-a, var(--hy-control-surface-high)), var(--tile-b, var(--hy-control-groove))); }
 .tuner-tile::after { content: ""; position: absolute; inset: 0; opacity: .14; mix-blend-mode: screen; pointer-events: none;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 .tuner-tile-f { display: flex; align-items: baseline; gap: 4px; font-family: var(--ui-mono); }
 .tuner-tile-f b { font-size: clamp(18px, 22cqw, 34px); font-weight: 500; line-height: 1; }
 .tuner-tile-f small { font-size: 11px; letter-spacing: .1em; opacity: .7; }
-.tuner-tile-n { font-size: 12.5px; font-weight: 600; line-height: 1.2; opacity: .86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tuner-tile-n { font-size: 12.5px; font-weight: 600; line-height: 1.2; opacity: .86; overflow-wrap: break-word; }
 #paneRadio .shelf-tile .shelf-art { container-type: inline-size; }
 .tuner-tile.row { justify-content: center; align-items: center; padding: 4px; }
 .tuner-tile.row .tuner-tile-f { flex-direction: column; align-items: center; gap: 0; }
@@ -239,15 +254,25 @@ body:has(.ai-panel:not(.hidden) .ai-card) :is(.radio-row.on .rr-play.stop, .dial
 .shelf[data-rung="grid-small"] .tuner-tile { padding: 8px; }
 .shelf[data-rung="grid-small"] .tuner-tile-n { display: none; }
 
+/* the radio pill (hidden by the shell; kept for the always-on display's Stop) */
+.radio-pill { position: fixed; left: 12px; bottom: 12px; z-index: 90; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+.radio-pill.hidden { display: none; }
+.radio-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink2); flex: 0 0 auto; }
+.radio-pill.playing .radio-pill-dot { background: var(--hy-color-provenance-native); }
+.radio-pill.error .radio-pill-dot { background: var(--hy-color-feedback-danger); border-radius: 1px; }
+.radio-pill-name { overflow-wrap: anywhere; }
+.radio-pill-stop { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--surface2); color: var(--ink); cursor: pointer; }
+
 /* ── calls (src/radio/call/sheet.js): the Call in key, the call sheet, the incoming-call card. Hyle: micro-labels, pill keys, the info key ── */
 .call-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .call-row .call-in-key { flex: 0 0 auto; }
-.call-row-note { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call-sheet { position: fixed; inset: 0; z-index: 620; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--bg, #000) 70%, transparent); }
+.call-row-note { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--ink2); overflow-wrap: break-word; }
+.call-sheet { position: fixed; inset: 0; z-index: 620; display: flex; align-items: flex-end; justify-content: center; background: color-mix(in srgb, var(--bg, var(--hy-color-palette-field-void)) 70%, transparent); }
 .call-card { width: 100%; max-width: 560px; max-height: 92%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px;
-  padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--surface); color: var(--ink); box-shadow: 0 -12px 32px rgba(0, 0, 0, .45); }
+  padding: 16px 18px calc(20px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--surface); color: var(--ink); box-shadow: 0 -12px 32px color-mix(in srgb, var(--hy-color-palette-field-void) 45%, transparent); }
 .call-head { display: flex; align-items: center; gap: 4px; min-height: 44px; }
-.call-head .hy-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-head .hy-label { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 .call-head .call-close { margin-left: auto; }
 .call-card > .hy-note { padding: 0 2px; margin: 0; }
 .call-q { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.005em; }
@@ -257,12 +282,12 @@ body:has(.ai-panel:not(.hidden) .ai-card) :is(.radio-row.on .rr-play.stop, .dial
 .call-rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hy-err); box-shadow: 0 0 8px color-mix(in srgb, var(--hy-err) 70%, transparent); animation: call-pulse 1.2s ease-in-out infinite; }
 .call-time { color: var(--ink); }
 .call-heard { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink2); font-style: italic; }
-.call-req { align-self: flex-start; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-req { align-self: flex-start; max-width: 100%; padding: 8px 14px; border-radius: 999px; background: var(--surface2); font-size: 14px; font-weight: 500; overflow-wrap: break-word; }
 .call-text { width: 100%; resize: none; color: var(--ink); font-size: 15px; }
 .call-keys { display: flex; gap: 10px; flex-wrap: wrap; }
 .call-keys .hy-btn { flex: 1 1 140px; }
 .call-keys .hy-btn[hidden] { display: none; }
-.call-sheet[data-state="recording"] .call-main { background: var(--hy-err); color: #fff; }
+.call-sheet[data-state="recording"] .call-main { background: var(--hy-err); color: var(--hy-color-palette-ink-pure); }
 .call-ring { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 24px; background: var(--hy-base); box-shadow: 0 0 0 2px var(--violet); }
 .call-ring .hy-label { display: flex; align-items: center; gap: 8px; }
 .call-ring .call-q { font-size: 17px; }

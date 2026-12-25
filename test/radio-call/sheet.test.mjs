@@ -200,3 +200,32 @@ test('R1-33: the call sheet and ring card always use the full station name', asy
   assert.equal(fullStationName(''), 'You Radio');
   assert.equal(fullStationName(null), 'You Radio');
 });
+
+test('the You panel inside the radio set: Skip and Call in go to the set\'s keys, no Stop of its own, voices to the foot, the meter follows the talk', async () => {
+  const { doc, uninstall } = dom();
+  try {
+    const { mountYouPanel } = await import('../../src/radio/offline/panel.js');
+    doc.head = doc.createElement('head');
+    let cb = null;
+    const s = {
+      skip() {}, stop() {}, setBackground() {}, saveVoices() {},
+      voice: { voices: () => [], hosts: () => ({ a: null, b: null }), setHost() {}, init: () => Promise.resolve(), available: true },
+      onEvent(f) { cb = f; return () => { cb = null; }; }, call: fakeSession().call,
+    };
+    const host = doc.createElement('div'); const keys = doc.createElement('div'); const foot = doc.createElement('div');
+    const modes = [];
+    const unmount = mountYouPanel(host, s, { doc, stationName: 'You Radio', keys, foot, onMode: (m) => modes.push(m) });
+    assert.ok(act(keys, 'skip'), 'Skip is a set key'); assert.match(act(keys, 'skip').className, /set-key radio-skip/);
+    assert.ok(act(keys, 'call-in'), 'Call in is a set key');
+    assert.equal(act(host, 'stop'), null, 'the set owns Stop');
+    assert.equal(act(host, 'skip'), null);
+    assert.ok(foot.children.length === 1, 'the voices sit under the set');
+    cb({ type: 'caption', name: 'Casey', text: 'Hello.' });
+    cb({ type: 'now', track: { title: 'A song', artist: 'Someone' } });
+    assert.deepEqual(modes, ['talk', 'music']);
+    unmount();
+    assert.equal(keys.children.length, 0, 'the keys leave with the session');
+    assert.equal(foot.children.length, 0);
+    assert.equal(modes[modes.length - 1], 'idle');
+  } finally { uninstall(); }
+});

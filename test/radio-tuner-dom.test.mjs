@@ -203,3 +203,90 @@ test('shelf tiles: frequency and name on a colour from the id', () => {
   assert.match(tile.style.getPropertyValue('--tile-a'), /^hsl\(/);
   assert.equal(tileArt(st, 'row').textContent, '91.5FM');
 });
+
+// ── the radio set (R1-09, R1-02, R1-34) ─────────────────────────────────────
+const YOU = { type: 'ai-you', id: 'you', name: 'You Radio', tags: ['ai'] };
+const YOU_CITY = { type: 'ai-you-city', id: 'you-city:home', name: 'You City Radio', tags: ['ai'] };
+
+test('the set is one object: screen, meter, dial, knob, keys, presets, in that order', () => {
+  const { t } = make();
+  const order = t.el.children.map((c) => c.className.split(' ')[0]);
+  assert.deepEqual(order, ['set-top', 'dial-sub', 'set-screen', 'set-meter', 'tuner-glass', 'set-deck', 'set-presets', 'set-foot']);
+  assert.ok(t.el.querySelector('.set-screen').querySelector('.ai-panel'), 'what is on air shows in the screen, not over a list');
+  assert.ok(t.el.querySelector('.set-knob'));
+  assert.equal(t.el.querySelectorAll('.set-preset').length, 6);
+});
+
+test('You Radio and You City are always on the dial (107.9 / 107.5) and hold presets 1 and 2; the rest go to the offline shows', () => {
+  const { t, read, calls } = make();
+  t.setStations({ offline: INDEX, you: YOU, youCity: YOU_CITY });
+  assert.ok(t.el.querySelector('.tn-st[data-k="ai-you|you"]'));
+  assert.ok(t.el.querySelector('.tn-st[data-k="ai-you-city|you-city:home"]'));
+  const keys = t.el.querySelectorAll('.set-preset').map((b) => b.dataset.k);
+  assert.equal(keys[0], 'ai-you|you'); assert.equal(keys[1], 'ai-you-city|you-city:home');
+  for (const k of keys.slice(2)) assert.match(k, /^canned\|/);
+  const p2 = t.el.querySelectorAll('.set-preset')[1];
+  assert.match(p2.getAttribute('aria-label'), /^Preset 2: You City Radio, 107\.5 FM$/);
+  p2.click();
+  assert.equal(read.dataset.k, 'ai-you-city|you-city:home', 'a preset tunes');
+  assert.equal(p2.getAttribute('aria-pressed'), 'true', 'and holds its disc');
+  assert.equal(text(read, '.tuner-freq'), '107.5FM');
+  assert.equal(calls.play.length, 0, 'a preset never starts a station');
+});
+
+test('without a writer, You City offers "Set up a writer" instead of Play; You Radio keeps Play and offers it too', () => {
+  const opened = [];
+  const mem = new Map();
+  const t = createTuner({
+    play: () => {}, paintButton: () => {}, onZoomOut: () => {}, storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) },
+    canPlay: (st) => st.kind !== 'you-city',
+    setup: (st) => (st.kind === 'you' || st.kind === 'you-city' ? { label: 'Set up a writer', run: () => opened.push(st.kind) } : null),
+    tagline: (st) => (st.kind === 'you' ? 'Hosts chat between your own songs. Works offline.' : null),
+  });
+  t.setStations({ offline: INDEX, you: YOU, youCity: YOU_CITY });
+  const play = t.el.querySelector('.tuner-play'), setup = t.el.querySelector('.set-setup'), read = t.el.querySelector('.tuner-read');
+  t.tuneTo('ai-you-city|you-city:home', { animate: false });
+  assert.equal(play.hidden, true); assert.equal(setup.hidden, false); assert.equal(setup.textContent, 'Set up a writer');
+  setup.onclick();
+  assert.deepEqual(opened, ['you-city']);
+  t.tuneTo('ai-you|you', { animate: false });
+  assert.equal(play.hidden, false); assert.equal(setup.hidden, false);
+  assert.equal(text(read, '.tuner-tag'), 'Hosts chat between your own songs. Works offline.');
+  t.tuneTo(`canned|${INDEX[0].id}`, { animate: false });
+  assert.equal(setup.hidden, true, 'an offline show needs no writer');
+});
+
+test('on air: the lamp lights, Stop appears, the meter moves; off air puts it all back', () => {
+  const stops = [];
+  const t = createTuner({ play: () => {}, stop: () => stops.push(1), paintButton: () => {}, onZoomOut: () => {} });
+  t.setStations({ offline: INDEX });
+  const stop = t.el.querySelector('.radio-stop'), lamp = t.el.querySelector('.set-lamp'), meter = t.el.querySelector('.set-meter');
+  assert.equal(stop.hidden, true); assert.equal(lamp.textContent, 'Off air');
+  const k = t.current.key;
+  t.setOnAir({ key: k, name: 'X', phase: 'playing' });
+  assert.equal(stop.hidden, false); assert.equal(lamp.dataset.on, 'true'); assert.equal(lamp.textContent, 'On air');
+  assert.equal(t.el.dataset.onair, 'tuned');
+  t.setMeter('talk'); assert.equal(meter.dataset.mode, 'talk'); assert.match(meter.getAttribute('aria-label'), /talking/);
+  t.setMeter('music'); assert.equal(meter.dataset.mode, 'music');
+  stop.click(); assert.equal(stops.length, 1);
+  t.setOnAir(null);
+  assert.equal(stop.hidden, true); assert.equal(meter.dataset.mode, 'idle'); assert.equal(lamp.textContent, 'Off air');
+  t.setNotice('Scan your music first.', { label: 'Open Albums', run: () => {} });
+  const n = t.el.querySelector('.set-notice');
+  assert.equal(n.hidden, false); assert.match(n.textContent, /Scan your music first\.Open Albums/);
+  t.setNotice(''); assert.equal(n.hidden, true);
+});
+
+test('turning the knob moves the band and settles like a drag', () => {
+  const { t, read, glass } = make();
+  t.setStations({ offline: INDEX });
+  const knob = t.el.querySelector('.set-knob'), cap = t.el.querySelector('.set-knob-cap');
+  const before = Number(glass.getAttribute('aria-valuenow'));
+  // the stand-in box is 360 x 112: its centre is (180, 56). A quarter turn clockwise: from the right of centre to below it
+  knob.dispatch('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: 240, clientY: 56 });
+  knob.dispatch('pointermove', { pointerId: 9, clientX: 180, clientY: 116 });
+  assert.ok(Number(glass.getAttribute('aria-valuenow')) > before, 'clockwise is up the band');
+  assert.match(String(cap.style.transform), /^rotate\(/);
+  knob.dispatch('pointerup', { pointerId: 9, clientX: 180, clientY: 116 });
+  assert.ok(read.dataset.k === undefined || read.dataset.k.startsWith('canned|'), 'it settles on a show or says there is none');
+});
