@@ -62,7 +62,7 @@ import { mountRecordBin } from './browse/record-bin.js';
 import { initSecureStore, secureStoreStatus } from './net/secure-store.js';   // secrets: the Android Keystore-backed plugin, else localStorage   // Albums: the record bin (landscape) / card file (portrait) rung
 import { mountStacks } from './browse/stacks.js';       // the Library home: Records, Mixtapes and Songs as stacks (Back returns here)
 import { makeJacket } from './cassette/jacket.js';
-import { cassetteCfg } from './mixtape.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
+import { cassetteCfg, resolveTracks as resolveTapeTracks } from './mixtape.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
 import { albumsToCoverflow, builtinTestPressing, cleanTrackTitle, TEST_PRESSING_ID } from './turntable/library-layout.js';
 import {
   parseTheme, clearThemeVars,
@@ -74,6 +74,7 @@ import { bindSearchActions } from './search/actions.js';
 import { libraryPrefs, clearLibraryCache } from './library-prefs.js';
 import { load as loadResume, save as saveResume, resolve as resolveResume, isMeaningful, createSaver } from './resume.js';   // resume the last record, paused
 import { mountResumeChip } from './resume-ui.js';
+import { loadSession, saveSession, createSessionSaver, resolveQueue, resolveTape, pickRecord, stationSnap } from './resume-session.js';   // R6-07: tapes, queues, stations
 import { makeOrder, validOrder, stepSlot } from './playorder.js';   // shuffle / repeat: the order slots are visited in
 import { mountPlayMode } from './playmode-ui.js';
 import { createSleep } from './sleep.js';                 // sleep timer: model (src/sleep.js), clock (background.js), volume (sleep-audio.js), controls (sleep-ui.js)
@@ -825,16 +826,131 @@ function resumeSnapshot() {
   return { albumId: state.albumId, trackId: it.id, index: q.index, t, view: state.view };
 }
 const resumeSaver = createSaver({ snapshot: resumeSnapshot, write: (r) => saveResume(resumeStore, r) });
-let resumeWasPlaying = false;
+// R6-07: the last thing that played, whatever it was (src/resume-session.js): a queue that is not one album as it is (Play all, Right now, a
+// search pick, an album changed in Up next), a tape, a station. 'album' points back at the album record above.
+let sessionPending = loadSession(resumeStore);
+let tapeResuming = false;   // a tape going back into the deck paused: its start must not release the brake (setPaused below)
+let radioResume = null;     // a station to tune in (off air) when the Radio set is first built
+let resumeTap = null;       // what the Resume chip does (the album's Play unless a restore says otherwise)
+function sameAsAlbum(q) {
+  const item = shelf.find((a) => a.id === q.albumId);
+  if (!item) return true;
+  return item.tracks.length === q.items.length && item.tracks.every((t, i) => t.id === q.items[i].id);
+}
+function sessionSnapshot() {
+  if (state.jumping || !stage) return null;
+  if ((sessionPending || resumePending) && intent === resumeIntent0) return null;   // the last run's record is still waiting to be restored
+  const own = engineOwner(), pos = state.engine.position / state.engine.sampleRate;
+  if (own === 'radio') { const st = stationSnap(radio && radio.station); return st ? { kind: 'radio', station: st } : null; }
+  if (own === 'mixtape') {
+    const p = state.mixtapes && state.mixtapes.play;
+    return p && p.mix && p.mix.id && p.idx >= 0 && !p.loading ? { kind: 'tape', tapeId: p.mix.id, index: p.idx, t: pos } : null;
+  }
+  const q = state.queue;
+  if (!q || !state.vinylOwned || state.radioOn || state.stationLeftover || state.albumId === TEST_PRESSING_ID || (state.albumMeta && state.albumMeta.builtin)) return null;
+  if (q.kind === 'cd' || (q.albumId != null && sameAsAlbum(q))) return { kind: 'album' };
+  const it = q.items[q.index];
+  if (!it || !it.id) return null;
+  return { kind: 'queue', ids: q.items.map((x) => x.id), index: q.index, t: pos, name: q.name || '', rightNow: isRightNowQueue(), albumId: q.albumId != null ? String(q.albumId) : '' };
+}
+const sessionSaver = createSessionSaver({ snapshot: sessionSnapshot, write: (r) => saveSession(resumeStore, r) });
+let resumeWasPlaying = false, sessionWasPlaying = false;
 function resumeTick() {   // from the frame loop (also while hidden): throttled write, and a forced one the moment playback stops
   const playing = state.view === 'cd' ? !!state.cdPlaying : !!(stage && stage.player.playing);
   if (resumeWasPlaying && !playing) resumeSaver.flush(); else if (playing) resumeSaver.tick();
   resumeWasPlaying = playing;
-  if (resumeChip && resumeChip.shown && (playing || intent !== resumeChipIntent)) resumeChip.hide();
+  const tp = state.mixtapes && state.mixtapes.play;
+  const any = playing || !!(tp && !tp.ended && !tp.paused && !tp.loading) || !!(radio && radio.station);
+  if (sessionWasPlaying && !any) sessionSaver.flush(); else if (any) sessionSaver.tick();
+  sessionWasPlaying = any;
+  if (resumeChip && resumeChip.shown && (any || intent !== resumeChipIntent)) resumeChip.hide();
 }
 let resumeChipIntent = 0;
+function showResumeChip(title, t, onTap) {
+  if (!resumeChip) resumeChip = mountResumeChip(el('pageAlbums'), { onTap: () => { resumeChip.hide(); (resumeTap || (() => miniActions.toggle('album')))(); } });
+  resumeTap = onTap || null;
+  resumeChipIntent = intent;
+  resumeChip.show({ title, time: t >= 2 ? formatTime(t) : '' });
+}
+const waitUntil = (fn, ms) => new Promise((res) => { const t0 = performance.now(); const go = () => { let ok = false; try { ok = fn(); } catch { ok = false; } if (ok) res(true); else if (performance.now() - t0 > ms) res(false); else setTimeout(go, 50); }; go(); });
+const usableTrack = (t) => !!t && !!t.file && !t.unavailable && !unsupportedReason(t);
+// R6-07: the last run's queue / tape / station goes back, paused. true = it did (nothing else is adopted); false = carry on as before.
+async function restoreSession(rec, my) {
+  if (rec.kind === 'queue') {
+    const tg = resolveQueue(rec, (library && library.tracks) || [], usableTrack);
+    if (!tg) return false;
+    sessionPending = null; resumePending = null;
+    const ai = rec.albumId ? albums.findIndex((a) => a.id === rec.albumId && !a.builtin && a.kind !== 'cd') : -1;   // an album changed in Up next: its label stays
+    const q = queueFor({ kind: 'vinyl', id: ai >= 0 ? albums[ai].id : null, tracks: tg.tracks }, tg.index);
+    if (ai < 0) q.name = rec.name || 'Your queue';
+    const cur = tg.tracks[tg.index];
+    stage.dispatch({ type: 'stop', s: 0 });
+    const change = stage.changeRecord();
+    try {
+      await state.engine.resume();
+      if (my !== intent) return false;
+      const track = await loadFile(cur.file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: cur.durationSec });
+      if (my !== intent) return false;
+      await loadTrack(track, q, false, false, ai >= 0 ? { id: albums[ai].id, meta: albums[ai] } : { id: null, meta: null });
+    } catch (err) { console.warn('resume: the queue did not come back', err); return false; }
+    finally { stage.recordReady(change); }
+    if (my !== intent) return false;
+    if (tg.t > 0) state.engine.seek(tg.t * state.engine.sampleRate);
+    stage.dispatch({ type: 'play', s: sFor(state.layout, tg.index, tg.t) }); stage.dispatch({ type: 'stop' });   // the arm rests at the saved spot, silent
+    if (rec.rightNow) { rightNow.q = state.queue; syncRightNowMark(); }
+    resumeStart = { index: tg.index, time: tg.t };
+    syncDisplay(); syncAlbumUI();
+    showResumeChip(cur.title, tg.t, null);
+    return true;
+  }
+  if (rec.kind === 'tape') {
+    const tg = state.mixtapes ? resolveTape(rec, state.mixtapes.list || []) : null;
+    if (!tg) return false;
+    const files = resolveTapeTracks(tg.tape, (library && library.tracks) || []);
+    if (!usableTrack(files[tg.index])) return false;                    // the song's file is not here (re-link first): the normal first run
+    sessionPending = null; resumePending = null;
+    tapeResuming = true;
+    state.braking = true; state.platter = { ...state.platter, omega: 0 };   // in the deck braked: its song never sounds while it is put back
+    let p = null;
+    try {
+      await state.mixtapes.startPlayback(tg.tape, tg.index);
+      await waitUntil(() => { const x = state.mixtapes.play; return !x || x.mix.id !== tg.tape.id || x.ended || (x.idx >= 0 && !x.loading); }, 12000);
+      p = state.mixtapes.play;
+      if (!p || p.mix.id !== tg.tape.id || p.ended || p.loading) return false;
+      if (p.idx === tg.index && tg.t > 0) state.engine.seek(tg.t * state.engine.sampleRate);
+      if (!p.paused) await state.mixtapes.togglePlayback();             // the tape's own Pause: the deck, the mini bar and Play all agree
+    } finally { tapeResuming = false; }
+    if (!p.paused) { state.braking = false; return true; }
+    state.braking = true;
+    miniHold = 'mixtape'; refreshNowPlaying();
+    showResumeChip(p.mix.name || 'your tape', tg.t, () => miniActions.toggle('mixtape'));
+    return true;
+  }
+  if (rec.kind === 'radio') {   // tuned in, off air: the Resume chip (and the set, when it is built) start it again
+    sessionPending = null; resumePending = null;
+    radioResume = rec.station;
+    if (radio && radio.tuner) radio.tuner.tuneTo(`${rec.station.type}|${rec.station.id}`, { animate: false });
+    showResumeChip(rec.station.name || 'the radio', 0, async () => {
+      const st = radioResume || rec.station; radioResume = null;
+      shell.go('radio', { close: true }); await shell.ensure('radio');
+      if (radio) { if (radio.tuner) radio.tuner.tuneTo(`${st.type}|${st.id}`, { animate: false }); radio.play(st); }
+    });
+    return false;                                                        // the platter still adopts the centred album, silently
+  }
+  return false;
+}
 async function resumeFirst(my = intent) {
-  if (!resumePending || my !== intent || !platterIsDemo() || foreignPlaying() || state.jumping || !stage) return false;
+  if ((!resumePending && !sessionPending) || my !== intent || !platterIsDemo() || foreignPlaying() || state.jumping || !stage) return false;
+  if (sessionPending) {
+    const pick = pickRecord(sessionPending, resumePending);
+    if (pick && pick.kind !== 'album') {
+      const done = await restoreSession(pick, my);
+      if (done) return true;
+      sessionPending = null;
+      if (!resumePending || my !== intent || !platterIsDemo() || foreignPlaying()) return false;
+    } else sessionPending = null;
+  }
+  if (!resumePending) return false;
   const tg = resolveResume(resumePending, shelf, (t) => !!t.file && !t.unavailable && !unsupportedReason(t));
   if (!tg) return false;                                              // gone (or its file is): quietly the normal first-run state
   const rec = resumePending; resumePending = null;
@@ -849,15 +965,13 @@ async function resumeFirst(my = intent) {
   resumeStart = { index: tg.trackIndex, time: tg.t };
   void rec; void a;
   if (isMeaningful(tg)) {
-    if (!resumeChip) resumeChip = mountResumeChip(el('pageAlbums'), { onTap: () => { resumeChip.hide(); miniActions.toggle('album'); } });
-    resumeChipIntent = intent;
     const it = state.queue.items[state.queue.index];
-    resumeChip.show({ title: it && it.title, time: tg.t >= 2 ? formatTime(tg.t) : '' });
+    showResumeChip(it && it.title, tg.t, null);
   }
   return true;
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) resumeSaver.flush(); else scheduleLearn(); });
-window.addEventListener('pagehide', () => resumeSaver.flush());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resumeSaver.flush(); sessionSaver.flush(); } else scheduleLearn(); });
+window.addEventListener('pagehide', () => { resumeSaver.flush(); sessionSaver.flush(); });
 
 // arm position s (0..1 along the album chord) for the audio time t
 function currentS(t) {
@@ -1192,6 +1306,7 @@ async function onToggle() {
 
 // Put the needle down at `target` ({index, time}), lower the arm and play. Used by the library, next / previous, a finished record.
 async function playTarget(target, { needle = false, natural = false } = {}) {
+  if (!state.jumping) state.jumpWasPlaying = state.view === 'cd' ? !!state.cdPlaying : !!(stage.player.playing || stage.player.starting);   // R6-03: a jump that fails puts this back
   await state.engine.resume();
   state.vinylOwned = true;
   state.engine.setPlaying(false);
@@ -1238,6 +1353,7 @@ function onArmRelease(s, flickDir) {
       : (playMode().shuffle ? prevInOrder(q) : previousTarget(q.index, state.engine.position / state.engine.sampleRate, q.items.length));
   }
   if (!target) target = seekTargetS(state.layout, s);
+  if (!state.jumping) state.jumpWasPlaying = !!(stage.player.wasPlaying || stage.player.playing || stage.player.starting);   // what a failed drop goes back to
   state.ghost = null; stage.setGhost(null); state._inGap = false;
   state.seeking = false;
   const ts = sFor(state.layout, target.index, target.time);
@@ -1283,14 +1399,17 @@ function goTo(target, needle, opts = {}) {
   return jumpTo(target, needle, opts);
 }
 
-// Last tap wins: a jump supersedes the one still decoding (that one drops its result after its await). A track that cannot be decoded is marked, and the
-// jump moves on to the next playable one in the direction of travel; nothing playable left = a natural end finishes the record, a manual jump stays where it was.
+// Last tap wins: a jump supersedes the one still decoding (that one drops its result after its await). A track that cannot be decoded is marked and
+// said so. A natural end (the record ran on) moves on to the next playable one in the direction of travel, and finishes the record when none is left.
+// A jump the listener asked for (a row, Next, Prev, the arm) tries only that track (R6-03): if it cannot play, nothing else starts; the record stays on
+// the track that is loaded, playing if it was playing and paused if it was paused. Next / Prev already step over tracks known not to play (nextGood).
 async function jumpTo(target, needle, { natural = false } = {}) {
   const q = state.queue;
   if (!q) return;
   const my = ++intent;
   const from = q.index, dir = target.index >= from ? 1 : -1;
   const pending = state.jumping;
+  if (!pending && state.view === 'cd') state.jumpWasPlaying = !!state.cdPlaying;   // the CD's own keys come here without playTarget
   state.jumping = true; state.jumpTarget = target;
   if (state.view === 'vinyl') { state.jumpS = sFor(state.layout, target.index, target.time); syncDisplay({ loading: true }); }
   state.engine.setPlaying(false);
@@ -1301,7 +1420,12 @@ async function jumpTo(target, needle, { natural = false } = {}) {
     for (let idx = target.index; idx >= 0 && idx < q.items.length; idx = playMode().shuffle ? nextGood(q, idx, dir) : idx + dir) {   // after a failed track: the next one in the shuffle order, else the neighbour
       const it = q.items[idx];
       if (!it || !it.file) continue;
-      if (it.bad) { if (idx === target.index && it.unsupported) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${UNSUPPORTED_TEXT}`, undefined, { tone: 'error' }); else if (idx === target.index && it.unavailable) toast(SERVER_OFFLINE_TEXT, undefined, { tone: 'warn' }); continue; }   // known undecodable: skipped without a decode attempt
+      if (it.bad) {   // known undecodable: skipped without a decode attempt (a jump the listener asked for says so and stops here)
+        if (idx === target.index && it.unavailable) toast(SERVER_OFFLINE_TEXT, undefined, { tone: 'warn' });
+        else if (idx === target.index && (it.unsupported || !natural)) toast(`Cannot play "${shortTitle(it.title) || 'that track'}": ${it.badWhy || UNSUPPORTED_TEXT}`, undefined, { tone: 'error' });
+        if (!natural) break;
+        continue;
+      }
       try {
         const track = await loadFile(it.file, state.engine.ctx, { allowWindowed: true, copy: false, durationSec: it.dur });
         if (my !== intent) return;
@@ -1313,9 +1437,11 @@ async function jumpTo(target, needle, { natural = false } = {}) {
         if (my !== intent) return;
         q.index = from;
         it.bad = true; tooLong = tooLong || !!(err && err.tooLong);
+        if (!isAccessError(err)) it.badWhy = friendlyReason({ message: failText(err, it) });
         console.error('track jump failed', err);
         failToast(it.title, err, it);
         if (state.aq) state.aq = { ...state.aq, failed: [...state.aq.failed, idx] };
+        if (!natural) break;
       }
     }
   } finally {
@@ -1331,11 +1457,17 @@ async function jumpTo(target, needle, { natural = false } = {}) {
   void pending;
   // nothing playable in that direction
   if (natural) { stage.dispatch({ type: 'finished' }); return; }
-  stage.dispatch({ type: 'play', s: currentS(state.engine.position / state.engine.sampleRate) });   // stay on (and keep playing) the track that is still loaded
+  const here = currentS(state.engine.position / state.engine.sampleRate);
+  stage.dispatch({ type: 'play', s: here });   // the arm goes back to the track that is still loaded ...
+  if (!state.jumpWasPlaying) {                  // ... and a record that was paused stays paused (R6-03: a failed tap never starts a song)
+    stage.dispatch({ type: 'stop', s: here }); state.engine.setPlaying(false);
+    if (state.view === 'cd') { state.cdPlaying = false; syncCdLayer(); }
+    syncDisplay(); return;
+  }
   if (state.view === 'cd') cdSkipMute(); else finishDrop(false);
 }
 const errMsg = (e) => String((e && e.message) || e || 'unknown error').slice(0, 120);
-const failText = (err, it) => (err && err.tooLong ? 'too long to load' : unsupportedReason(it) || (/\.(m4a|m4b|mp4)$/i.test((it && ((it.file && it.file.name) || it.path || it.name)) || '') && err && err.name === 'EncodingError') ? UNSUPPORTED_TEXT : errMsg(err));
+const failText = (err, it) => (err && err.tooLong ? (err.message || 'too long to load') : unsupportedReason(it) || (/\.(m4a|m4b|mp4)$/i.test((it && ((it.file && it.file.name) || it.path || it.name)) || '') && err && err.name === 'EncodingError') ? UNSUPPORTED_TEXT : errMsg(err));
 
 // Needle lands: thump + ripple, then the music bus reopens a beat later (if the record is meant to be playing).
 function finishDrop(needle) {
@@ -2119,7 +2251,7 @@ function installLibrary() {
       state.engine.seek(clamp(frac, 0, 0.99) * state.T * state.engine.sampleRate);
       state.reachedEnd = false;
     },
-    setPaused: (on) => { state.braking = on; },
+    setPaused: (on) => { if (!on && tapeResuming) return; state.braking = on; },   // R6-07: a tape put back paused keeps its brake while it loads
     muteBus: (on) => state.engine.setPlaying(!on && !state.radioOn),
     levelAt: (t, T) => {
       const e = state.envelope;
@@ -2217,6 +2349,7 @@ function installLibrary() {
             buzz: (ms) => { if (settings.store.get('haptics')) buzz(ms); },   // the tuner settling on a station: a light tick
           });
           radio.mount(host.querySelector('#paneRadio'));
+          if (radioResume && radio.tuner) { const st = radioResume; setTimeout(() => { if (radio.tuner && !radio.station) radio.tuner.tuneTo(`${st.type}|${st.id}`, { animate: false }); }, 0); }   // R6-07: the last station, tuned in and off air
           foreignPlaybackHook = () => { radio.foreignPlayback(); if (state.radioOn) radio.stop(); };   // a streamed station has its own <audio> and mutes the bus: the user's own track ends it (else the record plays silently under a live station)
           return { onShow: () => radio.activate(), onHide: () => radio.deactivate() };
         },
@@ -2306,6 +2439,15 @@ async function openLyrics(o = {}) {
         getSong: lyricsSong,
         seek: (t) => { const q = state.queue; if (q) goTo({ index: q.index, time: Math.max(0, Math.min(t, state.T - 0.5)) }, false); },
         find, vocals,
+        // R6-08: the sheet's own Previous / Play-Pause / Next, acting on whatever the engine plays (a record, a CD or a tape), as the mini bar does
+        transport: {
+          source: () => (engineOwner() === 'mixtape' ? 'mixtape' : 'album'),
+          available: () => !!state.track && engineOwner() !== 'radio' && !state.radioOn,   // a record, a CD or a tape is loaded (a station has its own Stop)
+          playing() { if (engineOwner() === 'mixtape') { const p = state.mixtapes && state.mixtapes.play; return !!(p && !p.paused && !p.ended); } return state.view === 'cd' ? !!state.cdPlaying : !!(stage.player.playing || stage.player.starting); },
+          toggle() { return miniActions.toggle(this.source()); },
+          prev() { return miniActions.prev(this.source()); },
+          next() { return miniActions.next(this.source()); },
+        },
         reduced: () => document.body.dataset.reduceMotion === '1' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
       });
       return lyricsPanel;

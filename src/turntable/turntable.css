@@ -242,3 +242,8 @@
 @media (hover: hover) { #pageAlbums .cd-view .cd-key:hover, #pageAlbums .cd-view .cd-libbtn:hover { border-color: var(--tt-ink); } }
 #pageAlbums .cd-view .cd-list li { color: var(--tt-ink-2); border-radius: var(--hy-radius-md); }
 #pageAlbums .cd-view .cd-list li.cur { color: var(--tt-ink); font-weight: 700; background: var(--tt-key); box-shadow: inset 3px 0 0 var(--violet); }   /* the current track: a key-face row with a rule, not a tint alone */
+
+/* R6 minor: the drawer's grey edge tab (shell .card-handle, shown as a first-launch hint and while a finger is on the edge) sits at mid-height on
+   the card's left edge: on Albums that is over the spinning record in landscape and over the carousel's covers. It is not drawn here; the
+   24 px edge strip (#edgeStrip) still opens the menu, and the menu key in the header is always there. */
+#shell[data-section="albums"] .card-handle { visibility: hidden; }

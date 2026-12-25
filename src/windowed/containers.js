@@ -6,12 +6,18 @@
 //
 // PURE: every function takes a `reader` = { size, read(offset, length) -> Promise<Uint8Array> } and plain data. No DOM, no AudioContext.
 //
-//   probe(reader)                         -> info | null      { kind: 'wav'|'flac'|'mp3', sampleRate, channels, totalSamples, ... }  null = not windowable
+//   probe(reader)                         -> info | null      { kind: 'wav'|'flac'|'mp3'|'mp4'|'adts'|'ogg', sampleRate, channels, totalSamples, ... }  null = not windowable
 //   locate(reader, info, s, e)            -> { bytes: Uint8Array, startSample, endSample, skipSamples }
 //        a decodable byte stream covering at least [s, e) (source samples). After decoding, drop `skipSamples` lead-in samples: the rest starts at
 //        `startSample` and ends at `endSample` (>= e unless the file ends first). Never throws for a range inside the file; throws WindowError otherwise.
+//        `alignEnd: true` (MP4, ADTS, Ogg): the decoder's output ENDS exactly at `endSample` and may start anywhere at or before `startSample`
+//        (priming, pre-skip, a first packet that only primes the decoder); the caller reads the output's start from its length. `decodedEnd`, when
+//        given, is where the output really ends (MP4: the last frame is decoded whole past the file's end); the played part still stops at endSample.
 //
 // Sample positions here are in the FILE's own sample rate (info.sampleRate); the caller converts to the AudioContext rate.
+
+import { probeMp4, locateMp4, probeAdts, locateAdts } from './mp4.js';
+import { probeOgg, locateOgg } from './ogg.js';
 
 export class WindowError extends Error { constructor(m) { super(m); this.name = 'WindowError'; } }
 
@@ -311,13 +317,18 @@ export async function probe(reader) {
   try {
     if (tag(head, 0) === 'RIFF') return probeWav(head, reader.size);
     if (tag(head, 0) === 'fLaC') return await probeFlac(reader, head);
-    return await probeMp3(reader, head);       // ID3 or raw frames
+    if (tag(head, 4) === 'ftyp') return await probeMp4(reader, head);       // M4A / MP4 (src/windowed/mp4.js)
+    if (tag(head, 0) === 'OggS') return await probeOgg(reader, head);       // Vorbis, Opus, FLAC in Ogg (src/windowed/ogg.js)
+    return (await probeMp3(reader, head)) || (await probeAdts(reader, head));   // ID3 or raw frames: MP3, else ADTS AAC
   } catch { return null; }
 }
 export function locate(reader, info, s, e) {
   if (info.kind === 'wav') return locateWav(reader, info, s, e);
   if (info.kind === 'flac') return locateFlac(reader, info, s, e);
   if (info.kind === 'mp3') return locateMp3(reader, info, s, e);
+  if (info.kind === 'mp4') return locateMp4(reader, info, s, e);
+  if (info.kind === 'adts') return locateAdts(reader, info, s, e);
+  if (info.kind === 'ogg') return locateOgg(reader, info, s, e);
   return Promise.reject(new WindowError('unsupported container'));
 }
 /** reader over a File / DeviceFile (anything with slice().arrayBuffer() and size) */

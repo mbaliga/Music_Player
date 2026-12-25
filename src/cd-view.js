@@ -193,8 +193,7 @@ export class CdView {
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
     const hit = hitTest(x, y, this.geo.cx, this.geo.cy, this.geo.R, this.arcs);
     if (!hit) return;
-    if (hit.ring === 'segments') this.cb.onTrack(hit.index);
-    else this.cb.onSeekFrac(hit.frac);
+    if (hit.ring === 'segments') this.cb.onTrack(hit.index);   // a tap on the inner band no longer seeks: nothing is drawn there now (the seek bar does it)
   }
 
   /** frame = { t, T, playing, dt, loading } */
@@ -219,7 +218,6 @@ export class CdView {
     g.restore();
 
     const K = CD_KNOBS;
-    const frac = frame.T > 0 ? Math.max(0, Math.min(1, frame.t / frame.T)) : 0;
 
     // Segment ring: one arc per track; played dim, current bright, upcoming faint (the display's ink, never a hue: the current track is also wider)
     g.lineCap = 'butt';
@@ -235,15 +233,8 @@ export class CdView {
       }
     }
 
-    // Progress ring (current track unrolled; tap to seek): a dark groove with the played part in the display's ink and a round thumb.
-    const pMid = R * (K.progInner + K.progOuter) / 2, pW = R * (K.progOuter - K.progInner);
-    g.lineWidth = pW; g.strokeStyle = 'rgba(8,8,10,0.62)';
-    g.beginPath(); g.arc(cx, cy, pMid, 0, TAU); g.stroke();
-    g.lineWidth = pW * 0.36; g.strokeStyle = INK_DIM; g.lineCap = 'round';
-    if (frac > 0.002) { g.beginPath(); g.arc(cx, cy, pMid, -Math.PI / 2, -Math.PI / 2 + frac * TAU); g.stroke(); }
-    const ta = -Math.PI / 2 + frac * TAU;
-    g.fillStyle = INK;
-    g.beginPath(); g.arc(cx + Math.cos(ta) * pMid, cy + Math.sin(ta) * pMid, pW * 0.34, 0, TAU); g.fill();
+    // No progress ring round the display (R6 minor, the Nov ruling: the display shows the track with its dots, "no progress line round its edge"):
+    // the seek bar under the disc is the one progress control.
 
     // Centre: the turntable's dot-matrix display (the track number, one pip per track), scaled into the hub plate. The time is not repeated here.
     const pr = R * K.progInner * 0.92, k = pr / DISP.bezel;

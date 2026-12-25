@@ -1376,8 +1376,27 @@ def tour(b, w, h, tag, landscape=False):
         page.click('.page:not([hidden]) .ly-key'); page.wait_for_selector('.ly-ov:not([hidden])', timeout=8000); page.wait_for_timeout(1500)
         check(page.evaluate("!document.querySelector('.ly-ov').hidden"), f'{tag}: the lyrics key opens the lyrics sheet')
         shot(page, 'lyrics')
+        LYK = """(() => { const ks = [...document.querySelectorAll('.ly-ov .ly-trans .ly-tk')]; return ks.map(b => { const r = b.getBoundingClientRect();
+          return { label: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), on: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.ly-tk') === b, dis: b.disabled }; }); })()"""
+        PLAYING = f"(() => {{ const a = {APP}, p = a.state.mixtapes && a.state.mixtapes.play; return p && !p.ended ? !p.paused : a.state.view === 'cd' ? !!a.state.cdPlaying : !!(a.stage.player.playing || a.stage.player.starting); }})()"
+        def lyrics_keys(view):
+            ks = page.evaluate(LYK)
+            check([k['label'] for k in ks] in (['Previous song', 'Pause', 'Next song'], ['Previous song', 'Play', 'Next song']) and all(k['w'] >= 44 and k['h'] >= 44 and k['on'] and not k['dis'] for k in ks),
+                  f'{tag}: the {view} sheet has Previous, Play/Pause and Next, each at least 44 px and on screen ({ks}) (R6-08)')
+            was = page.evaluate(PLAYING)
+            page.click('.ly-ov .ly-play'); page.wait_for_timeout(900)
+            now = page.evaluate(PLAYING); lbl = page.evaluate("document.querySelector('.ly-ov .ly-play').getAttribute('aria-label')")
+            check(now != was and lbl == ('Pause' if now else 'Play'), f'{tag}: the {view} sheet\'s Play/Pause key {"starts" if not was else "pauses"} the song and says what it will do next ({was} -> {now}, key "{lbl}")')
+            page.click('.ly-ov .ly-play'); page.wait_for_timeout(900)
+        lyrics_keys('lyrics')
         page.click('.ly-ov .ly-kbtn'); page.wait_for_timeout(800)
         check(page.evaluate("document.querySelector('.ly-ov').classList.contains('karaoke')"), f'{tag}: Karaoke switches the sheet to the karaoke view')
+        lyrics_keys('karaoke')
+        nq0 = page.evaluate(f"(() => {{ const q = {APP}.state.queue; return q ? [q.index, q.items.length] : null; }})()")
+        if nq0 and nq0[0] + 1 < nq0[1] and not page.evaluate(f'!!({APP}.state.mixtapes.play && !{APP}.state.mixtapes.play.ended)'):
+            page.click('.ly-ov .ly-next'); page.wait_for_timeout(2500)
+            nq1 = page.evaluate(f"(() => {{ const q = {APP}.state.queue; return q ? [q.index, q.items.length] : null; }})()")
+            check(nq1 and nq1[0] == nq0[0] + 1, f'{tag}: the karaoke sheet\'s Next moves to the next song ({nq0} -> {nq1}) (R6-08)')
         shot(page, 'karaoke')
         page.click('.ly-ov .ly-close'); page.wait_for_timeout(500)
         check(page.evaluate("document.querySelector('.ly-ov').hidden"), f'{tag}: the lyrics sheet closes')
@@ -1550,6 +1569,25 @@ def tour_landscape(b):
         x, y, _, _ = center(page, '#tt-playBtn'); T.tap(x, y); time.sleep(2.0)
         check(pstate(page)['playing'] and rms(page) > 0.005, f'{tag}: Play works and is audible')
         shot(page, 'playing')
+        # R6-08: the lyrics sheet's Previous / Play-Pause / Next are on screen and at least 44 px at every landscape size, in both views
+        page.click('.page:not([hidden]) .ly-key'); page.wait_for_selector('.ly-ov:not([hidden])', timeout=8000); page.wait_for_timeout(800)
+        LYK = """(() => [...document.querySelectorAll('.ly-ov .ly-trans .ly-tk')].map(b => { const r = b.getBoundingClientRect();
+          return { label: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), dis: b.disabled,
+            on: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.ly-tk') === b }; }))()"""
+        for (vw, vh) in ((915, 412), (896, 405), (846, 390), (780, 360)):
+            page.set_viewport_size({'width': vw, 'height': vh}); page.wait_for_timeout(500)
+            for view in ('lyrics', 'karaoke'):
+                if (view == 'karaoke') != page.evaluate("document.querySelector('.ly-ov').classList.contains('karaoke')"): page.click('.ly-ov .ly-kbtn'); page.wait_for_timeout(400)
+                ks = page.evaluate(LYK)
+                check(len(ks) == 3 and all(k['w'] >= 44 and k['h'] >= 44 and k['on'] and not k['dis'] for k in ks), f'{tag}: at {vw}x{vh} the {view} sheet shows Previous, Play/Pause and Next, on screen and at least 44 px ({ks}) (R6-08)')
+            if (vw, vh) == (780, 360): shot(page, 'karaoke-780x360')
+        page.set_viewport_size({'width': w, 'height': h}); page.wait_for_timeout(400)
+        page.click('.ly-ov .ly-play'); page.wait_for_timeout(900)
+        check(not pstate(page)['playing'] and page.evaluate("document.querySelector('.ly-ov .ly-play').getAttribute('aria-label')") == 'Play', f'{tag}: the sheet\'s Pause stops the record (R6-08)')
+        page.click('.ly-ov .ly-play'); page.wait_for_timeout(1500)
+        check(pstate(page)['playing'], f'{tag}: ... and its Play starts it again')
+        if page.evaluate("document.querySelector('.ly-ov').classList.contains('karaoke')"): page.click('.ly-ov .ly-kbtn'); page.wait_for_timeout(300)
+        page.click('.ly-ov .ly-close'); page.wait_for_timeout(500)
         cx0, cy0 = stage_pt(page, 700, 300)
         inside = 0 <= cx0 <= w and 0 <= cy0 <= h
         if inside:
@@ -2270,13 +2308,227 @@ def phase_journey(b, w=412, h=915):
     step('up next (R5-04)', s_upnext)
     ctx.close()
 
+# ══ R6-03: a long file of every format the browser decodes plays (from windows of the file, so memory stays small), and a song that cannot ══
+# play says so and starts nothing else. Each file is 12.5 minutes of 17 s tone segments (segment k = 300 + 8 k Hz), so the dominant frequency
+# says which second is playing; at 48 kHz stereo that is ~290 MB decoded, past the 250 MB whole-decode limit (track.js DECODE_LIMITS).
+TLIB_LONGFMT = os.path.join(OUTDIR, 'tour-long-formats')
+LONG_SEC, LONG_SEG = 750, 17
+LONG_FMTS = [  # file, ffmpeg codec args, title
+    ('01 - Long_AAC.m4a', ['-c:a', 'aac', '-b:a', '96k'], 'Long AAC'),
+    ('02 - Long_ADTS.aac', ['-c:a', 'aac', '-b:a', '96k', '-f', 'adts', '-write_id3v2', '1'], 'Long ADTS'),
+    ('03 - Long_Vorbis.ogg', ['-c:a', 'libvorbis', '-q:a', '1'], 'Long Vorbis'),
+    ('04 - Long_Opus.opus', ['-c:a', 'libopus', '-b:a', '48k'], 'Long Opus'),
+    ('05 - Long_MP3.mp3', ['-c:a', 'libmp3lame', '-b:a', '64k'], 'Long MP3'),
+]   # FLAC in Ogg windows too (test/windowed-containers.test.mjs), but tags.js reads no tags from it, so it would file as an album of its own
+BROKEN = ('06 - Broken.mp3', 'Broken Song')
+def long_tone(t): return 300 + 8 * int(t // LONG_SEG)
+def make_long_formats():
+    d = os.path.join(TLIB_LONGFMT, 'Long Formats'); os.makedirs(d, exist_ok=True)
+    src = f"aevalsrc=exprs='0.35*sin(2*PI*(300+8*floor(t/{LONG_SEG}))*t)|0.35*sin(2*PI*(300+8*floor(t/{LONG_SEG}))*t)':s=44100:d={LONG_SEC}"
+    for i, (name, codec, title) in enumerate(LONG_FMTS, 1):
+        out = os.path.join(d, name)
+        if os.path.exists(out): continue
+        md = ['-metadata', f'title={title}', '-metadata', 'artist=Window Test', '-metadata', 'album=Long Formats', '-metadata', f'track={i}']
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', src, *md, *codec, out], check=True)
+    out = os.path.join(d, BROKEN[0])
+    if not os.path.exists(out):   # real tags (so it files under the album, as track 7), then bytes that are not audio
+        tmp = out + '.tmp.mp3'
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=1', '-metadata', f'title={BROKEN[1]}', '-metadata', 'artist=Window Test',
+                        '-metadata', 'album=Long Formats', '-metadata', f'track={len(LONG_FMTS) + 1}', '-id3v2_version', '3', tmp], check=True)
+        raw = open(tmp, 'rb').read(); os.remove(tmp)
+        n = 10 + ((raw[6] & 0x7F) << 21 | (raw[7] & 0x7F) << 14 | (raw[8] & 0x7F) << 7 | (raw[9] & 0x7F))
+        junk = bytes((i * 7919 + 13) & 0x7F for i in range(90000))   # never an MP3 frame sync (no 0xFF byte)
+        open(out, 'wb').write(raw[:n] + junk)
+
+def phase_long(b, w=412, h=915):
+    tag = 'long-formats'
+    print(f'\n=== {tag}: long M4A / AAC / Ogg Vorbis / Opus / MP3 play; a song that cannot play starts nothing else (R6-03) ===', flush=True)
+    make_long_formats()
+    shot = shooter(tag, lambda fn: False)
+    ctx, page, _ = boot(b, w, h, tag, wt_done=True, init=DOM_JS)
+    T = Touch(page)
+    zoom_to_library(page, T, w, h); page.wait_for_timeout(600)
+    with page.expect_file_chooser() as fc: page.click('#emptyRecords .er-scan')
+    fc.value.set_files(TLIB_LONGFMT)
+    page.wait_for_function(f'{APP}.albums.some(a => a.title === "Long Formats" && a.tracks && a.tracks.length === {len(LONG_FMTS) + 1})', timeout=60000); page.wait_for_timeout(1500)
+    if page.evaluate(f'{APP}.shell().current') == 'library': open_records(page)
+    page.evaluate("""() => { window.__notes = []; new MutationObserver(() => { const e = document.getElementById('rtToast'); const m = e && !e.hidden && e.textContent.trim();
+      if (m && window.__notes[window.__notes.length - 1] !== m) window.__notes.push(m); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true }); }""")
+    ai = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Long Formats')")
+    NOWQ = f"(() => {{ const q = {APP}.state.queue; return q && q.items[q.index] ? [q.index, q.items[q.index].title, +({APP}.state.engine.position / {APP}.state.engine.sampleRate).toFixed(1), +{APP}.state.T.toFixed(0)] : null; }})()"
+    def row(k):
+        if pstate(page)['z'] < 0.5: zoom_to_library(page, T, w, h)
+        page.evaluate(f'{APP}.tlib.focus({ai}, {{ animate: false }})'); page.wait_for_timeout(700)
+        return open_sleeve(page).nth(k)
+    def tone_at_pos():
+        """wait for a moment well inside a segment, then (dominant Hz, wanted Hz, position)"""
+        for _ in range(30):
+            p_ = pos(page)
+            if 2.5 < p_ % LONG_SEG < LONG_SEG - 3: break
+            time.sleep(0.5)
+        p_ = pos(page); hz = dom(page); return hz, long_tone(p_), p_
+    def s_formats():
+        for k, (name, _, title) in enumerate(LONG_FMTS):
+            page.evaluate('window.__notes = []')
+            row(k).tap()
+            try: page.wait_for_function(f"(() => {{ const q = {APP}.state.queue; return q && q.index === {k} && !{APP}.state.jumping && window.__rms() > 0.01; }})()", timeout=20000)
+            except Exception: pass
+            page.wait_for_timeout(1500)
+            nq, notes = page.evaluate(NOWQ), page.evaluate('window.__notes')
+            hz, want, p_ = tone_at_pos()
+            check(nq and nq[0] == k and nq[1] == title and abs(nq[3] - LONG_SEC) < 3 and not any('Cannot play' in n for n in notes) and is_tone(hz, want),
+                  f'{tag}: a 12.5-minute {name.split(".")[-1].upper()} file ("{title}") plays when its row is tapped, the right song at the right place ({nq}, {hz} Hz == {want} Hz at {p_:.1f} s, notes {notes})')
+            win = page.evaluate(f'!!({APP}.state.track && {APP}.state.track.windowed)')
+            check(win, f'{tag}: "{title}" plays from windows of the file, not one 290 MB decode')
+            page.evaluate(f'window.__rt.goTo({{ index: {k}, time: 690 }}, false)')
+            try: page.wait_for_function(f'{APP}.state.engine.position / {APP}.state.engine.sampleRate > 690.5 && window.__rms() > 0.01', timeout=20000)
+            except Exception: pass
+            hz, want, p_ = tone_at_pos()
+            check(is_tone(hz, want) and p_ > 690, f'{tag}: a far seek in "{title}" to 11:30 plays that part of the file ({hz} Hz == {want} Hz at {p_:.1f} s)')
+            if k == 0: shot(page, 'long-aac-playing')
+    step('long formats play (R6-03)', s_formats)
+    def s_broken():
+        # playing: a tap on a song that cannot play says so, and the song that plays goes on (it never jumps to another)
+        before = page.evaluate(NOWQ); page.evaluate('window.__notes = []')
+        row(len(LONG_FMTS)).tap(); page.wait_for_timeout(2500)
+        after, notes = page.evaluate(NOWQ), page.evaluate('window.__notes')
+        check(any(f'Cannot play "{BROKEN[1]}"' in n for n in notes), f'{tag}: a tap on a song that cannot play says which song ({notes})')
+        check(after and before and after[0] == before[0] and after[1] == before[1] and pstate(page)['playing'] and rms(page) > 0.01,
+              f'{tag}: ... and the song that was playing goes on, nothing else starts ({before} -> {after})')
+        shot(page, 'broken-song-note')
+        # paused: the same tap leaves the record paused where it was
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1200)
+        x, y, _, _ = center(page, '#tt-playBtn'); T.tap(x, y); page.wait_for_timeout(1500)
+        held = page.evaluate(NOWQ); page.evaluate('window.__notes = []')
+        row(len(LONG_FMTS)).tap(); page.wait_for_timeout(2500)
+        after, notes = page.evaluate(NOWQ), page.evaluate('window.__notes')
+        check(any('Cannot play' in n for n in notes) and after and held and after[:2] == held[:2] and abs(after[2] - held[2]) < 1 and not pstate(page)['playing'],
+              f'{tag}: paused, a tap on a song that cannot play says so and the record stays paused where it was ({held} -> {after}, playing {pstate(page)["playing"]}, {notes})')
+    step('a song that cannot play (R6-03)', s_broken)
+    heap = page.context.new_cdp_session(page); heap.send('HeapProfiler.collectGarbage'); hu = heap.send('Runtime.getHeapUsage')
+    mb = round(hu['usedSize'] / 1048576, 1); METRICS['js_heap_mb_after_long_formats'] = mb
+    check(mb < 200, f'{tag}: the JS heap stays small after five 12.5-minute files ({mb} MB)')
+    # the broken file is meant to fail: its decode error in the console is the test, not noise
+    CONSOLE[:] = [c for c in CONSOLE if not (c[0] == tag and ('track jump failed' in c[2] or 'album load failed' in c[2] or 'play failed' in c[2]))]
+    ctx.close()
+
+# ══ R6-07: a relaunch brings back what was playing, wherever it came from, paused at its place: a Play all queue, a tape, a station, Right ══
+# now and an album changed in Up next. The phone's library is a mocked native one (files stay reachable after a reload, as on Android).
+RESUME_ROWS = r"""
+;(() => {
+  try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}
+  const rows = []; let n = 0;
+  const album = (artist, name, count, f0) => { for (let i = 0; i < count; i++, n++) rows.push(makeRow(n, { artist, album: name, title: `${name} ${i + 1}`, name: `0${i + 1} ${name} ${i + 1}.wav`, mime: 'audio/wav', relativePath: `Music/${artist}/${name}/`, track: i + 1, durationMs: 40000, genre: 'Rock', year: 1990, hz: f0 + 40 * i })); };
+  album('The Dials', 'Heat Wave', 4, 300); album('Mara Quill', 'Night Shift', 4, 520);
+  const cache = {}; const wav = (r) => (cache[r.id] = cache[r.id] || makeWav(40, r.hz, 8000));
+  for (const r of rows) r.size = wav(r).length;
+  const fake = createFakeNative({ rows, bytesFor: (r) => wav(r), permission: 'granted' });
+  window.__fake = fake;
+  window.Capacitor = { getPlatform: () => 'android', isNativePlatform: () => true, Plugins: { DeviceLibrary: fake }, registerPlugin: () => fake };
+})();
+"""
+def resume_hz(title):
+    name, i = title.rsplit(' ', 1)
+    return (300 if name == 'Heat Wave' else 520) + 40 * (int(i) - 1)
+def phase_resume(b, w=412, h=915):
+    tag = 'resume'
+    print(f'\n=== {tag}: a relaunch brings back a queue, a tape, a station, Right now and an Up next edit, paused at their place (R6-07) ===', flush=True)
+    fake_src = open(os.path.join(ROOT, 'test/support/fake-device-native.mjs')).read().replace('export function', 'function')
+    shot = shooter(tag, lambda fn: False)
+    ctx, page, _ = boot(b, w, h, tag, init=fake_src + RESUME_ROWS + DOM_JS)
+    T = Touch(page)
+    page.wait_for_function(f'{APP}.albums.length >= 2', timeout=30000); page.wait_for_timeout(2000)
+    NOW = f"""(() => {{ const a = {APP}, q = a.state.queue, p = a.state.mixtapes && a.state.mixtapes.play, r = a.radio && a.radio();
+      return {{ q: q && q.items[q.index] ? {{ n: q.items.length, i: q.index, title: q.items[q.index].title, ids: q.items.map(x => x.title) }} : null, t: +(a.state.engine.position / a.state.engine.sampleRate).toFixed(1),
+        playing: !!(a.stage.player.playing || a.stage.player.starting), tape: p && !p.ended ? {{ id: p.mix.id, idx: p.idx, paused: !!p.paused }} : null,
+        chip: (() => {{ const c = document.getElementById('resumeChip'); return c && !c.hidden ? c.getAttribute('aria-label') : null; }})(),
+        tuned: r && r.tuner && r.tuner.current ? r.tuner.current.key : null, onAir: !!(r && r.station), rightNow: a.record().rightNow, rms: window.__rms() }}; }})()"""
+    def relaunch():
+        page.evaluate('dispatchEvent(new Event("pagehide"))'); page.wait_for_timeout(300)
+        page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent) && window.__rt')
+        page.wait_for_function(f'{APP}.albums.length >= 2', timeout=30000); page.wait_for_timeout(3500)
+        return page.evaluate(NOW)
+    def play_key_resumes(label, want_title, want_t):
+        """the player's Play key starts the restored queue at its song and second, audibly"""
+        drawer_to(page, 'albums'); page.wait_for_timeout(400)
+        if pstate(page)['z'] > 0.5: T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1200)
+        x, y, _, _ = center(page, '#tt-playBtn'); T.tap(x, y); page.wait_for_timeout(2500)
+        n = page.evaluate(NOW); hz = dom(page)
+        check(n['playing'] and n['q'] and n['q']['title'] == want_title and want_t - 1 <= n['t'] <= want_t + 6 and is_tone(hz, resume_hz(want_title)),
+              f'{tag}: {label}: Play starts "{want_title}" at {want_t:.0f} s, audibly ({n["q"] and n["q"]["title"]} at {n["t"]} s, {hz} Hz)')
+        x, y, _, _ = center(page, '#tt-playBtn'); T.tap(x, y); page.wait_for_timeout(800)
+    def s_queue():
+        ids = page.evaluate(f"{APP}.library.tracks.filter(t => /Heat Wave [12]|Night Shift [34]/.test(t.title)).map(t => t.id)")
+        page.evaluate(f"{APP}.actions().playTracks({json.dumps(ids)})"); page.wait_for_timeout(2500)
+        page.evaluate("window.__rt.goTo({ index: 2, time: 12 }, false)"); page.wait_for_timeout(2500)
+        was = page.evaluate(NOW); now = relaunch()
+        check(now['q'] and was['q'] and now['q']['ids'] == was['q']['ids'] and now['q']['i'] == was['q']['i'] and abs(now['t'] - was['t']) < 4.5 and not now['playing'] and now['rms'] < 0.005 and now['chip'],
+              f'{tag}: a Play all queue across two albums comes back after a relaunch: the same songs, its song and second, paused, with the Resume chip ({was["q"]["title"]} {was["t"]} s -> {now["q"] and now["q"]["title"]} {now["t"]} s, {now["chip"]})')
+        shot(page, 'queue-resumed')
+        play_key_resumes('a Play all queue', was['q']['title'], now['t'])
+    step('resume a Play all queue (R6-07)', s_queue)
+    def s_upnext():
+        hw = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Heat Wave')")
+        page.evaluate(f'{APP}.actions().openAlbum({APP}.albums[{hw}].id)'); page.wait_for_timeout(1500)
+        page.evaluate(f"{APP}.actions().playTracks({APP}.library.tracks.filter(t => /Heat Wave/.test(t.title)).map(t => t.id))"); page.wait_for_timeout(2500)
+        # Play next from another album: the queue is more than the album now (the sleeve's track menu, as a listener does it)
+        zoom_to_library(page, T, w, h)
+        ns = page.evaluate(f"{APP}.albums.findIndex(a => a.title === 'Night Shift')")
+        page.evaluate(f'{APP}.tlib.focus({ns}, {{ animate: false }})'); page.wait_for_timeout(900)
+        x, y = page.evaluate("(() => { const r = document.querySelectorAll('.tl-peek .tl-trk')[1].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        T.tap(x, y, hold=0.7); page.wait_for_timeout(500)
+        page.locator('.sm-sheet .sm-act[data-act=next]').tap(); page.wait_for_timeout(600)
+        T.pinch(w / 2, h / 2, 20, 120); page.wait_for_timeout(1200)
+        was = page.evaluate(NOW); now = relaunch()
+        check(was['q'] and 'Night Shift 2' in was['q']['ids'] and now['q'] and now['q']['ids'] == was['q']['ids'] and now['q']['i'] == was['q']['i'] and not now['playing'],
+              f'{tag}: a queue changed with Play next comes back as it was ({was["q"] and was["q"]["ids"]} -> {now["q"] and now["q"]["ids"]})')
+    step('resume an Up next edit (R6-07)', s_upnext)
+    def s_rightnow():
+        drawer_to(page, 'songs'); page.wait_for_function(f'{APP}.songs && {APP}.songs()', timeout=10000)
+        page.evaluate(f"{APP}.songs().setLayout('list')"); page.wait_for_timeout(800)
+        page.click('.sg-rightnow'); page.wait_for_timeout(3000)
+        page.evaluate("window.__rt.goTo({ index: 1, time: 9 }, false)"); page.wait_for_timeout(2500)
+        was = page.evaluate(NOW); now = relaunch()
+        check(was['rightNow'] and now['rightNow'] and now['q'] and was['q'] and now['q']['ids'] == was['q']['ids'] and now['q']['i'] == 1 and abs(now['t'] - was['t']) < 4.5 and not now['playing'],
+              f'{tag}: a Right now set comes back at its song, still Right now, paused ({was["q"] and was["q"]["title"]} {was["t"]} s -> {now["q"] and now["q"]["title"]} {now["t"]} s, rightNow {now["rightNow"]})')
+    step('resume Right now (R6-07)', s_rightnow)
+    def s_tape():
+        page.evaluate(f"{APP}.state.mixtapes.quickMake({APP}.library.tracks.slice(0, 6), {{ name: 'Resume Tape' }})"); page.wait_for_timeout(400)
+        tid = page.evaluate(f"{APP}.state.mixtapes.list.find(m => m.name === 'Resume Tape').id")
+        page.evaluate(f"{APP}.actions().openMixtape({json.dumps(tid)})"); page.wait_for_timeout(2500)
+        page.evaluate(f"{APP}.state.mixtapes.nextSong()"); page.wait_for_timeout(2500)
+        page.evaluate(f"{APP}.state.engine.seek(9 * {APP}.state.engine.sampleRate)"); page.wait_for_timeout(1500)
+        was = page.evaluate(NOW); now = relaunch()
+        deck = page.evaluate("(() => { const t = document.querySelector('.tp:not(.hidden)'); return t ? { down: t.querySelector('[data-key=play]').classList.contains('down'), np: (t.querySelector('.tp-np') || {}).innerText || '' } : null; })()")
+        check(was['tape'] and now['tape'] and now['tape']['id'] == was['tape']['id'] and now['tape']['idx'] == was['tape']['idx'] == 1 and now['tape']['paused'] and abs(now['t'] - was['t']) < 4.5 and now['rms'] < 0.005,
+              f'{tag}: a tape comes back in the deck on its song and second, paused and silent ({was["tape"]} {was["t"]} s -> {now["tape"]} {now["t"]} s, rms {now["rms"]:.3f})')
+        check(deck and not deck['down'] and 'song 2' in deck['np'], f'{tag}: the deck shows the tape paused (Play key up) on song 2 ({deck})')
+        shot(page, 'tape-resumed')
+        page.locator('.tp [data-key=play]').click(); page.wait_for_timeout(2500)
+        n = page.evaluate(NOW); hz = dom(page)
+        check(n['tape'] and not n['tape']['paused'] and n['t'] >= was['t'] - 1 and is_tone(hz, resume_hz('Heat Wave 2')), f'{tag}: the deck\'s Play goes on from there ({n["tape"]} at {n["t"]} s, {hz} Hz)')
+        page.locator('.tp [data-key=play]').click(); page.wait_for_timeout(500)
+        page.evaluate("document.querySelector('.tp .btn-close').click()"); page.wait_for_timeout(600)
+    step('resume a tape (R6-07)', s_tape)
+    def s_radio():
+        radio_ready(page); radio_tune(page, 'canned|meridian-91-5'); page.click('.tuner-play'); page.wait_for_timeout(4000)
+        was = page.evaluate(NOW)
+        drawer_to(page, 'albums'); now = relaunch()
+        check(was['onAir'] and not now['onAir'] and now['chip'] and 'Lamplight' in now['chip'], f'{tag}: a station comes back as a Resume chip, off air ({now["chip"]})')
+        page.click('#resumeChip'); page.wait_for_timeout(4000)
+        n = page.evaluate(NOW)
+        check(n['onAir'] and n['tuned'] == 'canned|meridian-91-5' and page.evaluate(f'{APP}.shell().current') == 'radio', f'{tag}: the chip tunes the set to it and puts it on air ({n["tuned"]}, on air {n["onAir"]})')
+        radio_stop(page)
+    step('resume a station (R6-07)', s_radio)
+    ctx.close()
+
 def main():
     os.makedirs(SHOTS, exist_ok=True)
     make_tour_fixtures()
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         b = launch(p)
-        only = [x for x in os.environ.get('TOUR_ONLY', '').split(',') if x]      # debugging aid: TOUR_ONLY=412,native
+        only = [x for x in os.environ.get('TOUR_ONLY', '').split(',') if x]      # debugging aid: TOUR_ONLY=412,native (also long, resume)
         want = lambda k: not only or k in only
         if want('tti'): measure_ttI(b)
         for (w, h) in [(360, 780), (412, 915)]:
@@ -2287,6 +2539,8 @@ def main():
         if want('landscape') or want('small'): tour_small_landscape(b)      # TOUR_ONLY=small runs this pass alone
         if want('journey'): phase_journey(b); phase_journey(b, 360, 780)
         if want('native'): phase_native(b)
+        if want('long'): phase_long(b)
+        if want('resume'): phase_resume(b)
         if want('5k'): phase_5k(b)
         b.close()
     if not only or 'bytes' in only: bytes_shipped()

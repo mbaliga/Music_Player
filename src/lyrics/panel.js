@@ -12,11 +12,17 @@
 //   vocals: { set(amount), canCut() -> '' | reason }                                            (vocal-cut.js, bound to the engine)
 //   reduced() -> bool               reduced motion: no smooth scrolling
 //   onOpenSettings?()               the "Turn on Find lyrics online" link
+//   transport?: { playing() -> bool, available() -> bool, toggle(), prev(), next() }   R6-08: Previous / Play-Pause / Next on the sheet, acting on whatever plays
 // }
+// The transport row sits in the foot, the turntable's keys (the CD player's look: hard keys, Play the wide accent key with its word, the
+// lit key while it plays), so a singer can pause without closing the sheet. It is in both views and at every size.
 import { lineAt, progressAt, karaokeSegments, segmentFills } from './lrc.js';
 import { LEVELS } from './vocal-cut.js';
 import { trapFocus } from '../ui/focus-trap.js';
 
+// the turntable keys' glyphs (the same paths as src/cd-view.js CD_ICONS, copied so the sheet does not load the CD player)
+const ICONS = { prev: 'M-16 -14H-11V14H-16ZM14 -14V14L-10 0Z', next: 'M16 -14H11V14H16ZM-14 -14V14L10 0Z', play: 'M-9 -12 L13 0 L-9 12 Z', pause: 'M-11 -12H-3V12H-11ZM3 -12H11V12H3Z' };
+const KEY_SVG = (d) => `<svg class="ly-tk-ico" viewBox="-20 -20 40 40" width="22" height="22" aria-hidden="true" focusable="false"><path d="${d}" fill="currentColor"/></svg>`;
 const clock = (sec) => { const n = Math.max(0, Math.floor(Number(sec) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const SOURCE_TEXT = {
   tag: "From the song's own tags",
@@ -58,6 +64,11 @@ export function createLyricsPanel(deps) {
       </div>
     </div>
     <div class="ly-foot">
+      <div class="ly-trans" role="group" aria-label="Playback">
+        <button type="button" class="ly-tk ly-prev" aria-label="Previous song">${KEY_SVG(ICONS.prev)}</button>
+        <button type="button" class="ly-tk ly-play" aria-label="Play">${KEY_SVG(ICONS.play)}<span class="ly-tk-l">Play</span></button>
+        <button type="button" class="ly-tk ly-next" aria-label="Next song">${KEY_SVG(ICONS.next)}</button>
+      </div>
       <div class="ly-src"></div>
       <div class="ly-vocals">
         <span class="ly-vlabel" id="lyVocalsL">Vocals</span>
@@ -76,6 +87,22 @@ export function createLyricsPanel(deps) {
   const bar = $('.ly-bar i'), timeEl = $('.ly-time');
   const kbtn = $('.ly-kbtn'), src = $('.ly-src'), vnote = $('.ly-vnote');
 
+  const tPlay = $('.ly-play'), tPrev = $('.ly-prev'), tNext = $('.ly-next');
+  const tr = deps.transport || null;
+  if (!tr) $('.ly-trans').hidden = true;
+  let live = null, hasSong = null;
+  const syncKeys = (song) => {   // set on change only (called every frame)
+    const on = !!(tr && tr.playing());
+    if (on !== live) {
+      live = on;
+      tPlay.querySelector('path').setAttribute('d', on ? ICONS.pause : ICONS.play);
+      tPlay.querySelector('.ly-tk-l').textContent = on ? 'Pause' : 'Play';
+      tPlay.setAttribute('aria-label', on ? 'Pause' : 'Play');
+      tPlay.classList.toggle('live', on);
+    }
+    const can = !!(tr && (tr.available ? tr.available() : song));   // anything loaded can be paused and played, the demo record too
+    if (can !== hasSong) { hasSong = can; for (const b of [tPlay, tPrev, tNext]) b.disabled = !can; }
+  };
   let open = false, karaoke = false, raf = 0, release = null;
   let songKey = null, lyr = null, cur = -2, kcur = -2, tok = 0, vocals = 'on';
 
@@ -173,6 +200,7 @@ export function createLyricsPanel(deps) {
     const song = deps.getSong();
     const key = song ? song.key : null;
     if (key !== songKey) { songKey = key; load(song); }
+    syncKeys(song);
     if (song) {   // the song's progress under its title: the sheet sits with the player
       const T = Number(song.track && song.track.durationSec) || 0, t = Math.max(0, Number(song.timeSec) || 0);
       const k = T > 0 ? Math.min(1, t / T) : 0;
@@ -209,6 +237,11 @@ export function createLyricsPanel(deps) {
 
   // events
   $('.ly-close').addEventListener('click', () => api.close());
+  if (tr) {
+    tPlay.addEventListener('click', () => { try { tr.toggle(); } catch { /* */ } });
+    tPrev.addEventListener('click', () => { try { tr.prev(); } catch { /* */ } });
+    tNext.addEventListener('click', () => { try { tr.next(); } catch { /* */ } });
+  }
   kbtn.addEventListener('click', () => setKaraoke(!karaoke));
   for (const b of root.querySelectorAll('.ly-vocals button')) b.addEventListener('click', () => setVocals(b.dataset.v));
   $('.ly-vcells').addEventListener('keydown', (e) => {   // a radiogroup: the arrows move the choice
@@ -236,7 +269,7 @@ export function createLyricsPanel(deps) {
     open(o = {}) {
       if (open) { if (o.karaoke != null) setKaraoke(o.karaoke); return; }
       open = true; root.hidden = false;
-      songKey = undefined;
+      songKey = undefined; live = null; hasSong = null;
       setKaraoke(!!o.karaoke);
       release = trapFocus(root, { onEscape: () => api.close() });
       raf = requestAnimationFrame(frame);
