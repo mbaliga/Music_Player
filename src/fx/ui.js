@@ -87,6 +87,18 @@ const AXES = {
 };
 const LIVE_HINT = { bandpass: 'HOLD and slide', echo: 'HOLD and slide' };
 
+// Every label on the faceplate fits its cell at 360 and 412 wide and in landscape without breaking inside a word: at most two whole words
+// of 12 px caps per switch (l = portrait, s = the narrower landscape strip), the fader named in one short word. Each control's
+// aria-label still says in full what it does.
+export const SWITCH_LABELS = Object.freeze({
+  latch: { l: 'LATCH', s: 'LATCH' }, ring: { l: 'RING', s: 'RING' },
+  half: { l: '½× TEMPO', s: '½×' }, double: { l: '2× TEMPO', s: '2×' },
+  resume: { l: 'SNAP BACK', s: 'SNAP BACK' },
+});
+export const FADER_NAME = 'MIX';
+/** The tempo readout's unit line: BPM, or STEADY BPM when no beat was found and the fallback steady beat is in use. */
+export const bpmUnitLabel = (beat) => (beat && beat.fixed ? 'STEADY BPM' : 'BPM');
+
 /** Fill in whatever the shell's deps leave out, from the engine itself (the shell passes only engine / storage / blocked / a few host accessors). */
 function adaptDeps(d) {
   const e = d.engine, h = d.host || {};
@@ -114,6 +126,38 @@ function adaptDeps(d) {
       omegaNominal: h.omegaNominal || (() => (2 * Math.PI * (100 / 3)) / 60),
       sampleRate: sr, blocked, blockedRaw: rawBlocked, view: h.view || (() => 'vinyl'), geom: h.geom || (() => null),
     },
+  };
+}
+
+// ── colour helpers for the canvases: plain CSS colours (#rgb, #rrggbb, rgb(), rgba()) in, CSS colours out ──────────────────────────────
+function parseColour(c) {
+  const t = String(c || '').trim();
+  let m = /^#([0-9a-f]{3})$/i.exec(t);
+  if (m) return [...m[1]].map((x) => parseInt(x + x, 16)).concat(1);
+  m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(t);
+  if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).concat(m[2] ? parseInt(m[2], 16) / 255 : 1);
+  m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/i.exec(t);
+  if (m) return [+m[1], +m[2], +m[3], m[4] == null ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]];
+  return null;
+}
+/** `c` at opacity `a` (multiplied with its own); a colour it cannot read comes back unchanged. */
+export function withAlpha(c, a) { const k = parseColour(c); return k ? `rgba(${k[0]}, ${k[1]}, ${k[2]}, ${+(k[3] * a).toFixed(3)})` : c; }
+/** `a` mixed toward `b` by t (0..1), in sRGB, like CSS color-mix. */
+export function mix(a, b, t) {
+  const x = parseColour(a), y = parseColour(b);
+  if (!x || !y) return a;
+  const l = (i) => Math.round(x[i] + (y[i] - x[i]) * t);
+  return `rgb(${l(0)}, ${l(1)}, ${l(2)})`;
+}
+// fallbacks are the Hyle token values, used only if fx.css has not applied yet
+const FALLBACK = { violet: '#8e7bff', lit: '#ece8e4', void: '#000000', glass: '#050506', glassInk: '#dddbd6', hot: '#e5564b', warm: '#e0941a', ok: '#5bbf7a' };
+/** The canvases' palette from fx.css's roles: read(name) -> the computed custom property. */
+export function paletteFrom(read, fontFamily) {
+  const r = (n, d) => { const x = read(n); return x && parseColour(x) ? x : d; };
+  return {
+    violet: r('--violet', FALLBACK.violet), lit: r('--fx-lit', FALLBACK.lit), void: r('--fx-void', FALLBACK.void), glass: r('--fx-glass', FALLBACK.glass),
+    glassInk: r('--fx-glass-ink', FALLBACK.glassInk), hot: r('--fx-hot', FALLBACK.hot), warm: r('--fx-warm', FALLBACK.warm), ok: r('--fx-ok', FALLBACK.ok),
+    font: fontFamily || 'Archivo, system-ui, sans-serif',
   };
 }
 
@@ -149,7 +193,8 @@ export function mountFxSection(root, deps) {
   // ── deck strip ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const disc = h('div', { class: 'fx-disc', 'data-kind': 'vinyl', 'aria-hidden': 'true' }, h('i'));
   const deckT = h('div', { class: 'fx-deck-t' }), deckS = h('div', { class: 'fx-deck-s' });
-  const deckBpm = h('div', { class: 'fx-lcd fx-bpm' });
+  const bpmV = h('span', { class: 'fx-bpm-v' }), bpmU = h('span', { class: 'fx-bpm-u' }, 'BPM');
+  const deckBpm = h('div', { class: 'fx-lcd fx-bpm', role: 'img', 'aria-label': 'Tempo' }, bpmV, bpmU);
   const wave = h('canvas', { class: 'fx-wave', role: 'img', 'aria-label': 'Waveform of the current track with the playhead' });
   const deck = h('section', { class: 'fx-deck fx-panel', 'aria-label': 'Now playing on the deck' },
     h('div', { class: 'fx-deck-row' }, disc, h('div', { class: 'fx-deck-id' }, h('div', { class: 'fx-cap' }, 'DECK'), deckT, deckS), deckBpm),
@@ -277,8 +322,8 @@ export function mountFxSection(root, deps) {
   // blend fader (vertical) + level meter, beside the plate
   const faderCap = h('div', { class: 'fx-f-cap' }, h('i'));
   const faderOut = h('output', { class: 'fx-lcd fx-f-out', for: 'fxFBlend' });
-  const fader = h('div', { class: 'fx-fader', id: 'fxFBlend', role: 'slider', tabindex: '0', 'data-lock-ok': true, 'aria-label': 'Blend: song under the scratch', 'aria-valuemin': 0, 'aria-valuemax': 100, style: `--c:${colour('blend')}` },
-    h('div', { class: 'fx-f-name' }, 'BLEND'), h('div', { class: 'fx-f-track' }, h('div', { class: 'fx-f-fill' }), faderCap), faderOut);
+  const fader = h('div', { class: 'fx-fader', id: 'fxFBlend', role: 'slider', tabindex: '0', 'data-lock-ok': true, 'aria-label': 'Blend mix: how loud the song plays under the scratch', 'aria-valuemin': 0, 'aria-valuemax': 100, style: `--c:${colour('blend')}` },
+    h('div', { class: 'fx-f-name', 'aria-hidden': 'true' }, FADER_NAME), h('div', { class: 'fx-f-track' }, h('div', { class: 'fx-f-fill' }), faderCap), faderOut);
   let fval = Math.round(st0.blend.amount * 100), fdrag = false;
   const fset = (v, emit) => {
     v = clamp(Math.round(v), 0, 100); const changed = v !== fval; fval = v;
@@ -297,15 +342,15 @@ export function mountFxSection(root, deps) {
 
   // ── switches ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   const togs = {};
-  const tog = (id, label, aria, on_, short) => { const b = h('button', { class: 'fx-tog', type: 'button', 'data-id': id, 'data-lock-ok': true, 'aria-pressed': 'false', 'aria-label': aria, onclick: () => { haptic(5); on_(); } }, h('span', { class: 'fx-led', 'aria-hidden': 'true' }), h('span', { class: 'l' }, label), h('span', { class: 's' }, short || label)); togs[id] = b; return b; };
+  const tog = (id, label, aria, on_, short) => { const b = h('button', { class: 'fx-tog', type: 'button', 'data-id': id, 'data-lock-ok': true, 'aria-pressed': 'false', 'aria-label': aria, onclick: () => { haptic(5); on_(); } }, h('span', { class: 'fx-led', 'aria-hidden': 'true' }), h('span', { class: 'l', 'aria-hidden': 'true' }, label), h('span', { class: 's', 'aria-hidden': 'true' }, short || label)); togs[id] = b; return b; };
   const switches = h('div', { class: 'fx-switches fx-panel fx-seg', role: 'group', 'aria-label': 'Switches' },
-    tog('latch', 'LATCH', 'Latch: tap a pad to switch an effect on, tap again to switch it off', () => ctl.setParam('root', 'latch', !ctl.state.latch)),
-    tog('ring', 'RING', 'Light ring around the platter', () => { ctl.setParam('root', 'ring', !ctl.state.ring); ringKey = ''; padKey = ''; }),
-    tog('half', '½× TEMPO', 'Halve the tempo', () => ctl.setParam('root', 'bpmScale', ctl.state.bpmScale === 0.5 ? 1 : 0.5), '½×'),
-    tog('double', '2× TEMPO', 'Double the tempo', () => ctl.setParam('root', 'bpmScale', ctl.state.bpmScale === 2 ? 1 : 2), '2×'),
-    tog('resume', 'RESTART', 'Beat repeat: go back to the start of the slice when released instead of keeping time', () => ctl.setParam('repeat', 'resume', ctl.state.repeat.resume === 'capture' ? 'time' : 'capture'), 'RESTART'));
+    tog('latch', SWITCH_LABELS.latch.l, 'Latch: tap a pad to switch an effect on, tap again to switch it off', () => ctl.setParam('root', 'latch', !ctl.state.latch)),
+    tog('ring', SWITCH_LABELS.ring.l, 'Light ring around the platter', () => { ctl.setParam('root', 'ring', !ctl.state.ring); ringKey = ''; padKey = ''; }),
+    tog('half', SWITCH_LABELS.half.l, 'Halve the tempo', () => ctl.setParam('root', 'bpmScale', ctl.state.bpmScale === 0.5 ? 1 : 0.5), SWITCH_LABELS.half.s),
+    tog('double', SWITCH_LABELS.double.l, 'Double the tempo', () => ctl.setParam('root', 'bpmScale', ctl.state.bpmScale === 2 ? 1 : 2), SWITCH_LABELS.double.s),
+    tog('resume', SWITCH_LABELS.resume.l, 'Snap back: when you let go of beat repeat, the song goes back to where the repeat started instead of keeping time', () => ctl.setParam('repeat', 'resume', ctl.state.repeat.resume === 'capture' ? 'time' : 'capture'), SWITCH_LABELS.resume.s));
 
-  on(togs.resume, 'click', () => { if (togs.resume.classList.contains('dim')) note('RESTART only applies to Beat repeat: pick it in the rack.'); });
+  on(togs.resume, 'click', () => { if (togs.resume.classList.contains('dim')) note('SNAP BACK only applies to Beat repeat: pick it in the rack.'); });
 
   // ── pad grid ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   const padBtns = [];
@@ -359,14 +404,24 @@ export function mountFxSection(root, deps) {
 
   // ── waveform ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   let waveBitmap = null, waveKey = '';
-  const cssVar = (n, d) => (getComputedStyle(document.documentElement).getPropertyValue(n) || d).trim() || d;
+  // the canvases take their colours from fx.css's token roles (read once per theme / accent change): no colour is decided here
+  let palKey = '', P = null;
+  function pal() {
+    const de = document.documentElement;
+    const key = `${de.dataset.theme || ''}|${de.dataset.tone || ''}|${de.style.getPropertyValue('--violet')}`;
+    if (P && key === palKey) return P;
+    palKey = key;
+    const cs = getComputedStyle(root), v = (n) => cs.getPropertyValue(n).trim();
+    P = paletteFrom(v, cs.fontFamily);
+    return P;
+  }
   function bakeWave(w, hh, env, dpr) {
     const cols = Math.max(8, Math.floor(w / 3));
     const c = waveColumns(env, cols);
     const cv = document.createElement('canvas'); cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
     const g = cv.getContext('2d'); g.scale(dpr, dpr);
-    const v = cssVar('--violet', '#8E7BFF');
-    const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, v); gr.addColorStop(0.5, '#cfc6ff'); gr.addColorStop(1, v);
+    const p = pal(), v = p.violet;
+    const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, v); gr.addColorStop(0.5, mix(v, p.lit, 0.55)); gr.addColorStop(1, v);
     g.fillStyle = gr;
     const bw = w / cols;
     for (let i = 0; i < cols; i++) { const a = Math.max(1.2, c[i] * (hh * 0.46)); g.globalAlpha = 0.9; g.fillRect(i * bw + 0.6, hh / 2 - a, Math.max(1, bw - 1.2), a * 2); }
@@ -377,23 +432,24 @@ export function mountFxSection(root, deps) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, wave.clientWidth), hh = Math.max(1, wave.clientHeight);
     const env = api.host.envelope();
-    const key = `${w}x${hh}@${dpr}|${api.host.durationSec()}|${env ? env.length : 0}|${env ? env[env.length >> 1] : 0}`;
+    const key = `${pal() && palKey}|${w}x${hh}@${dpr}|${api.host.durationSec()}|${env ? env.length : 0}|${env ? env[env.length >> 1] : 0}`;
     if (wave.width !== Math.round(w * dpr)) { wave.width = Math.round(w * dpr); wave.height = Math.round(hh * dpr); }
     if (key !== waveKey) { waveKey = key; waveBitmap = env ? bakeWave(w, hh, env, dpr) : null; }
     const g = wave.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, wave.width, wave.height);
     if (waveBitmap) g.drawImage(waveBitmap, 0, 0);
     g.scale(dpr, dpr);
-    if (!env) { g.fillStyle = 'rgba(232,232,240,.18)'; g.fillRect(0, hh / 2 - 0.5, w, 1); return; }
+    const p = pal();
+    if (!env) { g.fillStyle = withAlpha(p.glassInk, 0.18); g.fillRect(0, hh / 2 - 0.5, w, 1); return; }
     const T = api.host.durationSec(), t = api.host.positionSec();
     const o = ctl.out.readout;
     if ((ctl.mode === 'repeat' || ctl.mode === 'stutter') && ctl.engaged && o.sliceMs) {
       const sp = sliceSpan(ctl.hold.capT || t, o.sliceMs / 1000, T, ctl.mode);
-      if (sp) { g.fillStyle = 'rgba(255,107,94,.34)'; g.fillRect(sp[0] * w, 0, Math.max(2, (sp[1] - sp[0]) * w), hh); }
+      if (sp) { g.fillStyle = withAlpha(p.hot, 0.34); g.fillRect(sp[0] * w, 0, Math.max(2, (sp[1] - sp[0]) * w), hh); }
     }
     const x = playheadFrac(t, T) * w;
-    g.fillStyle = '#fff'; g.fillRect(Math.round(x) - 1, 0, 2, hh);
-    g.fillStyle = cssVar('--violet', '#8E7BFF'); g.beginPath(); g.arc(x, 3.5, 3.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = p.lit; g.fillRect(Math.round(x) - 1, 0, 2, hh);
+    g.fillStyle = p.violet; g.beginPath(); g.arc(x, 3.5, 3.5, 0, Math.PI * 2); g.fill();
   }
 
   // ── level meter (a read-only analyser on the music bus: it feeds nothing, so FX-off stays byte-identical) ──────────
@@ -414,11 +470,11 @@ export function mountFxSection(root, deps) {
     if (target >= peak) { peak = target; peakT = now; } else if (now - peakT > 700) peak = Math.max(target, peak - dt * 0.9);
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = meter.clientWidth, hh = meter.clientHeight;
     if (meter.width !== Math.round(w * dpr) || meter.height !== Math.round(hh * dpr)) { meter.width = Math.round(w * dpr); meter.height = Math.round(hh * dpr); }
-    const g = meter.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
+    const g = meter.getContext('2d'), p = pal(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
     const gap = 2, sh = (hh - gap * (SEG - 1)) / SEG, lit = Math.round(level * SEG), pkSeg = Math.min(SEG - 1, Math.round(peak * SEG) - 1);
     for (let i = 0; i < SEG; i++) {
       const y = hh - (i + 1) * sh - i * gap, hot = i >= SEG - 2, mid = i >= SEG - 5;
-      const col = hot ? '#ff5a4d' : mid ? '#ffc23e' : '#43e08f';
+      const col = hot ? p.hot : mid ? p.warm : p.ok;
       g.fillStyle = col; g.globalAlpha = i < lit || i === pkSeg ? 1 : 0.14;
       g.beginPath(); g.roundRect ? g.roundRect(0, y, w, sh, 2) : g.rect(0, y, w, sh); g.fill();
     }
@@ -437,19 +493,19 @@ export function mountFxSection(root, deps) {
     const R = s / 2;
     const fa = eng ? hold.angle : null;
     const div = hold.engaged && hold.div ? hold.div : curDivFor(m);
-    const key = ringSignature(st, R, R, R * 0.93, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}`;
+    const key = ringSignature(st, R, R, R * 0.93, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}|${pal() && palKey}`;
     if (key === padKey && !st.rotate) return;
     padKey = key;
     const col = colour(m), colSoft = `hsl(${hue(m)} 88% 64% / .55)`;
-    const g = padG; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s, s);
+    const g = padG, p = pal(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s, s);
     // glass
-    const bg = g.createLinearGradient(0, 0, 0, s); bg.addColorStop(0, '#0b0b12'); bg.addColorStop(1, '#040407');
+    const bg = g.createLinearGradient(0, 0, 0, s); bg.addColorStop(0, mix(p.glass, p.lit, 0.03)); bg.addColorStop(1, mix(p.glass, p.void, 0.5));
     g.fillStyle = bg; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.fill();
     g.save(); rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.clip();
     // grid
-    g.strokeStyle = 'rgba(255,255,255,.055)'; g.lineWidth = 1;
+    g.strokeStyle = withAlpha(p.lit, 0.055); g.lineWidth = 1;
     for (let i = 1; i < 8; i++) { const p = Math.round((s * i) / 8) + 0.5; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.moveTo(0, p); g.lineTo(s, p); g.stroke(); }
-    g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(R, 10); g.lineTo(R, s - 10); g.moveTo(10, R); g.lineTo(s - 10, R); g.stroke();
+    g.strokeStyle = withAlpha(p.lit, 0.14); g.beginPath(); g.moveTo(R, 10); g.lineTo(R, s - 10); g.moveTo(10, R); g.lineTo(s - 10, R); g.stroke();
     const rIn = R * 0.1, rOut = R * 0.96, span = rOut - rIn;
     const radial = m === 'repeat' || m === 'stutter';
     if (radial) {
@@ -460,9 +516,9 @@ export function mountFxSection(root, deps) {
         const u0 = GK.divInner + zw * (n - 1 - i), u1 = u0 + zw;
         const r0 = rIn + span * (i === n - 1 ? 0 : u0), r1 = rIn + span * (i === 0 ? 1 : u1);
         g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); if (r0 > 1) g.arc(R, R, r0, 0, Math.PI * 2, true);
-        g.fillStyle = dv === div ? `hsl(${hue(m)} 88% 64% / ${eng ? 0.26 : 0.14})` : 'rgba(255,255,255,0)'; g.fill();
-        g.strokeStyle = dv === div ? colSoft : 'rgba(255,255,255,.13)'; g.lineWidth = dv === div ? 1.6 : 1; g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = dv === div ? '#fff' : 'rgba(232,232,240,.66)'; g.font = `700 ${clamp(s * 0.034, 8, 11)}px Archivo, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = dv === div ? `hsl(${hue(m)} 88% 64% / ${eng ? 0.26 : 0.14})` : 'transparent'; g.fill();
+        g.strokeStyle = dv === div ? colSoft : withAlpha(p.lit, 0.13); g.lineWidth = dv === div ? 1.6 : 1; g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = dv === div ? p.lit : withAlpha(p.glassInk, 0.72); g.font = `700 ${clamp(s * 0.034, 8, 11)}px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(dv, R + (r0 + r1) / 2, R + 1);
       }
     } else if (m === 'bandpass') {
@@ -478,7 +534,7 @@ export function mountFxSection(root, deps) {
       const n = 2 + Math.round(fb * 4);
       for (let i = 1; i <= n; i++) { g.strokeStyle = `hsl(${hue(m)} 88% 64% / ${(eng ? 0.5 : 0.18) * (1 - (i - 1) / (n + 1))})`; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, i * s * 0.07 * (0.6 + (eng ? (hold.x + 1) / 2 : 0.4)), 0, Math.PI * 2); g.stroke(); }
     } else {
-      g.strokeStyle = 'rgba(255,255,255,.08)';
+      g.strokeStyle = withAlpha(p.lit, 0.08);
       for (let r = R * 0.2; r < R * 0.95; r += R * 0.15) { g.beginPath(); g.arc(R, R, r, 0, Math.PI * 2); g.stroke(); }
     }
     // puck
@@ -492,18 +548,18 @@ export function mountFxSection(root, deps) {
       if (eng) {
         const gl = g.createRadialGradient(px, py, 0, px, py, pr * 3.2); gl.addColorStop(0, `hsl(${hue(m)} 95% 70% / .8)`); gl.addColorStop(1, `hsl(${hue(m)} 95% 70% / 0)`);
         g.fillStyle = gl; g.beginPath(); g.arc(px, py, pr * 3.2, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#10101a'; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+        g.fillStyle = p.glass; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
         g.strokeStyle = col; g.lineWidth = 3; g.stroke();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, pr * 0.32, 0, Math.PI * 2); g.fill();
+        g.fillStyle = p.lit; g.beginPath(); g.arc(px, py, pr * 0.32, 0, Math.PI * 2); g.fill();
       } else {
         g.setLineDash([4, 5]); g.strokeStyle = colSoft; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-        g.fillStyle = 'rgba(232,232,240,.68)'; g.font = '700 10px Archivo, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ctl.state.latch ? 'TAP' : 'HOLD', px, py);
+        g.fillStyle = withAlpha(p.glassInk, 0.72); g.font = `700 10px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ctl.state.latch ? 'TAP' : 'HOLD', px, py);
       }
     }
     g.restore();
     // light ring (inside the plate, radial modes) and border
     if (radial || eng) drawRing(g, s, s, R, R, R * 0.93, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, clear: false });
-    g.strokeStyle = eng ? col : 'rgba(255,255,255,.16)'; g.lineWidth = eng ? 2 : 1; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.stroke();
+    g.strokeStyle = eng ? col : withAlpha(p.lit, 0.16); g.lineWidth = eng ? 2 : 1; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.stroke();
   }
   function drawStageRing(now) {
     if (!stage) return;
@@ -555,8 +611,15 @@ export function mountFxSection(root, deps) {
     const ax = AXES[m];
     axX.textContent = ax ? ax.x : (HINTS[m] || '') + (m === 'scratch' && !api.hasPlatter ? (api.host.view() === 'cd' ? ' · BLEND is for vinyl only' : ' · BLEND needs a playing record') : ''); axY.textContent = ax ? ax.y : ''; axY.style.display = ax ? '' : 'none';
     plate.classList.toggle('xy', !!ax);
-    deckBpm.textContent = needsTempo(m) || ctl.tempo ? `${Math.round(ctl.beat.bpm)}` : '—';
-    deckBpm.dataset.u = ctl.beat.fixed ? 'STEADY BPM' : 'BPM';
+    const bpmTxt = needsTempo(m) || ctl.tempo ? `${Math.round(ctl.beat.bpm)}` : '—';
+    if (bpmV.textContent !== bpmTxt) bpmV.textContent = bpmTxt;
+    const bpmUnit = bpmUnitLabel(ctl.beat);
+    if (bpmU.textContent !== bpmUnit) {
+      bpmU.textContent = bpmUnit; deckBpm.classList.toggle('fixed', !!ctl.beat.fixed);
+      deckBpm.dataset.u = bpmUnit;   // (kept for anything that read the old attribute)
+    }
+    const bpmAria = bpmTxt === '—' ? 'Tempo: not needed for this effect' : ctl.beat.fixed ? `Tempo: no beat found, a steady ${bpmTxt} BPM` : `Tempo: ${bpmTxt} BPM`;
+    if (deckBpm.getAttribute('aria-label') !== bpmAria) deckBpm.setAttribute('aria-label', bpmAria);
     const b = (id, v, dis) => { const e = togs[id]; e.setAttribute('aria-pressed', String(!!v)); e.classList.toggle('dim', !!dis); };
     b('latch', ctl.state.latch); b('ring', ctl.state.ring); b('half', ctl.state.bpmScale === 0.5); b('double', ctl.state.bpmScale === 2); b('resume', ctl.state.repeat.resume === 'capture', m !== 'repeat');
     // knobs + fader follow the state; the ones that do nothing in this mode are dimmed
