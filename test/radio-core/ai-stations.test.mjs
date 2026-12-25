@@ -9,19 +9,20 @@ import { emptyModel, toggleFavourite, recordPlayed, isFavourite, stationKey, sta
 
 const store = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), _m: m }; };
 
-test('flag: default off; only an explicit "1" turns it on; failures mean off', () => {
+test('flag: You Radio / You City are ON by default; only a developer\'s explicit "0" turns them off; failures mean on (R1-02)', () => {
   assert.equal(RADIO_AI_FLAG, 'radio.ai');
-  assert.equal(isRadioAiEnabled(store()), false);
-  assert.equal(isRadioAiEnabled(null), false);
-  assert.equal(isRadioAiEnabled(undefined), false);
-  for (const v of ['0', 'true', 'yes', '', '2']) assert.equal(isRadioAiEnabled(store({ [RADIO_AI_STORAGE_KEY]: v })), false, v);
-  assert.equal(isRadioAiEnabled(store({ [RADIO_AI_STORAGE_KEY]: '1' })), true);
-  assert.equal(isRadioAiEnabled({ getItem() { throw new Error('blocked'); } }), false);
+  assert.equal(isRadioAiEnabled(store()), true);
+  assert.equal(isRadioAiEnabled(null), true);
+  assert.equal(isRadioAiEnabled(undefined), true);
+  for (const v of ['1', 'true', 'yes', '', '2']) assert.equal(isRadioAiEnabled(store({ [RADIO_AI_STORAGE_KEY]: v })), true, v);
+  assert.equal(isRadioAiEnabled(store({ [RADIO_AI_STORAGE_KEY]: '0' })), false);
+  assert.equal(isRadioAiEnabled({ getItem() { throw new Error('blocked'); } }), true);
   const s = store();
-  assert.equal(setRadioAiEnabled(s, true), true);
-  assert.equal(isRadioAiEnabled(s), true);
   assert.equal(setRadioAiEnabled(s, false), true);
   assert.equal(isRadioAiEnabled(s), false);
+  assert.equal(setRadioAiEnabled(s, true), true);
+  assert.equal(isRadioAiEnabled(s), true);
+  assert.equal(s._m.has(RADIO_AI_STORAGE_KEY), false, 'on is the default: no key kept');
   assert.equal(setRadioAiEnabled({ setItem() { throw new Error('x'); }, removeItem() { throw new Error('x'); } }, true), false);
 });
 

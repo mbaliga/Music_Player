@@ -18,8 +18,9 @@ const CSS = `
 let styled2 = false;
 function ensureCss(doc) { if (styled2) return; styled2 = true; const s = doc.createElement('style'); s.setAttribute('data-pw-panel', ''); s.textContent = CSS; doc.head.append(s); }
 
-/** Mount the card into `container` for a canned `session`. Returns unmount(). `onStop(immediate)` is the host UI's stop hook. */
-export function mountCannedPanel(container, session, { onStop, doc = document, station = null } = {}) {
+/** Mount the card into `container` for a canned `session`. Returns unmount(). `onStop(immediate)` is the host UI's stop hook.
+ *  In the Radio tab's set: `keys` takes Skip (the set owns Stop), `foot` takes the cast's voices, `onMode('talk' | 'music')` drives its meter. */
+export function mountCannedPanel(container, session, { onStop, doc = document, station = null, keys = null, foot = null, onMode = null } = {}) {
   ensureStyles(doc); ensureCss(doc);
   container.replaceChildren();
   container.classList.remove('hidden');
@@ -28,17 +29,24 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
   const stationLine = el(doc, 'div', { class: 'ai-now-sub', 'data-pw-station': '' }, station && station.name ? `${station.name}${station.dial ? ` · ${station.dial}` : ''}` : '');
   const caps = el(doc, 'div', { class: 'ai-captions', 'aria-live': 'polite', 'aria-label': 'What the hosts are saying' });
   const note = el(doc, 'div', { class: 'ai-note', role: 'status' });
-  const skip = el(doc, 'button', { type: 'button', 'data-act': 'skip', onclick: () => session.skip() }, 'Skip');
+  const inSet = !!keys;
+  const skip = el(doc, 'button', { type: 'button', class: inSet ? 'set-key radio-skip' : null, 'data-act': 'skip', 'data-radio-key': inSet ? 'skip' : null, onclick: () => session.skip() }, inSet ? '⏭ Skip' : 'Skip');
   let signing = false;
-  const stop = el(doc, 'button', { type: 'button', 'data-act': 'stop', onclick: () => {
+  const stop = inSet ? null : el(doc, 'button', { type: 'button', 'data-act': 'stop', onclick: () => {
     if (onStop) return onStop(signing);
     if (signing) session.stop(); else session.signOff();
   } }, 'Stop');
+  const mode = (m) => { if (onMode) { try { onMode(m); } catch { /* the meter is decoration */ } } };
   const voicesBody = el(doc, 'div', { 'data-voices': '' });
   const voices = el(doc, 'details', { class: 'ai-voices' }, el(doc, 'summary', {}, 'Cast and voices'), voicesBody);
   const label = el(doc, 'div', { class: 'ai-label pw-label', role: 'note', 'data-pw-label': '' },
     el(doc, 'span', { class: 'ai-dot' }), 'Works offline', el(doc, 'small', {}, ' · a show written in advance, read aloud by this phone’s voice, with your own songs between'));
-  container.append(el(doc, 'div', { class: 'ai-card' }, label, el(doc, 'div', {}, stationLine, title, sub), caps, note, el(doc, 'div', { class: 'ai-controls' }, skip, stop), voices));
+  if (inSet) {
+    const card = el(doc, 'div', { class: 'ai-card in-set' }, label, el(doc, 'div', { class: 'ai-now' }, title, sub), caps, note);
+    container.append(card);
+    keys.replaceChildren(skip);
+    if (foot) foot.replaceChildren(voices); else card.append(voices);
+  } else container.append(el(doc, 'div', { class: 'ai-card' }, label, el(doc, 'div', {}, stationLine, title, sub), caps, note, el(doc, 'div', { class: 'ai-controls' }, skip, stop), voices));
 
   let lines = [];
   const renderCaps = () => {
@@ -67,12 +75,12 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
   };
 
   const off = session.onEvent((e) => {
-    if (e.type === 'now') { title.textContent = e.track.title || 'Unknown title'; sub.textContent = [e.track.artist, e.track.album].filter((x) => x && !/^unknown/i.test(x)).join(' · '); fillVoices(); }
-    else if (e.type === 'caption') { lines = lines.map((l) => ({ ...l, live: false })); lines.push({ name: e.name, text: e.text, live: true, bit: !!e.bit }); if (lines.length > 12) lines.shift(); renderCaps(); }
-    else if (e.type === 'caption-clear') { lines = lines.map((l) => ({ ...l, live: false })); renderCaps(); }
-    else if (e.type === 'caption-fade') { lines = lines.map((l) => ({ ...l, live: false, idle: true })); renderCaps(); }
+    if (e.type === 'now') { title.textContent = e.track.title || 'Unknown title'; sub.textContent = [e.track.artist, e.track.album].filter((x) => x && !/^unknown/i.test(x)).join(' · '); fillVoices(); mode('music'); }
+    else if (e.type === 'caption') { lines = lines.map((l) => ({ ...l, live: false })); lines.push({ name: e.name, text: e.text, live: true, bit: !!e.bit }); if (lines.length > 12) lines.shift(); renderCaps(); mode('talk'); }
+    else if (e.type === 'caption-clear') { lines = lines.map((l) => ({ ...l, live: false })); renderCaps(); mode('music'); }
+    else if (e.type === 'caption-fade') { lines = lines.map((l) => ({ ...l, live: false, idle: true })); renderCaps(); mode('music'); }
     else if (e.type === 'notice') { note.textContent = e.text; note.classList.add('warn'); }
-    else if (e.type === 'signing-off') { signing = true; stop.textContent = 'Stop now'; note.textContent = 'Signing off…'; note.classList.remove('warn'); }
+    else if (e.type === 'signing-off') { signing = true; if (stop) stop.textContent = 'Stop now'; note.textContent = 'Signing off…'; note.classList.remove('warn'); }
     else if (e.type === 'pack') { stationLine.textContent = `${e.pack.name}${e.pack.dial ? ` · ${e.pack.dial}` : ''}`; fillVoices(); }
     else if (e.type === 'state') {
       if (e.phase === 'empty' && e.error) { note.textContent = e.error.message; note.classList.remove('warn'); title.textContent = 'Nothing to play yet'; skip.disabled = true; }
@@ -90,5 +98,6 @@ export function mountCannedPanel(container, session, { onStop, doc = document, s
     doc.removeEventListener('visibilitychange', onVis);
     container.replaceChildren();
     container.classList.add('hidden');
+    if (inSet) { keys.replaceChildren(); if (foot) foot.replaceChildren(); mode('idle'); }
   };
 }

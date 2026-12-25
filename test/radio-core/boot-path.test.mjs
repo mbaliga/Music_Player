@@ -84,20 +84,22 @@ async function freshBoot(storageValue, tag) {
   } finally { delete globalThis.window; }
 }
 
-test('flag off (default): only the real-station and pre-written (canned) types exist and AI stations have no player', async () => {
-  for (const [value, tag] of [[null, 'unset'], ['0', 'zero'], ['true', 'wrongvalue']]) {
-    const st = await freshBoot(value, `off-${tag}`);
-    assert.deepEqual(st.listStationTypes().map((t) => t.id), ['radio-browser', 'canned'], tag);
-    assert.equal(st.createSessionFor(st.aiYouStation(), {}), null);
-    assert.equal(st.createSessionFor(st.aiYouCityStation('seattle'), {}), null);
+test('You Radio and You City are registered by default (R1-02); only a developer\'s "0" kill switch removes them', async () => {
+  for (const [value, tag] of [[null, 'unset'], ['1', 'one'], ['true', 'othervalue']]) {
+    const st = await freshBoot(value, `default-${tag}`);
+    assert.deepEqual(st.listStationTypes().map((t) => t.id).sort(), ['ai-you', 'ai-you-city', 'canned', 'radio-browser'], tag);
   }
-  // storage that throws is also "off"
+  const off = await freshBoot('0', 'killswitch');
+  assert.deepEqual(off.listStationTypes().map((t) => t.id), ['radio-browser', 'canned']);
+  assert.equal(off.createSessionFor(off.aiYouStation(), {}), null);
+  assert.equal(off.createSessionFor(off.aiYouCityStation('seattle'), {}), null);
+  // storage that throws is still "on": the stations must not vanish because storage is blocked
   globalThis.window = { localStorage: { getItem() { throw new Error('blocked'); } } };
   try {
     const st = await import('../../src/stations.js');
     st._resetStationTypes();
-    await import('../../src/radio-player.js?boot=off-throws');
-    assert.deepEqual(st.listStationTypes().map((t) => t.id), ['radio-browser', 'canned']);
+    await import('../../src/radio-player.js?boot=on-throws');
+    assert.deepEqual(st.listStationTypes().map((t) => t.id).sort(), ['ai-you', 'ai-you-city', 'canned', 'radio-browser']);
   } finally { delete globalThis.window; }
 });
 

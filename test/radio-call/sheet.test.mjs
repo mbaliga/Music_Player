@@ -59,7 +59,7 @@ test('ready -> recording -> sent: the status says when it airs, the music is duc
     assert.equal(s.open, true);
     assert.equal(sh.state(), 'ready');
     assert.equal(part(sh.el, 'call-status').textContent, 'On air in the next break.');
-    assert.ok(sh.el.find((e) => e.textContent === 'Call You City'));
+    assert.ok(sh.el.find((e) => e.textContent === 'Call You City Radio'), 'the full station name, never "Call You City" (R1-33)');
     // the privacy note sits behind the info key
     const key = part(sh.el, 'call-privacy');
     const note = sh.el.find((e) => e.className === 'hy-note' && e.textContent === PRIVACY_NOTE);
@@ -143,6 +143,7 @@ test('the ring card: Answer, Decline, or missed after the timeout', async () => 
     const timers = { setTimeout: (f) => { fire = f; return 1; }, clearTimeout: () => { fire = null; } };
     const a = mountRingCard(host, { question: 'How is your day going so far?', stationName: 'You', onAnswer: () => seen.push('answer'), onDecline: (w) => seen.push(w), timers });
     assert.equal(host.children[0], a.el);
+    assert.ok(a.el.find((e) => e.textContent === 'You Radio is calling'), 'a bare "You" is named in full');
     assert.ok(a.el.find((e) => e.textContent === 'How is your day going so far?'));
     act(a.el, 'answer').click();
     assert.deepEqual(seen, ['answer']); assert.equal(host.children.length, 0); assert.equal(fire, null);
@@ -179,7 +180,7 @@ test('the You panel: a "Call in" key when the session takes calls (none otherwis
     s.fire({ type: 'ring', callId: 'r1', question: 'What are you up to right now?' });
     const ring = part(host, 'call-ring');
     assert.ok(ring, 'the incoming-call card');
-    assert.ok(ring.find((e) => e.textContent === 'You City is calling'));
+    assert.ok(ring.find((e) => e.textContent === 'You City Radio is calling'));
     act(ring, 'decline').click();
     assert.equal(part(host, 'call-ring'), null);
     s.fire({ type: 'call', phase: 'queued', callId: 'c1' });
@@ -188,5 +189,43 @@ test('the You panel: a "Call in" key when the session takes calls (none otherwis
     const host2 = doc.createElement('div');
     mountYouPanel(host2, make(false), { doc });
     assert.equal(act(host2, 'call-in'), null, 'no calls offered: no key');
+  } finally { uninstall(); }
+});
+
+test('R1-33: the call sheet and ring card always use the full station name', async () => {
+  const { fullStationName } = await import('../../src/radio/call/sheet.js');
+  assert.equal(fullStationName('You'), 'You Radio');
+  assert.equal(fullStationName('You City'), 'You City Radio');
+  assert.equal(fullStationName('You Radio'), 'You Radio');
+  assert.equal(fullStationName(''), 'You Radio');
+  assert.equal(fullStationName(null), 'You Radio');
+});
+
+test('the You panel inside the radio set: Skip and Call in go to the set\'s keys, no Stop of its own, voices to the foot, the meter follows the talk', async () => {
+  const { doc, uninstall } = dom();
+  try {
+    const { mountYouPanel } = await import('../../src/radio/offline/panel.js');
+    doc.head = doc.createElement('head');
+    let cb = null;
+    const s = {
+      skip() {}, stop() {}, setBackground() {}, saveVoices() {},
+      voice: { voices: () => [], hosts: () => ({ a: null, b: null }), setHost() {}, init: () => Promise.resolve(), available: true },
+      onEvent(f) { cb = f; return () => { cb = null; }; }, call: fakeSession().call,
+    };
+    const host = doc.createElement('div'); const keys = doc.createElement('div'); const foot = doc.createElement('div');
+    const modes = [];
+    const unmount = mountYouPanel(host, s, { doc, stationName: 'You Radio', keys, foot, onMode: (m) => modes.push(m) });
+    assert.ok(act(keys, 'skip'), 'Skip is a set key'); assert.match(act(keys, 'skip').className, /set-key radio-skip/);
+    assert.ok(act(keys, 'call-in'), 'Call in is a set key');
+    assert.equal(act(host, 'stop'), null, 'the set owns Stop');
+    assert.equal(act(host, 'skip'), null);
+    assert.ok(foot.children.length === 1, 'the voices sit under the set');
+    cb({ type: 'caption', name: 'Casey', text: 'Hello.' });
+    cb({ type: 'now', track: { title: 'A song', artist: 'Someone' } });
+    assert.deepEqual(modes, ['talk', 'music']);
+    unmount();
+    assert.equal(keys.children.length, 0, 'the keys leave with the session');
+    assert.equal(foot.children.length, 0);
+    assert.equal(modes[modes.length - 1], 'idle');
   } finally { uninstall(); }
 });

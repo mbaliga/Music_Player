@@ -9,8 +9,9 @@
 //
 // Positions are "band px": pixels along the strip at scale 1 (FM 120 px per MHz, AM 1.6 px per kHz).
 //
-// WHO IS ON THE BAND. The offline shows at the numbers their packs print; You Radio (when the radio.ai flag is on) at 107.9; 107.5 is
-// held for You City; then the user's favourite and recent internet stations at spare frequencies: each station's id hashes to a
+// WHO IS ON THE BAND. The offline shows at the numbers their packs print; You Radio at 107.9 and You City at 107.5 (always: without a
+// writer they offer "Set up a writer" rather than vanishing); then the user's favourite and recent internet stations, and the directory's
+// top stations when online, at spare frequencies: each station's id hashes to a
 // preferred slot on an even 0.4 MHz grid (then a 40 kHz AM grid), and a taken slot probes to the next free one. Stations are placed in
 // hash order, so the same set of stations always lands in the same places, whatever order favourites and recents come in.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,7 +24,10 @@ export const BAND_PX = AM.x0 + (AM.to - AM.from) * AM.ppu;
 export const SNAP_PX = 56;            // a drag that ends this close to a station settles on it
 export const MAX_BAND_EXTRAS = 48;     // internet stations on the glass (favourites first); the rest stay in the station lists
 export const YOU_FREQ = 107.9;          // You Radio
-export const RESERVED = Object.freeze([{ band: 'FM', freq: 107.9 }, { band: 'FM', freq: 107.5 }]);   // You Radio, You City (later)
+export const YOU_CITY_FREQ = 107.5;     // You City Radio
+export const RESERVED = Object.freeze([{ band: 'FM', freq: YOU_FREQ }, { band: 'FM', freq: YOU_CITY_FREQ }]);   // You Radio, You City
+export const PRESET_COUNT = 6;
+export const KNOB_PX_PER_TURN = 720;    // one full turn of the tuning knob moves the band 720 band px (6 MHz of FM)
 
 const round = (v, step) => Math.round(v / step) * step;
 const fix = (v) => Math.round(v * 1000) / 1000;
@@ -83,10 +87,17 @@ export function shortName(name, max = 14) {
   return out || whole.slice(0, max - 1) + '…';
 }
 
-/** The tile colours for a station (the shelf's generated art): a muted hue from its key, dark enough for light ink. */
+/** Hyle palette tokens a station tile is tinted from (no hand-typed colours: every tile is a token mixed into the set's materials). */
+export const TILE_TOKENS = Object.freeze([
+  '--hy-color-palette-accent-violet', '--hy-color-palette-provenance-native', '--hy-color-palette-provenance-cloud',
+  '--hy-color-palette-material-stone', '--hy-color-palette-material-light', '--hy-color-palette-signal-warning',
+]);
+
+/** The tile colours for a station (the shelf's generated art): a Hyle token picked by its key, mixed dark enough for light ink. */
 export function tileColours(key) {
-  const h = hash32(key) % 360;
-  return { hue: h, top: `hsl(${h} 30% 30%)`, bottom: `hsl(${(h + 38) % 360} 34% 11%)` };
+  const h = hash32(key);
+  const a = TILE_TOKENS[h % TILE_TOKENS.length], b = TILE_TOKENS[(h >>> 8) % TILE_TOKENS.length];
+  return { token: a, top: `color-mix(in srgb, var(${a}) 30%, var(--hy-control-surface-raised))`, bottom: `color-mix(in srgb, var(${b}) 12%, var(--hy-control-groove))` };
 }
 
 /** The canned station object the rest of the app plays and stores (the same shape as catalog.js cannedStation). */
@@ -108,7 +119,7 @@ const FINE_GAP_PX = 22;
  *   you       a You Radio station object (or null), placed at 107.9
  * -> [{ key, kind, band, freq, x, name, short, tagline, station }]
  */
-export function placeStations({ offline = [], extras = [], you = null, kindOf = () => 'favourite', max = MAX_BAND_EXTRAS } = {}) {
+export function placeStations({ offline = [], extras = [], you = null, youCity = null, kindOf = () => 'favourite', max = MAX_BAND_EXTRAS } = {}) {
   const out = [];
   const taken = new Set();
   const add = (st, kind, band, freq, tagline) => {
@@ -125,6 +136,7 @@ export function placeStations({ offline = [], extras = [], you = null, kindOf = 
     if (d) add(st, 'offline', d.band, d.freq, e.tagline); else late.push({ st, kind: 'offline', tagline: e.tagline });
   }
   if (you && keyOf(you)) add(you, 'you', 'FM', YOU_FREQ, 'Your own songs, with hosts in between');
+  if (youCity && keyOf(youCity)) add(youCity, 'you-city', 'FM', YOU_CITY_FREQ, 'Your city, its weather and your songs');
   const pending = [...late];
   for (const s of extras) { const k = keyOf(s); if (k && !taken.has(k) && !pending.some((p) => keyOf(p.st) === k)) pending.push({ st: s, kind: kindOf(s), tagline: '' }); }
   const capped = pending.slice(0, Math.max(0, max + late.length));
@@ -151,6 +163,33 @@ function describe(s) {
   const tags = Array.isArray(s.tags) ? s.tags.filter((t) => typeof t === 'string' && t && t !== 'canned' && t !== 'ai').slice(0, 2) : [];
   return [s.country, ...tags].filter((x) => typeof x === 'string' && x.trim()).join(' · ');
 }
+
+/**
+ * The six preset keys: You Radio and You City first, then favourites, then the offline shows, then whatever else is on the band, each
+ * in band order. -> [station | null] of length `count` (null = an empty key).
+ */
+export function presetStations(stations, count = PRESET_COUNT) {
+  const rank = { you: 0, 'you-city': 1, favourite: 2, offline: 3, recent: 4, internet: 5 };
+  const picked = [...stations].sort((a, b) => ((rank[a.kind] ?? 9) - (rank[b.kind] ?? 9)) || (a.x - b.x)).slice(0, count);
+  return Array.from({ length: count }, (_, i) => picked[i] || null);
+}
+
+/** The knob's angle (degrees, 0..360) for a band position: it turns with the band, KNOB_PX_PER_TURN px per turn. */
+export function knobAngle(x) {
+  const a = (clampPos(x) / KNOB_PX_PER_TURN) * 360;
+  return ((a % 360) + 360) % 360;
+}
+
+/** The signed change between two pointer angles in degrees, the short way round: (-180, 180]. */
+export function angleDelta(from, to) {
+  let d = (to - from) % 360;
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d;
+}
+
+/** Band px for a knob turn of `deg` degrees (clockwise = up the band). */
+export const knobToPx = (deg) => (deg / 360) * KNOB_PX_PER_TURN;
 
 /** The station a drag that stops at `x` settles on: the nearest within `radius`, else -1. */
 export function snapIndex(stations, x, radius = SNAP_PX) {

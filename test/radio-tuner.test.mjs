@@ -140,8 +140,8 @@ test('ids hash stably; tiles get a colour from the key', () => {
   assert.equal(hash32(''), 0x811c9dc5);
   const c = tileColours('radio-browser|uuid-1');
   assert.deepEqual(c, tileColours('radio-browser|uuid-1'));
-  assert.match(c.top, /^hsl\(\d+ 30% 30%\)$/);
-  assert.ok(c.hue >= 0 && c.hue < 360);
+  assert.match(c.top, /^color-mix\(in srgb, var\(--hy-color-palette-[a-z-]+\) 30%, var\(--hy-control-surface-raised\)\)$/, 'a Hyle token, never a hand-typed colour');
+  assert.match(c.bottom, /var\(--hy-control-groove\)\)$/);
 });
 
 test('the slider names the frequency and the station (or none)', () => {
@@ -158,4 +158,35 @@ test('the scales: FM numbers every 2 MHz, AM every 100 kHz', () => {
   assert.equal(am[0], '600'); assert.equal(am[am.length - 1], '1700');
   assert.ok(ticks(FM).every((t) => t.x >= 0 && t.x <= freqToPos('FM', 108)));
   assert.ok(ticks(AM).every((t) => t.x >= AM.x0 && t.x <= BAND_PX));
+});
+
+test('You City sits at 107.5 beside You Radio at 107.9; internet stations never land on either', async () => {
+  const m = await import('../src/radio/tuner-model.js');
+  const you = { type: 'ai-you', id: 'you', name: 'You Radio' }, city = { type: 'ai-you-city', id: 'you-city:home', name: 'You City Radio' };
+  const extras = Array.from({ length: 40 }, (_, i) => ({ type: 'radio-browser', id: 'x' + i, name: 'Station ' + i }));
+  const out = m.placeStations({ you, youCity: city, extras, kindOf: () => 'internet' });
+  const y = out.find((s) => s.kind === 'you'), c = out.find((s) => s.kind === 'you-city');
+  assert.equal(y.freq, m.YOU_FREQ); assert.equal(c.freq, m.YOU_CITY_FREQ); assert.equal(c.band, 'FM');
+  for (const s of out.filter((x) => x.kind === 'internet')) assert.ok(Math.abs(s.x - y.x) >= 22 && Math.abs(s.x - c.x) >= 22, s.name);
+});
+
+test('presets: You, You City, favourites, offline shows, then the rest; always six slots', async () => {
+  const m = await import('../src/radio/tuner-model.js');
+  const st = (key, kind, x) => ({ key, kind, x });
+  const list = [st('o1', 'offline', 10), st('r1', 'recent', 5), st('f1', 'favourite', 900), st('yc', 'you-city', 2400), st('y', 'you', 2448), st('o2', 'offline', 1)];
+  assert.deepEqual(m.presetStations(list).map((s) => s && s.key), ['y', 'yc', 'f1', 'o2', 'o1', 'r1']);
+  assert.deepEqual(m.presetStations(list.slice(0, 2)).map((s) => s && s.key), ['o1', 'r1', null, null, null, null]);
+  assert.equal(m.PRESET_COUNT, 6);
+});
+
+test('the knob: its angle follows the band, the short way round, one turn = KNOB_PX_PER_TURN', async () => {
+  const m = await import('../src/radio/tuner-model.js');
+  assert.equal(m.knobAngle(0), 0);
+  assert.equal(m.knobAngle(m.KNOB_PX_PER_TURN / 4), 90);
+  assert.equal(m.knobAngle(m.KNOB_PX_PER_TURN), 0);
+  assert.equal(m.angleDelta(170, -170), 20);
+  assert.equal(m.angleDelta(-170, 170), -20);
+  assert.equal(m.angleDelta(0, 180), 180);
+  assert.equal(m.knobToPx(360), m.KNOB_PX_PER_TURN);
+  assert.equal(m.knobToPx(-90), -m.KNOB_PX_PER_TURN / 4);
 });

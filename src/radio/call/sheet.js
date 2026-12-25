@@ -15,9 +15,13 @@ import { CALL_RULES } from './schedule.js';
 
 export const PRIVACY_NOTE = 'Your call stays on this phone. Runout records it here, plays it once in the next break, then deletes it. The recording is never sent anywhere. Only the words go to the writer you chose in Settings > Radio (Claude, a server or ASOM), so the hosts can answer; with the writer Off, nothing leaves the phone. On the phone the words are worked out by Android\'s own on-device speech recognition. In a desktop browser, the browser\'s speech service may hear them.';
 
+/** The station's full name for the sheet and the ring card: "You" alone read as "CALL YOU", as if the station were calling (R1-33). */
+export const fullStationName = (n) => { const s = String(n || '').trim() || 'You Radio'; return /\bradio$/i.test(s) ? s : `${s} Radio`; };
+
 const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function openCallSheet({ session, mode = 'in', question = '', stationName = 'You Radio', doc = document, win = typeof window !== 'undefined' ? window : {}, recorderFactory = createCallRecorder, timers, onClose } = {}) {
+  stationName = fullStationName(stationName);
   const prior = doc.querySelector && doc.querySelector('.call-sheet');
   if (prior) prior.remove();
   const api = session && session.call;
@@ -176,6 +180,7 @@ export function openCallSheet({ session, mode = 'in', question = '', stationName
 
 /** The incoming-call card (the station rings the listener): the question, Answer and Decline. Unanswered, it goes after timeoutMs. */
 export function mountRingCard(host, { question, stationName = 'You Radio', onAnswer, onDecline, timeoutMs = CALL_RULES.ringTimeoutMs, timers = { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) } } = {}) {
+  stationName = fullStationName(stationName);
   const prev = host.querySelector && host.querySelector('.call-ring');
   if (prev) prev.remove();
   let gone = false, timer = null;
