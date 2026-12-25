@@ -1435,7 +1435,9 @@ def phase_native(b):
     page.locator('.dv-card button').click()
     page.wait_for_function("document.querySelector('.dv-card') === null || document.querySelector('.dv-card').hidden", timeout=30000); page.wait_for_timeout(1500)
     nalb = page.evaluate(f'{APP}.albums.length'); check(nalb == 3, f'native: three device albums reach the coverflow ({nalb})')
-    zoom_to_library(page, T, 412, 860)
+    # the first scan lands on the Library stacks (R1-08): the Records stack opens the carousel; otherwise pinch out to it
+    if page.evaluate(f'{APP}.shell().current') == 'library': open_records(page)
+    else: zoom_to_library(page, T, 412, 860)
     lab = page.inner_text('.tl-scan')
     check('scan phone' in lab.lower(), f'native: the library toolbar button says "{lab.strip()}"')
     check('phone' in page.inner_text('.tl-hint').lower() or page.evaluate("document.querySelector('.tl-hint').hidden || getComputedStyle(document.querySelector('.tl-hint')).display === 'none'"), 'native: the empty-shelf hint (if shown) talks about the phone, not a folder')
