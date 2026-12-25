@@ -2,11 +2,11 @@
 
 Short status. The full handoff (section map, architecture, verified vs not, on-device checklist, open decisions) is `HANDOFF.md`; the overview is `README.md`.
 
-## Where we are (beta candidate, 25 Dec 2026, branch `claude/beta-build`)
+## Where we are (beta candidate, 25 Dec 2026, branch `claude/beta-build`, review round 3)
 
 **Beta candidate, not yet run on a phone.** Runout is a daily music player built round three objects: the **Turntable** (records and CDs),
 **Mixtapes** (a stack of cassette jackets) and the **Radio** tuner, behind a pull-aside menu whose home is the **Library** (three stacks: Records,
-Mixtapes, Songs). Two independent review rounds (25 Dec) were fixed by parallel teams; the second review's findings are in the review pack, not in the repo.
+Mixtapes, Songs). Three independent review rounds (25 Dec) were each fixed by parallel teams; the reviews are in the review pack, not in the repo.
 
 What is built (desktop Chromium and node; Android plugins built by CI):
 - **Turntable**: the disc's grooves drawn from the music itself (every track), scratch / reverse / brake, the linear tonearm, dot display, seek bar;
@@ -16,16 +16,24 @@ What is built (desktop Chromium and node; Android plugins built by CI):
   battery and the audio output, says why on the player, and takes a Calmer / More energy nudge.
 - **Mixtapes**: the jacket stack, editor, suggestions, one-tap tapes, two deck skins, AUTO / FLIP.
 - **Radio**: tuner and tiles, public stations, six offline shows, the **You** and **You City** stations (Claude key, OpenAI-compatible server, GGUF
-  through llama.cpp / Ollama, or ASOM), **calling in**; keys kept in the phone's secure storage (Android Keystore).
+  through llama.cpp / Ollama, or ASOM; weather from Open-Meteo at a rounded position), **calling in**; keys kept in the phone's secure storage
+  (Android Keystore).
 - **Lyrics and karaoke** (tags, `.lrc`, LRCLIB; vocal cut), **Navidrome / Subsonic** (Settings > Sources; plain http only to the home network),
-  search, the lock key and always-on display, the rhythm feed for Ebbflow, Booth.
+  search, the lock key and always-on display, the rhythm feed for Ebbflow, **Booth** (its touch plate keeps every word above and below the face,
+  never over a ring or the knob, R3-16).
 
-Not built: downloading and running a model inside Runout (R2-02); an expressive radio voice (R2-13); Right now learning with the screen off
-(an Android WorkManager job). Known gaps: test builds are signed with a throwaway key until the release-key secrets are found, so updating
-means uninstalling (R2-01); whether Booth stays and its name is the owner's call. **Nothing has been run on a phone**: gesture feel, the latency
-gate, WebView audio, the native plugins, TalkBack and battery are unproven (`HANDOFF.md` §6 is the on-device list).
+Not built: downloading and running a model inside Runout (R3-07); an expressive radio voice (R3-06); Right now learning with Runout closed
+(an Android WorkManager job, R3-18); traffic on You City, because no source covers the listener's city without an account, a key or payment
+(R3-17; README "Not built" has the detail; the writer never mentions traffic and the grounding check rejects it).
 
-Tests: `npm test` runs 1,682 tests (25 Dec 2026, this branch with the round 2 shell fixes): 1,681 pass, 1 skipped, 0 fail. The count grows with each fix round; take the current one from the CI run. CI (`.github/workflows/android.yml`) runs the same suite before it builds the APK.
+Waiting on the owner (README has the detail): the names of the release-key secrets (until then every build has a throwaway key, so an update
+means an uninstall that wipes tapes, settings and keys: R2-01, R3-02); the expressive voice and its licence; models inside Runout or through
+ASOM; background learning; whether Booth stays and its name; and **a real phone test**: gesture feel, scrub latency on the shipped audio path,
+WebView audio, the native plugins, TalkBack and battery are unproven (`HANDOFF.md` §6 is the on-device list).
+
+Tests: `npm test` runs 1,707 tests (25 Dec 2026, review round 3, the Booth / radio context / docs branch before the round's merge): 1,706 pass,
+1 skipped, 0 fail. The count grows with each fix round; take the current one from the CI run. CI (`.github/workflows/android.yml`) runs the same
+suite before it builds the APK.
 
 ## History (older rounds, kept for the record)
 

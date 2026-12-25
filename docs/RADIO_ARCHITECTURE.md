@@ -484,7 +484,7 @@ Requirements: no vendor keys in the APK; caching; rate limits; keep audio at res
 | Weather + short forecast | yes | Candidates: Open-Meteo, NWS (US only), MET Norway. Terms for a commercial app differ per provider [UNVERIFIED]; check before shipping. |
 | Coarse place label | yes | Reverse-geocode on backend from geohash5; permission: coarse location, "while in use" |
 | Place facts (You City) | yes, limited | e.g. Wikipedia/Wikivoyage geosearch. Attribution (CC BY-SA) required [UNVERIFIED terms]; facts stored with source and said with hedging. |
-| Traffic / commute | defer | Commercial APIs only; ToS about derived spoken content is [UNVERIFIED]. v1.5: user-named Home/Work travel-time estimate. |
+| Traffic / commute | not built | Checked 25 Dec 2026 (R3-17): no traffic source covers a listener's city without an account, a key or payment. TomTom, HERE, Google and Azure Maps all need a registered key; the open government feeds (e.g. Finland's Digitraffic, the Netherlands' NDW, the German autobahn data) each cover one country or region, mostly need a registration, and none covers India. So the writer is told never to mention traffic (`src/radio/cloud/script.js`) and the grounding check rejects it. Adding one is the owner's call (his account and key). |
 | Local news | defer | Licensing of headline use is [UNVERIFIED]; default off. |
 | Listening history, library digest | yes | On device |
 | Calendar/contacts/notifications | no (NG5) | |

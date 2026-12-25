@@ -27,11 +27,12 @@
 import { FxController } from './controller.js';
 import { FxBus } from './bus.js';
 import { MODES, modeInfo, needsTempo, isPadMode } from './modes.js';
-import { DIVISIONS, sliceFraction, beatLabel } from './divisions.js';
+import { DIVISIONS, sliceFraction } from './divisions.js';
 import { waveColumns, playheadFrac, sliceSpan } from './waveform.js';
 import { drawRing, ringSignature } from './ring-draw.js';
 import { parseColour, withAlpha, mix } from './colour.js';
-import { formatPercent, GESTURE_KNOBS as GK } from './gesture.js';
+import { formatPercent } from './gesture.js';
+import { FACE, sliceZones, zoneLabels, pickDir, knobRadius, fitInKnob } from './plate-geom.js';
 import { computeEnvelope } from '../model.js';
 import { allowsGesture } from '../devicemode/guard.js';
 
@@ -83,17 +84,25 @@ const PADS = [
   { mode: 'stutter', div: '1/16', top: 'STUTTER' }, { mode: 'bandpass', div: null, top: 'FILTER', big: 'SWEEP' }, { mode: 'echo', div: '1/4', top: 'ECHO' }, { mode: 'echo', div: '1/2', top: 'ECHO' },
 ];
 
-const HINTS = {
-  scratch: 'Play: hit a pad or pick an effect',
-  blend: 'Scratch the platter on the Turntable · the song keeps playing under it',
-  repeat: 'HOLD · slide in = shorter, out = longer · spin = faster',
-  stutter: 'HOLD · slide in = faster, out = slower',
-};
-const AXES = {
-  bandpass: { x: 'LOW  ◂  CENTRE FREQUENCY  ▸  HIGH', y: 'WIDE  ◂  Q  ▸  NARROW' },
-  echo: { x: 'DRY  ◂  ECHO + ROOM  ▸  WET', y: 'SHORT  ◂  TAIL  ▸  LONG' },
-};
-const LIVE_HINT = { bandpass: 'HOLD and slide', echo: 'HOLD and slide' };
+// The plate's words sit in the bands above and below the touch face, never on it (R3-16), and each fits two lines at the narrowest plate
+// (the 184 px landscape plate): the hint says what the finger does, the axis lines name across (↔) and up (↕) for the XY effects.
+export const HINTS = Object.freeze({
+  scratch: 'Hit a pad or pick an effect',
+  blend: 'Scratch on the Turntable: the song plays under it',
+  repeat: 'Slide in: shorter · out: longer · spin: faster',
+  stutter: 'Slide in: faster · out: slower',
+});
+// with no platter to scratch, the scratch hint says why BLEND is off instead (two lines at most on the narrowest plate)
+export const NO_BLEND = Object.freeze({ cd: 'Hit a pad · BLEND is for vinyl only', vinyl: 'Hit a pad · BLEND needs a playing record' });
+export const AXES = Object.freeze({
+  bandpass: { x: '↔ LOW ◂ BAND ▸ HIGH', y: '↕ WIDE ◂ Q ▸ NARROW' },
+  echo: { x: '↔ DRY ◂ MIX ▸ WET', y: '↕ SHORT ◂ TAIL ▸ LONG' },
+});
+/** The line under the division: the tempo in force and the loop length, short enough for one line on the narrowest plate. */
+export function plateSub({ analysing = false, beat = null, sliceMs = null, tempo = true } = {}) {
+  const b = !tempo ? '' : analysing ? 'Finding the tempo…' : beat && beat.fixed ? 'Steady beat' : beat && Number.isFinite(beat.bpm) ? `${Math.round(beat.bpm * 10) / 10} BPM` : '';
+  return [b, sliceMs ? `${Math.round(sliceMs)} ms loop` : ''].filter(Boolean).join(' · ');
+}
 
 // Every label on the faceplate fits its cell at 360 and 412 wide and in landscape without breaking inside a word: at most two whole words
 // of 12 px caps per switch (l = portrait, s = the narrower landscape strip), the fader named in one short word. Each control's
@@ -221,17 +230,21 @@ export function mountFxSection(root, deps) {
   const pad = h('canvas', { class: 'fx-pad', tabindex: '0', role: 'button', 'aria-label': 'FX touch plate. Hold to apply the effect; arrow keys move it.' });
   const padG = pad.getContext('2d');
   let padPtr = null;
-  const padSurface = () => { const r = pad.getBoundingClientRect(); const R = r.width / 2; return { cx: r.left + R, cy: r.top + R, rIn: R * 0.1, rOut: R * 0.96 }; };
+  const padSurface = () => { const r = pad.getBoundingClientRect(); const R = r.width / 2; return { cx: r.left + R, cy: r.top + R, rIn: R * FACE.rIn, rOut: R * FACE.rOut }; };
   const pLive = h('span', { class: 'fx-live off', text: 'NORMAL' });
   const pDiv = h('span', { class: 'fx-div' }), pPct = h('span', { class: 'fx-pct' }), pSub = h('span', { class: 'fx-psub' });
   const axX = h('div', { class: 'fx-ax fx-ax-x', 'aria-hidden': 'true' }), axY = h('div', { class: 'fx-ax fx-ax-y', 'aria-hidden': 'true' });
+  const footHint = h('div', { class: 'fx-hint', 'aria-hidden': 'true' });
   const idleIcon = h('div', { class: 'fx-idle-ic', 'aria-hidden': 'true' }, h('i'));
   const idleT = h('div', { class: 'fx-idle-t' }), idleS = h('div', { class: 'fx-idle-s' });
   const idleBtn = h('button', { class: 'hy-btn primary fx-btn fx-go', type: 'button', onclick: () => goIdle() });
   const idle = h('div', { class: 'fx-idle hidden', role: 'status', 'aria-live': 'polite' }, idleIcon, idleT, idleS, idleBtn);
+  // the plate: a band of words above (division, rate, LIVE, tempo and loop), the square touch face, a band below (what the finger does, or
+  // the two axes); no word is ever drawn over the face's rings or the knob (R3-16)
   const plate = h('div', { class: 'fx-plate', 'data-lock-surface': true },
-    pad,
-    h('div', { class: 'fx-plate-top' }, h('div', { class: 'fx-readout', 'aria-live': 'off' }, pDiv, pPct), pLive), pSub, axY, axX, flash, idle);
+    h('div', { class: 'fx-plate-head' }, h('div', { class: 'fx-plate-top' }, h('div', { class: 'fx-readout', 'aria-live': 'off' }, pDiv, pPct), pLive), pSub),
+    h('div', { class: 'fx-face' }, pad),
+    h('div', { class: 'fx-plate-foot' }, footHint, axX, axY), flash, idle);
 
   const keyPad = (e) => {
     const k = e.key;
@@ -476,7 +489,7 @@ export function mountFxSection(root, deps) {
 
   // ── plate drawing ────────────────────────────────────────────────────────────────────────────────────────────────────
   let ringKey = '', padKey = '', frameN = 0;
-  const rr = (g, x, y, w, hh, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, hh, r); else g.rect(x, y, w, hh); };
+  let labelDir = 1;   // which side of the centre the zone names are written (plate-geom.js pickDir: away from the knob)
   function drawPad(now) {
     if (!pad.isConnected || pad.clientWidth === 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2), s = pad.clientWidth;
@@ -486,58 +499,61 @@ export function mountFxSection(root, deps) {
     const R = s / 2;
     const fa = eng ? hold.angle : null;
     const div = hold.engaged && hold.div ? hold.div : curDivFor(m);
-    const key = ringSignature(st, R, R, R * 0.93, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}|${pal() && palKey}`;
+    const key = ringSignature(st, R, R, R * FACE.ring, fa, now) + `|${eng}|${hold.x.toFixed(2)}|${hold.y.toFixed(2)}|${hold.u.toFixed(2)}|${m}|${div}|${idleKind}|${ctl.blockedReason ? 1 : 0}|${ctl.state.latch ? 1 : 0}|${pal() && palKey}`;
     if (key === padKey) return;
     padKey = key;
     const g = padG, p = pal();
     const col = p.violet, colSoft = withAlpha(col, 0.55), tint = (a) => withAlpha(col, a); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, s, s);
-    // glass
-    const bg = g.createLinearGradient(0, 0, 0, s); bg.addColorStop(0, mix(p.glass, p.lit, 0.03)); bg.addColorStop(1, mix(p.glass, p.void, 0.5));
-    g.fillStyle = bg; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.fill();
-    g.save(); rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.clip();
-    // grid
-    g.strokeStyle = withAlpha(p.lit, 0.055); g.lineWidth = 1;
-    for (let i = 1; i < 8; i++) { const p = Math.round((s * i) / 8) + 0.5; g.beginPath(); g.moveTo(p, 0); g.lineTo(p, s); g.moveTo(0, p); g.lineTo(s, p); g.stroke(); }
-    g.strokeStyle = withAlpha(p.lit, 0.14); g.beginPath(); g.moveTo(R, 10); g.lineTo(R, s - 10); g.moveTo(10, R); g.lineTo(s - 10, R); g.stroke();
-    const rIn = R * 0.1, rOut = R * 0.96, span = rOut - rIn;
+    // the face is the plate's own glass (fx.css): the bands above and below it are the same glass, so the face draws no box of its own
+    const rIn = R * FACE.rIn, rOut = R * FACE.rOut, span = rOut - rIn;
     const radial = m === 'repeat' || m === 'stutter';
-    if (radial) {
-      // slice zones: inner = 1/16 ... outer = 1/1 (the same zones the finger steps through)
-      const n = DIVISIONS.length, zw = (GK.divOuter - GK.divInner) / n;
-      for (let i = 0; i < n; i++) {
-        const dv = DIVISIONS[n - 1 - i];
-        const u0 = GK.divInner + zw * (n - 1 - i), u1 = u0 + zw;
-        const r0 = rIn + span * (i === n - 1 ? 0 : u0), r1 = rIn + span * (i === 0 ? 1 : u1);
-        g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); if (r0 > 1) g.arc(R, R, r0, 0, Math.PI * 2, true);
-        g.fillStyle = dv === div ? tint(eng ? 0.26 : 0.14) : 'transparent'; g.fill();
-        g.strokeStyle = dv === div ? colSoft : withAlpha(p.lit, 0.13); g.lineWidth = dv === div ? 1.6 : 1; g.beginPath(); g.arc(R, R, r1, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = dv === div ? p.lit : withAlpha(p.glassInk, 0.72); g.font = `700 ${clamp(s * 0.034, 8, 11)}px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(dv, R + (r0 + r1) / 2, R + 1);
-      }
-    } else if (m === 'bandpass') {
-      // resonance curve at the finger: centre frequency across, narrower upward
-      const px = eng ? hold.x : 0, q = eng ? (hold.y + 1) / 2 : 0.4;
-      const cxp = R + px * R * 0.9, wdt = s * (0.34 - 0.27 * q), base = s * 0.9, pk = s * (0.28 + 0.12 * (1 - q));
-      g.beginPath(); g.moveTo(0, base);
-      for (let x = 0; x <= s; x += 3) { const d = (x - cxp) / wdt; g.lineTo(x, base - (base - pk) * Math.exp(-d * d)); }
-      g.lineTo(s, base); g.closePath(); g.fillStyle = tint(eng ? 0.2 : 0.08); g.fill(); g.strokeStyle = eng ? col : colSoft; g.lineWidth = 1.5; g.stroke();
-    } else if (m === 'echo') {
-      // ripples: more feedback = more repeats
-      const px = eng ? R + hold.x * R * 0.9 : R, py = eng ? R - hold.y * R * 0.9 : R, fb = eng ? (hold.y + 1) / 2 : 0.4;
-      const n = 2 + Math.round(fb * 4);
-      for (let i = 1; i <= n; i++) { g.strokeStyle = tint((eng ? 0.5 : 0.18) * (1 - (i - 1) / (n + 1))); g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, i * s * 0.07 * (0.6 + (eng ? (hold.x + 1) / 2 : 0.4)), 0, Math.PI * 2); g.stroke(); }
-    } else {
-      g.strokeStyle = withAlpha(p.lit, 0.08);
-      for (let r = R * 0.2; r < R * 0.95; r += R * 0.15) { g.beginPath(); g.arc(R, R, r, 0, Math.PI * 2); g.stroke(); }
-    }
-    // puck
+    // grid (in the slice-zone effects the centre lines are left out: the zone names stand on the vertical one)
+    g.strokeStyle = withAlpha(p.lit, 0.055); g.lineWidth = 1;
+    for (let i = 1; i < 8; i++) { if (radial && i === 4) continue; const q = Math.round((s * i) / 8) + 0.5; g.beginPath(); g.moveTo(q, 0); g.lineTo(q, s); g.moveTo(0, q); g.lineTo(s, q); g.stroke(); }
+    if (!radial) { g.strokeStyle = withAlpha(p.lit, 0.14); g.beginPath(); g.moveTo(R, 10); g.lineTo(R, s - 10); g.moveTo(10, R); g.lineTo(s - 10, R); g.stroke(); }
+    // the knob: where the finger is, or resting (at the top in the slice-zone effects, in the centre otherwise)
     let px, py;
     if (eng) {
       px = isPadMode(m) ? R + hold.x * rOut : R + Math.cos(hold.angle) * (rIn + hold.u * span);
       py = isPadMode(m) ? R - hold.y * rOut : R + Math.sin(hold.angle) * (rIn + hold.u * span);
     } else { px = R; py = radial ? R - (rIn + 0.55 * span) : R; }
-    if (m !== 'scratch' && m !== 'blend' && !idleKind) {
-      const pr = Math.max(13, s * 0.055);
+    const showKnob = m !== 'scratch' && m !== 'blend' && !idleKind;
+    if (radial) {
+      // slice zones, outermost (1/1) to innermost (1/16): inward = a shorter slice, as the finger steps (gesture.js)
+      for (const z of sliceZones(R)) {
+        const on = z.div === div;
+        g.beginPath(); g.arc(R, R, z.r1, 0, Math.PI * 2); if (z.r0 > 1) g.arc(R, R, z.r0, 0, Math.PI * 2, true);
+        g.fillStyle = on ? tint(eng ? 0.26 : 0.14) : 'transparent'; g.fill();
+        g.strokeStyle = on ? colSoft : withAlpha(p.lit, 0.13); g.lineWidth = on ? 1.6 : 1; g.beginPath(); g.arc(R, R, z.r1, 0, Math.PI * 2); g.stroke();
+      }
+      // their names: one column on the side away from the knob, each inside its own zone and inside the light ring (plate-geom.js)
+      labelDir = pickDir(R, showKnob ? { x: px - R, y: py - R } : null, labelDir);
+      for (const l of zoneLabels(R, labelDir)) {
+        const on = l.div === div;
+        g.fillStyle = on ? p.lit : withAlpha(p.glassInk, 0.72); g.font = `${on ? 800 : 700} ${l.font}px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(l.div, R + l.x, R + l.y);
+      }
+    } else if (m === 'bandpass') {
+      // resonance curve at the finger: centre frequency across, narrower upward
+      const fx = eng ? hold.x : 0, q = eng ? (hold.y + 1) / 2 : 0.4;
+      const cxp = R + fx * R * 0.9, wdt = s * (0.34 - 0.27 * q), base = s * 0.9, pk = s * (0.28 + 0.12 * (1 - q));
+      g.beginPath(); g.moveTo(0, base);
+      for (let x = 0; x <= s; x += 3) { const d = (x - cxp) / wdt; g.lineTo(x, base - (base - pk) * Math.exp(-d * d)); }
+      g.lineTo(s, base); g.closePath(); g.fillStyle = tint(eng ? 0.2 : 0.08); g.fill(); g.strokeStyle = eng ? col : colSoft; g.lineWidth = 1.5; g.stroke();
+    } else if (m === 'echo') {
+      // ripples: more feedback = more repeats
+      const ex = eng ? R + hold.x * R * 0.9 : R, ey = eng ? R - hold.y * R * 0.9 : R, fb = eng ? (hold.y + 1) / 2 : 0.4;
+      const n = 2 + Math.round(fb * 4);
+      for (let i = 1; i <= n; i++) { g.strokeStyle = tint((eng ? 0.5 : 0.18) * (1 - (i - 1) / (n + 1))); g.lineWidth = 1.5; g.beginPath(); g.arc(ex, ey, i * s * 0.07 * (0.6 + (eng ? (hold.x + 1) / 2 : 0.4)), 0, Math.PI * 2); g.stroke(); }
+    } else {
+      g.strokeStyle = withAlpha(p.lit, 0.08);
+      for (let r = R * 0.2; r < R * 0.95; r += R * 0.15) { g.beginPath(); g.arc(R, R, r, 0, Math.PI * 2); g.stroke(); }
+    }
+    // light ring (radial modes, or while held)
+    if (radial || eng) drawRing(g, s, s, R, R, R * FACE.ring, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, clear: false, accent: p.violet, lit: p.lit });
+    // the knob goes on top of everything: an opaque cap, so no zone line or ring runs through it or through the word on it
+    if (showKnob) {
+      const pr = knobRadius(R);
       if (eng) {
         const gl = g.createRadialGradient(px, py, 0, px, py, pr * 3.2); const glow = mix(col, p.lit, 0.25); gl.addColorStop(0, withAlpha(glow, 0.8)); gl.addColorStop(1, withAlpha(glow, 0));
         g.fillStyle = gl; g.beginPath(); g.arc(px, py, pr * 3.2, 0, Math.PI * 2); g.fill();
@@ -545,14 +561,13 @@ export function mountFxSection(root, deps) {
         g.strokeStyle = col; g.lineWidth = 3; g.stroke();
         g.fillStyle = p.lit; g.beginPath(); g.arc(px, py, pr * 0.32, 0, Math.PI * 2); g.fill();
       } else {
-        g.setLineDash([4, 5]); g.strokeStyle = colSoft; g.lineWidth = 1.5; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-        g.fillStyle = withAlpha(p.glassInk, 0.72); g.font = `700 10px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ctl.state.latch ? 'TAP' : 'HOLD', px, py);
+        g.fillStyle = p.glass; g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+        g.setLineDash([4, 5]); g.strokeStyle = colSoft; g.lineWidth = 1.5; g.stroke(); g.setLineDash([]);
+        const word = ctl.state.latch ? 'TAP' : 'HOLD';
+        const f = fitInKnob(pr, (size) => { g.font = `700 ${size}px ${p.font}`; return g.measureText(word).width; });
+        g.fillStyle = withAlpha(p.glassInk, 0.72); g.font = `700 ${f}px ${p.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, px, py);
       }
     }
-    g.restore();
-    // light ring (inside the plate, radial modes) and border
-    if (radial || eng) drawRing(g, s, s, R, R, R * 0.93, st, { t: now, fingerAngle: fa, shimmer: !reducedQ.matches, clear: false, accent: p.violet, lit: p.lit });
-    g.strokeStyle = eng ? col : withAlpha(p.lit, 0.16); g.lineWidth = eng ? 2 : 1; rr(g, 0.5, 0.5, s - 1, s - 1, 18); g.stroke();
   }
   function drawStageRing(now) {
     if (!stage) return;
@@ -596,12 +611,17 @@ export function mountFxSection(root, deps) {
     pLive.classList.toggle('off', !!idleKind || m === 'scratch'); pLive.classList.toggle('on', ctl.engaged);
     plate.dataset.mode = m; plate.classList.toggle('live', ctl.engaged);
     pDiv.classList.toggle('sm', !(m === 'repeat' || m === 'stutter'));
-    pDiv.textContent = why ? '' : o.division && (m === 'repeat' || m === 'stutter') ? o.division : (m === 'blend' || m === 'bandpass' || m === 'echo') ? (o.text || '') : modeInfo(m).label;
+    // at rest an XY effect is named as in the rack (FILTER, ECHO), which fits beside LIVE on the narrowest plate; held, it shows its values
+    const rackName = (RACK.find((r) => r.id === m) || {}).name || modeInfo(m).label;
+    pDiv.textContent = why ? '' : o.division && (m === 'repeat' || m === 'stutter') ? o.division : (m === 'bandpass' || m === 'echo') && !ctl.engaged ? rackName : (m === 'blend' || m === 'bandpass' || m === 'echo') ? (o.text || '') : rackName;
     pPct.textContent = m === 'repeat' && o.percent != null && !why ? formatPercent(o.percent) : m === 'stutter' && !why ? `gate ${Math.round(ctl.state.stutter.gate * 100)}%` : '';
-    const beat = ctl.tempoState === 'analysing' ? 'Listening for the tempo…' : beatLabel(ctl.beat);
-    pSub.textContent = m === 'repeat' || m === 'stutter' ? `${needsTempo(m) ? beat : ''}${o.sliceMs ? ` · loops ${Math.round(o.sliceMs)} ms` : ''}` : needsTempo(m) ? beat : '';
+    const subTxt = why ? '' : plateSub({ analysing: ctl.tempoState === 'analysing', beat: ctl.beat, sliceMs: m === 'repeat' || m === 'stutter' ? o.sliceMs : null, tempo: needsTempo(m) });
+    if (pSub.textContent !== subTxt) pSub.textContent = subTxt;
     const ax = AXES[m];
-    axX.textContent = ax ? ax.x : (HINTS[m] || '') + (m === 'scratch' && !api.hasPlatter ? (api.host.view() === 'cd' ? ' · BLEND is for vinyl only' : ' · BLEND needs a playing record on the Turntable') : ''); axY.textContent = ax ? ax.y : ''; axY.style.display = ax ? '' : 'none';
+    const hint = ax ? '' : m === 'scratch' && !api.hasPlatter ? NO_BLEND[api.host.view() === 'cd' ? 'cd' : 'vinyl'] : HINTS[m] || '';
+    if (footHint.textContent !== hint) footHint.textContent = hint;
+    axX.textContent = ax ? ax.x : ''; axY.textContent = ax ? ax.y : '';
+    footHint.hidden = !!ax; axX.hidden = !ax; axY.hidden = !ax;
     plate.classList.toggle('xy', !!ax);
     const bpmTxt = needsTempo(m) || ctl.tempo ? `${Math.round(ctl.beat.bpm)}` : '—';
     if (bpmV.textContent !== bpmTxt) bpmV.textContent = bpmTxt;

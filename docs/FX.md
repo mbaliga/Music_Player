@@ -53,9 +53,15 @@ and custom themes; the displays are always dark glass like a real unit, the face
 * **Deck strip:** what is on the deck (record or CD spinning, title, `VINYL 33.3`, `track n of m`), the tempo in an LCD (`BPM`, or `FIXED BPM` when
   no tempo was found) and the waveform with the playhead and the held slice.
 * **FX rack:** six buttons (Scratch, Blend, Beat repeat, Stutter, Filter, Echo), each with an LED: lit = selected, pulsing = live.
-* **XY touch plate** (the surface; class `.fx-pad`, a rounded glass square): for Beat repeat and Stutter, concentric slice zones labelled `1/16 ... 1/1`
-  with the one in force lit and the light ring; for Filter an XY grid with the resonance curve; for Echo an XY grid with ripples. A glowing puck follows
-  the finger, a dashed ghost puck shows where it will land, axis labels name what X and Y do, the big readout shows `1/8 +120%` or `2.5 kHz Q 6.8`.
+* **XY touch plate** (`.fx-plate`): three parts on one glass, so no word ever crosses a ring or the knob (R3-16). Above, `.fx-plate-head`: the big
+  readout (`1/8 +120%`, `2.5 KHZ Q 6.8`, or the effect's rack name at rest), the ARMED / LIVE badge and the tempo and loop line (`117.5 BPM · 128 ms
+  loop`; left out on the narrow landscape plate, where the deck strip beside it shows the tempo). In the middle, the square touch face (`.fx-face`
+  holding the canvas `.fx-pad`): for Beat repeat and Stutter concentric slice zones, 1/1 outermost to 1/16 innermost (inward = shorter, as the
+  finger steps), the one in force lit, and the light ring; for Filter an XY grid with the resonance curve; for Echo an XY grid with ripples. The zone
+  names stand in one column inside their zones and inside the ring, on the side away from the knob (`src/fx/plate-geom.js`, tested in
+  `test/fx-plate-geom.test.mjs`). The knob follows the finger and is drawn last, as an opaque cap; at rest it is dashed and says HOLD (or TAP with
+  Latch on) inside itself. Below, `.fx-plate-foot`: what the finger does (`Slide in: shorter · out: longer · spin: faster`), or the two axes of an XY
+  effect (`↔ LOW ◂ BAND ▸ HIGH`, `↕ WIDE ◂ Q ▸ NARROW`). Both bands keep one height whatever the effect, so changing effect moves nothing below.
 * **Blend fader** and **level meter** beside the plate (the meter is a read-only analyser on the music bus; it feeds nothing).
 * **Switches:** Latch, Ring, half / double tempo, Restart (beat repeat returns to the start of the slice on release).
 * **Knobs** (drawn, drag up or down; arrow keys, Home and End too): BEAT (stepped 1/1 ... 1/16), GATE (stutter), DELAY / ROOM (echo).
