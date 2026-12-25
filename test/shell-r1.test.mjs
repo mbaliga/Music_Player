@@ -114,3 +114,13 @@ test('the stacks mount with no records, no tapes and no songs (blank sleeves, th
   assert.equal(s.el.dataset.empty, '1');
   assert.doesNotThrow(() => s.refresh());
 });
+
+// wave 2: tapping "Search the internet radio directory" re-renders the results; the tapped button was dropped and focus fell to <body>,
+// outside the overlay, so Escape (and Tab) stopped working. Every re-render now goes through swapBody, which keeps focus inside.
+test('search re-renders keep focus inside the overlay (Escape still closes it after the directory button)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/search/ui.js', import.meta.url), 'utf8');
+  assert.equal((ui.match(/bodyEl\.replaceChildren\(frag\)/g) || []).length, 1, 'only swapBody replaces the rows');
+  assert.equal((ui.match(/swapBody\(frag\)/g) || []).length, 3);
+  assert.match(ui, /function swapBody[\s\S]{0,400}querySelector\('\.so-dirbtn'\)\) \|\| input/);
+});
