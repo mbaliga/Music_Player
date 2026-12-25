@@ -42,6 +42,63 @@ export function jacketLook(cfg) {
   return { card, accent: S.accent, paper: S.paper, ink: readableInk(S.ink, S.paper), pen };
 }
 
+const SEP = /^[\s·•\-–—/|:,;+&]+|[\s·•\-–—/|:,;+&]+$/g;
+/**
+ * The ways a tape's name can be written on its spine, longest first, each shorter by whole words: the full name, then the part before
+ * " / " (usually the album without the artist), then that part losing words from its end down to its first word. No form is ever cut
+ * inside a word and none ends in a separator ("Double Set · CD 1" -> "Double Set · CD" -> "Double Set" -> "Double").
+ */
+export function spineForms(title) {
+  const full = String(title || '').trim();
+  const out = full ? [full] : [];
+  const add = (t) => { t = t.replace(SEP, '').trim(); if (t && !out.includes(t)) out.push(t); };
+  const head = full.split(' / ')[0].trim();
+  add(head);
+  const words = head.split(/\s+/);
+  for (let n = words.length - 1; n >= 1; n--) add(words.slice(0, n).join(' '));
+  return out;
+}
+
+/** Write the longest of `forms` that fits `el` without overflow (the last form when none does). Pure DOM measuring; returns the form used. */
+export function fitSpine(el, forms) {
+  if (!el || !forms || !forms.length) return '';
+  for (const t of forms) {
+    if (el.textContent !== t) el.textContent = t;
+    if (el.scrollWidth <= el.clientWidth + 1) return t;
+  }
+  return el.textContent;
+}
+
+// every spine that may need a shorter form, re-fitted when any web font loads (one listener for all jackets, not one each)
+const LIVE = new Set();
+let fontHooked = false;
+function refitSpines() {
+  for (const e of LIVE) {
+    if (!e.el.isConnected) { if (e.seen) LIVE.delete(e); continue; }
+    e.seen = true;
+    if (e.el.clientWidth) fitSpine(e.el, e.forms);
+  }
+}
+function hookFonts() {
+  if (fontHooked) return;
+  const fonts = typeof document !== 'undefined' && document.fonts;
+  if (!fonts) return;
+  fontHooked = true;
+  if (fonts.addEventListener) fonts.addEventListener('loadingdone', refitSpines);
+  if (fonts.ready && fonts.ready.then) fonts.ready.then(refitSpines, () => {});
+}
+function watchSpine(el, forms, fam) {
+  const e = { el, forms, seen: false };
+  LIVE.add(e);
+  hookFonts();
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => { if (!el.clientWidth) return; e.seen = true; fitSpine(el, forms); }).observe(el);
+  }
+  // the pen's face may still be on its way when the spine first lays out: check again once it is in
+  const fonts = typeof document !== 'undefined' && document.fonts;
+  if (fonts && fonts.load && fam) fonts.load('16px ' + fam).then(() => { if (el.isConnected && el.clientWidth) fitSpine(el, forms); }, () => {});
+}
+
 /**
  * Build a jacket. item = { cfg, name?, length? ('C60', 'LP' …) }. opts.tape === false leaves the cassette out (a cheap stand-in).
  * -> the .cj element (not yet in the document; call Cassette.refit() once it is, so the label text fits).
@@ -65,16 +122,11 @@ export function makeJacket(item, opts = {}) {
   const fit = Math.max(0.6, Math.min(1, (look.pen.upper ? 18 : 22) / Math.max(1, [...title].length)));   // capitals run wider
   if (fit < 1) name.style.fontSize = `max(12px, calc(6.6cqw * ${fit.toFixed(3)}))`;   // ... but never under 12 px: past that the spine cuts it with an ellipsis
   spine.append(name);
-  // a name still too long for the spine at 12 px is written in its short form (the part before " / ", usually the album without the artist), never cut
-  const short = title.split(' / ')[0].trim();
-  if (short && short !== title && typeof ResizeObserver === 'function') {
-    const shortText = look.pen.upper ? short.toUpperCase() : short, fullText = name.textContent;
-    new ResizeObserver(() => {
-      if (!name.clientWidth) return;
-      if (name.textContent !== fullText) { name.textContent = fullText; }
-      if (name.scrollWidth > name.clientWidth + 1) name.textContent = shortText;
-    }).observe(name);
-  }
+  // a name still too long for the spine at 12 px is written shorter by whole words (spineForms), never cut. It is re-checked whenever
+  // the spine changes size and whenever a web font finishes loading: the handwriting pens are web fonts, and a name that fitted in the
+  // fallback face can overflow once the pen's own face arrives
+  const forms = spineForms(title).map((t) => (look.pen.upper ? t.toUpperCase() : t));
+  if (forms.length > 1) watchSpine(name, forms, look.pen.family);
   if (item.length) { const len = d.createElement('span'); len.className = 'cj-len'; len.textContent = String(item.length); spine.append(len); }
   const tape = d.createElement('div'); tape.className = 'cj-tape';
   if (opts.tape !== false) { try { Cassette.mount(tape, Object.assign({}, cfg, { static: true })); } catch { /* the case still reads without its tape */ } }
