@@ -5,8 +5,8 @@
    right half, the player beside it. */
 .ly-ov {
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(1.1); backdrop-filter: blur(12px) saturate(1.1);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.1); backdrop-filter: blur(24px) saturate(1.1);   /* the player shows through as light and colour, not as smudged shapes */
   color: var(--ink); font-family: var(--hy-font-family-sans);
   padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
 }

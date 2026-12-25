@@ -40,7 +40,7 @@ export const LAYOUTS = Object.freeze(['arc', 'grid', 'list']);
 /** The Songs ladder: the arc (bespoke), the grid of tiles, then the full list. */
 export const songsLadder = () => createLadder([{ key: 'arc', kind: 'BESPOKE', label: 'Arc' }, { key: 'grid', kind: 'GRID', label: 'Grid' }, { key: 'list', kind: 'LIST', label: 'List' }]);
 /** Grid tiles: the smallest tile width, the tile height and the gap between tiles (px). */
-export const TILE_MIN_W = 140, TILE_H = 164, TILE_GAP = 8;
+export const TILE_MIN_W = 140, TILE_H = 184, TILE_GAP = 8;   // 184: a record, then the title and the artist on up to two lines each
 const RAIL_W = 44;   // the A-Z rail on the right; rows and tiles stay clear of it
 /** How many tiles a row of the grid holds in a box `w` px wide (never fewer than two). */
 export function gridCols(w) { return Math.max(2, Math.floor((Math.max(0, w - RAIL_W) + TILE_GAP) / (TILE_MIN_W + TILE_GAP))); }
@@ -200,11 +200,12 @@ export function mountSongs(host, deps) {
     const main = el('button', 'sg-main'); main.type = 'button';
     const t = el('span', 'sg-title'), s = el('span', 'sg-sub');
     const art = el('span', 'sg-art'); art.setAttribute('aria-hidden', 'true');   // the grid tile's record (hidden in the list)
+    const artL = el('span', 'sg-art-l'); art.append(artL);                          // its label, with the title's initial
     main.append(art, t, s);
     const d = el('span', 'sg-dur');
     const add = el('button', 'sg-add'); add.type = 'button'; add.textContent = '+';
     r.append(chk, main, d, add);
-    r._ = { chk, main, t, s, d, add, art, i: -1 };
+    r._ = { chk, main, t, s, d, add, art, artL, i: -1 };
     bindRow(r);
     return r;
   }
@@ -235,7 +236,7 @@ export function mountSongs(host, deps) {
     r.setAttribute('aria-posinset', String(i + 1)); r.setAttribute('aria-setsize', String(state.view.shown));
     const un = unsupportedReason(t);
     q.t.textContent = t.title || 'Untitled';
-    q.art.textContent = tileGlyph(t.title);
+    q.artL.textContent = tileGlyph(t.title);
     const where = t.source === 'server' ? (t.unavailable ? 'server offline' : 'server') : '';   // a song from the music server says so (and when it cannot play right now)
     q.s.textContent = un ? `${t.artist || ''}${t.artist ? ' · ' : ''}unsupported format` : [t.artist, t.album, where].filter(Boolean).join(' · ');
     q.d.textContent = dur(t.durationSec);

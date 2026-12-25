@@ -44,15 +44,19 @@
 /* the grid rung: each song a tile, a small record with the title's initial on its label, the title and artist under it. The tiles are placed
    by songs-view.js (translate + width); the A-Z rail keeps its column on the right. */
 .sg-art { display: none; }
-.sg-grid .sg-item { height: 164px; padding: 0; border: 0; border-radius: 16px; background: var(--surface2); flex-direction: column; align-items: stretch; }
+.sg-grid .sg-item { height: 184px; padding: 0; border: 0; border-radius: 16px; background: var(--surface2); flex-direction: column; align-items: stretch; }
 .sg-grid .sg-main { height: 100%; align-items: center; justify-content: flex-start; gap: 3px; padding: 12px 8px 8px; text-align: center; border-radius: 16px; }
 .sg-grid .sg-art { display: grid; place-items: center; flex: none; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 50%;
   background: radial-gradient(circle, var(--violet) 0 22px, var(--hy-control-groove) 22.5px 23.5px, transparent 24px),
               repeating-radial-gradient(circle, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px);
   box-shadow: 0 0 0 1px var(--hy-control-rim-soft), 0 3px 8px color-mix(in srgb, var(--hy-color-palette-field-void) 40%, transparent);
-  color: var(--on-accent); font: 700 18px/1 var(--ui-font); }
-.sg-grid .sg-title { max-width: 100%; font-size: 14px; }
-.sg-grid .sg-sub { max-width: 100%; }
+  font: 700 18px/1 var(--ui-font); }
+/* the record's label: a solid accent disc holding the initial in the accent's contrast ink */
+.sg-grid .sg-art-l { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--violet); color: var(--on-accent); }
+/* title and artist wrap (two lines each at most, whole words) instead of being cut with an ellipsis; the tile is tall enough for both */
+.sg-grid .sg-title, .sg-grid .sg-sub { max-width: 100%; white-space: normal; overflow-wrap: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.sg-grid .sg-title { font-size: 14px; line-height: 1.25; }
+.sg-grid .sg-sub { line-height: 1.25; }
 .sg-grid .sg-dur { display: none; }
 .sg-grid .sg-add { position: absolute; top: 2px; right: 2px; }
 .sg-grid .sg-chk { position: absolute; top: 10px; left: 0; z-index: 1; background: var(--surface2); }
@@ -105,6 +109,7 @@
 .sa-title { display: inline-flex; align-items: center; }
 .sa-views { flex: none; width: 204px; }
 .sa-note.hy-note { flex: none; padding: 0 2px; margin: 0 0 8px; }
+.sa-title .hy-info { width: 44px; height: 44px; margin: -12px -10px -12px -2px; }   /* a 44 px key around the printed "i"; the row keeps its height */
 .sa-read { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 6px 2px 10px; }
 .sa-readtop { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .sa-cat { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

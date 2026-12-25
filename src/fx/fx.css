@@ -93,7 +93,9 @@
 .fx-row.lit .fx-led, .fx-tog[aria-pressed="true"] .fx-led, .fx-perf.sel .fx-led { background: var(--c, var(--violet)); box-shadow: 0 0 8px var(--c, var(--violet)), 0 0 2px var(--fx-lit) inset; }
 .fx-row.live .fx-led { animation: fxPulse .5s ease-in-out infinite alternate; }
 @keyframes fxPulse { to { box-shadow: 0 0 14px 3px var(--c), 0 0 2px var(--fx-lit) inset; } }
-.fx-row[aria-disabled="true"] { opacity: .55; }
+/* not available now (BLEND with no record playing): the name stays readable; the LED is an empty dashed ring (a shape, not a fade) */
+.fx-row[aria-disabled="true"] { cursor: default; }
+.fx-row[aria-disabled="true"] .fx-led, .fx-tog.dim .fx-led { background: none; box-shadow: none; border: 1px dashed currentColor; box-sizing: border-box; }
 .fx-row:focus-visible, .fx-tog:focus-visible, .fx-perf:focus-visible, .fx-knob:focus-visible, .fx-fader:focus-visible, .fx-btn:focus-visible, .fx-pad:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 
 /* ── XY plate ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -124,7 +126,9 @@
 .fx-go { background: var(--violet); border-color: var(--violet); color: var(--on-accent); box-shadow: 0 4px 16px var(--fx-glow); margin-top: 4px; }
 .fx-screen.is-idle .fx-pads, .fx-screen.is-idle .fx-pad { pointer-events: none; }
 .fx-screen.is-idle .fx-ax, .fx-screen.is-idle .fx-plate-top, .fx-screen.is-idle .fx-psub { opacity: 0; }
-.fx-screen.is-idle .fx-pads, .fx-screen.is-idle .fx-knobs, .fx-screen.is-idle .fx-side, .fx-screen.is-idle .fx-switches, .fx-screen.is-idle .fx-rack { opacity: .5; }
+/* idle (nothing playing): the controls go grey and their drawn parts step back; the words stay readable */
+.fx-screen.is-idle .fx-pads, .fx-screen.is-idle .fx-knobs, .fx-screen.is-idle .fx-side, .fx-screen.is-idle .fx-switches, .fx-screen.is-idle .fx-rack { filter: grayscale(1); }
+.fx-screen.is-idle .fx-k-svg, .fx-screen.is-idle .fx-f-track, .fx-screen.is-idle .fx-f-cap, .fx-screen.is-idle .fx-meter { opacity: .5; }
 
 /* ── side: the blend fader (MIX) + level meter ────────────────────────────────────────────────────────────────────────────── */
 .fx-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px; padding: 8px 2px; align-self: stretch; min-height: 0; }
@@ -141,14 +145,17 @@
 .fx-f-out { font-size: 12px; padding: 1px 3px; }
 .fx-m-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; }
 .fx-meter { flex: 1; width: 12px; min-height: 60px; display: block; border-radius: 3px; }
-.fx-fader.dim, .fx-knob.dim { opacity: .55; }
+/* a fader or knob the chosen effect does not use: its drawn parts step back and its read-out goes from the effect's colour to plain
+   glass ink (still 4.5:1 or better); its name stays as it is */
+.fx-fader.dim .fx-f-track, .fx-fader.dim .fx-f-cap, .fx-knob.dim .fx-k-svg { opacity: .5; }
+.fx-fader.dim .fx-lcd, .fx-knob.dim .fx-lcd { color: var(--fx-glass-ink2); }
 
 /* ── switches: the LED above, the name under it (two whole words at most: ½× / TEMPO, SNAP / BACK) ──────────────────────────── */
 .fx-switches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 4px; }
 .fx-tog { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; min-width: 0; padding: 5px 2px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink2); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .03em; line-height: 1.15; text-align: center; cursor: pointer; overflow: hidden; }
 /* on: sunk, lit, and the name in full ink and heavier (a cue that survives greyscale) */
 .fx-tog[aria-pressed="true"] { color: var(--ink); font-weight: 800; background: var(--surface2); box-shadow: inset 0 2px 4px var(--fx-shade-deep); }
-.fx-tog.dim { opacity: .5; }
+.fx-tog.dim { cursor: default; }
 .fx-tog .l, .fx-tog .s { max-width: 100%; }
 .fx-tog .s { display: none; }
 .fx-side > *, .fx-m-wrap { min-width: 0; }
