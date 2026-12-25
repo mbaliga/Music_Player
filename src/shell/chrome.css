@@ -3,7 +3,8 @@
    library on its stage, the CD view, the cassette player). Anything that sits on those surfaces uses the dark tokens below, never the
    light ones, so chips and keys keep their contrast. Docs: docs/SHELL.md "Chrome". */
 
-/* ── dark tokens on the player surfaces, whatever the theme ── */
+/* ── dark tokens on the player surfaces, whatever the theme (.hy-deck: any other dark surface; its role names are in src/hyle/hyle.css) ── */
+.hy-deck,
 :root[data-theme="light"] #pageAlbums,
 :root[data-theme="light"] .tp,
 :root[data-theme="light"] .card:has(#pageAlbums:not([hidden])) .minibar {
