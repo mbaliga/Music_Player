@@ -70,9 +70,17 @@ def fresh(p, files):
     pg.evaluate("window.__rt.setZ(0)"); pg.wait_for_timeout(300)
     return b, pg
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def goto(pg, sec):
     if pg.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
-    pg.click('.page:not([hidden]) .hamburger'); pg.wait_for_timeout(400)
+    open_menu(pg); pg.wait_for_timeout(400)
     pg.click(f'.drawer-item[data-section="{sec}"]'); pg.wait_for_timeout(900)
 
 def back(pg): pg.evaluate('window.__runoutBack && window.__runoutBack()'); pg.wait_for_timeout(450)

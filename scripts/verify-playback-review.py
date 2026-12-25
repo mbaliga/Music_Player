@@ -58,8 +58,16 @@ def rebuild(page):   # a sort-chip toggle rebuilds the shelf (the web scan path 
 def add(page, files):
     page.evaluate(ADD, [[os.path.basename(f)[:-4] for f in files], [b64(f) for f in files]]); rebuild(page)
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def to_section(page, sec):
-    page.click('.page:not([hidden]) .hamburger'); page.click(f'.drawer-item[data-section="{sec}"]')
+    open_menu(page); page.click(f'.drawer-item[data-section="{sec}"]')
     page.wait_for_function('s => { const p = document.querySelector(`.page[data-section="${s}"]`); return p && !p.hidden }', arg=sec); time.sleep(0.8)
 
 def main():

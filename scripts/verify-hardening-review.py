@@ -59,10 +59,18 @@ def add_files(pg, files):
     rebuild(pg); pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=30000); pg.wait_for_timeout(800)
     pg.evaluate("window.__rt.setZ(0)"); pg.wait_for_timeout(300)
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def section(pg): return pg.evaluate('document.querySelector(".page:not([hidden])").dataset.section')
 def goto(pg, sec):
     if section(pg) == sec: return
-    pg.click('.page:not([hidden]) .hamburger'); pg.wait_for_timeout(400)
+    open_menu(pg); pg.wait_for_timeout(400)
     pg.click(f'.drawer-item[data-section="{sec}"]'); pg.wait_for_timeout(900)
 def toast(pg): return pg.evaluate("(document.getElementById('rtToast')||{}).textContent || ''")
 def dom(pg): return pg.evaluate('window.__dom()') or 0

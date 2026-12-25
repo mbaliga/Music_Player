@@ -163,10 +163,18 @@ def spike_ratio(x, w=96, d=None):
 def max_step(x, d=None): return float(np.max(np.abs(np.diff(x)) if d is None else d)) if len(x) > 1 else 0.0
 
 # ── page helpers ──────────────────────────────────────────────────────────────────────────────────────────────────────
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def to_section(page, sec):
     """Navigate with the real UI: hamburger -> drawer item (docs/SHELL.md)."""
     if page.evaluate('document.querySelector(".page:not([hidden])").dataset.section') == sec: return
-    page.click('.page:not([hidden]) .hamburger'); page.click(f'.drawer-item[data-section="{sec}"]')
+    open_menu(page); page.click(f'.drawer-item[data-section="{sec}"]')
     page.wait_for_function('s => { const p = document.querySelector(`.page[data-section="${s}"]`); return p && !p.hidden }', arg=sec)
     time.sleep(0.6)
 

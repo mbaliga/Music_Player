@@ -35,11 +35,12 @@ with sync_playwright() as p:
         check(pg.evaluate('s => !document.querySelector(`.page[data-section="${s}"]`).hidden', sec), f'section {sec} opens')
     pg.evaluate('document.querySelector(".page:not([hidden]) .hamburger").click()'); time.sleep(0.6)
     pg.evaluate('document.querySelector(\'.drawer-item[data-section="radio"]\').click()'); time.sleep(1.5)
-    cards = pg.locator('.dial-card[data-station]').count()
-    check(cards >= 1, f'canned radio dial lists stations ({cards})')
+    time.sleep(1.0)
+    cards = pg.locator('.tuner .tn-st[data-kind="offline"]').count()      # the Radio tab is a tuner: the pre-written shows are marks on its band
+    check(cards >= 1, f'the radio tuner marks the pre-written shows ({cards})')
     if cards:
-        try: pg.evaluate('document.querySelector(".dial-card[data-station]").click()'); time.sleep(3)
-        except Exception as e: check(False, f'dial tap: {str(e)[:80]}')
+        try: pg.evaluate("window.__rt.app().radio().tuner.tuneTo('canned|meridian-91-5', { animate: false }); document.querySelector('.tuner-play').click()"); time.sleep(3)
+        except Exception as e: check(False, f'tuner play: {str(e)[:80]}')
     r = pg.evaluate("""async () => { try { const { AudioEngine } = await import('./src/audio-engine.js'); const e = new AudioEngine(); await e.init(); return 'ok'; } catch (e) { return String(e); } }""")
     check(r == 'ok', f'AudioEngine.init() loads the worklet under the CSP ({r})')
     pg.evaluate("(() => { const x = document.createElement('script'); x.textContent = '1'; document.head.appendChild(x); })()"); time.sleep(0.4)

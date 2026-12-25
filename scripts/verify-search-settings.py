@@ -61,8 +61,16 @@ def boot(b, w, h, seed=True, extra_init=''):
     page.wait_for_timeout(700)
     return ctx, page, errs, reqs
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def cur(page): return page.evaluate('document.querySelector(".page:not([hidden])").dataset.section')
-def open_drawer(page): page.click('.page:not([hidden]) .hamburger'); page.wait_for_timeout(650)
+def open_drawer(page): open_menu(page); page.wait_for_timeout(650)
 def goto(page, sec):
     if cur(page) == sec: return
     open_drawer(page); page.click(f'.drawer-item[data-section="{sec}"]')
