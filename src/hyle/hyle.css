@@ -107,8 +107,9 @@ button, input, textarea, select { font-family: inherit; }
 
 /* the info key and its note: explanatory copy lives here, not on the surface */
 .hy-swrap { position: relative; }
-.hy-swrap.has-tip .hy-row { padding-right: calc(var(--hy-h) * 1.1 + 44px); }
-.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1 + 4px); top: calc(var(--hy-h) / 2); margin-top: -18px; }
+.hy-swrap.has-tip .hy-row { padding-right: calc(var(--hy-h) * 1.1 + 40px); }
+/* the key sits 4 px nearer the disc than its drawing needs, so its 44 px reach ends where the name's text box ends */
+.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1); top: calc(var(--hy-h) / 2); margin-top: -18px; }
 .hy-info { position: relative; flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
   cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
 /* the hit area reaches 4 px past the drawn key on every side: 44 x 44 for the finger, the same 36 px footprint in the layout (as Hyle's
