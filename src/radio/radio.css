@@ -252,11 +252,13 @@
 .radio-status:empty { display: none; }
 
 /* a short phone (360 x 780 and the like): the view switch now stands over the set on every rung (R2-09), so the set gives back its height
-   (a lower display, a smaller knob and dial glass, tighter gaps) and the presets' second row stays on the first screen */
+   (a lower display and meter, a smaller knob, 44 px deck keys, tighter gaps; the dial glass keeps its height) and the presets' second row stays on the first screen */
 @media (orientation: portrait) and (max-height: 859.98px) {
-  .radio-set { gap: 5px; padding-top: 6px; }
-  .set-screen { min-height: 148px; }
-  .tuner-glass { height: 84px; }
+  .radio-set { gap: 4px; padding-top: 6px; }
+  .set-screen { min-height: 140px; }
+  .set-meter { min-height: 30px; }
+  .set-keys { gap: 6px; }
+  #paneRadio .radio-set .set-keys .set-key { min-height: 44px; }
   .set-deck { grid-template-columns: 92px minmax(0, 1fr); }
   .set-knob { width: 92px; height: 92px; }
   .set-knob-cap { inset: 11px; }
