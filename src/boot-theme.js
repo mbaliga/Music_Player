@@ -9,6 +9,10 @@
       var raw = localStorage.getItem('runout.settings.v1');
       var o = raw ? JSON.parse(raw) : null;
       if (o && o.appearance && (o.appearance.theme === 'oled' || o.appearance.theme === 'light' || o.appearance.theme === 'dark')) th = o.appearance.theme;
+      if (o && o.appearance && o.appearance.auto === true) {   // Auto: the phone decides; dark uses the chosen tone
+        var sysLight = false; try { sysLight = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches); } catch (e2) { /* no query */ }
+        th = sysLight ? 'light' : (o.appearance.darkTone === 'oled' ? 'oled' : (th === 'oled' ? 'oled' : 'dark'));
+      }
       else if (!o) { var old = localStorage.getItem('runout.theme'); if (old === 'light') th = 'light'; else if (old === 'dark') th = 'oled'; }
     } catch (e) { /* storage blocked: the default */ }
     var root = document.documentElement;

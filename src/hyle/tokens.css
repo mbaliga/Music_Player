@@ -106,3 +106,81 @@
   --hy-font-tracking-label: 0.2em;
   --hy-font-tracking-title: 0.34em;
 }
+
+/* ── THEME ROLES (hand-kept, not generated: scripts/sync-hyle-tokens.mjs must keep everything from this line down) ─────────────────────
+ * Hyle's tokens/theme.json roles (same names in every theme, so a component names a role and never a colour), mapped onto Runout's three
+ * grounds. Values that follow the theme come from src/hyle/hyle.css (--bg, --surface, --ink…, set per theme there) or from a custom theme;
+ * the accent follows Settings > Appearance (theme.js writes --violet, --on-accent and the two accent-ink values inline on <html>).
+ * Contrast: every *-ink role reads at 4.5:1 or better on ground, pane, control and field in its own theme (test/hyle-contrast.test.mjs). */
+:root {
+  /* the accent as words: Hyle's accent-ink. Defaults for violet; theme.js recomputes both for any other accent */
+  --accent-ink-dark: #a593ff;
+  --accent-ink-light: #5b45d6;
+
+  /* surfaces, back to front */
+  --hy-ground: var(--bg);              /* the page */
+  --hy-pane: var(--surface);           /* cards, sheets, groups */
+  --hy-control: var(--surface2);       /* buttons and chips at rest */
+  --hy-field: var(--hy-base);          /* the capsule body (fields, settings rows, choice tiles) */
+  --hy-pressed: #2c2c34;               /* a control held down; the lit top of a choice tile */
+  --hy-line: var(--border);            /* hairlines that only group things */
+  --hy-edge: #74747f;                  /* a boundary that must be seen by itself (3:1 on ground, pane and control) */
+
+  /* words */
+  --hy-ink: var(--ink);                /* body text */
+  --hy-ink-2: var(--ink2);             /* secondary text, hints (4.5:1) */
+  --hy-ink-3: var(--ink3);             /* the quietest text still meant to be read: sub-labels, spokes, keys (4.5:1) */
+
+  /* the accent */
+  --hy-accent: var(--violet);          /* a fill: primary buttons, the playing mark, rails */
+  --hy-on-accent: var(--on-accent);    /* words on that fill */
+  --hy-accent-ink: var(--accent-ink-dark);   /* the accent as words, or as the fill of a chosen option */
+  --hy-on-accent-ink: #07070a;         /* words on an accent-ink fill (the chosen option's name) */
+  --hy-accent-wash: color-mix(in srgb, var(--violet) 22%, transparent);   /* focus wash, selection */
+
+  /* signals (never by hue alone: each comes with a word, a mark or a shape) */
+  --hy-signal: #ff5c20;                /* carnelian: a fault, a loss, a destructive key */
+  --hy-signal-ink: #ff7a47;            /* carnelian as words */
+  --hy-ok: #30a568;                    /* olivine: on, valid, done */
+  --hy-ok-ink: #4fc486;
+  --hy-off: #83838c;                   /* a toggle at rest */
+  --hy-local-ink: #ccec75;             /* radium as words: made on this phone */
+  --hy-cloud-ink: #3ed4ff;             /* alien as words: came from the internet */
+
+  /* rails: sliders, gauges, progress, tape counters */
+  --hy-rail: #050506;
+  --hy-rail-fill: var(--violet);
+
+  /* the deck: player surfaces (turntable, cassette deck, CD, mixtape editor) stay dark in every theme */
+  --hy-deck-ground: #07070a;
+  --hy-deck-pane: #16161a;
+  --hy-deck-control: #212128;
+  --hy-deck-pressed: #2c2c34;
+  --hy-deck-line: #3a3a44;
+  --hy-deck-rim: rgba(255, 255, 255, 0.16);
+  --hy-deck-ink: rgba(236, 232, 228, 0.92);
+  --hy-deck-ink-2: rgba(236, 232, 228, 0.68);
+  --hy-deck-ink-3: rgba(236, 232, 228, 0.56);
+  --hy-deck-accent-ink: var(--accent-ink-dark);
+  --hy-deck-on-accent-ink: #07070a;
+  --hy-deck-rail: #050506;
+  --hy-deck-signal-ink: #ff7a47;
+
+  /* warm label tones: cassette J-cards, tape labels, record labels, the mixtape writing surface (warm paper, dark pen) */
+  --hy-paper: #ece8e4;                 /* silica: the plain label */
+  --hy-paper-warm: #f2e1d4;            /* silica warmed with Hyle's material light (#ffd2b0) */
+  --hy-paper-ink: #2a2520;             /* pen on paper */
+  --hy-paper-ink-2: #5c5249;           /* printed small type on paper (4.5:1 on both papers) */
+  --hy-paper-rule: rgba(42, 37, 32, 0.22);   /* ruled lines, the label's frame */
+}
+:root[data-theme="light"] {
+  --hy-pressed: #dcdce2;
+  --hy-edge: #7c7c87;
+  --hy-accent-ink: var(--accent-ink-light);
+  --hy-on-accent-ink: #ffffff;
+  --hy-signal-ink: #b23400;
+  --hy-ok-ink: #1a6e43;
+  --hy-local-ink: #4a5f00;
+  --hy-cloud-ink: #00617d;
+  --hy-rail: #dcdce2;
+}

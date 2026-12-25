@@ -27,6 +27,8 @@ class El extends Node0 {
   all() { return this.children.flatMap((c) => (c.nodeType === 1 ? [c, ...c.all()] : [])); }
   /** find(fn) / text matching helpers for the tests */
   find(fn) { return this.all().find(fn) || null; }
+  /** '.class' selectors only (what page.js asks for) */
+  querySelector(sel) { const c = String(sel).replace(/^\./, ''); return this.find((e) => e.classList.contains(c)); }
   findAll(fn) { return this.all().filter(fn); }
 }
 export function installDom() {

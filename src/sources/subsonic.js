@@ -71,7 +71,7 @@ export function checkServerUrl(raw) {
   if (u.username || u.password) return { ok: false, error: 'Put the user name and password in their own fields, not in the address.' };
   if (!u.hostname) return { ok: false, error: 'The address has no server name.' };
   if (u.protocol === 'http:' && !isLoopbackHost(u.hostname)) {
-    return { ok: false, plainHttp: true, error: 'The Android app only connects to other machines over https. Use the https:// address of your server (plain http works only for 127.0.0.1 or localhost).' };
+    return { ok: false, plainHttp: true, error: 'The server needs https: the app reaches other machines only over https, like https://music.example.com. Plain http works only for a server on this phone (http://127.0.0.1:4533).' };
   }
   u.search = ''; u.hash = '';
   const url = u.toString().replace(/\/+$/, '').replace(/\/rest$/i, '');   // "…/rest" pasted from a browser: the client adds it

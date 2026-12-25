@@ -218,7 +218,7 @@ test('Settings glue: save validates the address (plain http note), keeps the pas
   assert.deepEqual(s.get(), { url: URL0, user: 'me', hasPassword: true, transcode: false });
   assert.ok(!JSON.stringify(s.get()).includes('pw'));
   const http = s.save({ url: 'http://192.168.0.9:4533' });
-  assert.equal(http.ok, false); assert.equal(http.plainHttp, true); assert.match(http.text, /only connects to other machines over https/);
+  assert.equal(http.ok, false); assert.equal(http.plainHttp, true); assert.match(http.text, /The server needs https/); assert.match(http.text, /https:\/\/music\.example\.com/);
   assert.equal(cfg.get().url, URL0, 'a refused address is not saved');
   assert.equal(s.save({ url: URL0, user: 'me', password: '' }).ok, true);
   assert.equal(src.tracks().length, 1, 'same server and user: songs stay');

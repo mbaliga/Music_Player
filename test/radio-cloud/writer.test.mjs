@@ -101,7 +101,7 @@ test('cloudEnvFor + the offline show: a stub GGUF server writes the breaks; the 
 
   const st = memStorage();
   saveStationSetting(st, 'provider', 'openai');
-  saveStationSetting(st, 'openai.baseUrl', 'http://192.168.1.20:8080');
+  saveStationSetting(st, 'openai.baseUrl', 'https://192.168.1.20:8080');
   saveStationSetting(st, 'openai.model', 'qwen3-4b');
   let served = 0;
   const f = fetchStub((url, init) => {
@@ -136,7 +136,7 @@ test('cloudEnvFor + the offline show: a stub GGUF server writes the breaks; the 
   assert.ok(writer.stats.ok >= 3);
   assert.ok(r.aired.some((x) => x.script.utterances.some((u) => /your own music|from your shelves/.test(u.text))), 'the server\'s lines aired');
   for (const x of r.aired) assert.equal(verifyScript(x.script, x.snapshot, { atMs: x.airAtMs }).ok, true, x.slotId);
-  for (const c of f.calls) assert.equal(c.url, 'http://192.168.1.20:8080/v1/chat/completions');
+  for (const c of f.calls) assert.equal(c.url, 'https://192.168.1.20:8080/v1/chat/completions');
 });
 
 // ── the station seam ──
