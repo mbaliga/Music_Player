@@ -111,6 +111,11 @@ jobs:
       - name: Install Runout ASOM pairing plugin
         run: node scripts/apply-android-asom.mjs android
 
+      # Secrets (the Claude / OpenAI-compatible / ASOM keys, the music server password): the SecureStore plugin, AES-GCM under a key held
+      # by the Android Keystore (src/net/secure-store.js moves any older plain-text copy into it). No permission. Fails if an anchor moved.
+      - name: Install Runout secure storage plugin
+        run: node scripts/apply-android-securestore.mjs android
+
       # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
       - name: Compute version
         run: |

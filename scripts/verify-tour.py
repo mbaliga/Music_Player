@@ -1300,6 +1300,12 @@ def tour(b, w, h, tag, landscape=False):
     def s_settings():
         drawer_to(page, 'settings'); page.wait_for_selector('.st-page'); page.wait_for_timeout(400)
         shot(page, 'settings')
+        # Privacy says where the keys and the server password are kept (a browser: its storage, not encrypted; the phone app: the Keystore)
+        page.evaluate("(() => { for (const d of document.querySelectorAll('.st-group')) if (d.dataset.group === 'privacy-about') d.open = true; document.querySelector('[data-part=\"secrets-line\"]').scrollIntoView({ block: 'center' }); })()"); page.wait_for_timeout(500)
+        sl = page.inner_text('[data-part="secrets-line"]')
+        check('not encrypted' in sl and 'phone app encrypts' in sl, f'{tag}: Settings > Privacy says where keys and passwords are kept ({sl!r})')
+        shot(page, 'settings-privacy', vs=None)
+        page.evaluate("(() => { document.querySelector('.st-group[data-group=\"privacy-about\"]').open = false; document.querySelector('.st-page').scrollIntoView(); window.scrollTo(0, 0); })()"); page.wait_for_timeout(300)
         set_theme(page, 'light'); page.wait_for_timeout(400)
         check(page.evaluate('document.documentElement.dataset.theme') == 'light', f'{tag}: Light applies live')
         shot(page, 'settings-light')

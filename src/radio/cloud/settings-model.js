@@ -2,9 +2,10 @@
 // access is try/caught. Small on purpose: stations.js and radio-player.js import it (both lazy) to decide whether a station can start,
 // without loading the writer, the SDK or the providers.
 //
-// WHERE THINGS LIVE. Everything stays on this phone. Runout has no secure-storage plugin (no Keystore bridge among the Capacitor
-// plugins), so secrets go in localStorage, each under its own key and never inside the settings blob, so the blob can be shown, copied
-// or logged without carrying a secret. Nothing in this file logs, and nothing here ever puts a secret into a message or an error.
+// WHERE THINGS LIVE. Everything stays on this phone. Secrets go through src/net/secure-store.js: on the Android app, the SecureStore plugin
+// (encrypted with a key held by the Android Keystore); in a browser, localStorage. Each has its own key and never sits inside the settings
+// blob, so the blob can be shown, copied or logged without carrying a secret. Nothing in this file logs, and nothing here ever puts a
+// secret into a message or an error.
 //   runout.radio.stations.v1     { provider, openai: { baseUrl, model }, asom: { model, port }, callMe }   (no secrets; callMe: "The station
 //                                may call me", off by default)
 //   runout.radio.claudeKey.v1    the listener's Anthropic API key                               (secret; kept from the first build)
@@ -15,6 +16,8 @@
 //   loadStationSettings(storage) -> { provider, anthropic: { hasKey }, openai: { baseUrl, model, hasKey }, asom: { model, port, hasToken }, location, callMe }
 //   readSecret(storage, name) / saveSecret(storage, name, value) / saveStationSetting(storage, path, value)
 //   providerReady(settings) -> { ok, why }   youCityReady(settings) -> { ok, why }   normalizeBaseUrl(url) -> string | null
+
+import { secretsFor } from '../../net/secure-store.js';
 
 export const SETTINGS_STORE = 'runout.radio.stations.v1';
 export const SECRET_STORES = Object.freeze({
@@ -86,14 +89,15 @@ function readBlob(storage) {
 export function readSecret(storage, name) {
   const k = SECRET_STORES[name];
   if (!k) return '';
-  try { return str(storage.getItem(k), 400); } catch { return ''; }
+  try { return str(secretsFor(storage).getItem(k), 400); } catch { return ''; }
 }
 
 export function saveSecret(storage, name, value) {
   const k = SECRET_STORES[name];
   if (!k) return false;
   const v = str(value, 400);
-  try { if (!v) storage.removeItem(k); else storage.setItem(k, v); return true; } catch { return false; }
+  const box = secretsFor(storage);
+  try { if (!v) box.removeItem(k); else box.setItem(k, v); return true; } catch { return false; }
 }
 
 function readLocation(storage) {

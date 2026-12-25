@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mapSong, mapLibrary, mapAlbums, toStored, fromStored, serverKeyOf, serverTrackId } from '../src/sources/subsonic-map.js';
 import { createServerSource, SERVER_CACHE_KEY } from '../src/sources/server-source.js';
-import { createServerConfig, SERVER_KEY, normalizeConfig } from '../src/sources/server-config.js';
+import { createServerConfig, SERVER_KEY, SERVER_PW_KEY, normalizeConfig } from '../src/sources/server-config.js';
 import { serverSettings } from '../src/sources/index.js';
 import { appendRemote, mergeSources } from '../src/library-model.js';
 import { groupTracks, shelfItems, KIND_CD, KIND_VINYL } from '../src/albums.js';
@@ -103,7 +103,7 @@ test('config: validated, the password kept on the device only, a blank password 
   assert.deepEqual(c.get(), { url: URL0, user: 'me', password: 'pw', transcode: false });
   c.set({ password: '' });
   assert.equal(c.get().password, 'pw');
-  assert.equal(JSON.parse(storage.getItem(SERVER_KEY)).password, 'pw');
+  assert.equal(storage.getItem(SERVER_PW_KEY), 'pw'); assert.equal(JSON.parse(storage.getItem(SERVER_KEY)).password, undefined, 'the password is kept apart from the settings blob');
   assert.equal(createServerConfig({ storage }).configured(), true, 'read back from storage');
   assert.deepEqual(normalizeConfig({ url: 'http://203.0.113.9', user: 3, password: null, transcode: 'yes' }), { url: '', user: '', password: '', transcode: false });
   c.clear(); assert.equal(storage.getItem(SERVER_KEY), null); assert.equal(c.configured(), false);

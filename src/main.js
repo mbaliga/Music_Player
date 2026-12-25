@@ -58,7 +58,8 @@ import { FINISHED } from './turntable/state.js';
 import { mountTurntableLibrary } from './turntable/library.js';
 import { specForAlbum, paintCover } from './turntable/covers.js';
 import { mountShelf } from './browse/shelf.js';
-import { mountRecordBin } from './browse/record-bin.js';   // Albums: the record bin (landscape) / card file (portrait) rung
+import { mountRecordBin } from './browse/record-bin.js';
+import { initSecureStore, secureStoreStatus } from './net/secure-store.js';   // secrets: the Android Keystore-backed plugin, else localStorage   // Albums: the record bin (landscape) / card file (portrait) rung
 import { mountStacks } from './browse/stacks.js';       // the Library home: Records, Mixtapes and Songs as stacks (Back returns here)
 import { makeJacket } from './cassette/jacket.js';
 import { cassetteCfg } from './mixtape.js';      // the shared zoom ladder's grid and list (Shared-Libraries-asoc web/zoom-ladder)
@@ -170,6 +171,7 @@ const loadFxPersist = () => (fxPersistMod ? Promise.resolve(fxPersistMod) : impo
 // ── boot ─────────────────────────────────────────────────────────────────────
 async function boot() {
   deviceMode = initDeviceMode(); window.runoutDeviceMode = deviceMode;   // first: its capture-phase guards must come before the shell's and the stage's listeners
+  await initSecureStore();   // the keys and the server password into memory from the Keystore-backed plugin (a browser: localStorage, nothing to wait for)
   await state.engine.init();
   state.fx = new NeedleFX(state.engine.ctx);
   installTurntable();
@@ -291,7 +293,7 @@ function settingsDeps(devLib) {
     },
     booth: { ringOn: () => { try { return fxPersistMod ? !!fxPersistMod.loadFx(lsOk()).ring : null; } catch { return null; } } },
     deviceMode: deviceMode ? { open: () => import('./devicemode/sheet.js').then((m) => m.openSheet({ settings: deviceMode.settings })).catch(() => {}) } : null,
-    privacy: { clearSearches: () => search && search.clearRecents() },
+    privacy: { clearSearches: () => search && search.clearRecents(), secretsInKeystore: () => secureStoreStatus().native },
     about: { build: (el('buildId') && el('buildId').textContent) || 'build: dev', walkthrough: () => { shell.close(); walkthrough && walkthrough.show(0); } },
   };
 }

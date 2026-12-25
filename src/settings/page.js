@@ -332,9 +332,16 @@ export function mountSettings(host, deps) {
   const remember = reg(sw('Remember my searches', 'Keeps your last few searches on this phone so you can repeat them.', S('privacy.rememberSearches'), (v) => { const ok = store.set('privacy.rememberSearches', v); if (!v && pv.clearSearches) pv.clearSearches(); return ok; }));
   const ab = deps.about || {};
   const version = String(ab.build || 'dev').replace(/^build:\s*/i, '');
+  // where the API keys and the server password are kept: the Android Keystore-backed store on the phone app, localStorage in a browser
+  function secretsLine(p) {
+    return p.secretsInKeystore && p.secretsInKeystore()
+      ? 'Your API keys and your music server password are encrypted on this phone with a key held by Android\u2019s secure keystore.'
+      : 'In this browser your API keys and server password are kept in its storage for this site, not encrypted. The phone app encrypts them.';
+  }
   const privacy = group('Privacy & about', null,
     h('div', { class: 'st-brand' }, h('img', { src: './assets/icon-192.png', alt: '', width: '48', height: '48' }), h('div', { class: 'st-grow' }, h('div', { class: 'st-label' }, 'Runout'), h('div', { class: 'st-hint' }, 'Version ' + version))),
     h('div', { class: 'st-text' }, h('b', {}, 'Stays on this phone. '), 'Your library, mixtapes, favourites, searches and settings are saved here and never uploaded.'),
+    h('div', { class: 'st-text', 'data-part': 'secrets-line' }, h('b', {}, 'Keys and passwords. '), secretsLine(pv)),
     h('div', { class: 'st-text' }, h('b', {}, 'The internet is used only when you ask. '), 'To play a radio station, search the radio directory, reach a music server you add under Sources, or, when you choose an online writer for You and You City, to have it write the talk. Pre-written shows work offline.'),
     remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),
     h('div', { class: 'st-text' }, h('b', {}, 'Licence. '), 'Free for personal, noncommercial use (PolyForm Noncommercial 1.0.0). A commercial licence is available separately.'));
