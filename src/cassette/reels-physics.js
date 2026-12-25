@@ -20,7 +20,12 @@ export const RH = 94;              // tape radius on an empty core, hub-art unit
 export const OMEGA_MID = 4.4;      // rad/s of a hub at mid-pack in normal play (~0.7 rev/s)
 export const MAX_HUB_STEP = 0.5;   // rad per frame: under half a tooth gap, so no wagon-wheel aliasing
 export const MAX_ROLLER_STEP = 0.9;
-export const TAPE_FILL = '#1d1c1e';
+// Oxide tape is brown, and it must read through every look's reel window (dark, brown, white or tinted): an umber
+// pack with a dark rim on the outside and a warm lit edge just inside it, so a light window shows the rim and a
+// dark or brown one shows the lit edge.
+export const TAPE_FILL = '#5e3a20';       // the free tape run between reel and roller, and the pack's plain fill
+export const TAPE_RIM = '#140b05';
+export const TAPE_LIT = '#ffd29c';
 
 const BASE_M = { left: { x: 246, y: 225 }, right: { x: 562, y: 225 } };
 const MARK_BASE = { x0: 341.6, x1: 464.6, y0: 206, y1: 244 };

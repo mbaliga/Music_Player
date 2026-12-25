@@ -470,6 +470,10 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .tc .cs-card.tc-case::after{content:'';position:absolute;inset:0;border-radius:3.4%/4.6%;background:var(--hy-color-palette-field-void);opacity:var(--dim,0);pointer-events:none;transition:opacity .3s ease}
 .tc .tc-case.popped .cj{box-shadow:0 22px 34px rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.4)}
 .tc .tc-case:not(.popped) .cj-tape > svg{filter:none}
+/* the portrait stack shows a thin slice of each tape behind (crate-layout.js STACK_SLICE): the spine strip rides up to the case's top edge
+   and the name sits at the strip's top, so the slice holds the whole name and the stack can run most of the width */
+.tc.tc-stack .cj-spine{top:.8%;align-items:flex-start}
+.tc.tc-stack .cj-name,.tc.tc-stack .cj-len{padding-top:.3cqw}
 .tc .tc-case:focus-visible{outline:2px solid var(--cs-accent);outline-offset:6px;border-radius:12px}
 .tc.tc-drag .tc-case,.tc.tc-instant .tc-case,.tc.tc-drag .tc-case::after,.tc.tc-instant .tc-case::after{transition:none}
 .tc-info{position:absolute;left:0;top:0;z-index:2000;display:flex;flex-direction:column;gap:10px;color:var(--ink);transition:transform .3s ease}

@@ -41,6 +41,26 @@ export function clipText(text, max = MAX_CHARS) {
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–—-]+$/, '') + '…';
 }
 
+/** Longest name a note writes whole (a tape's, an album's): with "Tape made: " it still wraps to two lines on a 360 px phone. */
+export const NAME_MAX = 48;
+
+/**
+ * A name as a note writes it: whole when it is short enough; else the part before " / " (an album without its artist); else shortened
+ * by whole words with an ellipsis. Never cut inside a word: a single word longer than `max` is written whole (the note wraps it).
+ * Every note and snackbar that names a tape, song or album goes through this, so none of them cuts a name.
+ */
+export function noteName(name, max = NAME_MAX) {
+  const t = String(name == null ? '' : name).replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const head = t.split(' / ')[0].trim();
+  if (head && head.length <= max) return head;
+  const words = head.split(' ');
+  let out = words[0];
+  for (const w of words.slice(1)) { if ((out + ' ' + w).length > max - 1) break; out += ' ' + w; }
+  out = out.replace(/[\s,.;:·•\/|–—-]+$/, '');
+  return out.length < head.length ? out + '…' : out;
+}
+
 /**
  * Whether a note should be added. state = { current: {text}|null, queue: [{text}], recent: Map<text, shownAt>, now, again }.
  * `again`: the note answers something the person just did (a Rescan), so the repeat window does not hold it back.
