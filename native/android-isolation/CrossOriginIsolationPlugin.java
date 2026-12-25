@@ -122,7 +122,8 @@ public class CrossOriginIsolationPlugin extends Plugin {
     }
 
     private static boolean featureSupported(String feature) {
-        try { return androidx.webkit.WebViewFeature.isFeatureSupported(feature); }
+        // by reflection: androidx.webkit is on the app's classpath only when the 1.18 line is added (the fallback build has it only inside Capacitor)
+        try { return (Boolean) Class.forName("androidx.webkit.WebViewFeature").getMethod("isFeatureSupported", String.class).invoke(null, feature); }
         catch (Throwable t) { return false; }   // older libraries throw on a feature name they do not know
     }
 
@@ -139,7 +140,7 @@ public class CrossOriginIsolationPlugin extends Plugin {
 
     private String webViewVersion() {
         try {
-            PackageInfo p = androidx.webkit.WebViewCompat.getCurrentWebViewPackage(getContext());
+            PackageInfo p = (PackageInfo) Class.forName("androidx.webkit.WebViewCompat").getMethod("getCurrentWebViewPackage", android.content.Context.class).invoke(null, getContext());
             return p == null ? "unknown" : p.packageName + " " + p.versionName;
         } catch (Throwable t) { return "unknown"; }
     }

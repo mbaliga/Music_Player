@@ -28,6 +28,15 @@ export { AnchorError };
 
 export const patchMainActivity = (java) => registerIn(java, PLUGIN);
 
+/** androidx.webkit 1.18 needs minSdk 24 (Android 7.0); Capacitor 6's template says 22. Raise it only with the upgrade, never lower it. */
+export const WEBKIT_MIN_SDK = 24;
+export function patchVariablesGradle(vars, { upgrade = true } = {}) {
+  if (!upgrade) return vars;
+  const m = /(minSdkVersion\s*=\s*)(\d+)/.exec(vars);
+  if (!m) throw new AnchorError('variables.gradle: minSdkVersion not found');
+  return Number(m[2]) >= WEBKIT_MIN_SDK ? vars : vars.slice(0, m.index) + m[1] + WEBKIT_MIN_SDK + vars.slice(m.index + m[0].length);
+}
+
 /** Add (or, with upgrade=false, remove) the marked androidx.webkit line in app/build.gradle's top-level dependencies block. */
 export function patchAppGradle(gradle, { upgrade = true } = {}) {
   const marked = gradle.split('\n').filter((l) => l.includes(MARK));
@@ -50,15 +59,19 @@ export async function apply(androidDir, { appId, nativeDir, upgrade = true } = {
   const read = async (p, what) => { try { return await readFile(p, 'utf8'); } catch { throw new AnchorError(`not found: ${p} (${what}; did \`cap add android\` run?)`); } };
   const main = await read(mainPath, `MainActivity, appId ${appId}`);
   const gradle = await read(gradlePath, 'app/build.gradle');
+  const varsPath = join(androidDir, 'variables.gradle');
+  const vars = await read(varsPath, 'variables.gradle');
   let src;
   try { src = await readFile(join(nativeDir, `${PLUGIN}.java`), 'utf8'); } catch { throw new AnchorError(`native/android-isolation/${PLUGIN}.java is missing`); }
   const newMain = patchMainActivity(main);          // every patch computed before anything is written
   const newGradle = patchAppGradle(gradle, { upgrade });
+  const newVars = patchVariablesGradle(vars, { upgrade });
   const newSrc = retargetPackage(src, appId);
   await mkdir(pkgDir, { recursive: true });
   await writeFile(join(pkgDir, `${PLUGIN}.java`), newSrc);
   await writeFile(mainPath, newMain);
   await writeFile(gradlePath, newGradle);
+  await writeFile(varsPath, newVars);
   return { appId, mainChanged: newMain !== main, gradleChanged: newGradle !== gradle, webkit: upgrade ? WEBKIT : 'Capacitor default' };
 }
 

@@ -1110,10 +1110,12 @@ def tour(b, w, h, tag, landscape=False):
         shot(page, 'mixtape-stack-20', vs='mixtape-stack-6')
         # a swipe down pulls the next tape off the stack
         x, y, _, _ = center(page, '#pageMixtapes .tc-case.popped')
-        n0 = page.evaluate("document.querySelector('#pageMixtapes .tc-name').textContent")
+        # compare the chosen tape itself, not its name: twenty tapes made from seven albums share names, so two neighbours can read alike
+        sel_js = f"(() => {{ const m = {APP}.state.mixtapes, s = m.sel; return [typeof s === 'object' && s ? (s.id || JSON.stringify(s)) : String(s), document.querySelector('#pageMixtapes .tc-name').textContent]; }})()"
+        s0, n0 = page.evaluate(sel_js)
         T.drag(T.line(x, y - 60, x, y + 40, 8)); page.wait_for_timeout(900)
-        n1 = page.evaluate("document.querySelector('#pageMixtapes .tc-name').textContent")
-        check(n1 != n0, f'{tag}: a swipe down on the stack brings the next tape to the front ("{n0}" -> "{n1}")')
+        s1, n1 = page.evaluate(sel_js)
+        check(s1 != s0, f'{tag}: a swipe down on the stack brings the next tape to the front ("{n0}" {s0} -> "{n1}" {s1})')
         page.evaluate(f"""(() => {{ const m = {APP}.state.mixtapes, [l, raw, sel] = window.__tapesBefore; m.list = l; if (raw == null) localStorage.removeItem('runout.mixtapes'); else localStorage.setItem('runout.mixtapes', raw);
           m.sel = sel; m.render(); document.querySelectorAll('.rt-snack').forEach((e) => e.remove()); }})()""")
         page.wait_for_timeout(600)

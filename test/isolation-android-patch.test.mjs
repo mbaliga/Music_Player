@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdtemp, mkdir, writeFile, rm, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { patchMainActivity, patchAppGradle, apply, AnchorError, WEBKIT, MARK, PLUGIN } from '../scripts/apply-android-isolation.mjs';
+import { patchMainActivity, patchAppGradle, patchVariablesGradle, WEBKIT_MIN_SDK, apply, AnchorError, WEBKIT, MARK, PLUGIN } from '../scripts/apply-android-isolation.mjs';
 import { patchMainActivity as displayPatch } from '../scripts/apply-android-display.mjs';
 
 const fx = (n) => readFile(new URL(`./fixtures/android-template/${n}`, import.meta.url), 'utf8');
@@ -41,9 +41,11 @@ test('apply() writes plugin, MainActivity and build.gradle into a fake project; 
     const pkg = join(d, 'app/src/main/java/com/example/x'); await mkdir(pkg, { recursive: true });
     await writeFile(join(pkg, 'MainActivity.java'), (await fx('MainActivity.stock.java')).replace('com.runout.app', 'com.example.x'));
     await cp(new URL('./fixtures/android-template/app/build.gradle', import.meta.url), join(d, 'app/build.gradle'));
+    await writeFile(join(d, 'variables.gradle'), 'ext {\n    minSdkVersion = 22\n    compileSdkVersion = 34\n}\n');
     const r = await apply(d, { appId: 'com.example.x' });
     assert.equal(r.mainChanged, true); assert.equal(r.gradleChanged, true); assert.equal(r.webkit, WEBKIT);
     assert.match(await readFile(join(pkg, `${PLUGIN}.java`), 'utf8'), /^package com\.example\.x;/m);
+    assert.match(await readFile(join(d, 'variables.gradle'), 'utf8'), /minSdkVersion = 24\b/, 'androidx.webkit 1.18 needs minSdk 24');
     const again = await apply(d, { appId: 'com.example.x' });
     assert.equal(again.mainChanged, false); assert.equal(again.gradleChanged, false);
     const back = await apply(d, { appId: 'com.example.x', upgrade: false });
@@ -83,4 +85,18 @@ test('CI installs the isolation plugin and falls back to Capacitor\'s androidx.w
   assert.match(build, /apply-android-isolation\.mjs \. --without-webkit-upgrade/);
   assert.match(build, /\.\/gradlew assembleDebug --stacktrace/);
   assert.match(build, /GITHUB_STEP_SUMMARY/);
+});
+
+test('variables.gradle: the upgrade raises minSdk to 24 (androidx.webkit 1.18 declares 24; the CI build failed the manifest merge at 22), never lowers it, and the fallback leaves it', () => {
+  assert.equal(WEBKIT_MIN_SDK, 24);
+  assert.match(patchVariablesGradle('ext {\n    minSdkVersion = 22\n}'), /minSdkVersion = 24/);
+  assert.match(patchVariablesGradle('ext {\n    minSdkVersion = 26\n}'), /minSdkVersion = 26/);
+  assert.match(patchVariablesGradle('ext {\n    minSdkVersion = 22\n}', { upgrade: false }), /minSdkVersion = 22/);
+  assert.throws(() => patchVariablesGradle('ext {}'), AnchorError);
+});
+
+test('the Java source compiles without androidx.webkit on the app classpath (the fallback build): no direct androidx.webkit class reference', async () => {
+  const src = (await javaSrc()).split('\n').filter((l) => !/^\s*(\/\/|\*|import )/.test(l)).join('\n');
+  assert.doesNotMatch(src, /androidx\.webkit\.[A-Z]\w*\.\w+\s*\(/, 'call androidx.webkit only by reflection');
+  assert.doesNotMatch(await javaSrc(), /^import androidx\.webkit/m);
 });
