@@ -19,6 +19,7 @@ export const BIN = Object.freeze({
   rise: 0.14,        // the sleeve under the finger rises this much of its size out of the crate
   window: 26,        // sleeves either side of the cursor that get a node
 });
+const STRIP = 0.22;  // the card file's clean top strip, as a fraction of the card: more than a card behind ever shows above the one in front
 export const CARD = Object.freeze({
   tab: 0.13,         // portrait: each card behind stands this much of the card height above the one in front (its tab shows)
   depth: 34,         // px into depth per card
@@ -38,11 +39,15 @@ function erf(x) {
   return s * y;
 }
 
+/** Landscape bin: the x offset (px) of the sleeve d places from the cursor: packed gaps, opening to the fan's gap around the cursor. */
+export function rowX(d, size, knobs = BIN) {
+  const g0 = knobs.packed * size, g1 = knobs.open * size, sg = knobs.sigma;
+  return g0 * d + (g1 - g0) * sg * Math.sqrt(Math.PI / 2) * erf(d / (sg * Math.SQRT2));
+}
 /** Landscape bin: for each sleeve i, its x offset from the cursor sleeve (px), lift, turn, lean, stacking and whether it is drawn. */
 export function binPoses(n, cursor, size, knobs = BIN) {
   const out = [];
-  const g0 = knobs.packed * size, g1 = knobs.open * size, sg = knobs.sigma;
-  const X = (d) => g0 * d + (g1 - g0) * sg * Math.sqrt(Math.PI / 2) * erf(d / (sg * Math.SQRT2));
+  const X = (d) => rowX(d, size, knobs), sg = knobs.sigma;
   for (let i = 0; i < n; i++) {
     const d = i - cursor;
     if (Math.abs(d) > knobs.window) { out.push({ i, visible: false }); continue; }
@@ -86,6 +91,26 @@ export function cardPoses(n, cursor, height, knobs = CARD) {
   return out;
 }
 
+/**
+ * Landscape: where the row stands in a bin `width` px wide -> { packed, anchor, pad }. The packed gap opens up (to at most a third of a
+ * sleeve) when there are few records, so the row uses the bin's width; a row that fits stands centred; a longer one slides under the finger,
+ * with the first sleeve standing whole at the left edge when the cursor is on it and the last whole at the right (margin `m` px each side).
+ * `anchor` is the x of the cursor sleeve's centre; `pad` is the finger mapping's inset (cursorFromX), the anchor's travel when it slides.
+ */
+export function binLayout(n, cursor, size, width, m = 12, knobs = BIN) {
+  const N = Math.max(0, n - 1), avail = Math.max(1, width - 2 * m), g1 = knobs.open * size;
+  const fan = (g1 - knobs.packed * size) * knobs.sigma * Math.sqrt(Math.PI / 2) * 2;   // what the open fan adds to the row, both sides
+  let packed = knobs.packed;
+  if (N > 2) packed = clamp((avail - size - fan) / (N - 2) / size, knobs.packed, 1 / 3);  // the fan's two big gaps stand in for two packed ones
+  const k = packed === knobs.packed ? knobs : { ...knobs, packed };
+  const lo = rowX(-cursor, size, k) - size / 2, hi = rowX(N - cursor, size, k) + size / 2;   // the whole row, drawn or not
+  const aMin = m - lo, aMax = width - m - hi, pad = m + size / 2;   // aMin: the row's left edge on the margin; aMax: its right edge on it
+  let anchor;
+  if (aMax >= aMin) anchor = (aMin + aMax) / 2;
+  else anchor = clamp(N ? pad + (cursor / N) * Math.max(0, width - 2 * pad) : width / 2, aMax, aMin);
+  return { packed, anchor, pad, knobs: k };
+}
+
 /** Landscape: which sleeve a finger at x (0..width) points to: the whole row maps across the width, so one sweep reaches every record. */
 export const cursorFromX = (x, width, n, pad = 0) => (n <= 1 ? 0 : clamp(((x - pad) / Math.max(1, width - 2 * pad)) * (n - 1), 0, n - 1));
 /** The card-file tab's letter: the title's first letter or digit (A..Z, 0..9), '#' otherwise. */
@@ -125,7 +150,15 @@ export function mountRecordBin(host, opts) {
     b.id = 'rbin-' + i + '-' + Math.random().toString(36).slice(2, 7);
     const a = el('span', 'rbin-art', b); const pic = art && art(it, 'tile'); if (pic) a.appendChild(pic);
     el('i', 'rbin-shade', b).setAttribute('aria-hidden', 'true');
-    if (!landscape) { const t = el('span', 'rbin-tab', b); t.setAttribute('aria-hidden', 'true'); t.textContent = tabLetter(it.title); t.style.left = (6 + (tabLetter(it.title).charCodeAt(0) % 6) * 13) + '%'; }
+    if (!landscape) {
+      // the card's clean top strip (R2-19): a card behind shows its tab and this strip only, never a title sliced by the card in front. It is
+      // the tab's card stock, painted over the top of the art; it fades out as the card comes to the front, so the front card shows whole.
+      const st = el('i', 'rbin-strip', b); st.setAttribute('aria-hidden', 'true');
+      Object.assign(st.style, { position: 'absolute', left: '0', right: '0', top: '24px', height: 'calc(var(--rb-size) * ' + STRIP + ')', pointerEvents: 'none', opacity: '0',
+        borderRadius: '0 0 2px 2px', background: 'linear-gradient(180deg, var(--hy-control-surface-high), color-mix(in srgb, var(--hy-control-surface-high) 86%, var(--hy-color-palette-field-near)))',
+        boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--ink) 16%, transparent)' });
+      b.__strip = st;
+      const t = el('span', 'rbin-tab', b); t.setAttribute('aria-hidden', 'true'); t.textContent = tabLetter(it.title); t.style.left = (6 + (tabLetter(it.title).charCodeAt(0) % 6) * 13) + '%'; }
     if (it.mark) b.dataset.mark = it.mark;
     b.__i = i;
     nodes[i] = b; return b;
@@ -136,21 +169,23 @@ export function mountRecordBin(host, opts) {
     size = landscape ? Math.round(Math.min(H * 0.58, W * 0.3)) : Math.round(Math.min(W * 0.74, H * 0.52));
     root.style.setProperty('--rb-size', size + 'px');
   }
-  // landscape: the fan opens where the cursor's sleeve sits along the row (under the finger while it moves along the bin)
-  const anchorX = () => { const pad = size * 0.3; return n <= 1 ? W / 2 : pad + (cursor / (n - 1)) * Math.max(1, W - 2 * pad); };
+  // landscape: the row stands across the bin's width (binLayout): centred when it fits, else sliding so the cursor's sleeve sits under the
+  // finger and the first and last sleeves stand whole at the ends
   function paint() {
-    const poses = landscape ? binPoses(n, cursor, size) : cardPoses(n, cursor, size);
+    const BL = landscape ? binLayout(n, cursor, size, W) : null;
+    const poses = landscape ? binPoses(n, cursor, size, BL.knobs) : cardPoses(n, cursor, size);
     const cur = Math.round(cursor);
     for (const p of poses) {
       if (!p.visible) { if (nodes[p.i]) nodes[p.i].style.display = 'none'; continue; }
       const b = node(p.i); b.style.display = '';
       b.style.transform = landscape
-        ? `translateX(${(anchorX() + p.x - size / 2).toFixed(1)}px) translateY(${p.y.toFixed(1)}px) perspective(900px) rotateY(${p.rotY.toFixed(1)}deg) rotateZ(${p.rotZ.toFixed(1)}deg)`
+        ? `translateX(${(BL.anchor + p.x - size / 2).toFixed(1)}px) translateY(${p.y.toFixed(1)}px) perspective(900px) rotateY(${p.rotY.toFixed(1)}deg) rotateZ(${p.rotZ.toFixed(1)}deg)`
         : `translateY(${p.y.toFixed(1)}px) perspective(1000px) rotateX(${p.rotX.toFixed(1)}deg) scale(${p.scale.toFixed(3)})`;   // scaled about its foot: each card behind shows its tab above the one in front
       b.style.zIndex = String(p.z);
       b.style.opacity = p.opacity == null || p.opacity >= 1 ? '' : String(Math.round(p.opacity * 100) / 100);
       b.style.visibility = p.opacity === 0 ? 'hidden' : '';
       b.firstChild.nextSibling.style.opacity = p.shade.toFixed(2);
+      if (b.__strip) b.__strip.style.opacity = String(Math.round(clamp(p.d, 0, 1) * 100) / 100);
       const on = p.i === cur;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = -1;
       if (on) root.setAttribute('aria-activedescendant', b.id);
@@ -189,7 +224,7 @@ export function mountRecordBin(host, opts) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 8) drag.moved = true;
     if (!drag.moved) return;
-    if (landscape) go(cursorFromX(e.clientX - drag.left, W, n, size * 0.3));
+    if (landscape) go(cursorFromX(e.clientX - drag.left, W, n, binLayout(n, target, size, W).pad));
     else go(Math.round(drag.c0 - dy / (size * 0.32)));
   });
   const end = (e, cancel) => {

@@ -1,7 +1,7 @@
 // record-bin.test.mjs — the record bin / card file poses (src/browse/record-bin.js), without a DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { binPoses, cardPoses, cursorFromX, tabLetter, BIN, CARD } from '../src/browse/record-bin.js';
+import { binPoses, binLayout, rowX, cardPoses, cursorFromX, tabLetter, BIN, CARD } from '../src/browse/record-bin.js';
 import { shelfLadder, rememberedRung } from '../src/browse/shelf.js';
 
 test('bin: packed tight away from the cursor, open around it, the sleeve under the finger faces you and rises', () => {
@@ -44,4 +44,26 @@ test('shelf ladder: a page may add its own rung between its bespoke view and the
   assert.equal(L.rungs[1].kind, 'BESPOKE'); assert.equal(typeof L.rungs[1].payload.mount, 'function');
   assert.equal(rememberedRung(L, null), 1);
   assert.deepEqual(shelfLadder('Stack').rungs.map((r) => r.key), ['bespoke', 'grid', 'grid-small', 'list']);
+});
+
+test('bin layout: the row uses the width; the first and last sleeves stand whole at the ends (landscape, R2 review)', () => {
+  const size = 174, W = 915, m = 12;
+  const edges = (n, c) => { const L = binLayout(n, c, size, W, m); return [L.anchor + rowX(-c, size, L.knobs) - size / 2, L.anchor + rowX(n - 1 - c, size, L.knobs) + size / 2, L]; };
+  // a few records: the packed gap opens up so the row spans most of the bin, centred, every sleeve whole at every cursor
+  for (const c of [0, 3, 7]) {
+    const [lo, hi, L] = edges(8, c);
+    assert.ok(lo >= m - 0.5 && hi <= W - m + 0.5, `8 sleeves, cursor ${c}: ${lo.toFixed(0)}..${hi.toFixed(0)}`);
+    assert.ok(hi - lo >= 0.6 * W, `the row uses the width (${(hi - lo).toFixed(0)} px)`);
+    assert.ok(L.packed > BIN.packed);
+  }
+  // a long bin: it slides; the first sleeve is whole at the left when the cursor is on it, the last whole at the right
+  const [lo0] = edges(60, 0), [, hiN] = edges(60, 59);
+  assert.ok(Math.abs(lo0 - m) < 0.5 && Math.abs(hiN - (W - m)) < 0.5);
+  assert.equal(binLayout(60, 0, size, W, m).packed, BIN.packed);
+  // the sleeve under the cursor stays on screen as it travels, and the finger mapping lands it under the finger
+  for (const c of [0, 10, 30, 59]) {
+    const L = binLayout(60, c, size, W, m);
+    assert.ok(L.anchor - size / 2 >= m - 0.5 && L.anchor + size / 2 <= W - m + 0.5, `cursor ${c} sleeve on screen`);
+    assert.ok(Math.abs(cursorFromX(L.anchor, W, 60, L.pad) - c) < 1e-6, `cursor ${c} under the finger`);
+  }
 });

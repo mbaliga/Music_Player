@@ -27,7 +27,11 @@ test('empty library shows the built-in test pressing and the scan hint', () => {
   assert.equal(t.textContent, 'Demo record');
   assert.match(lib.el.className, /tl-empty/);
   assert.equal(rowsOf(lib.el).length, 1);
+  // R2-14: the demo is offered by name as the second choice, and its sleeve has no flip key (nothing to turn over)
+  assert.equal(find(lib.el, 'tl-demo')[0].textContent, 'Try the demo record');
+  assert.equal(find(lib.el, 'tl-flip')[0].hidden, true);
   lib.setAlbums([mk(1)]); assert.doesNotMatch(lib.el.className, /tl-empty/);
+  assert.equal(find(lib.el, 'tl-flip')[0].hidden, false);
   lib.destroy();
 });
 
@@ -113,7 +117,7 @@ test('2000 albums: DOM and canvases stay bounded however far the focus travels',
   const before = root.all().length;
   for (const k of [0, 500, 1000, 1999, 3, 1500]) { lib.focus(k, { animate: false }); }
   const nodes = root.all();
-  assert.ok(nodes.length < 160, `${nodes.length} nodes`);   // a pool of POOL_SIZE covers (three a side, a fading one each side, the centre)
+  assert.ok(nodes.length < 166, `${nodes.length} nodes`);   // a pool of POOL_SIZE covers (three a side, a fading one each side, the centre) + the fixed chrome
   assert.ok(nodes.length - before < 40, 'no growth with travel');
   assert.ok(nodes.filter((e) => e.tagName === 'CANVAS').length <= POOL_SIZE);
   assert.equal(find(root, 'tl-cv').length, POOL_SIZE);
@@ -158,11 +162,12 @@ test('scan chip wording: web default, scanLabel dep and setScanLabel (native And
   const d = makeDom();
   const web = mountTurntableLibrary(d.container, d.deps);
   assert.equal(find(web.el, 'tl-long')[0].textContent, 'Scan music folder');
-  assert.equal(find(web.el, 'tl-hint')[0].textContent, 'Scan your music folder to play your own music');
+  assert.equal(find(web.el, 'tl-hint-how')[0].textContent, 'Scan your music folder to play your own music.');
+  assert.match(find(web.el, 'tl-hint')[0].textContent, /^Runout turns your albums into records/);   // the empty library says what Runout does (R2-14)
   web.setScanLabel({ long: 'Scan phone', hint: 'Scan your phone to fill the shelf' });
   assert.equal(find(web.el, 'tl-long')[0].textContent, 'Scan phone');
   assert.equal(find(web.el, 'tl-short')[0].textContent, 'Scan');
-  assert.equal(find(web.el, 'tl-hint')[0].textContent, 'Scan your phone to fill the shelf');
+  assert.equal(find(web.el, 'tl-hint-how')[0].textContent, 'Scan your phone to fill the shelf');
   web.destroy();
   const d2 = makeDom();
   const nat = mountTurntableLibrary(d2.container, { ...d2.deps, scanLabel: { long: 'Scan phone', short: 'Scan', hint: 'Scan your phone to fill the shelf' } });

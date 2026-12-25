@@ -119,9 +119,6 @@ export const PORTRAIT_TRANSFORM = 'translate(561 0) rotate(90) translate(-222.5 
 // now-playing band (landscape). The drawn key stays the drawn size. All numbers are STAGE units, in STAGE axes (w along x, h along y); in
 // portrait stage.js turns each key -90 degrees about its centre, so a key's local width is its stage height there.
 export const KEY_MIN_PX = 48;
-/** Where the first-run "Demo record / scan" card goes (R1-15): over the dot display and the room beside it, off the platter (every disc size),
- *  clear of the tonearm's sweep and its shadow, the keys and the landscape now-playing band. Portrait may run to the stage's far edge. */
-export function emptySlot(portrait) { return { x0: 932, y0: 302, x1: 1160, y1: portrait ? 540 : 486 }; }
 const KEY_BASE_PITCH = 80;                         // the prototype's row pitch (BTN rows 218 / 298 / 378 / 458)
 const KEY_ROWX = { left: 1215, right: 1322 };      // the two key lines along stage x
 export const PLAY_X = 1329;

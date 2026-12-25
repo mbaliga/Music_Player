@@ -5,8 +5,8 @@
 //   svg.tt-bot (phone body, phone frame, platter + mat)  ->  .tt-libbg  ->  canvas.tt-disc (disc, spiral, label, display)
 //   ->  svg.tt-top (slot, controls, arm, dimple, hit areas)  ->  .tt-lib (the zoom-out library, mounted by main.js)
 // Drawing is demand-driven: update() redraws only while something moves (needsFrame) or after a change marks the stage dirty.
-import { C, RDISC, PORTRAIT_TRANSFORM, DISC, setDiscSize, discDist, controlLayout, emptySlot } from './geometry.js';
-import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm, PORTRAIT_TOP_PAD, mapRect, hudBox, HUD_BAND, STAGE_RESERVE } from './camera.js';
+import { C, RDISC, PORTRAIT_TRANSFORM, DISC, setDiscSize, discDist, controlLayout } from './geometry.js';
+import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm, PORTRAIT_TOP_PAD, hudBox, HUD_BAND, STAGE_RESERVE } from './camera.js';
 import { armPose, armTransform, dimpleTransform, sFromPointer, grabOffset } from './arm.js';
 import { createPlayer, reduce, playheadS, needsFrame, ARM_Z, recordLook, SWAP } from './state.js';
 import { DiscPainter } from './disc-draw.js';
@@ -51,7 +51,11 @@ export function createStage(host, hooks = {}) {
   const emptyEl = mk('div', 'tt-empty', false); emptyEl.hidden = true;
   const emptyT = mk('div', 'tt-empty-title', false), emptyB = mk('div', 'tt-empty-body', false), emptyBtn = mk('button', 'tt-empty-btn', false); emptyBtn.type = 'button';
   emptyEl.append(emptyT, emptyB, emptyBtn);
-  hud.append(nowEl, emptyEl);
+  // the first-run prompt lives IN the now-playing band (R2-07): its key takes the time's place at the band's end, so it covers nothing (the dot
+  // display, the instrument's face, stays whole) and the demo's name is printed once (the band's title; the card's own title and line are read
+  // by a screen reader only)
+  nowEl.append(emptyEl);
+  hud.append(nowEl);
   host.append(bot, libBg, cv, top, hud, libEl, sr);
 
   const $ = (id) => host.querySelector('#tt-' + id);
@@ -154,12 +158,9 @@ export function createStage(host, hooks = {}) {
     // anchored by its BOTTOM edge with a minimum height: at a larger text size the band grows upward instead of laying the seek bar over the artist line
     st.left = r.left.toFixed(1) + 'px'; st.width = w.toFixed(1) + 'px'; st.top = 'auto'; st.height = 'auto'; st.minHeight = h.toFixed(1) + 'px'; st.bottom = Math.max(0, H - (r.top + h)).toFixed(1) + 'px';
     nowEl.dataset.tight = h < 46 ? '1' : '';
+    nowEl.dataset.narrow = w < 250 ? '1' : '';   // a 320 px phone: the first-run key leaves the title too little room for a second line beside it
     // a band whose lines need more than its height would grow upward onto the keys: fold it into the one-line layout instead
     if (!nowEl.dataset.tight && !nowEl.hidden && nowEl.scrollHeight > h + 1) nowEl.dataset.tight = '1';
-    // the first-run scan card takes the display's place (geometry.js emptySlot): off the platter, the arm's sweep, the keys and this band
-    const e = emptySlot(portrait), q = mapRect(MX, e.x0, e.y0, e.x1, e.y1), es = emptyEl.style;
-    es.left = q.left.toFixed(1) + 'px'; es.top = q.top.toFixed(1) + 'px'; es.width = (q.right - q.left).toFixed(1) + 'px'; es.height = (q.bottom - q.top).toFixed(1) + 'px';
-    emptyEl.dataset.compact = q.right - q.left < 220 || q.bottom - q.top < 150 ? '1' : '';
   }
   // the scan card steps aside while a hand is on the arm or the record (and while the record plays: main.js hides it then too)
   function setTouch(on) { const v = on ? '1' : ''; if (hud.dataset.touch !== v) hud.dataset.touch = v; }

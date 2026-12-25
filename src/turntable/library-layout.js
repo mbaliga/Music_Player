@@ -42,47 +42,63 @@ export const LIB_KNOBS = Object.freeze({
 });
 
 // ── layout (the prototype's layoutLib, as a pure function) ───────────────────
+// R2-08: the carousel dominates its screen. Portrait: the centre cover is about two thirds of the width (three covers a side still stand in
+// the tray, on a tighter fan: PORTRAIT_FAN), and the tray, title and keys sit as one block in the middle of the room between the toolbar and
+// the search key, so no band of empty screen is left under them. Landscape: the tray takes the left FLOW_COL of the width at the full height, the
+// toolbar, title and keys stand in the column beside it.
+export const PORTRAIT_FAN = Object.freeze({ stepRatio: 0.36, farRatio: 0.08 });
+export const FLOW_COL = 0.6;        // landscape: the tray's share of the width
+const BOTTOM_KEEP = 72;             // px kept clear at the foot for the round search key (bottom right)
 /**
  * libraryLayout({width, height, portrait}) -> the CSS variable values.
- *   cs  cover size            ct  cover top (room above it for the disc to hover; the toolbar sits here)
+ *   cs  cover size            ct  cover top (the toolbar sits above it in portrait; the tray is centred in landscape)
  *   fh  flow height           mh  meta (title + sub) height
  *   f1  main font px          f2  small font px      pad  track-list side padding
  *   rh  track row height (>= 44: the prototype's 34..48 clamped up to a touch target); rhProto = the prototype's own
- *   step  px per album while dragging / the first neighbour's x offset
+ *   step  px per album while dragging / the first neighbour's x offset;  fan  the fan's spacing (coverPose)
  *   tbRows / tbH  toolbar rows (1, or 2 in portrait under 700 px wide) and height;  tight  = width < 400 (compact chips)
- * Portrait: cover = 62% of the width; landscape: 44% of the height.
  */
 export function libraryLayout({ width, height, portrait } = {}) {
   const pw = Math.max(1, +width || 1), ph = Math.max(1, +height || 1);
   const port = portrait == null ? pw < ph : !!portrait;
-  // the cover is as large as the prototype's (62% of the width / 44% of the height) but never so large that the fan of three covers a side
-  // leaves the tray: portrait the tray is the screen width, landscape it is the left column (44% of the width)
-  const want = Math.round(port ? pw * 0.62 : ph * 0.44);
-  const room = (port ? pw : pw * 0.44) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
-  const cs = fitCover(want, room);
-  const tbRows = port && pw < 700 ? 2 : 1;
-  const ct = Math.max(Math.round(cs * 0.64), tbRows * 44 + 4);   // room above the cover for the hovering disc, and always for the toolbar
-  const fh = ct + cs + Math.round(cs * 0.07);
+  const fan = port ? PORTRAIT_FAN : LIB_KNOBS;
+  const tbRows = port && pw < 700 ? 2 : (port ? 1 : 2);
+  const tbH = tbRows * 44;
   const f1 = Math.max(11, Math.min(16, pw / (port ? 26 : 70)));
+  const mh = Math.round(f1 * 4.4), metaH = mh + 58 + 34;       // title + sub, the keys row, and the line under them
+  // the cover: as large as the tray holds three covers a side, and as the height leaves room for (portrait: toolbar, tray, title and keys)
+  const want = Math.round(port ? pw * 0.7 : ph * 0.64);
+  const room = (port ? pw : pw * FLOW_COL) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
+  const tall = port ? (ph - tbH - 12 - metaH - BOTTOM_KEEP) / 1.16 : (ph - 24) / 1.16;
+  const cs = fitCover(Math.max(1, Math.min(want, Math.floor(tall))), room, fan);
+  let ct;
+  if (port) {
+    // the tray's top just under the toolbar, plus some of the spare height: the block stands in the middle of the room between the toolbar and the search key
+    const top = tbH + 12 + Math.round(cs * 0.08), spare = Math.max(0, ph - top - cs * 1.08 - metaH - BOTTOM_KEEP);
+    ct = top + Math.round(spare * 0.5);
+  } else {
+    ct = Math.max(Math.round(cs * 0.08) + 8, Math.round((ph - cs) / 2));
+  }
+  const fh = ct + cs + Math.round(cs * 0.07);
   const rhProto = Math.round(Math.max(34, Math.min(48, f1 * 3.1)));
   return {
     portrait: port, cs, ct, fh,
-    mh: Math.round(f1 * 4.4),
+    mh,
     f1, f2: Number((f1 * 0.88).toFixed(1)),
     pad: Math.round(pw * 0.07),
     rh: Math.max(LIB_KNOBS.rowMin, rhProto), rhProto,
-    step: cs * LIB_KNOBS.stepRatio,
-    tbRows, tbH: tbRows * 44,
+    step: cs * fan.stepRatio, fan,
+    tbRows, tbH,
     tight: pw < 400,                         // narrow: short scan label, tighter chips, no 'Sort' caption
   };
 }
 /** The largest cover size <= want whose fan (sideCovers a side) reaches no further than `room` px from the centre. */
-export function fitCover(want, room) {
+export function fitCover(want, room, fan = LIB_KNOBS) {
   let cs = Math.max(1, Math.round(want));
   if (!(room > 0)) return cs;
-  const r = flowHalfWidth(cs) / cs;                  // nearly constant (the perspective is in px): estimate, then step down to be exact
+  const r = flowHalfWidth(cs, fan) / cs;             // nearly constant (the perspective is in px): estimate, then step down to be exact
   cs = Math.min(cs, Math.max(1, Math.floor(room / r)));
-  while (cs > 1 && flowHalfWidth(cs) > room) cs--;
+  while (cs > 1 && flowHalfWidth(cs, fan) > room) cs--;
   return cs;
 }
 
@@ -93,9 +109,9 @@ export function fitCover(want, room) {
  * Ported from the prototype's updateFlow; `shade` replaces its brightness filter
  * (a black overlay at that opacity: the same darkening, cheaper to composite).
  */
-export function coverPose(o, cs, out) {
+export function coverPose(o, cs, out, fan = LIB_KNOBS) {
   const K = LIB_KNOBS, ao = Math.abs(o), sg = o < 0 ? -1 : 1, m = Math.min(1, ao);
-  out.x = ao < 1 ? o * cs * K.stepRatio : sg * (cs * K.stepRatio + (ao - 1) * cs * K.farRatio);
+  out.x = ao < 1 ? o * cs * fan.stepRatio : sg * (cs * fan.stepRatio + (ao - 1) * cs * fan.farRatio);
   out.rot = -sg * m * K.rotateDeg;
   out.scale = 1 - K.scaleDrop * m;
   out.z = 100 - Math.round(ao * 10);
@@ -109,15 +125,15 @@ export function coverPose(o, cs, out) {
  * Where the cover at offset o lands on screen, horizontally: [left, right] px from the flow's centre, after its CSS transform
  * (translateX, perspective, rotateY, scale about the cover's centre). Pure; used to fit the fan into its tray.
  */
-export function coverExtent(o, cs, out = { left: 0, right: 0 }) {
-  const p = coverPose(o, cs, {}), a = p.rot * Math.PI / 180, P = LIB_KNOBS.perspectivePx;
+export function coverExtent(o, cs, out = { left: 0, right: 0 }, fan = LIB_KNOBS) {
+  const p = coverPose(o, cs, {}, fan), a = p.rot * Math.PI / 180, P = LIB_KNOBS.perspectivePx;
   const proj = (lx) => { const x = lx * p.scale, xr = x * Math.cos(a), z = -x * Math.sin(a); return p.x + xr * P / (P - z); };
   const e1 = proj(-cs / 2), e2 = proj(cs / 2);
   out.left = Math.min(e1, e2); out.right = Math.max(e1, e2);
   return out;
 }
 /** How far the fan reaches from the centre (the outermost fully shown cover's outer edge), px. */
-export function flowHalfWidth(cs) { return coverExtent(LIB_KNOBS.sideCovers, cs).right; }
+export function flowHalfWidth(cs, fan = LIB_KNOBS) { return coverExtent(LIB_KNOBS.sideCovers, cs, undefined, fan).right; }
 
 /** Inclusive index range that needs a DOM node for fractional `focus` among n albums. Empty: lo > hi. */
 export function visibleRange(focus, n, N = LIB_KNOBS.coverWindow) {

@@ -74,6 +74,10 @@
   background: linear-gradient(115deg, color-mix(in srgb, var(--tl-ink) 20%, transparent) 0%, color-mix(in srgb, var(--tl-ink) 5%, transparent) 28%, transparent 42%, transparent 70%, color-mix(in srgb, var(--tl-ink) 8%, transparent) 100%);
 }
 .tl-cv.cd .tl-bd { right: calc(1.5% + 5px); top: calc(3.75% + 5px); }
+/* a generated cover prints its title at the top: the LP / CD badge goes to the bottom corner, clear of it (R2-19; covers.js keeps the footer
+   line short of the badge). A real picture keeps it top right (its caption runs along the bottom). */
+.tl-cv:not(.art) .tl-bd { top: auto; bottom: 5px; }
+.tl-cv.cd:not(.art) .tl-bd { top: auto; bottom: calc(3.75% + 5px); }
 .tl-flow:focus-visible .tl-cv[aria-selected="true"] { outline: 2px solid var(--violet); outline-offset: 4px; }
 
 /* the invisible placeholder at the centre cover position: the disc's descent target (getSlotRect) */
@@ -154,20 +158,42 @@
 .tl-tight .tl-chip { min-width: 44px; }
 .tl-tight .tl-short { display: inline; }
 
-/* empty state: only the built-in test pressing. Chips that need albums step aside; a friendly hint appears. */
-.tl-hint {
-  display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + var(--tbh) + 2px); z-index: 290;
-  max-width: calc(100% - 32px); padding: 0 14px; border: 0; background: none; cursor: pointer;
-  font: 500 max(var(--f2), 13px) var(--hy-font-family-sans); letter-spacing: .03em; color: var(--tl-ink-2); text-decoration: underline;
-  text-decoration-color: var(--tl-hair); text-underline-offset: 4px; white-space: normal; text-wrap: balance; height: auto; min-height: 44px;
-}
-.tl-empty .tl-hint { display: block; }
-.tl-empty .tl-grp, .tl-empty .tl-row2 { display: none; }
-/* portrait: the hint is a line of its own under the demo record's title (it ran over the cover when it floated at a fixed height) */
-.tl-portrait.tl-empty .tl-meta { min-height: 0; padding-bottom: 6px; }   /* no Play album / Make a tape keys to hold room for */
-.tl-portrait.tl-empty .tl-hint { position: static; transform: none; display: block; margin: 0 auto 8px; text-align: center; }
-.tl-empty .tl-bar { flex-direction: row; }
-.tl-empty .tl-scan .tl-pill { background: var(--violet); border-color: var(--violet); color: var(--on-accent); font-weight: 700; }
+/* ── empty state (R2-14): only the demo record. One block, centred: the demo's cover in its tray, its title, a line on what Runout does with
+   your music, the Scan key (the toolbar's own Scan chip, set out as the one primary key) and "Try the demo record" as the quieter second
+   choice. The filter and sort chips step aside (nothing to filter). Landscape: the tray on the left, the rest in a column beside it. ── */
+.tl-hint { display: none; margin: 0; font: 500 max(var(--f2), 14px)/1.45 var(--hy-font-family-sans); letter-spacing: .01em; color: var(--tl-ink-2);
+  white-space: normal; overflow-wrap: break-word; text-wrap: pretty; text-align: center; }
+.tl-hint-lead { color: var(--tl-ink); }
+.tl-demo { display: none; }
+.tl-empty .tl-grp, .tl-empty .tl-row2, .tl-empty .tl-foot { display: none; }
+.tl-lib.tl-empty .tl-scroll { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; box-sizing: border-box;
+  padding: 8px 20px calc(env(safe-area-inset-bottom, 0px) + 72px); min-height: 100%; }
+.tl-lib.tl-empty .tl-flow { order: 1; align-self: stretch; flex: none; margin: 0 -12px; --ct: calc(var(--cs) * .1); height: calc(var(--cs) * 1.2); }
+.tl-lib.tl-empty .tl-meta { order: 2; min-height: 0; padding: 0 0 6px; }
+.tl-lib.tl-empty .tl-hint { order: 3; display: block; max-width: 36ch; margin: 6px auto 16px; }
+.tl-lib.tl-empty .tl-bar { order: 4; position: static; padding: 0; z-index: auto; pointer-events: auto; flex-direction: row; }
+.tl-lib.tl-empty .tl-row1 { padding: 0; overflow: visible; }
+.tl-lib.tl-empty .tl-demo { order: 5; }
+/* the one primary key: the Hyle action capsule, accent-filled, its whole label */
+.tl-lib.tl-empty .tl-scan { height: 52px; padding: 0; }
+.tl-lib.tl-empty .tl-scan .tl-pill { line-height: 50px; padding: 0 28px; border-radius: 26px; border-color: var(--violet); background: var(--violet); color: var(--on-accent);
+  font-size: 15px; font-weight: 700; letter-spacing: .02em; text-transform: none; }
+.tl-lib.tl-empty .tl-scan .tl-long { display: inline; }
+.tl-lib.tl-empty .tl-scan .tl-short { display: none; }
+@media (hover: hover) { .tl-lib.tl-empty .tl-scan:hover .tl-pill { color: var(--on-accent); border-color: var(--tl-ink); } }
+.tl-lib.tl-empty .tl-demo { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 10px; padding: 0 22px; border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--tl-ink) 28%, transparent); background: none; color: var(--tl-ink); font: 600 14px var(--hy-font-family-sans); letter-spacing: .02em;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tl-demo:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
+.tl-demo:active { transform: scale(.97); }
+/* landscape: the demo's tray on the left; title, line and both keys in a column beside it */
+.tl-lib.tl-landscape.tl-empty .tl-scroll { display: grid; grid-template-columns: minmax(0, 54%) minmax(0, 1fr); grid-template-rows: 1fr auto auto auto auto 1fr;
+  column-gap: 16px; justify-items: center; padding: 0 16px 0 0; }
+.tl-lib.tl-landscape.tl-empty .tl-flow { grid-column: 1; grid-row: 1 / -1; align-self: center; justify-self: stretch; margin: 0; }
+.tl-lib.tl-landscape.tl-empty .tl-meta { grid-column: 2; grid-row: 2; }
+.tl-lib.tl-landscape.tl-empty .tl-hint { grid-column: 2; grid-row: 3; margin: 4px auto 12px; }
+.tl-lib.tl-landscape.tl-empty .tl-bar { grid-column: 2; grid-row: 4; }
+.tl-lib.tl-landscape.tl-empty .tl-demo { grid-column: 2; grid-row: 5; margin-top: 8px; }
 
 /* under the track list: what the library holds and when it was last scanned */
 .tl-foot { padding: 4px var(--pad) 36px; font-size: max(var(--f2), 12px); color: var(--tl-ink-3); letter-spacing: .04em; text-align: center; }
@@ -182,16 +208,16 @@
 
 /* ── UX review: the "Pick an album" pill is docked in its own strip under the list (portrait) instead of floating over rows / the footer ── */
 .tl-has-pick:not(.tl-landscape) .tl-scroll { bottom: calc(env(safe-area-inset-bottom, 0px) + 66px); }
-/* ── landscape: cover fan + toolbar on the left, album title and tracks beside them on the right (the stacked layout left one track row) ── */
-.tl-lib.tl-landscape:not(.tl-empty) .tl-scroll { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-bar { right: auto; width: 44%; box-sizing: border-box; }
+/* ── landscape (R2-08): the tray takes the left 60 % of the screen at its full height (library-layout.js FLOW_COL; the cover is sized from the
+   height); the toolbar, the album's title and keys and the library line stand in the column beside it ── */
+.tl-lib.tl-landscape:not(.tl-empty) .tl-scroll { display: grid; grid-template-columns: minmax(0, 60%) minmax(0, 1fr); grid-template-rows: minmax(var(--tbh), auto) minmax(0, 1fr) auto; overflow: hidden; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-bar { left: 60%; right: 0; width: auto; box-sizing: border-box; padding: 4px 12px 0; }
 .tl-lib.tl-landscape:not(.tl-empty) .tl-row1 { padding-right: 0; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-flow { grid-column: 1; grid-row: 1 / span 3; overflow: hidden; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { grid-column: 2; grid-row: 1; height: auto; min-height: var(--mh); padding: 10px 20px 8px 8px; text-align: left; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-tracks { grid-column: 2; grid-row: 2; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 0 20px 12px 8px; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-tracks::-webkit-scrollbar { display: none; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-foot { grid-column: 2; grid-row: 3; padding: 4px 8px 12px; text-align: left; }
-.tl-lib.tl-landscape.tl-has-pick .tl-pick { left: 22%; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-lbl { display: none; }   /* "Sort" in words would push the four sort chips past the column */
+.tl-lib.tl-landscape:not(.tl-empty) .tl-flow { grid-column: 1; grid-row: 1 / span 3; overflow: hidden; align-self: center; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { grid-column: 2; grid-row: 2; height: auto; min-height: 0; padding: 8px 16px 8px 12px; text-align: center; align-self: center; }
+.tl-lib.tl-landscape:not(.tl-empty) .tl-foot { grid-column: 2; grid-row: 3; padding: 4px 12px 12px; text-align: center; }
+.tl-lib.tl-landscape.tl-has-pick .tl-pick { left: 30%; }
 
 /* "Play album": a labelled button under the title (UX review: the cover tap was the only way to start an album from here, and it was not discoverable) */
 .tl-playalb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: 4px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--violet); color: var(--on-accent);
@@ -206,7 +232,6 @@
 .tl-maketape:active { transform: scale(.97); }
 .tl-maketape:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
 .tl-maketape[hidden] { display: none; }
-.tl-lib.tl-landscape:not(.tl-empty) .tl-lib.tl-landscape:not(.tl-empty) .tl-meta { height: auto; }
 
 /* ── the sleeve's back (owner's spec: the tracklist lives on the BACK of the cover, revealed by turning the sleeve over; never beside it).
    library.js lifts the centre cover out of the fan and turns it in 3D (rotateX) to its back, larger, over a scrim. The back is the same card
@@ -260,6 +285,4 @@
   text-transform: uppercase; color: var(--tl-ink-2); }
 .tl-bfoot { flex: none; padding-top: 6px; border-top: 1px solid var(--tl-hair); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tl-ink-2);
   white-space: normal; overflow-wrap: break-word; text-align: center; }
-/* landscape: with the list on the sleeve's back, the title and its keys sit in the middle of the right-hand column */
-.tl-lib.tl-landscape:not(.tl-empty) .tl-meta { grid-row: 1 / span 2; align-self: center; }
 @media (prefers-reduced-motion: reduce) { .tl-turn:active, .tl-flip:active { transform: none; } }

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   libraryLayout, coverPose, coverExtent, visibleRange, POOL_SIZE, dragFocus, flingTarget, easeStep, wheelStep, keyStep,
-  formatDuration, totalDuration, clipText, albumsToCoverflow, builtinTestPressing, isBuiltinAlbum, TEST_PRESSING_ID, LIB_KNOBS, cleanTrackTitle,
+  formatDuration, totalDuration, clipText, albumsToCoverflow, builtinTestPressing, isBuiltinAlbum, TEST_PRESSING_ID, LIB_KNOBS, cleanTrackTitle, FLOW_COL,
 } from '../src/turntable/library-layout.js';
 import { groupTracks, shelfItems } from '../src/albums.js';
 import { hashSeed } from '../src/turntable/covers.js';
@@ -13,50 +13,62 @@ import { hashSeed } from '../src/turntable/covers.js';
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
 
 // ── layout ───────────────────────────────────────────────────────────────────
-// The prototype's formulas, with the cover fitted to its tray (R1-13): cs = the largest size <= round(port ? w*.62 : h*.44) whose fan of three
-// covers a side stays inside the tray (portrait: the width; landscape: the left 44% column); ct = max(round(cs*.64), toolbar + 4);
-// fh = ct+cs+round(cs*.07); f1 = clamp(w/(port?26:70), 11, 16); rh = round(clamp(f1*3.1, 34, 48)); mh = round(f1*4.4); pad = round(w*.07)
+// R2-08: the carousel dominates its screen. Portrait: the cover about two thirds of the width (the largest whose fan of three a side stays in
+// the tray), the tray just under the toolbar plus a share of the spare height, and the tray + title + keys block leaves no tall empty band
+// under it. Landscape: the tray takes the left FLOW_COL of the width, the cover sized from the full height. Fonts and rows as the prototype.
 const CASES = [
-  // [w, h, portrait, cs, ct, fh, f1, f2, mh, pad, rhProto, rh]
-  [1241, 561, false, 247, 158, 422, 16, 14.1, 70, 87, 48, 48],
-  [561, 1241, true, 254, 163, 435, 16, 14.1, 70, 39, 48, 48],
-  [582, 1162, true, 263, 168, 449, 16, 14.1, 70, 41, 48, 48],
-  [360, 780, true, 160, 102, 273, 360 / 26, 12.2, 61, 25, 43, 44],
-  [412, 915, true, 185, 118, 316, 412 / 26, 13.9, 70, 29, 48, 48],
-  [320, 640, true, 141, 92, 243, 320 / 26, 10.8, 54, 22, 38, 44],
+  // [w, h, portrait, f1, f2, mh, pad, rhProto, rh]
+  [1241, 561, false, 16, 14.1, 70, 87, 48, 48],
+  [561, 1241, true, 16, 14.1, 70, 39, 48, 48],
+  [582, 1162, true, 16, 14.1, 70, 41, 48, 48],
+  [360, 780, true, 360 / 26, 12.2, 61, 25, 43, 44],
+  [412, 915, true, 412 / 26, 13.9, 70, 29, 48, 48],
+  [320, 640, true, 320 / 26, 10.8, 54, 22, 38, 44],
 ];
-for (const [w, h, portrait, cs, ct, fh, f1, f2, mh, pad, rhProto, rh] of CASES) {
+for (const [w, h, portrait, f1, f2, mh, pad, rhProto, rh] of CASES) {
   test(`libraryLayout ${w}x${h}`, () => {
-    const L = libraryLayout({ width: w, height: h, portrait });
-    assert.equal(L.cs, cs); assert.equal(L.ct, ct); assert.equal(L.fh, fh);
+    const L = libraryLayout({ width: w, height: h, portrait }), cs = L.cs;
     near(L.f1, f1); assert.equal(L.f2, f2); assert.equal(L.mh, mh); assert.equal(L.pad, pad);
     assert.equal(L.rhProto, rhProto); assert.equal(L.rh, rh);
     assert.ok(L.rh >= 44, 'touch target');
-    assert.ok(L.tbH <= L.ct - 4, 'the toolbar fits above the cover');
+    assert.equal(L.fh, L.ct + cs + Math.round(cs * 0.07));
+    const tray = (portrait ? w : w * FLOW_COL) / 2 - LIB_KNOBS.trayInset - LIB_KNOBS.trayPad;
+    assert.ok(coverExtent(3, cs, undefined, L.fan).right <= tray, 'the fan stays in its tray');
+    if (portrait) {
+      assert.ok(cs >= w * 0.58, `the centre cover is the hero (${(cs / w).toFixed(2)} of the width)`);
+      assert.ok(L.ct - cs * 0.08 >= L.tbH + 12, 'the tray starts under the toolbar');
+      const below = h - (L.ct + cs * 1.08 + L.mh + 58 + 34);
+      assert.ok(below >= 72, 'the block clears the search key at the foot');
+      const above = L.ct - cs * 0.08 - L.tbH;
+      assert.ok(above >= 12 && Math.abs(above - 12 - (below - 72)) <= 2, `centred between the toolbar and the search key (${Math.round(above)} above, ${Math.round(below - 72)} below)`);
+    } else {
+      assert.ok(cs >= h * 0.55, `the cover is sized from the height (${cs} px)`);
+      assert.ok(L.ct - cs * 0.08 >= 0 && L.ct + cs * 1.08 <= h, 'the tray stands inside the height');
+    }
   });
 }
 
 // the owner's coverflow reference: three covers a side, turned into depth, overlapping, inside the tray, at both phone widths and landscape
 for (const [w, h, portrait] of [[360, 724, true], [412, 859, true], [393, 796, true], [915, 364, false], [852, 345, false]]) {
   test(`coverflow ${w}x${h}: three covers each side, angled and overlapping, all inside the tray`, () => {
-    const L = libraryLayout({ width: w, height: h, portrait }), cs = L.cs, K = LIB_KNOBS;
-    const tray = (portrait ? w : w * 0.44) / 2 - K.trayInset;               // px from the flow's centre to the tray's inner edge
-    assert.ok(cs >= (portrait ? w * 0.4 : h * 0.4), `the centre cover stays the hero (${cs} px)`);
-    let prevOuter = coverExtent(0, cs).right;
+    const L = libraryLayout({ width: w, height: h, portrait }), cs = L.cs, K = LIB_KNOBS, fan = L.fan;
+    const tray = (portrait ? w : w * FLOW_COL) / 2 - K.trayInset;          // px from the flow's centre to the tray's inner edge
+    assert.ok(cs >= (portrait ? w * 0.58 : h * 0.55), `the centre cover stays the hero (${cs} px)`);
+    let prevOuter = coverExtent(0, cs, undefined, fan).right;
     near(prevOuter, cs / 2, 1e-6);
     for (let o = 1; o <= 3; o++) {
       for (const sg of [1, -1]) {
-        const p = coverPose(sg * o, cs, {}), e = coverExtent(sg * o, cs);
+        const p = coverPose(sg * o, cs, {}, fan), e = coverExtent(sg * o, cs, undefined, fan);
         assert.equal(p.opacity, 1, `cover ${sg * o} fully shown`);
         assert.ok(Math.abs(p.rot) >= 45, `cover ${sg * o} turned into depth (${p.rot} deg)`);
         assert.ok(sg > 0 ? e.right <= tray : -e.left <= tray, `cover ${sg * o} inside the tray`);
         assert.ok(sg > 0 ? e.left < prevOuter : -e.right < prevOuter, `cover ${sg * o} overlaps the one in front of it`);
       }
-      const outer = coverExtent(o, cs).right, strip = outer - prevOuter;
-      assert.ok(strip >= cs * 0.12, `cover ${o} shows a strip of ${(strip / cs).toFixed(2)} of a cover`);
+      const outer = coverExtent(o, cs, undefined, fan).right, strip = outer - prevOuter;
+      assert.ok(strip >= cs * (portrait ? 0.07 : 0.12), `cover ${o} shows a strip of ${(strip / cs).toFixed(2)} of a cover`);
       prevOuter = outer;
     }
-    assert.ok(coverPose(4, cs, {}).opacity === 0 && coverPose(3.3, cs, {}).opacity > 0 && coverPose(3.3, cs, {}).opacity < 1, 'the next cover fades in');
+    assert.ok(coverPose(4, cs, {}, fan).opacity === 0 && coverPose(3.3, cs, {}, fan).opacity > 0 && coverPose(3.3, cs, {}, fan).opacity < 1, 'the next cover fades in');
   });
 }
 
@@ -66,7 +78,7 @@ test('libraryLayout: portrait defaults from the aspect, survives junk', () => {
   assert.equal(libraryLayout({ width: 500, height: 500 }).portrait, false);     // the prototype's `pw < ph`
   const z = libraryLayout({}); assert.ok(z.cs >= 0 && Number.isFinite(z.fh));
   assert.equal(libraryLayout({ width: 360, height: 780, portrait: true }).tbRows, 2);
-  assert.equal(libraryLayout({ width: 1241, height: 561, portrait: false }).tbRows, 1);
+  assert.equal(libraryLayout({ width: 1241, height: 561, portrait: false }).tbRows, 2);   // landscape: the toolbar's two rows stand in the right-hand column
 });
 
 test('libraryLayout: font and row clamps', () => {
