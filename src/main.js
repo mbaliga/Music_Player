@@ -1649,7 +1649,9 @@ function announceLibrary(explicit) {
     pickHintOn = true; syncPickHint();
     shell.go('library');
   }
-  if (explicit) toast(foundToast(libraryNumbers()), 4500);   // after the move: a note ends when its screen changes
+  // after the move: a note ends when its screen changes. `again`: a scan the person asked for always answers, even when the start-up scan
+  // said the same "Found N songs" moments before (the repeat window held the Rescan's answer back, so a Rescan looked like it did nothing)
+  if (explicit) toast(foundToast(libraryNumbers()), 4500, { again: true });
 }
 /** the numbers shown after a scan, in the library header and in Settings: what the phone has, what is listed, what is hidden / skipped and why */
 function libraryNumbers() {

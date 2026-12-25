@@ -72,7 +72,7 @@ body:has(> .tp:not(.hidden)) .ly-ov { z-index: 125; }
 .ly-src { flex: 1; min-width: 160px; font-size: var(--hy-font-size-xs); line-height: var(--hy-font-lineHeight-normal); color: var(--ink2); }
 .ly-vocals { display: none; align-items: center; gap: 10px; }
 .ly-ov.karaoke .ly-vocals { display: flex; }
-.ly-vlabel { font-size: var(--hy-font-size-label); font-weight: var(--hy-font-weight-semibold); letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
+.ly-vlabel { font-size: max(12px, var(--hy-font-size-label)); font-weight: var(--hy-font-weight-semibold); letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
 .ly-vcells { width: 196px; }
 .ly-vnote { width: 100%; font-size: var(--hy-font-size-xs); color: var(--ink2); }
 .ly-vnote:empty { display: none; }

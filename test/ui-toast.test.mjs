@@ -30,6 +30,7 @@ test('repeats: on screen extends, queued is skipped, a routine note shown recent
   assert.equal(admit('Right now: Daytime', 'info', { recent, now }), 'skip');
   assert.equal(admit('Right now: Daytime', 'info', { recent, now: now + REPEAT_MS }), 'show');
   assert.equal(admit('Right now: Daytime', 'error', { recent, now }), 'show');
+  assert.equal(admit('Right now: Daytime', 'info', { recent, now, again: true }), 'show');   // the answer to the person's own Rescan
   assert.equal(admit('', 'info', {}), 'skip');
 });
 

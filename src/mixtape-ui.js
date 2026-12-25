@@ -490,7 +490,8 @@ export class MixtapeUI {
       onSave: (m) => {
         const i = this.list.findIndex((x) => x.id === m.id);
         if (i >= 0) this.list[i] = m; else this.list.push(m);
-        this.sel = m.id; save(this.list); this.render();
+        this.sel = m.id; const ok = save(this.list); this.render();
+        return ok;   // false: storage refused it; the editor stays open under the "Could not save" note
       },
       onDelete: (id) => this.deleteTape(id),
       onPlay: (m, i) => this.startPlayback(m, i),
