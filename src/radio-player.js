@@ -98,7 +98,7 @@ export class RadioUI {
     this._seq = 0;
     this.status = h('div', { class: 'radio-status', role: 'status', 'aria-live': 'polite' });
     this.tuner = createTuner({
-      play: (s) => { this._tunerPlay = true; try { this.toggle(s); } finally { this._tunerPlay = false; } },
+      play: (s) => this.toggle(s),
       stop: () => this._stopKey(),
       paintButton: () => this._paintTuned(),
       onZoomOut: () => this._openShelf(),

@@ -132,14 +132,15 @@ export function createTuner(ctx) {
   // the knob and the keys
   const knobCap = h('span', { class: 'set-knob-cap' }, h('span', { class: 'set-knob-mark' }));
   const knob = h('div', { class: 'set-knob', 'aria-hidden': 'true' }, knobCap, h('span', { class: 'set-knob-l' }, 'Tune'));
-  const play = h('button', { class: 'tuner-play set-key primary', type: 'button', 'data-name': '', 'data-radio-key': 'play', onclick: () => { const st = current(); if (st) ctx.play(st.station); } }, '▶ Play');
+  const play = h('button', { class: 'tuner-play set-key primary', type: 'button', 'data-name': '', onclick: () => { const st = current(); if (st) ctx.play(st.station); } }, '▶ Play');
+  // data-radio-key: the keys that stay live on the always-on display (src/devicemode/default-faces.js): Stop and Skip, never the dial
   const stopKey = h('button', { class: 'radio-stop set-key', type: 'button', 'data-act': 'stop', 'data-radio-key': 'stop', hidden: true, onclick: () => ctx.stop && ctx.stop() }, '■ Stop');
   const sessionKeys = h('div', { class: 'set-session' });   // the session's own keys (Skip, Call in), mounted by its panel
   const keys = h('div', { class: 'set-keys ai-controls', role: 'group', 'aria-label': 'Radio keys' }, play, stopKey, sessionKeys);
   const deck = h('div', { class: 'set-deck' }, knob, keys);
 
   const presetBtns = Array.from({ length: PRESET_COUNT }, (_, i) => {
-    const b = h('button', { type: 'button', class: 'set-preset', 'data-radio-key': `preset-${i + 1}`, 'data-n': String(i + 1), 'aria-pressed': 'false' },
+    const b = h('button', { type: 'button', class: 'set-preset', 'data-n': String(i + 1), 'aria-pressed': 'false' },
       h('span', { class: 'set-preset-n' }, String(i + 1)), h('span', { class: 'set-preset-name' }), h('span', { class: 'set-preset-held', 'aria-hidden': 'true' }));
     b.addEventListener('click', () => { const k = b.dataset.k; if (k && tuneTo(k)) { if (ctx.buzz) ctx.buzz(6); } });
     return b;

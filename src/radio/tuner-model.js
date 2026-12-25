@@ -87,10 +87,17 @@ export function shortName(name, max = 14) {
   return out || whole.slice(0, max - 1) + '…';
 }
 
-/** The tile colours for a station (the shelf's generated art): a muted hue from its key, dark enough for light ink. */
+/** Hyle palette tokens a station tile is tinted from (no hand-typed colours: every tile is a token mixed into the set's materials). */
+export const TILE_TOKENS = Object.freeze([
+  '--hy-color-palette-accent-violet', '--hy-color-palette-provenance-native', '--hy-color-palette-provenance-cloud',
+  '--hy-color-palette-material-stone', '--hy-color-palette-material-light', '--hy-color-palette-signal-warning',
+]);
+
+/** The tile colours for a station (the shelf's generated art): a Hyle token picked by its key, mixed dark enough for light ink. */
 export function tileColours(key) {
-  const h = hash32(key) % 360;
-  return { hue: h, top: `hsl(${h} 30% 30%)`, bottom: `hsl(${(h + 38) % 360} 34% 11%)` };
+  const h = hash32(key);
+  const a = TILE_TOKENS[h % TILE_TOKENS.length], b = TILE_TOKENS[(h >>> 8) % TILE_TOKENS.length];
+  return { token: a, top: `color-mix(in srgb, var(${a}) 30%, var(--hy-control-surface-raised))`, bottom: `color-mix(in srgb, var(${b}) 12%, var(--hy-control-groove))` };
 }
 
 /** The canned station object the rest of the app plays and stores (the same shape as catalog.js cannedStation). */

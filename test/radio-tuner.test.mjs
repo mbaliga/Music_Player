@@ -140,8 +140,8 @@ test('ids hash stably; tiles get a colour from the key', () => {
   assert.equal(hash32(''), 0x811c9dc5);
   const c = tileColours('radio-browser|uuid-1');
   assert.deepEqual(c, tileColours('radio-browser|uuid-1'));
-  assert.match(c.top, /^hsl\(\d+ 30% 30%\)$/);
-  assert.ok(c.hue >= 0 && c.hue < 360);
+  assert.match(c.top, /^color-mix\(in srgb, var\(--hy-color-palette-[a-z-]+\) 30%, var\(--hy-control-surface-raised\)\)$/, 'a Hyle token, never a hand-typed colour');
+  assert.match(c.bottom, /var\(--hy-control-groove\)\)$/);
 });
 
 test('the slider names the frequency and the station (or none)', () => {

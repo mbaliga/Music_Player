@@ -64,6 +64,7 @@ class El {
   getBoundingClientRect() { return { left: 0, top: 0, width: 360, height: 112, right: 360, bottom: 112 }; }
   get clientHeight() { return 112; }
   setPointerCapture() {} focus() { globalThis.document.activeElement = this; }
+  toggleAttribute(k, on) { if (on) this.attrs[k] = ''; else delete this.attrs[k]; return !!on; }
 }
 const win = { listeners: {}, addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] || []).filter((x) => x !== f); },
   matchMedia: () => ({ matches: true }) };   // reduced motion: every move lands at once (no frames to pump)
@@ -200,7 +201,7 @@ test('shelf tiles: frequency and name on a colour from the id', () => {
   const st = { key: 'canned|x', band: 'FM', freq: 91.5, name: 'A Station', short: 'A Station' };
   const tile = tileArt(st, 'tile');
   assert.match(tile.textContent, /91\.5FMA Station/);
-  assert.match(tile.style.getPropertyValue('--tile-a'), /^hsl\(/);
+  assert.match(tile.style.getPropertyValue('--tile-a'), /^color-mix\(in srgb, var\(--hy-/);
   assert.equal(tileArt(st, 'row').textContent, '91.5FM');
 });
 
@@ -289,4 +290,63 @@ test('turning the knob moves the band and settles like a drag', () => {
   assert.match(String(cap.style.transform), /^rotate\(/);
   knob.dispatch('pointerup', { pointerId: 9, clientX: 180, clientY: 116 });
   assert.ok(read.dataset.k === undefined || read.dataset.k.startsWith('canned|'), 'it settles on a show or says there is none');
+});
+
+// ── the Radio tab on the set (src/radio-player.js), with stand-in sessions ─────────────────────────────────────────────
+test('Radio tab: You and You City are on the set with no writer; You City offers "Set up a writer"; a show plays and stops from the set\'s keys', async () => {
+  const mem = new Map();
+  win.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  globalThis.document.body = new El('body');
+  globalThis.document.querySelector = () => null;
+  globalThis.fetch = async () => { throw new Error('no network in tests'); };
+  try {
+    const st = await import('../src/stations.js');
+    const { RadioUI } = await import('../src/radio-player.js?set-test');
+    // a stand-in pre-written show: it plays at once, and its panel puts Skip into the set's keys
+    let cb = () => {}; const log = [];
+    st.registerStationType({ id: 'canned', createSession: () => ({
+      usesEngine: true, isCanned: true, state: { phase: 'idle' }, onChange(f) { cb = f; },
+      start() { this.state = { phase: 'playing' }; cb(this.state); }, stop() { log.push('stop'); this.state = { phase: 'idle' }; },
+      signOff() { log.push('signOff'); }, attachPanel(el, o) { log.push(o && o.keys ? 'panel-in-set' : 'panel'); },
+    }) });
+    const ui = new RadioUI({ onActive: () => {}, aiHost: {} });
+    const pane = new El('div');
+    ui.mount(pane);
+    ui._onIndex(INDEX);
+    const set = pane.querySelector('.radio-set');
+    assert.ok(set, 'the tab is the radio set');
+    assert.equal(pane.querySelector('.radio-input'), null, 'no search box of its own (the round search key covers stations)');
+    const presets = set.querySelectorAll('.set-preset').map((b) => b.dataset.k);
+    assert.deepEqual(presets.slice(0, 2), ['ai-you|you', 'ai-you-city|you-city:home'], 'You and You City are always there');
+    ui.tuner.tuneTo('ai-you-city|you-city:home', { animate: false });
+    assert.equal(set.querySelector('.tuner-play').hidden, true, 'You City cannot start without a writer');
+    assert.equal(set.querySelector('.set-setup').textContent, 'Set up a writer');
+    ui.tuner.tuneTo('ai-you|you', { animate: false });
+    assert.equal(set.querySelector('.tuner-tag').textContent, 'Hosts chat between your own songs. Works offline.', 'the offline wording, only for the Off writer');
+    assert.equal(set.querySelector('.tuner-play').hidden, false);
+    // with a Claude key saved, You names its writer and drops the setup key
+    mem.set('runout.radio.claudeKey.v1', 'sk-ant-test');
+    ui.tuner.repaint();
+    assert.match(set.querySelector('.tuner-tag').textContent, /written by Claude/);
+    assert.equal(set.querySelector('.set-setup').hidden, true);
+    // play an offline show from the set: the lamp lights, Play gives way to Stop, the panel mounts in the set
+    const show = `canned|${INDEX[0].id}`;
+    ui.tuner.tuneTo(show, { animate: false });
+    set.querySelector('.tuner-play').click();
+    assert.ok(log.includes('panel-in-set'));
+    assert.equal(set.querySelector('.set-lamp').textContent, 'On air');
+    assert.equal(set.querySelector('.tuner-play').hidden, true);
+    assert.equal(set.querySelector('.radio-stop').hidden, false);
+    // tuned away: the screen says what still plays, with a key back
+    ui.tuner.tuneTo('ai-you|you', { animate: false });
+    assert.match(set.querySelector('.set-notice').textContent, /^Still on air: /);
+    // Stop: a pre-written show signs off first, a second press stops at once
+    set.querySelector('.radio-stop').click();
+    assert.deepEqual(log.filter((x) => x !== 'panel-in-set'), ['signOff']);
+    assert.equal(set.querySelector('.radio-stop').textContent, '■ Stop now');
+    set.querySelector('.radio-stop').click();
+    assert.equal(ui.station, null);
+    assert.equal(set.querySelector('.set-lamp').textContent, 'Off air');
+    assert.equal(set.querySelector('.radio-stop').hidden, true);
+  } finally { delete globalThis.fetch; }
 });
