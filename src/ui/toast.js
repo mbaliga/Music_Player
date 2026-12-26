@@ -419,8 +419,29 @@ function layoutCard(el) {
 }
 
 /** A spot in the lower half of a landscape screen where the card (full width, else narrower down to 300 px) covers no control. */
+/** The boxes of the words on screen (each visible text node's lines), so a card kept low beside the keys never sits on a line of text,
+ *  such as the records library's "36 songs" under the bin (R7-10). The card and the note themselves are skipped. */
+function textObstacles(doc, W, H) {
+  const win = doc.defaultView || globalThis, out = [];
+  if (!doc.createTreeWalker || !doc.createRange) return out;
+  const tw = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */);
+  for (let n = tw.nextNode(); n && out.length < 400; n = tw.nextNode()) {
+    if (!/\S/.test(n.data)) continue;
+    const e = n.parentElement;
+    if (!e || (C.el && C.el.contains(e)) || (S.el && S.el.contains(e)) || e.closest('[inert], [hidden], [aria-hidden="true"], script, style, template')) continue;
+    if (e.checkVisibility && !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const rg = doc.createRange(); rg.selectNodeContents(n);
+    for (const r of rg.getClientRects()) {
+      if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) continue;
+      if (typeof win.getComputedStyle === 'function' && +win.getComputedStyle(e).opacity < 0.05) break;
+      out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  return out;
+}
+
 function lowClearSpot(doc, el, layer, W, H, w) {
-  const obs = obstaclesFor(doc, true).map((o) => ({ left: o.left - 3, right: o.right + 3, top: o.top - 3, bottom: o.bottom + 3 }));
+  const obs = [...obstaclesFor(doc, true), ...textObstacles(doc, W, H)].map((o) => ({ left: o.left - 3, right: o.right + 3, top: o.top - 3, bottom: o.bottom + 3 }));
   const msg = el.querySelector('.rt-snack-msg'), keys = [...el.querySelectorAll('.rt-snack-btn')];
   const full = C.full != null ? C.full : (msg ? msg.textContent : '');
   // the full words at full width, then narrower; then, where only a narrow slot is free, the short words (C.short: "Tape made.") with

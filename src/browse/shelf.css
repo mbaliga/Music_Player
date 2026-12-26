@@ -65,12 +65,20 @@
   border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); box-shadow: 0 -10px 18px rgba(0, 0, 0, .5); }
 /* the card file: sleeves stacked into depth, hinged at their foot, seen from a little above: each one behind shows a band of its own art above
    the one in front, its paper edge catching the light, darker the deeper it stands (record-bin.js cardPoses); its tab (the title's letter)
-   stands above its top edge (R4-08) */
-.rbin-file .rbin-sl { left: calc(50% - var(--rb-size) / 2); bottom: calc(var(--safe-bottom, 0px) + var(--rb-foot, 168px)); height: calc(var(--rb-size) + 24px); background: none; box-shadow: none; transform-origin: 50% 100%; }
-.rbin-file .rbin-art { top: 24px; border-radius: 3px; box-shadow: 0 -6px 14px rgba(0, 0, 0, .55), 0 -1px 0 color-mix(in srgb, var(--ink) 34%, transparent), inset 0 0 0 1px var(--hy-color-border-hairline); background: var(--surface2); }
-.rbin-file .rbin-shade { top: 24px; }
-.rbin-tab { position: absolute; top: 0; height: 24px; min-width: 28px; padding: 0 8px; box-sizing: border-box; border-radius: 6px 6px 0 0; background: var(--hy-control-surface-high);
-  color: var(--ink); font: 800 12px/24px var(--hy-font-family-sans); letter-spacing: .08em; text-align: center; }
+   stands out from its side at the top, right and left in turn, so it never sits on the name printed across the sleeve behind it (R7-03) */
+/* the card's button reaches out to hold its tab (--rb-tabw each side), so the tab is part of the card it names; the art stands inset */
+.rbin-file { --rb-tabw: 30px; }
+.rbin-file .rbin-sl { left: calc(50% - var(--rb-size) / 2 - var(--rb-tabw)); width: calc(var(--rb-size) + 2 * var(--rb-tabw)); bottom: calc(var(--safe-bottom, 0px) + var(--rb-foot, 168px)); height: var(--rb-size); background: none; box-shadow: none; transform-origin: 50% 100%; }
+.rbin-file .rbin-sl > :is(.rbin-art, .rbin-shade) { left: var(--rb-tabw); right: var(--rb-tabw); }
+.rbin-file .rbin-sl[data-mark="current"] { box-shadow: none; }
+.rbin-file .rbin-sl[data-mark="current"] > .rbin-art { box-shadow: 0 -6px 14px rgba(0, 0, 0, .55), 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.rbin-file .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] { outline: none; }
+.rbin-file .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] > .rbin-art { outline: 2px solid var(--violet); outline-offset: 4px; }
+.rbin-file .rbin-art { border-radius: 3px; box-shadow: 0 -6px 14px rgba(0, 0, 0, .55), 0 -1px 0 color-mix(in srgb, var(--ink) 34%, transparent), inset 0 0 0 1px var(--hy-color-border-hairline); background: var(--surface2); }
+.rbin-tab { position: absolute; top: 0; height: 24px; width: 24px; display: grid; place-items: center; box-sizing: border-box; background: var(--hy-control-surface-high);
+  color: var(--ink); font: 800 12px/1 var(--hy-font-family-sans); letter-spacing: 0; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+.rbin-tab-r { left: calc(100% - var(--rb-tabw, 0px) + 2px); border-radius: 0 5px 5px 0; }
+.rbin-tab-l { right: calc(100% - var(--rb-tabw, 0px) + 2px); border-radius: 5px 0 0 5px; }
 .rbin-sl.rbin-out { transition: transform 220ms var(--hy-easing-standard, ease-out), opacity 220ms; opacity: 0; }
 .rbin-bin .rbin-sl.rbin-out { transform: translateY(-60%) !important; }
 .rbin-file .rbin-sl.rbin-out { transform: translateY(-30%) scale(1.04) !important; }
@@ -83,3 +91,5 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .rbin-cap-s { margin-top: 2px; font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .rbin-sl.rbin-out { transition: none; } }
+.rbin-file .rbin-sl[data-mark="current"] .rbin-tab-r { left: calc(100% - var(--rb-tabw) + 5px); }   /* clear of the ring that marks the record on the player */
+.rbin-file .rbin-sl[data-mark="current"] .rbin-tab-l { right: calc(100% - var(--rb-tabw) + 5px); }

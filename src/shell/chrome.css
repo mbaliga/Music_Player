@@ -89,10 +89,7 @@
 .minibar-btn:focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
 
 /* ── the lock key on a player surface: the dark housing in every theme ── */
-:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-housing { background: #050507; border-color: rgba(255,255,255,.1); box-shadow: inset 0 2px 4px rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,255,255,.06), 0 1px 0 rgba(255,255,255,.06); }
-:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-thumb { background: linear-gradient(180deg, #3a3a44, #1c1c22); color: #b9b9c3; }
-:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-key[aria-pressed="true"] .dm-thumb,
-:root[data-theme="light"] .dm-key-float[aria-pressed="true"] .dm-thumb { color: var(--hy-deck-accent-ink, #a593ff); }   /* the accent as words on the dark housing */
+:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-key, :root[data-theme="light"] .dm-key-float { --dm-face: var(--hy-deck-control); --dm-mark: var(--hy-deck-ink-2); --dm-edge: var(--hy-deck-rim); --dm-on: var(--hy-deck-accent-ink); --dm-on-mark: var(--hy-deck-on-accent-ink); }   /* the dark key, its fill the accent in ink for a dark ground */
 :root[data-theme="light"] .dm-key-float { background: rgba(20,20,26,.88); }
 
 /* ── a short viewport (landscape phone, keyboard up, large text): the drawer scrolls instead of running off the bottom ── */

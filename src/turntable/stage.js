@@ -44,6 +44,9 @@ export function createStage(host, hooks = {}) {
   const hud = mk('div', 'tt-hud');
   const nowEl = mk('div', 'tt-now', false); nowEl.setAttribute('role', 'group'); nowEl.setAttribute('aria-label', 'Now playing'); nowEl.hidden = true;
   const nowTitle = mk('span', 'tt-now-title', false), nowTime = mk('span', 'tt-now-time', false), nowSub = mk('div', 'tt-now-sub', false);
+  // the words sit in an inner span, so a name longer than its row can run past as a ticker (R7-09: never cut with an ellipsis)
+  const nowTitleTx = mk('span', 'tt-tx', false), nowSubTx = mk('span', 'tt-tx', false);
+  nowTitle.append(nowTitleTx); nowSub.append(nowSubTx);
   // the seek bar (UX review: seek was only the 38 px tonearm dimple): a thin visible bar under the now-playing text, tap or drag; the tonearm gesture stays
   const seek = createSeekBar({ label: 'Seek in this track', onSeek: (f) => { if (allowsGesture('tonearm-drag') && hooks.seekFrac) hooks.seekFrac(f); }, doc: document });
   seek.el.classList.add('tt-seek'); seek.el.setAttribute('data-lock-surface', '');
@@ -89,8 +92,8 @@ export function createStage(host, hooks = {}) {
   function applyNow(o) {
     const show = o.show !== false && !!(o.title || o.sub);
     if (nowEl.hidden === show) nowEl.hidden = !show;
-    if (nowTitle.textContent !== (o.title || '')) nowTitle.textContent = o.title || '';
-    if (nowSub.textContent !== (o.sub || '')) nowSub.textContent = o.sub || '';
+    if (nowTitleTx.textContent !== (o.title || '')) nowTitleTx.textContent = o.title || '';
+    if (nowSubTx.textContent !== (o.sub || '')) nowSubTx.textContent = o.sub || '';
     nowEl.dataset.mode = o.mode || '';
     placeHud();
   }
@@ -187,10 +190,23 @@ export function createStage(host, hooks = {}) {
     const st = nowEl.style;
     // anchored by its BOTTOM edge with a minimum height: at a larger text size the band grows upward instead of laying the seek bar over the artist line
     st.left = r.left.toFixed(1) + 'px'; st.width = w.toFixed(1) + 'px'; st.top = 'auto'; st.height = 'auto'; st.minHeight = h.toFixed(1) + 'px'; st.bottom = Math.max(0, H - (r.top + h)).toFixed(1) + 'px';
-    nowEl.dataset.tight = h < 46 ? '1' : '';
+    nowEl.dataset.tight = h < 46 ? '1' : ''; nowEl.dataset.compact = '';
     nowEl.dataset.narrow = w < 250 ? '1' : '';   // a 320 px phone: the first-run key leaves the title too little room for a second line beside it
-    // a band whose lines need more than its height would grow upward onto the keys: fold it into the one-line layout instead
-    if (!nowEl.dataset.tight && !nowEl.hidden && nowEl.scrollHeight > h + 1) nowEl.dataset.tight = '1';
+    // a band whose lines need more than its height would grow upward onto the keys: first the two rows a little closer (the artist keeps
+    // its own row, R7-09: in the one-line layout it was squeezed to "Built-in …"), else fold it into the one-line layout
+    if (!nowEl.dataset.tight && !nowEl.hidden && nowEl.scrollHeight > h + 1) {
+      nowEl.dataset.compact = '1';
+      if (nowEl.scrollHeight > h + 1) { nowEl.dataset.compact = ''; nowEl.dataset.tight = '1'; }
+    }
+    tick(nowTitle, nowTitleTx); tick(nowSub, nowSubTx);
+  }
+  // a name wider than its row runs past as a ticker (out to its end and back, with a pause at each end), never cut with an ellipsis (R7-09)
+  function tick(box, tx) {
+    if (nowEl.hidden) return;
+    const over = tx.getBoundingClientRect().width - box.clientWidth;
+    const on = over > 0.5;
+    box.classList.toggle('tt-tick', on);
+    if (on) { box.style.setProperty('--tick', Math.ceil(over + 4) + 'px'); box.style.setProperty('--tick-s', Math.max(6, Math.round((over + 4) / 18)) + 's'); }
   }
   // the scan card steps aside while a hand is on the arm or the record (and while the record plays: main.js hides it then too)
   function setTouch(on) { const v = on ? '1' : ''; if (hud.dataset.touch !== v) hud.dataset.touch = v; }

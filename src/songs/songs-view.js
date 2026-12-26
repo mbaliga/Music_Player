@@ -36,7 +36,7 @@ import { createLadder, ZoomCursor, attachPinchLadder } from '../vendor/zoom-ladd
 import { createViewSwitch, placeViewSwitch } from '../ui/view-switch.js';
 
 export const ROW_H = 56;
-const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="7.25" y="2.75" width="9.5" height="18.5" rx="1.2" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="7.1" r="1.75" fill="currentColor"/><circle cx="12" cy="12" r="1.75" fill="currentColor"/><circle cx="12" cy="16.9" r="1.75" fill="currentColor"/></svg>';   // Hyle's more (share): the outlet plate of the Sort and filter key, alone: a hard-cornered plate with three round ports (hyle.css)
+const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><g transform="translate(2.6 4.5)"><path d="M2 0H12.5V15H2A2 2 0 0 1 0 13V2A2 2 0 0 1 2 0Z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="15.3" cy="2.6" r="2.1" fill="currentColor"/><circle cx="15.3" cy="7.5" r="2.1" fill="currentColor"/><circle cx="15.3" cy="12.4" r="2.1" fill="currentColor"/></g></svg>';   // Hyle's more (share, acts.js): the thing (a hard square) with one round outlet for each way out set on its right edge, as on the Sort and filter key; a wide square and its column of outlets, never a tall plate of ports (read as a battery or a traffic light, R7-13)
 let toolSeq = 0;
 const OVERSCAN = 8;
 const LONG_PRESS_MS = 480;

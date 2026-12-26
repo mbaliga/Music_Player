@@ -91,9 +91,7 @@
 /* the lock key sits in this header, so the floating one (devicemode) stays away while the deck is up, unless the lyrics sheet covers it */
 body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{display:none}
 /* the lock key's housing on the dark deck in the light theme (as on the turntable's page, src/shell/chrome.css) */
-:root[data-theme="light"] .tp .dm-housing{background:var(--hy-control-groove);border-color:var(--cs-hair2)}
-:root[data-theme="light"] .tp .dm-thumb{background:linear-gradient(180deg,var(--hy-control-surface-raised),var(--hy-control-surface));color:var(--cs-ink2)}
-:root[data-theme="light"] .tp .dm-key[aria-pressed="true"] .dm-thumb{color:var(--hy-deck-accent-ink,var(--cs-accent))}
+:root[data-theme="light"] .tp .dm-key{--dm-face:var(--hy-control-surface-raised);--dm-mark:var(--cs-ink2);--dm-edge:var(--cs-hair2);--dm-on:var(--hy-deck-accent-ink,var(--cs-accent));--dm-on-mark:var(--hy-deck-on-accent-ink)}
 .tp .tp-back,.tp .tp-chip,.tp .tp-songs-btn{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:44px;min-width:44px;margin:0;border:0;border-radius:999px;background:var(--cs-surface2);color:var(--cs-ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
 .tp .tp-back{width:auto;height:auto;padding:0 16px 0 10px;border:0}   /* .btn-close is a 32 px circle: this one is a pill that holds its word */
 .tp .tp-chip{padding:0 16px 0 12px}
@@ -203,11 +201,12 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .ed-bar .sv{flex:none;min-width:56px;padding:10px 16px;margin-left:6px;font-size:16px;font-weight:700;color:var(--cs-on-accent);background:var(--cs-accent)}
 
 /* hero: the cassette across the width, the two side gauges under it (the chosen side is filled with the accent and bolder) */
-.ed-top{display:grid;grid-template-columns:1fr;justify-items:center;gap:10px;padding:2px 14px 10px;align-items:center;flex:none}
+.ed-top{display:grid;grid-template-columns:1fr;justify-items:center;gap:22px 10px;padding:2px 14px 10px;align-items:center;flex:none}
 .ed-prevwrap{position:relative;min-width:0;width:min(100%,calc(34dvh * 1.58),460px)}
 .ed-tape{display:block;width:100%;border:0;background:none;padding:0;margin:0;cursor:pointer;filter:drop-shadow(0 18px 18px rgba(0,0,0,.5));border-radius:14px}
 .ed-tape svg{display:block;width:100%;height:auto}
-.ed-flipchip{position:absolute;left:6px;bottom:-4px;display:inline-flex;align-items:center;gap:5px;min-height:28px;font:600 12px/1 var(--ui-font,Archivo,system-ui,sans-serif);letter-spacing:.04em;color:var(--cs-ink);background:var(--cs-shade);padding:5px 10px;border-radius:999px;pointer-events:none}
+/* the side chip stands centred under the shell's foot, clear of its screws and its print (R7-12) */
+.ed-flipchip{position:absolute;left:50%;transform:translateX(-50%);bottom:-17px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-height:28px;font:600 12px/1 var(--ui-font,Archivo,system-ui,sans-serif);letter-spacing:.04em;color:var(--cs-ink);background:var(--cs-shade);padding:5px 10px;border-radius:999px;pointer-events:none}
 .ed-gauges{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0;width:100%;max-width:460px}
 .ed-gauge{display:grid;gap:5px;text-align:left;padding:8px 12px;min-height:60px;border-radius:18px;border:0;background:var(--cs-surface2);color:var(--cs-ink);cursor:pointer;font:inherit;min-width:0}
 .ed-gauge.on{background:var(--cs-accent);color:var(--cs-on-accent)}
@@ -367,7 +366,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 @media (prefers-reduced-motion:reduce){.ed,.ed-ov,.tk-row,.ed-gauge .g-bar i,.pk-chev,.ed-switch .sw-track,.ed-switch .sw-track i{animation:none;transition:none}}
 
 /* compact (Add, Tracks): the search / list gets the height, the preview shrinks beside the gauges */
-.ed[data-tab="add"] .ed-top,.ed[data-tab="tracks"] .ed-top{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);justify-items:stretch;padding:2px 14px 8px}
+.ed[data-tab="add"] .ed-top,.ed[data-tab="tracks"] .ed-top{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);justify-items:stretch;padding:2px 14px 20px}
 .ed[data-tab="add"] .ed-top .ed-prevwrap,.ed[data-tab="tracks"] .ed-top .ed-prevwrap{width:auto}
 .ed[data-tab="add"] .ed-top .ed-gauges,.ed[data-tab="tracks"] .ed-top .ed-gauges{grid-template-columns:1fr;max-width:none}
 .ed[data-tab="add"] .ed-top .ed-gauge,.ed[data-tab="tracks"] .ed-top .ed-gauge{min-height:48px}

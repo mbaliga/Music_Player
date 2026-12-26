@@ -4,18 +4,21 @@
 // Hot-loop rule: nothing is allocated per frame here. The ribbon points live in one Float32Array, the display bitmap in one
 // Uint8Array, gradients are built once, strings come from small precomputed tables.
 import { C, RDISC, DISP, rOf, Tp, phiOf, toDisc, AD, DS, ARM_BAR } from './geometry.js';
-import { M, makeTables, makeEnv, fillRibbon, playIndex, highlightRange, highlightAlpha, BUMP_STEP } from './spiral.js';
+import { M, makeTables, makeEnv, fillRibbon, fillRibbonRange, loupeEnvelopes, playIndex, highlightRange, AMP } from './spiral.js';
 import * as D from './display.js';
 import { HY, rgba } from './palette.js';
 
 const TAU7 = 7;   // > 2*PI, the prototype's full-circle sweep
-const HI_STR = Array.from({ length: 33 }, (_, i) => `rgba(255,255,255,${(i / 32 * 0.55).toFixed(3)})`);
+const LOUPE_STEP = 6;   // points per piece of the magnified groove: its fade along the groove is drawn in pieces this short, so no step shows
 
 export class DiscPainter {
   constructor() {
     this.tables = makeTables();
     this.env = makeEnv();
     this.pts = new Float32Array(M * 4);
+    // the loupe (the magnified groove under the needle): its own outline and core points and envelopes, allocated once
+    this.lpts = new Float32Array(M * 4); this.cpts = new Float32Array(M * 4);
+    this.hiS = new Float32Array(M); this.loS = new Float32Array(M); this.core = new Float32Array(M); this.ncore = new Float32Array(M);
     this.lit = new Uint8Array(D.GRID * D.GRID);
     this.eqHold = new Float32Array(D.EQ_BARS);
     this.eqVals = new Float32Array(D.EQ_BARS);
@@ -58,6 +61,54 @@ export class DiscPainter {
   }
 
   /**
+   * The magnified groove under the needle (review R7-15: it read as a flat white smear with stepped edges). It is drawn as a waveform is:
+   * the peaks as a soft outer band, the music's body (its mean level) as a brighter core inside it, a fine bright edge along each wall
+   * near the needle (the groove walls catching the light) and the groove's own bottom as a dark thread down the middle. The two bands are
+   * each ONE path (no pieces, so no seams or steps); the window's ends match the plain groove because the magnification itself (the
+   * amplitude) falls to the plain groove's there. Only the walls' edges and the bottom thread fade in along the groove, in pieces of
+   * LOUPE_STEP points that meet end to end. The played side keeps the played groove's darker tone. The envelopes are smoothed a little
+   * (spiral.js loupeEnvelopes), so a real song's bin-to-bin noise never draws a ragged edge 25 px wide.
+   */
+  _loupe(ctx, env, s, wv, phi, iS, a0, a1) {
+    if (a1 <= a0) return;
+    const T = this.tables, lp = this.lpts, cp = this.cpts, core = this.core, nc = this.ncore;
+    loupeEnvelopes(env, a0, a1, this.hiS, this.loS, core);
+    for (let i = a0; i <= a1; i++) nc[i] = -core[i];
+    fillRibbonRange(lp, T, this.hiS, this.loS, s, wv, phi, a0, a1);
+    fillRibbonRange(cp, T, core, nc, s, wv, phi, a0, a1, 0.74);
+    const band = (p, i0, i1, fill) => {
+      if (i1 <= i0) return;
+      ctx.beginPath(); ctx.moveTo(p[4 * i0], p[4 * i0 + 1]);
+      for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(p[4 * i], p[4 * i + 1]);
+      for (let i = i1; i >= i0; i--) ctx.lineTo(p[4 * i + 2], p[4 * i + 3]);
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    };
+    band(lp, a0, iS, 'rgba(128,128,140,.5)'); band(cp, a0, iS, 'rgba(150,150,162,.9)');        // played
+    band(lp, iS, a1, 'rgba(214,214,224,.34)'); band(cp, iS, a1, 'rgba(238,238,246,.96)');      // still to play
+    const { rU, cU, sU } = T, c0 = Math.cos(phi), s0 = Math.sin(phi), n1 = M - 1, ga = ctx.globalAlpha, w = Math.max(0, Math.min(1, wv));
+    if (w < 0.01) return;
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    for (let j = a0; j < a1; ) {
+      const j1 = Math.min(a1, j < iS && j + LOUPE_STEP > iS ? iS : j + LOUPE_STEP);   // pieces split at the needle
+      const dd = (((j + j1) / 2) / n1 - s) / AMP.width, k = Math.exp(-dd * dd) * w;   // 0 towards the window's ends, 1 at the needle
+      if (k > 0.02) {
+        const dim = j1 <= iS ? 0.7 : 1;
+        ctx.globalAlpha = ga * k * dim; ctx.lineWidth = 1.2; ctx.strokeStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(lp[4 * j], lp[4 * j + 1]); for (let i = j + 1; i <= j1; i++) ctx.lineTo(lp[4 * i], lp[4 * i + 1]);
+        ctx.moveTo(lp[4 * j + 2], lp[4 * j + 3]); for (let i = j + 1; i <= j1; i++) ctx.lineTo(lp[4 * i + 2], lp[4 * i + 3]);
+        ctx.stroke();
+        ctx.globalAlpha = ga * k * 0.55; ctx.lineWidth = 1.3; ctx.strokeStyle = '#0b0b0e';
+        ctx.beginPath();
+        for (let i = j; i <= j1; i++) { const c = cU[i] * c0 - sU[i] * s0, sn = sU[i] * c0 + cU[i] * s0, x = C.x + rU[i] * c, y = C.y + rU[i] * sn; if (i === j) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      j = j1;
+    }
+    ctx.globalAlpha = ga;
+  }
+
+  /**
+   * s = playhead 0..1 (the disc is rotated so the playhead sits under the stylus);  /**
    * s = playhead 0..1 (the disc is rotated so the playhead sits under the stylus); wv = waveform amount 0..1; dust 0..1 wear haze.
    * rec (optional) = another record's { env, label } (the outgoing one during a record change, see snapshot()).
    */
@@ -73,13 +124,10 @@ export class DiscPainter {
     if (wv > 0 || true) {   // the spiral is always drawn (wv only scales the playhead magnification)
       fillRibbon(this.pts, this.tables, env, s, wv, phi);
       const iS = playIndex(s);
-      this._ribbon(ctx, 0, iS, 'rgba(128,128,140,.62)');
-      this._ribbon(ctx, iS, M - 1, 'rgba(214,214,224,.88)');
       const [a0, a1] = highlightRange(iS);
-      for (let j = a0; j < a1; j += BUMP_STEP) {
-        const j1 = Math.min(a1, j + BUMP_STEP), al = highlightAlpha((j + j1) / 2 / (M - 1), s, wv);
-        if (al > 0.01) this._ribbon(ctx, j, j1, HI_STR[Math.min(32, Math.round(al / 0.55 * 32))]);
-      }
+      this._ribbon(ctx, 0, a0, 'rgba(128,128,140,.62)');      // played, outside the loupe
+      this._ribbon(ctx, a1, M - 1, 'rgba(214,214,224,.88)');  // still to play
+      this._loupe(ctx, env, s, wv, phi, iS, a0, a1);
     }
     // label + spindle
     ctx.beginPath(); ctx.arc(C.x, C.y, 226, 0, TAU7); ctx.fillStyle = '#0b0b0c'; ctx.fill();

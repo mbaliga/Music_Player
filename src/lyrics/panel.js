@@ -7,6 +7,7 @@
 //   const p = createLyricsPanel(deps); p.open({ karaoke }); p.close(); p.isOpen
 // deps = {
 //   getSong() -> { key, track: { id, title, artist, album, durationSec, file }, timeSec, canSeek } | null   (called every frame while open)
+//   nowPlaying?() -> { key, title, sub, note } | null   what plays when getSong() has nothing (the demo record, a station), so the sheet names it
 //   seek(sec)                       move the playhead (albums only; canSeek says when)
 //   find(track) -> Promise<{ lyr, source, instrumental?, offline?, offlineSetting?, error? }>   (provider.findLyrics, bound)
 //   vocals: { set(amount), canCut() -> '' | reason }                                            (vocal-cut.js, bound to the engine)
@@ -123,9 +124,12 @@ export function createLyricsPanel(deps) {
 
   const showMsg = (t) => { msg.textContent = t || ''; msg.hidden = !t; };
 
+  // what plays when it is not a song with lyrics (the demo record, a station): deps.nowPlaying() -> { key, title, sub, note } | null (R7-07)
+  const nowPlaying = () => { try { return (deps.nowPlaying && deps.nowPlaying()) || null; } catch { return null; } };
+  let other = null;
   function render(song) {
-    $('.ly-title').textContent = (song && song.track.title) || 'Nothing playing';
-    $('.ly-artist').textContent = (song && song.track.artist) || '';
+    $('.ly-title').textContent = (song && song.track.title) || (other && other.title) || 'Nothing playing';
+    $('.ly-artist').textContent = (song && song.track.artist) || (!song && other && other.sub) || '';
     list.textContent = ''; clearKaraoke();
     cur = kcur = -2;
     root.classList.toggle('unsynced', !!(lyr && !lyr.synced));
@@ -144,7 +148,7 @@ export function createLyricsPanel(deps) {
   async function load(song) {
     const my = ++tok;
     lyr = null; render(song); src.textContent = '';
-    if (!song) { showMsg('Play a song to see its lyrics.'); return; }
+    if (!song) { showMsg((other && other.note) || 'Play a song to see its lyrics.'); return; }
     showMsg('Looking for lyrics…');
     let r;
     try { r = await deps.find(song.track); } catch (e) { r = { lyr: null, source: 'none', error: String(e) }; }
@@ -198,8 +202,9 @@ export function createLyricsPanel(deps) {
     raf = 0;
     if (!open) return;
     const song = deps.getSong();
-    const key = song ? song.key : null;
-    if (key !== songKey) { songKey = key; load(song); }
+    const np = song ? null : nowPlaying();
+    const key = song ? song.key : np ? 'now:' + np.key : null;
+    if (key !== songKey) { songKey = key; other = np; load(song); }
     syncKeys(song);
     if (song) {   // the song's progress under its title: the sheet sits with the player
       const T = Number(song.track && song.track.durationSec) || 0, t = Math.max(0, Number(song.timeSec) || 0);

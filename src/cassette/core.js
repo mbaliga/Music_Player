@@ -353,20 +353,38 @@ const global = typeof window !== 'undefined' ? window : globalThis;
   }
 
   /* ---- DOM: mount, fit text, light ---------------------------------------------- */
+  // -> true when every label line could be measured (the svg is in the page and laid out). A line measured as 0 wide (the svg not in the
+  // page yet, or in a part that is not laid out, as a jacket built before its stack is shown) keeps its full size, so it would run past
+  // the label and be cut mid-word ("VARIOUS VOICES / VARIOUS ARTIST"): such an svg is watched and fitted once it is laid out (watchFit).
   function fit(svg) {
-    var els = svg.querySelectorAll('text[data-fit]');
+    var els = svg.querySelectorAll('text[data-fit]'), ok = true;
     for (var i = 0; i < els.length; i++) {
       var t = els[i], max = +t.getAttribute('data-fit'), size = +t.getAttribute('data-size'), w = 0;
       t.setAttribute('font-size', size); t.removeAttribute('textLength'); t.removeAttribute('lengthAdjust');
       try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
+      if (!(w > 0) && /\S/.test(t.textContent || '')) { ok = false; continue; }
       if (w > max) {
         t.setAttribute('font-size', Math.max(size * 0.62, size * max / w).toFixed(2));
         try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
         if (w > max + 0.5) { t.setAttribute('textLength', max); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
       }
     }
+    return ok;
   }
-  function refitAll() { var all = document.querySelectorAll('svg[data-cassette]'); for (var i = 0; i < all.length; i++) fit(all[i]); }
+  // an svg whose labels could not be measured yet is fitted when it gets a size (ResizeObserver fires on its first layout), else on
+  // the next frames; a few tries at most, so a tape that is never shown costs nothing
+  var fitRO = null;
+  function watchFit(svg) {
+    var RO = global.ResizeObserver;
+    if (RO) {
+      if (!fitRO) fitRO = new RO(function (list) { for (var i = 0; i < list.length; i++) { var e = list[i]; if (e.contentRect.width > 0 && fit(e.target)) fitRO.unobserve(e.target); } });
+      fitRO.observe(svg);
+      return;
+    }
+    var tries = 0, raf = global.requestAnimationFrame || function (f) { return setTimeout(f, 32); };
+    (function again() { raf(function () { if (!fit(svg) && ++tries < 30) again(); }); })();
+  }
+  function refitAll() { var all = document.querySelectorAll('svg[data-cassette]'); for (var i = 0; i < all.length; i++) if (!fit(all[i])) watchFit(all[i]); }
   if (global.document && document.fonts) {
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', refitAll);
     document.fonts.ready && document.fonts.ready.then(refitAll);
@@ -376,9 +394,10 @@ const global = typeof window !== 'undefined' ? window : globalThis;
     opts = opts || {};
     var handle = { el: el, cfg: Object.assign({}, cfg), svg: null, reels: {}, light: null };
     function draw() {
+      if (handle.svg && fitRO) fitRO.unobserve(handle.svg);   // the old drawing is gone: stop watching it
       el.innerHTML = render(handle.cfg);
       var svg = handle.svg = el.firstChild;
-      fit(svg);
+      if (!fit(svg)) watchFit(svg);
       handle.reels = { left: svg.querySelector('[data-reel="left"]'), right: svg.querySelector('[data-reel="right"]') };
       if (handle.light) handle.setLight(handle.light.x, handle.light.y);
       if (opts.onRender) opts.onRender(handle);

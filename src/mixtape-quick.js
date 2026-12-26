@@ -15,6 +15,17 @@ import { draftToMixtape } from './mixtape-suggest.js';
 import { unsupportedReason } from './formats.js';
 
 const clip = (s, max = MAX_NAME) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, Math.max(1, max - 1)).trimEnd() + '…' : t; };
+/** Shortened by whole words with an ellipsis, never inside a word ("Lift Your Skinny Fists…", not "Lift Your Skinny Fis…", R7-09); a first
+ *  word longer than `max` alone is cut by characters, as a last resort. */
+const clipWords = (s, max = MAX_NAME) => {
+  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const words = t.split(' ');
+  let out = '';
+  for (const w of words) { const next = out ? out + ' ' + w : w; if (next.length > max - 1) break; out = next; }
+  out = out.replace(/[\s,.;:·•\/|–—-]+$/, '');
+  return out ? out + '…' : clip(t, max);
+};
 const identOf = (t) => (t && t.id) || trackKey(t || {});
 
 /** "<Album> / <Artist>" (the one-tap album tape's name), with the album shortened first so the artist stays readable. */
@@ -23,10 +34,10 @@ export function albumTapeName(album, artist, max = MAX_NAME) {
   if (al && ar) {
     const full = `${al} / ${ar}`;
     if (full.length <= max) return full;
-    const arClip = clip(ar, Math.min(ar.length, Math.floor(max * 0.4)));
-    return `${clip(al, Math.max(8, max - arClip.length - 3))} / ${arClip}`;
+    const arClip = clipWords(ar, Math.min(ar.length, Math.floor(max * 0.4)));
+    return `${clipWords(al, Math.max(8, max - arClip.length - 3))} / ${arClip}`;
   }
-  return clip(al || ar || 'Mixtape', max);
+  return clipWords(al || ar || 'Mixtape', max);
 }
 
 const fitsAll = (tracks) => draftToMixtape({ id: 'probe', name: 'probe', tagline: '', tracks }).tracks.length === tracks.length;

@@ -80,6 +80,12 @@ test('R5-17: a text that is not a theme draws no sample (the error line says why
   assert.match(read('src/theme.js'), /import\('\.\/theme-preview\.js'\)/, 'theme.js (on every screen) brings the sample in, off the boot graph');
 });
 
-test('R5-20: a dormant key (disabled) gives back the room of its round part, so its name is centred', () => {
-  assert.match(block('R5-20'), /:is\(\.hy-btn, \.st-btn\):disabled\[data-hy-act\] \{ padding: 0 18px; margin: 0; \}/);
+test('R5-20: a dormant key (disabled) with no drawing gives back the room of its round part, so its name is centred', () => {
+  assert.match(block('R5-20'), /:is\(\.hy-btn, \.st-btn\):disabled\[data-hy-act\]:not\(\[data-hy-drawn\]\) \{ padding: 0 18px; margin: 0; \}/);
+});
+test('R7-14: a dormant key keeps its own drawn shape, dashed (Hyle\'s path.dormant), and Sources says why its keys sleep', () => {
+  const css = read('src/hyle/hyle.css');
+  assert.match(css, /:disabled > \.hy-actsvg path \{ fill: none !important;[^}]*stroke-dasharray: 3 4;/);
+  assert.ok(!/:disabled > \.hy-actsvg \{ display: none; \}/.test(css), 'the drawing no longer steps aside');
+  assert.match(read('src/settings/page.js'), /Add your server’s address first to test it or sync\./);
 });
