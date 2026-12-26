@@ -902,7 +902,7 @@ async function restoreSession(rec, my) {
     stage.dispatch({ type: 'play', s: sFor(state.layout, tg.index, tg.t) }); stage.dispatch({ type: 'stop' });   // the arm rests at the saved spot, silent
     if (rec.rightNow) { rightNow.q = state.queue; syncRightNowMark(); }
     resumeStart = { index: tg.index, time: tg.t };
-    syncDisplay(); syncAlbumUI();
+    syncDisplay({ lit: true }); syncAlbumUI();   // R9-07: a resumed record shows its track number, as any record put on and paused does
     showResumeChip(cur.title, tg.t, null);
     return true;
   }
@@ -966,6 +966,7 @@ async function resumeFirst(my = intent) {
   else { stage.dispatch({ type: 'play', s: sFor(state.layout, tg.trackIndex, tg.t) }); stage.dispatch({ type: 'stop' }); }   // 'play' then 'stop': the arm rests (frozen) at the saved spot, silent
   tlib.focus(tg.shelfIndex, { animate: false });
   resumeStart = { index: tg.trackIndex, time: tg.t };
+  syncDisplay({ lit: true });   // R9-07: the dot display says which track waits, as for any record put on and paused
   void rec; void a;
   if (isMeaningful(tg)) {
     const it = state.queue.items[state.queue.index];

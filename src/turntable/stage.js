@@ -671,6 +671,7 @@ export function createStage(host, hooks = {}) {
     live() { preview = null; dirty = true; kick(); },
     tip: (s) => armPose(s, 1),
     setName(n) { view.name = n; dirty = true; },
+    dotDisplay: () => ({ lit: !!(preview ? preview.lit : view.lit), msg: !!view.msg, trackIndex: view.trackIndex, trackCount: view.trackCount }),   // what the dot display shows (tour: R9-07)
     setScroll(ms) { scrollT = ms / 1000; dirty = true; },
     geom: { C, RDISC, disc: () => DISC },
   };

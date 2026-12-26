@@ -2588,6 +2588,8 @@ def phase_resume(b, w=412, h=915):
         was = page.evaluate(NOW); now = relaunch()
         check(now['q'] and was['q'] and now['q']['ids'] == was['q']['ids'] and now['q']['i'] == was['q']['i'] and abs(now['t'] - was['t']) < 4.5 and not now['playing'] and now['rms'] < 0.005 and now['chip'],
               f'{tag}: a Play all queue across two albums comes back after a relaunch: the same songs, its song and second, paused, with the Resume chip ({was["q"]["title"]} {was["t"]} s -> {now["q"] and now["q"]["title"]} {now["t"]} s, {now["chip"]})')
+        disp = page.evaluate('window.__rt.dotDisplay ? window.__rt.dotDisplay() : null')
+        check(bool(disp) and disp['lit'] and not disp['msg'] and disp['trackIndex'] == 2, f'{tag}: the resumed record\'s dot display is lit and shows its track number, 03 ({disp}) (R9-07)')
         shot(page, 'queue-resumed')
         play_key_resumes('a Play all queue', was['q']['title'], now['t'])
     step('resume a Play all queue (R6-07)', s_queue)
