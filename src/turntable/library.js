@@ -61,7 +61,7 @@ export function mountTurntableLibrary(container, deps = {}) {
   const row1 = el('div', 'tl-row tl-row1', bar);
   const scanBtn = chip(row1, 'tl-scan', null);
   const toolKey = el('button', 'tl-toolkey', row1); toolKey.setAttribute('type', 'button'); toolKey.setAttribute('aria-expanded', 'false');
-  toolKey.setAttribute('data-form', 'more');
+  toolKey.setAttribute('data-form', 'more'); toolKey.setAttribute('data-hy-act', 'share'); toolKey.setAttribute('data-hy-ways', '2');   // two ways out: Sort and Filter
   const toolLbl = el('span', 'tl-toollbl', toolKey); toolLbl.textContent = 'Sort and filter';   // its icon (three narrowing bars) and the "a filter is on" mark are CSS
   toolKey.__tl = { kind: 'tools' };
   const tools = el('div', 'tl-tools', bar); tools.hidden = true; tools.id = 'tl-tools-' + id; toolKey.setAttribute('aria-controls', tools.id);

@@ -45,6 +45,23 @@ test('R3-09: fitSpine writes the longest form that fits, and re-measures', async
   el.clientWidth = 40; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short');
 });
 
+test('R7: a spine form that only just overflows is not taken (it would show an ellipsis); with no room even for the last form it is written smaller', async () => {
+  const { fitSpine } = await import('../src/cassette/jacket.js');
+  // whole-pixel widths: 'Short Cuts / Tiny Tapes' is 23 x 9 = 207 px; a 207 or 208 px box may still be overflowed by a fraction of a pixel
+  const el = { textContent: '', clientWidth: 207, get scrollWidth() { return this.textContent.length * 9; } };
+  assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts');
+  el.clientWidth = 206; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts');
+  el.clientWidth = 208; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts / Tiny Tapes');
+  // the last form at a smaller size: the width follows the font size here
+  const sized = { textContent: '', clientWidth: 40, style: { fontSize: '' }, dataset: {}, ownerDocument: { defaultView: { getComputedStyle: () => ({ fontSize: '15px' }) } },
+    get scrollWidth() { const px = parseFloat(this.style.fontSize) || 15; return Math.ceil(this.textContent.length * px * 0.6); } };
+  assert.equal(fitSpine(sized, ['Short Cuts', 'Short']), 'Short');
+  assert.ok(sized.scrollWidth < sized.clientWidth, `fits at ${sized.style.fontSize}`);
+  assert.ok(parseFloat(sized.style.fontSize) >= 8 && parseFloat(sized.style.fontSize) < 15);
+  sized.clientWidth = 400; assert.equal(fitSpine(sized, ['Short Cuts', 'Short']), 'Short Cuts', 'room again: the full size and the longer form come back');
+  assert.equal(sized.style.fontSize, '');
+});
+
 test('R3-09: the jacket re-fits its spine when a web font loads', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/cassette/jacket.js', import.meta.url), 'utf8');
   assert.match(src, /fonts\.addEventListener\('loadingdone'/);

@@ -59,12 +59,27 @@ export function spineForms(title) {
   return out;
 }
 
-/** Write the longest of `forms` that fits `el` without overflow (the last form when none does). Pure DOM measuring; returns the form used. */
+/**
+ * Write the longest of `forms` that fits `el` without overflow. Pure DOM measuring; returns the form used.
+ * A form must fit with room to spare (scrollWidth strictly under clientWidth): both are whole pixels, and a form that overflows by a fraction
+ * of a pixel still shows the spine's ellipsis ("Short Cuts / Tiny Ta…", review R7). When not even the shortest form fits, it is written a
+ * little smaller (down to 8 px) rather than cut, so no spine ever shows an ellipsis.
+ */
 export function fitSpine(el, forms) {
   if (!el || !forms || !forms.length) return '';
+  const st = el.style, ds = el.dataset;
+  if (st && ds && ds.fs0 != null) { st.fontSize = ds.fs0; delete ds.fs0; }   // a shrink from an earlier fit is undone: the room may have grown
+  const fits = () => el.scrollWidth < el.clientWidth;
   for (const t of forms) {
     if (el.textContent !== t) el.textContent = t;
-    if (el.scrollWidth <= el.clientWidth + 1) return t;
+    if (fits()) return t;
+  }
+  const win = el.ownerDocument && el.ownerDocument.defaultView;
+  if (st && ds && win && win.getComputedStyle && el.clientWidth > 0) {
+    const fs0 = st.fontSize || '';
+    let px = parseFloat(win.getComputedStyle(el).fontSize) || 12;
+    while (px > 8 && !fits()) { px -= 0.5; st.fontSize = px + 'px'; }
+    if (st.fontSize !== fs0) ds.fs0 = fs0;
   }
   return el.textContent;
 }

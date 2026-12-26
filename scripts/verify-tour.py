@@ -270,6 +270,17 @@ def set_theme(page, want):
     sel = f'[data-part="theme-sky"][data-v="{other}"]'
     if page.locator(sel).count(): page.click(sel)
 
+# R7: no tape spine shows an ellipsis ("Short Cuts / Tiny Ta…"). The spine's text is measured with its tilt taken off, to the fraction of a
+# pixel (scrollWidth / clientWidth are whole pixels, and a fraction of a pixel over is enough for the ellipsis to show)
+SPINES_JS = """() => [...document.querySelectorAll('.page:not([hidden]) .cj-name')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => {
+  const tr = e.style.transform; e.style.transform = 'none'; const cs = getComputedStyle(e);
+  const avail = e.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const rg = document.createRange(); rg.selectNodeContents(e); const tw = rg.getBoundingClientRect().width;
+  e.style.transform = tr; return { t: e.textContent, over: Math.round((tw - avail) * 100) / 100, fs: cs.fontSize }; }).filter((x) => x.over > 0.01)"""
+def check_spines(page, tag, where):
+    bad = page.evaluate(SPINES_JS)
+    check(not bad, f'{tag}: {where}: every tape spine is written whole or shortened by words, never cut with an ellipsis ({bad[:3]}) (R7)')
+
 def open_tape(page, name):
     """The Mixtapes Stack is a crate: a tap on the popped tape plays it, a tap on another brings it up first (tapped where no other case covers it)."""
     sel = f'#pageMixtapes .tc-case[aria-label^="Mixtape: {name}"]'
@@ -1141,6 +1152,7 @@ def tour(b, w, h, tag, landscape=False):
         g = page.evaluate("(() => { const s = document.querySelector('#pageMixtapes .shelf'); return s && !s.hidden ? [s.dataset.rung, s.querySelectorAll('.shelf-tile .cj').length] : null; })()")
         check(g is not None and g[0] == 'grid' and g[1] == n_tapes, f'{tag}: pinching out of the crate opens the mixtapes grid ({g}, {n_tapes} tapes)')
         shot(page, 'mixtape-grid')
+        check_spines(page, tag, 'the mixtapes grid')
         page.locator('#pageMixtapes .shelf-tile', has_text='Three Albums').first.click(); page.wait_for_timeout(500)
         check(page.evaluate("document.querySelector('#pageMixtapes .shelf').hidden") and (page.get_attribute('#pageMixtapes .tc-case.popped', 'aria-label') or '').startswith('Mixtape: Three Albums'), f'{tag}: picking a tape in the grid brings the crate back on it')
     step('mixtape crate', s_mix_crate)
@@ -1159,9 +1171,11 @@ def tour(b, w, h, tag, landscape=False):
         st5 = make_until(6)
         check(st5 and st5['cases'] >= 5 and st5['poppedBottom'] and all(8 <= g <= 60 for g in st5['gaps'][:-1]), f'{tag}: with 6 tapes the jackets read as a stack: the chosen one whole at the front, the others a spine apart above it ({st5})')
         shot(page, 'mixtape-stack-6', vs='mixtape-shelf')
+        check_spines(page, tag, 'the stack of 6 tapes')
         st20 = make_until(20)
         check(st20 and st20['cases'] >= 7 and st20['poppedBottom'], f'{tag}: with 20 tapes the stack shows as many spines as fit ({st20})')
         shot(page, 'mixtape-stack-20', vs='mixtape-stack-6')
+        check_spines(page, tag, 'the stack of 20 tapes')
         # a swipe down pulls the next tape off the stack
         x, y, _, _ = center(page, '#pageMixtapes .tc-case.popped')
         # compare the chosen tape itself, not its name: twenty tapes made from seven albums share names, so two neighbours can read alike
