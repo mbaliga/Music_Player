@@ -36,7 +36,21 @@ import { trapFocus } from './ui/focus-trap.js';
 import { showSnackbar } from './ui/snackbar.js';
 /** An action card ("Tape made"  Play  Edit  Undo) that belongs to the screen that made it: above the bottom bar, clear of every control,
  *  gone when the person leaves that screen (src/ui/toast.js pinCard, R5-05). */
-function cardNote(text, opts) { const s = showSnackbar(text, opts); try { pinCard(lastCard(), s, { short: opts && opts.short }); } catch { /* the bar still shows */ } return s; }
+function cardNote(text, opts) {
+  const s = showSnackbar(text, opts), card = lastCard();
+  holdCardRoom(card);
+  try { pinCard(card, s, { short: opts && opts.short }); } catch { /* the bar still shows */ }
+  return s;
+}
+/** R9-06: while the card is up on the tapes page, the one-line suggestions (TRY) step aside for it (portrait, cassette.css), so the card sits
+ *  in their place above the mini bar and the page never shrinks under it: the stack keeps its size before, during and after the note. */
+function holdCardRoom(card) {
+  const page = typeof document !== 'undefined' && document.getElementById('pageMixtapes');
+  if (!page || !card || !card.isConnected || typeof MutationObserver === 'undefined') return;
+  page.dataset.card = '1';
+  const mo = new MutationObserver(() => { if (!card.isConnected) { mo.disconnect(); if (!document.querySelector('.rt-snack[data-pinned]')) delete page.dataset.card; } });
+  mo.observe(document.body, { childList: true });
+}
 import { noteName, pinCard, lastCard } from './ui/toast.js';   // a name in a note: whole, or shortened by words (R3-21); a card kept on its screen (R5-05)
 import { onAodOutlineMode } from './devicemode/aodhooks.js';
 import { ask, noteScreenChanged } from './cassette/shared-ui.js';   // the shared Hyle confirmation pop-up (Delete tape)

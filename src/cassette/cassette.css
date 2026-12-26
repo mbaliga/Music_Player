@@ -407,6 +407,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 
 /* ── suggested tapes: ONE quiet line at the end of the page (the owner's tapes are the hero) ─────────── */
 .mt-sug-line{display:flex;align-items:center;gap:8px;margin:8px 0 0;min-height:48px}
+@media (orientation:portrait){#pageMixtapes[data-card] .mt-sug-line{visibility:hidden}}   /* R9-06: the Tape made card floats over TRY while it is up (TRY keeps its room, so the stack keeps its size) */
 .mt-sug-line .mt-sug-head{flex:none;font:500 12px/1 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);padding-left:2px}
 /* R4-11: only whole suggestions show. The chips wrap, the row is one chip high, so a chip that does not fit goes to a second line that is
    clipped (and mixtape-ui.js marks it hidden, so it is out of the tab order and the screen reader too); a chip is never cut through its name */
