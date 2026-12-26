@@ -10,6 +10,14 @@ const h = (doc, tag, cls, text) => { const e = doc.createElement(tag); if (cls) 
 const WAVE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 12h3l2-5 3 10 3-8 2 3h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /** The short words on the mark: the first reason (the time of day) and, when there is one, the activity. */
+/** The card's line on how much of the library is measured. R9-09: the genre sentence only while some songs are still unmeasured. */
+export function learnText(l) {
+  if (!(l && l.of > 0)) return '';
+  const n = (x) => Number(x).toLocaleString('en-US');
+  if (l.learned >= l.of) return l.of === 1 ? 'Your one song is measured.' : `All ${n(l.of)} songs are measured.`;
+  return `Measured so far: ${n(l.learned)} of ${n(l.of)} songs. ${l.learned < l.of * 0.2 ? 'Until a song is measured its genre stands in, so early picks lean on genre.' : 'Songs not measured yet are judged by their genre.'}`;
+}
+
 export function markText(target) {
   const r = (target && Array.isArray(target.reasons) ? target.reasons : []).filter(Boolean);
   if (!r.length) return 'Right now';
@@ -58,7 +66,7 @@ export function mountRightNowMark(host, opts = {}) {
     list.textContent = '';
     for (const r of (target && target.reasons) || []) list.append(h(doc, 'li', '', r.charAt(0).toUpperCase() + r.slice(1)));
     const l = opts.learned ? opts.learned() : null;
-    learnEl.textContent = l && l.of ? `Measured so far: ${l.learned.toLocaleString('en-US')} of ${l.of.toLocaleString('en-US')} songs. ${l.learned < l.of * 0.2 ? 'Until a song is measured its genre stands in, so early picks lean on genre.' : 'Songs not measured yet are judged by their genre.'}` : '';
+    learnEl.textContent = learnText(l);
     learnEl.hidden = !learnEl.textContent;
     const n = (target && target.nudge) || 0;
     calmer.disabled = n <= -2; more.disabled = n >= 2;

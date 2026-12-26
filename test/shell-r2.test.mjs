@@ -8,7 +8,7 @@ import { SECTIONS, PLACE, labelOf } from '../src/shell/sections.js';
 import { localEmptyNote } from '../src/search/view.js';
 import { emptyRecordsText } from '../src/browse/empty-records.js';
 import { nudgeTarget, clampNudge, targetFor } from '../src/context/rules.js';
-import { markText } from '../src/shell/rightnow-mark.js';
+import { markText, learnText } from '../src/shell/rightnow-mark.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -147,4 +147,13 @@ test('R2-25: Right now names itself while it plays, and the listener can nudge i
   assert.match(main, /isRightNowQueue\(\) \? 'Right now' : q\.kind === 'cd' \? 'CD' : 'Vinyl'/, 'the mini bar says Right now');
   assert.match(main, /sub: isRightNowQueue\(\) \? \['Right now', line\]/, 'so does the player\'s now line');
   assert.match(main, /R\.nudgeTarget\(R\.targetFor\(snap\), rightNow\.nudge\)/);
+});
+
+test('R9-09: the Right now card mentions genre only while songs are still unmeasured', () => {
+  assert.equal(learnText({ learned: 36, of: 36 }), 'All 36 songs are measured.');
+  assert.equal(learnText({ learned: 1, of: 1 }), 'Your one song is measured.');
+  assert.match(learnText({ learned: 30, of: 36 }), /^Measured so far: 30 of 36 songs\. Songs not measured yet are judged by their genre\.$/);
+  assert.match(learnText({ learned: 2, of: 36 }), /early picks lean on genre/);
+  assert.equal(learnText(null), '');
+  assert.equal(learnText({ learned: 0, of: 0 }), '');
 });
