@@ -18,7 +18,7 @@ persistLock(off), unlockMethod(hold|double|slide), fxPadWhileLocked(off), dimFro
 
 ## The lock key (`lockkey.js`)
 
-Recessed housing, sliding thumb with a padlock, LED lit when locked, 44 px target, `aria-pressed`, label "Lock controls" / "Hold to unlock". In every page header (`.page-actions`, rightmost) plus a floating copy (bottom right) while the cassette player covers the header. Tap = lock + haptic (existing `haptics` setting). Unlock = hold 0.8 s with a filling ring (default), double-tap, or slide. No sound (no sound setting exists).
+Hyle's round disc toggle (the same disc as the Settings rows, per the 6 Dec 2026 ruling): grey when unlocked, green when locked, the white pill turning clockwise to lock; a small padlock chip on its lower right shows the shackle open or shut; 44 px target, `aria-pressed`, label "Lock controls" / "Hold to unlock". In every page header (`.page-actions`, rightmost) plus a floating copy (bottom right) while the cassette player covers the header. Tap = lock + haptic (existing `haptics` setting). Unlock = hold 0.8 s with a filling ring (default), double-tap, or slide. No sound (no sound setting exists).
 
 ## The frozen face (one mechanism)
 

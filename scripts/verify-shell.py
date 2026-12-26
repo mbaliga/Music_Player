@@ -262,7 +262,7 @@ with sync_playwright() as p:
         if page.evaluate('document.documentElement.dataset.theme') != 'light': page.click(SKY); page.wait_for_timeout(400)
         shot('drawer-open-light')
         lt = page.evaluate('''(() => { const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); };
-          const t = document.querySelector('#pageAlbums .page-title'), lb = document.getElementById('btnLibrary'), hz = document.querySelector('#pageAlbums .dm-housing'), k = document.querySelector('#pageAlbums .page-search');
+          const t = document.querySelector('#pageAlbums .page-title'), lb = document.getElementById('btnLibrary'), hz = document.querySelector('#pageAlbums .dm-thumb'), k = document.querySelector('#pageAlbums .page-search');
           const ks = getComputedStyle(k), kr = (Math.max(lum(ks.color), lum(ks.backgroundColor)) + .05) / (Math.min(lum(ks.color), lum(ks.backgroundColor)) + .05);
           return { theme: document.documentElement.dataset.theme, title: lum(getComputedStyle(t).color), records: lum(getComputedStyle(lb).color), housing: lum(getComputedStyle(hz).backgroundColor), page: lum(getComputedStyle(document.getElementById('pageAlbums')).backgroundColor), keyContrast: Math.round(kr * 100) / 100 }; })()''')
         # the header's chrome sits on the dark player surface; the round search key (bottom-right, R1-07) is a key with its own face, so its

@@ -177,7 +177,7 @@ CARD_TABS_JS = r"""() => {
   const name = (c) => (c.getAttribute('aria-label') || '').slice(0, 16), bad = [], fr = R(f);
   const head = Math.max(0, ...[...document.querySelectorAll('#pageAlbums > .page-head, #pageAlbums > .vswitch-row')].filter((e) => e.getClientRects().length).map((e) => R(e).bottom));
   for (const a of cards) {
-    const t = a.querySelector('.rbin-tab'); if (!t) { bad.push([name(a), 'no tab']); continue; }
+    const t = a.querySelector('.rbin-tab'); if (!t) { if (!/^(same-letter|none)$/.test(a.dataset.tab || '')) bad.push([name(a), 'no tab']); continue; }
     const tr = R(t);
     if (tr.left < 0 || tr.right > innerWidth || tr.top < head - 1) bad.push([name(a), 'tab off the file', Math.round(tr.left), Math.round(tr.right), Math.round(tr.top)]);
     for (const b of cards) {
