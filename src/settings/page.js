@@ -305,7 +305,7 @@ export function mountSettings(host, deps) {
 
   // ── Playback ──
   const rpm = reg(seg('Default speed', [{ value: 33.333, label: '33⅓' }, { value: 45, label: '45' }, { value: 78, label: '78' }], S('playback.defaultRpm'), T('playback.defaultRpm')));
-  const audiophile = reg(sw('Audiophile mode', 'Adds fine-tuning dials for the record to Tracks and options.', S('playback.audiophile'), T('playback.audiophile')));
+  const audiophile = reg(sw('Turntable dials', 'Adds two panels to Tracks and options: Turntable feel (how the platter and arm respond) and Latency gate. Playback and sound quality stay the same.', S('playback.audiophile'), T('playback.audiophile')));
   const coverTap = reg(seg('When I tap an album cover', [{ value: 'play', label: 'Play it' }, { value: 'open', label: 'Open it' }], S('playback.coverTap'), T('playback.coverTap')));
   const shuffleSw = reg(sw('Shuffle', 'Play an album, or Play all, in a random order.', S('playback.shuffle'), T('playback.shuffle')));
   const repeatSeg = reg(seg('Repeat', [{ value: 'off', label: 'Off' }, { value: 'all', label: 'All' }, { value: 'one', label: 'One' }], S('playback.repeat'), T('playback.repeat')));

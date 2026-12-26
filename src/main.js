@@ -223,15 +223,9 @@ function installSettingsAndSearch() {
   // default speed: applied at once when changed here; at boot only when the turntable has no remembered speed of its own
   const RPM_ID = (v) => (v >= 77 ? '78' : v >= 44 ? '45' : '33');
   if (!lsGet(LS.speed) && RPM_ID(S.get('playback.defaultRpm')) !== state.speedBase) setSpeed(RPM_ID(S.get('playback.defaultRpm')));
-  // audiophile mode (the old diamond button): persisted now
-  const btnMode = el('btnMode');
-  const applyMode = () => {
-    const on = !!S.get('playback.audiophile');
-    document.documentElement.dataset.mode = on ? 'audiophile' : 'casual';
-    btnMode.querySelector('.ic').textContent = on ? '♦' : '◦'; btnMode.classList.toggle('active', on); btnMode.setAttribute('aria-pressed', String(on));
-  };
+  // the turntable dials (Settings > Playback; was "Audiophile mode" and a key in the menu, R9-11): Turntable feel and Latency gate in Tracks and options
+  const applyMode = () => { document.documentElement.dataset.mode = S.get('playback.audiophile') ? 'audiophile' : 'casual'; };
   applyMode();
-  btnMode.addEventListener('click', () => S.set('playback.audiophile', !S.get('playback.audiophile')));
   S.subscribe((all, path) => {
     if (path === 'haptics' || path === '*') applyHaptics();
     if (path === 'playback.audiophile' || path === '*') applyMode();
@@ -2555,7 +2549,7 @@ function installToolbar() {
   walkthrough.showIfFirstRun();
   el('btnWalkthrough').addEventListener('click', () => { shell?.close(); walkthrough.show(0); });
 
-  // The ◦/♦ audiophile button, the ☾/☀ theme button and the settings they stand for: installSettingsAndSearch() below.
+  // The theme capsule and the turntable dials setting: installSettingsAndSearch() below.
 }
 
 

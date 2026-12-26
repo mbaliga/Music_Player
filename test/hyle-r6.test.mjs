@@ -46,7 +46,8 @@ test('R6-15: the drawer\'s foot has drawn glyphs and the Settings theme capsule 
   const html = read('index.html');
   const foot = html.slice(html.indexOf('<div class="drawer-foot">'), html.indexOf('</nav>'));
   assert.match(foot, /id="drawerTheme"/);
-  assert.equal((foot.match(/class="ig" aria-hidden="true"><svg/g) || []).length, 2, 'Help and Audiophile carry drawn glyphs');
+  assert.equal((foot.match(/class="ig" aria-hidden="true"><svg/g) || []).length, 1, 'Help carries a drawn glyph (the Audiophile key left the menu: R9-11)');
+  assert.ok(!/id="btnMode"/.test(foot), 'the turntable dials are a setting, not a menu key (R9-11)');
   assert.ok(!/>\?<|>☾<|<span class="ic" aria-hidden="true">◦<\/span><span class="lb"/.test(foot), 'no typed characters as icons');
   assert.ok(!/id="btnTheme"/.test(html), 'the old pill and its hidden hook are gone (R7)');
   assert.ok(!/btnTheme/.test(read('src/main.js')), 'nothing listens for it');

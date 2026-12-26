@@ -146,7 +146,7 @@
   .knob .val { font-variant-numeric: tabular-nums; color: var(--tertiary); font-size: 12px; }
   .knob input { grid-column: 1 / 3; }
 
-  /* ── Audiophile mode gating ─────────────────────────────────────────────────── */
+  /* ── Turntable dials (Settings > Playback, playback.audiophile) gating ─────────────────────────────────────────────────── */
   .audiophile-only { display: none !important; }
   [data-mode="audiophile"] .audiophile-only { display: flex !important; }
 
@@ -450,7 +450,7 @@
     <div class="drawer-foot">
       <!-- the theme: the same Hyle sun/moon capsule with Auto fused beside it as in Settings (src/settings/wire.js mounts it here, R6-15) -->
       <div class="drawer-theme" id="drawerTheme"></div>
-      <button class="drawer-pill" id="btnMode" type="button" title="Audiophile mode: shows the extra dials" aria-label="Audiophile mode"><span class="ic" aria-hidden="true" hidden>◦</span><span class="ig" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M4 13h3.2v7H4zM10.4 7h3.2v13h-3.2zM16.8 3H20v17h-3.2z" fill="currentColor"/></svg></span><span class="lb">Audiophile</span></button>
+      <!-- R9-11: the turntable dials (the old "Audiophile" key) live in Settings > Playback only -->
       <button class="drawer-pill" id="btnWalkthrough" type="button" title="How to use Runout" aria-label="Help: how to use Runout"><span class="ig" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.3 2.2c-.65.28-1 .8-1 1.5v.55" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.7" r="1.1" fill="currentColor"/></svg></span><span class="lb">Help</span></button>
       <!-- kept only for main.js's old listener (it calls settings.cycleTheme, now the same press as the capsule); never shown -->
     </div>
