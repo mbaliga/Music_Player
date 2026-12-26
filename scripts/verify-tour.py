@@ -1397,6 +1397,12 @@ def tour(b, w, h, tag, landscape=False):
             ks = page.evaluate(LYK)
             check([k['label'] for k in ks] in (['Previous song', 'Pause', 'Next song'], ['Previous song', 'Play', 'Next song']) and all(k['w'] >= 44 and k['h'] >= 44 and k['on'] and not k['dis'] for k in ks),
                   f'{tag}: the {view} sheet has Previous, Play/Pause and Next, each at least 44 px and on screen ({ks}) (R6-08)')
+            # R7: the round search key shares the play keys' row, centre on centre, and none of them runs into it
+            al = page.evaluate("""(() => { const k = document.querySelector('.rt-search-float'); const ks = [...document.querySelectorAll('.ly-ov .ly-trans .ly-tk')];
+              if (!k || !ks.length || getComputedStyle(k).display === 'none') return null; const r = k.getBoundingClientRect(), c = (b) => (b.top + b.bottom) / 2;
+              const rs = ks.map((e) => e.getBoundingClientRect()); return { dy: Math.round(Math.max(...rs.map((b) => Math.abs(c(b) - c(r)))) * 10) / 10,
+                gap: Math.round(Math.min(...rs.map((b) => r.left - b.right))) }; })()""")
+            check(al is not None and al['dy'] <= 3 and al['gap'] >= 8, f'{tag}: the {view} sheet\'s play keys sit on the search key\'s row, centre on centre, clear of it ({al}) (R7)')
             was = page.evaluate(PLAYING)
             page.click('.ly-ov .ly-play'); page.wait_for_timeout(900)
             now = page.evaluate(PLAYING); lbl = page.evaluate("document.querySelector('.ly-ov .ly-play').getAttribute('aria-label')")

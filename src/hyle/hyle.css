@@ -256,7 +256,7 @@ body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--h
 .hy-actsvg path.twin { fill: var(--hy-pane); stroke: color-mix(in srgb, var(--hy-edge) 80%, transparent); stroke-width: 1; }
 /* join: the part is the socket of the same key, a step toward its ink, its hollow holding the body's round end across a hairline seam: a plug
    seated in its socket, one object (R7: in the key's own colour the seam read as a stray curve drawn inside a square) */
-.hy-actsvg path.part { fill: color-mix(in srgb, var(--act-fill, var(--surface2)) 78%, var(--act-ink, var(--ink))); }
+.hy-actsvg path.part { fill: color-mix(in srgb, var(--act-fill, var(--surface2)) 84%, var(--act-ink, var(--ink))); }
 /* find: the glass is lighter than the key (a lens, never a hole), with a glint */
 .hy-actsvg path.glass { fill: color-mix(in srgb, var(--act-fill, var(--surface2)) 62%, var(--act-ink, var(--ink))); stroke: color-mix(in srgb, var(--act-ink, var(--ink)) 35%, transparent); stroke-width: 1; }
 .hy-actsvg path.glint { fill: none; stroke: var(--act-ink, var(--ink)); stroke-opacity: .55; stroke-width: 1.75; stroke-linecap: round; }

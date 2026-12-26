@@ -45,18 +45,21 @@ test('R3-09: fitSpine writes the longest form that fits, and re-measures', async
   el.clientWidth = 40; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short');
 });
 
-test('R7: a spine form that only just overflows is not taken (it would show an ellipsis); with no room even for the last form it is written smaller', async () => {
+test('R7: a spine form that overflows by a fraction of a pixel is not taken (it would show an ellipsis); with no room even for the last form it is written smaller', async () => {
   const { fitSpine } = await import('../src/cassette/jacket.js');
-  // whole-pixel widths: 'Short Cuts / Tiny Tapes' is 23 x 9 = 207 px; a 207 or 208 px box may still be overflowed by a fraction of a pixel
-  const el = { textContent: '', clientWidth: 207, get scrollWidth() { return this.textContent.length * 9; } };
-  assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts');
-  el.clientWidth = 206; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts');
-  el.clientWidth = 208; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts / Tiny Tapes');
+  // the page measures to the fraction: each letter is 9.02 px, the box 207.2 px wide; whole-pixel scrollWidth / clientWidth cannot tell 207.46 from 207.2
+  const doc = { createRange: () => ({ selectNodeContents(n) { this.n = n; }, getBoundingClientRect() { return { width: this.n.textContent.length * 9.02 }; } }), defaultView: { getComputedStyle: () => ({ paddingLeft: '0px', paddingRight: '0px', fontSize: '15px' }) } };
+  const el = { textContent: '', style: { transform: 'rotate(-0.3deg)', fontSize: '' }, dataset: {}, ownerDocument: doc, box: 207.2,
+    get clientWidth() { return Math.round(this.box); }, get scrollWidth() { return Math.max(this.clientWidth, Math.round(this.textContent.length * 9.02)); },
+    getBoundingClientRect() { return { width: this.box }; } };
+  assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts', '207.46 px of text in a 207.2 px box overflows');
+  assert.equal(el.style.transform, 'rotate(-0.3deg)', 'the tilt is put back after the measure');
+  el.box = 207.5; assert.equal(fitSpine(el, ['Short Cuts / Tiny Tapes', 'Short Cuts', 'Short']), 'Short Cuts / Tiny Tapes', 'an exact fit is taken (scrollWidth never reads under clientWidth)');
   // the last form at a smaller size: the width follows the font size here
   const sized = { textContent: '', clientWidth: 40, style: { fontSize: '' }, dataset: {}, ownerDocument: { defaultView: { getComputedStyle: () => ({ fontSize: '15px' }) } },
-    get scrollWidth() { const px = parseFloat(this.style.fontSize) || 15; return Math.ceil(this.textContent.length * px * 0.6); } };
+    get scrollWidth() { const px = parseFloat(this.style.fontSize) || 15; return Math.max(this.clientWidth, Math.ceil(this.textContent.length * px * 0.6)); } };
   assert.equal(fitSpine(sized, ['Short Cuts', 'Short']), 'Short');
-  assert.ok(sized.scrollWidth < sized.clientWidth, `fits at ${sized.style.fontSize}`);
+  assert.ok(Math.ceil(5 * parseFloat(sized.style.fontSize) * 0.6) <= 40, `fits at ${sized.style.fontSize}`);
   assert.ok(parseFloat(sized.style.fontSize) >= 8 && parseFloat(sized.style.fontSize) < 15);
   sized.clientWidth = 400; assert.equal(fitSpine(sized, ['Short Cuts', 'Short']), 'Short Cuts', 'room again: the full size and the longer form come back');
   assert.equal(sized.style.fontSize, '');
