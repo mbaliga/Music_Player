@@ -17,8 +17,8 @@ const LOCK = '<svg class="dm-glyph" viewBox="0 0 20 20" width="20" height="20" a
   + '<path class="dm-shut" d="M6.4 9.2V6.6a3.6 3.6 0 0 1 7.2 0v2.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="butt"/>'
   + '<path class="dm-open" d="M13.6 9.2V5.2a3.6 3.6 0 0 0-7.2 0v1.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'
   + '</svg>';
-// the hold / slide trace: a circle round the disc (its centre 20,20), starting at the top centre, clockwise (pathLength 100 = all the way round)
-const RING_D = 'M20 1.6A18.4 18.4 0 1 1 20 38.4A18.4 18.4 0 1 1 20 1.6Z';
+// the hold / slide trace: a circle round the disc (its centre 20,22), starting at the top centre, clockwise (pathLength 100 = all the way round)
+const RING_D = 'M20 3.6A18.4 18.4 0 1 1 20 40.4A18.4 18.4 0 1 1 20 3.6Z';
 const RING = `<svg class="dm-ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="dm-ring-bg" d="${RING_D}"/><path class="dm-ring-fg" d="${RING_D}" pathLength="100"/></svg>`;
 
 /** Pure: is the second tap a deliberate double tap? */

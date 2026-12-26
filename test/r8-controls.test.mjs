@@ -14,7 +14,7 @@ test('R8-03: the lock key is the disc toggle the Settings rows draw: grey off, g
   assert.match(js, /<span class="dm-housing hy-disc" aria-hidden="true"><i><\/i><\/span>/);
   assert.match(js, /"only\s*\n?\/\/ the round disc toggle as drawn \(grey\/red off, green on\)"/, 'cites the 6 Dec ruling');
   assert.ok(!/acts table/.test(js) && !/24 Dec/.test(js), 'no claim of an acts-table mapping or the segmented-control ruling');
-  assert.match(js, /RING_D = 'M20 1\.6A18\.4 18\.4 0 1 1 20 38\.4A18\.4 18\.4 0 1 1 20 1\.6Z'/, 'the hold trace is a circle round the disc');
+  assert.match(js, /RING_D = 'M20 3\.6A18\.4 18\.4 0 1 1 20 40\.4A18\.4 18\.4 0 1 1 20 3\.6Z'/, 'the hold trace is a circle round the disc');
   // the disc's on state comes from aria-pressed through hyle.css, the same rule as a Settings row's aria-checked
   assert.match(hy, /:is\(\.hy-row\[aria-checked="true"\], \.hy-tog\[aria-pressed="true"\]\) \.hy-disc \{ background: var\(--hy-ok\); \}/);
   assert.match(hy, /:is\(\.hy-row\[aria-checked="true"\], \.hy-tog\[aria-pressed="true"\]\) \.hy-disc i \{ transform: rotate\(180deg\); \}/);

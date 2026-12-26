@@ -16,13 +16,13 @@
 .dm-key:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 0; border-radius: 50%; }
 /* Hyle's round disc toggle at header size (R8-03; the owner's 6 Dec ruling, "only the round disc toggle as drawn (grey/red off, green on)").
    The disc and its white pill are hyle.css's .hy-disc, switched by .hy-tog[aria-pressed]: grey at rest (unlocked), green on (locked), the
-   pill turning clockwise to lock and anticlockwise to unlock, the colour change instant. A 30 px disc at the key's upper left; the padlock badge
+   pill turning clockwise to lock and anticlockwise to unlock, the colour change instant. A 30 px disc, centred in the key's height and left of its middle; the padlock badge
    on its lower right is a small raised chip (--dm-face, --dm-edge) holding the padlock in --dm-mark: the shackle stands open while unlocked and
    is shut while locked. Surfaces that stay dark in the light theme (the turntable, the deck) set the --dm-* colours (src/shell/chrome.css,
    src/hyle/hyle.css, src/cassette/cassette.css); the disc's own grey and green are the same in every theme. */
 .dm-key { --dm-face: var(--hy-control-surface-raised, #212128); --dm-mark: var(--ink2, #b9b9c3); --dm-on: var(--hy-accent-ink, #a593ff); --dm-on-mark: var(--hy-on-accent-ink, #07070a); --dm-edge: var(--hy-color-border-hairline, rgba(255,255,255,.08)); }
 :root[data-theme="light"] .dm-key { --dm-face: #e4e5ea; --dm-mark: #44444c; --dm-edge: rgba(0,0,0,.14); }
-.dm-key .dm-housing.hy-disc { --d: 30px; box-sizing: border-box; left: 5px; top: 5px; right: auto; margin: 0; }
+.dm-key .dm-housing.hy-disc { --d: 30px; box-sizing: border-box; left: 5px; top: 7px; right: auto; margin: 0; }
 .dm-thumb { position: absolute; right: 0; bottom: 0; width: 21px; height: 21px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%;
   background: var(--dm-face); border: 1px solid var(--dm-edge); color: var(--dm-mark); box-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .dm-thumb .dm-glyph { width: 14px; height: 14px; }
@@ -97,7 +97,7 @@ body[data-devicemode~="aod"] #arm, body[data-devicemode~="aod"] .shell-peek, bod
 body[data-devicemode~="aod"] svg *:not(.dm-key *) { fill: none !important; stroke: var(--dm-line) !important; stroke-width: 1px !important; opacity: 1 !important; }
 body[data-devicemode~="aod"] :is(button, [role=button], input, select) { border: 1px solid var(--dm-line) !important; }
 /* the lock key in AOD: lit, small, and it never sits at one fixed full-white point (shifted with the whole face) */
-body[data-devicemode~="aod"] .dm-key { -webkit-text-fill-color: initial; }
+body[data-devicemode~="aod"] .dm-key { -webkit-text-fill-color: initial; border-color: transparent !important; }   /* the disc is the key: no square outline round it */
 body[data-devicemode~="aod"] .dm-key * { -webkit-text-fill-color: initial !important; }
 body[data-devicemode~="aod"] .dm-housing { border: 1.5px solid var(--dm-accent) !important; box-shadow: 0 0 8px var(--dm-glow) !important; background: #000 !important; }
 body[data-devicemode~="aod"] .dm-housing i { background: var(--dm-accent) !important; }
