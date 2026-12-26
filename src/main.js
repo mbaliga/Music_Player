@@ -2420,7 +2420,9 @@ function installLibrary() {
 // provider and the vocal cut load on the first tap (nothing on the boot path). Lyrics follow the engine position, so a scratch or a
 // reverse spin moves them with the music.
 // a microphone (lyrics and karaoke): the old lines-and-note glyph is the one every player uses for the queue, and Up next now has its own key
-const LYRICS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+// R9-10: the lyrics key is a speech bubble with a note in it (sung words), never a microphone: a microphone reads as voice search,
+// recording or calling in (the radio's Call in), and the Up next key beside it is lines with a play mark, so lines alone would read as it too.
+const LYRICS_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5H10.5L6 20.5V17H4.5A1.5 1.5 0 0 1 3 15.5v-10A1.5 1.5 0 0 1 4.5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="10.4" cy="12.6" r="1.9" fill="currentColor"/><path d="M12.3 12.6V7.2l3.4 1.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let lyricsPanel = null, lyricsLoading = null, vocalCut = null;
 function libraryTrackFor(id, file) {
   const all = (library && library.tracks) || [];
