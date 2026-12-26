@@ -74,10 +74,12 @@ export function hash32(str) {
 }
 
 const GENERIC = /^(radio|fm|am|the)$/i;
-/** The name printed on the glass: the whole name when short, else whole words up to `max` characters ("Blue Moon Radio" -> "Blue Moon"). */
+/** The name printed on the glass, the presets and the tiles: the whole name when it fits `max` characters (R8-23: so it reads the same as the
+ *  name everywhere else), else without a trailing "Radio" / "FM", else whole words up to `max` ("Blue Moon Radio Network" -> "Blue Moon"). */
 export function shortName(name, max = 14) {
   const words = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '';
+  if (words.join(' ').length <= max) return words.join(' ');
   let w = words.slice();
   while (w.length > 1 && GENERIC.test(w[w.length - 1])) w.pop();   // "… Radio", "… FM"
   const whole = w.join(' ');

@@ -329,13 +329,24 @@ export function createShell(opts = {}) {
     let first = true;
     for (const sp of miniSub.children) { sp.classList.toggle('mb-first', first && !sp.hidden); if (!sp.hidden) first = false; }
   }
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!mini.hidden) fitSub(); }).observe(mini);
+  // R8-14: the title on one line, never cut mid-word nor with an ellipsis: a step or two smaller first (to 12 px), then whole words off its end
+  // (at least the first word stays). The whole title stays in the bar's accessible name.
+  let fullTitle = '';
+  function fitTitle() {
+    const words = fullTitle.split(/\s+/).filter(Boolean);
+    miniTitle.style.removeProperty('--mb-title-size'); miniTitle.textContent = fullTitle;
+    const over = () => miniTitle.scrollWidth > miniTitle.clientWidth + 0.5;
+    if (!miniTitle.clientWidth || !over()) return;
+    for (const px of [13, 12]) { miniTitle.style.setProperty('--mb-title-size', px + 'px'); if (!over()) return; }
+    for (let n = words.length - 1; n >= 1; n--) { miniTitle.textContent = words.slice(0, n).join(' '); if (!over()) return; }
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!mini.hidden) { fitTitle(); fitSub(); } }).observe(mini);
   function updateMini() {
     const vis = miniBarVisible(np, cur, browsingOver.has(cur));
     mini.hidden = !vis;
     card.dataset.mini = String(vis);
     if (vis) {
-      miniTitle.textContent = np.title; setSub(np.sub);
+      fullTitle = np.title; miniTitle.textContent = np.title; setSub(np.sub);
       mini.dataset.source = np.source; mini.dataset.playing = String(np.playing); mini.dataset.provenance = np.provenance || 'native';   // Hyle's mark: radium (on the phone) or alien (off it)
       miniMain.setAttribute('aria-label', `Now playing ${np.title}. Open ${np.home === cur && browsingOver.has(cur) ? 'the player' : labelOf(np.home)}`);
       miniStop.hidden = !(np.source === 'radio' && npActions.stop);
@@ -345,7 +356,7 @@ export function createShell(opts = {}) {
       miniNext.hidden = !(np.canNext && npActions.next);
       miniPrev.hidden = !(np.canPrev && npActions.prev);
       miniQueue.hidden = !(np.source === 'album' && npActions.queue);
-      fitSub();
+      fitTitle(); fitSub();
     }
   }
 

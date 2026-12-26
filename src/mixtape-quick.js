@@ -15,8 +15,9 @@ import { draftToMixtape } from './mixtape-suggest.js';
 import { unsupportedReason } from './formats.js';
 
 const clip = (s, max = MAX_NAME) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, Math.max(1, max - 1)).trimEnd() + '…' : t; };
-/** Shortened by whole words with an ellipsis, never inside a word ("Lift Your Skinny Fists…", not "Lift Your Skinny Fis…", R7-09); a first
- *  word longer than `max` alone is cut by characters, as a last resort. */
+/** Shortened by whole words, never inside a word and with no ellipsis ("Lift Your Skinny Fists", not "Lift Your Skinny Fis…", R7-09; the
+ *  name is a label the person can edit, and the "Tape made" card names it whole: R8-18); a first word longer than `max` alone is cut by
+ *  characters, as a last resort. */
 const clipWords = (s, max = MAX_NAME) => {
   const t = String(s || '').replace(/\s+/g, ' ').trim();
   if (t.length <= max) return t;
@@ -24,7 +25,7 @@ const clipWords = (s, max = MAX_NAME) => {
   let out = '';
   for (const w of words) { const next = out ? out + ' ' + w : w; if (next.length > max - 1) break; out = next; }
   out = out.replace(/[\s,.;:·•\/|–—-]+$/, '');
-  return out ? out + '…' : clip(t, max);
+  return out || clip(t, max);
 };
 const identOf = (t) => (t && t.id) || trackKey(t || {});
 

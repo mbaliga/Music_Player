@@ -124,7 +124,9 @@ test('stepping (arrow keys) moves station to station and stops at the ends', () 
 });
 
 test('names on the glass: short names, two rows where they would collide', () => {
-  assert.equal(shortName('Gold Pin Radio'), 'Gold Pin');
+  assert.equal(shortName('Gold Pin Radio'), 'Gold Pin Radio', 'R8-23: a name that fits is printed whole, as it reads everywhere else');
+  assert.equal(shortName('Blue Moon Radio Network', 12), 'Blue Moon', 'a long one drops its "Radio" tail, then words');
+  assert.equal(shortName('Rattletrap Radio'), 'Rattletrap');
   assert.equal(shortName('Lamplight'), 'Lamplight');
   assert.equal(shortName('Salt & Static'), 'Salt & Static');
   assert.equal(shortName('Jazz FM London Smooth Classics'), 'Jazz FM London');

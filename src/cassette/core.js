@@ -86,6 +86,14 @@ const global = typeof window !== 'undefined' ? window : globalThis;
   function mix(a, b, t) { var A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map(function (v, i) { return v + (B[i] - v) * t; })); }
   function shade(c, t) { return t < 0 ? mix(c, '#000000', -t) : mix(c, '#ffffff', t); }
   function lum(c) { var a = hex2rgb(c); return (0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]) / 255; }
+  /* WCAG contrast of two hex colours; the colour of `cands` that reads best on `bg` (R8-19: the side letter on its badge) */
+  function relLum(c) { var a = hex2rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
+  function contrast(a, b) { var x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function bestOn(bg, cands) { var best = cands[0], k = -1; cands.forEach(function (c) { var r = contrast(c, bg); if (r > k + 0.01) { k = r; best = c; } }); return best; }
+  /* the side letter on its badge: the paper's colour while that reads (3:1 or more), else whichever of the ink, white or near-black reads best */
+  function sideInk(badge, paper, ink) { return contrast(paper, badge) >= 3 ? paper : bestOn(badge, [ink, '#FFFFFF', '#1B1B1B']); }
+  /* a badge as pale (or dark) as the paper under it gets an ink rim, so the disc itself still shows */
+  function badgeRim(badge, paper, ink) { return contrast(badge, paper) < 1.5 ? ' stroke="' + ink + '" stroke-opacity=".45" stroke-width="2"' : ''; }
   function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -100,7 +108,7 @@ const global = typeof window !== 'undefined' ? window : globalThis;
   }
   function strokeAttrs(o) { return o.stroke ? ' stroke="' + o.stroke + '" stroke-width="' + (o.sw || 1) + '"' + (o.sop != null ? ' stroke-opacity="' + o.sop + '"' : '') : ''; }
   var h = {
-    PRINT: PRINT, esc: esc, mix: mix, shade: shade, lum: lum, text: txt,
+    PRINT: PRINT, esc: esc, mix: mix, shade: shade, lum: lum, text: txt, contrast: contrast, sideInk: sideInk, badgeRim: badgeRim,
     rect: function (x, y, w, hh, fill, o) { o = o || {}; return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (o.rx || 0) + '" fill="' + fill + '"' + (o.op != null ? ' fill-opacity="' + o.op + '"' : '') + strokeAttrs(o) + (o.rot ? ' transform="rotate(' + o.rot + ' ' + (x + w / 2) + ' ' + (y + hh / 2) + ')"' : '') + '/>'; },
     circle: function (x, y, r, fill, o) { o = o || {}; return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"' + (o.op != null ? ' fill-opacity="' + o.op + '"' : '') + strokeAttrs(o) + '/>'; },
     ellipse: function (x, y, rx, ry, fill, o) { o = o || {}; return '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + fill + '"' + (o.op != null ? ' fill-opacity="' + o.op + '"' : '') + strokeAttrs(o) + (o.rot ? ' transform="rotate(' + o.rot + ' ' + x + ' ' + y + ')"' : '') + '/>'; },
@@ -314,7 +322,10 @@ const global = typeof window !== 'undefined' ? window : globalThis;
       out += '<text x="141" y="107" text-anchor="middle" font-family="' + pen.family + '" font-size="' + (50 * Math.min(pen.k, 1.1)).toFixed(0) + '" fill="' + ink + '" fill-opacity=".9">' + esc(side) + '</text><path d="M170 54V130" stroke="' + rule + '" stroke-opacity=".35"/>';
       x0 = 184;
     } else if (F.badge === 'dot') {
-      out += '<circle cx="146" cy="92" r="24" fill="' + S.accent + '"/><text x="146" y="101" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + S.paper + '">' + esc(side) + '</text>';
+      // R8-19: the letter takes the paper's colour while that reads on the badge (3:1 or more), else whichever of the ink, white or near-black
+      // reads best, so it never vanishes into a pale accent; a badge as pale as the paper gets an ink rim, so the disc itself still shows
+      var dotInk = sideInk(S.accent, S.paper, ink), rim = badgeRim(S.accent, tone, ink);
+      out += '<circle cx="146" cy="92" r="24" fill="' + S.accent + '"' + rim + '/><text x="146" y="101" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + dotInk + '" data-part="side-letter">' + esc(side) + '</text>';
       x0 = 188;
     } else if (F.badge === 'ring') {
       out += '<circle cx="146" cy="92" r="24" fill="none" stroke="' + ink + '" stroke-opacity=".7" stroke-width="2.2"/><text x="146" y="101" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + ink + '">' + esc(side) + '</text>';

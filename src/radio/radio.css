@@ -1,7 +1,7 @@
 /* radio.css — the Radio tab: the radio set (src/radio/tuner.js), the now-playing part of its screen (the sessions' panels), the shelf's
    tiles and the call sheet. Colours are Hyle tokens only (src/hyle/tokens.css): the set's body, screen and keys use Hyle's control
    materials (--hy-control-*), which do not change with the light or dark theme, like the turntable and the cassette deck; the accent
-   (--violet, the user's accent choice) lights the needle, the Play key and the tuned preset. Loaded from index.html after the shell sheets.
+   (the user's accent in its deck shade, --hy-deck-accent-ink, in both themes: R8-10) lights the needle, the Play key and the tuned preset. Loaded from index.html after the shell sheets.
    Local custom properties (all derived from tokens): --set-ink, --set-dim, --set-faint (the set's printing), --set-lit (accent glow),
    --screen-dim (the quiet text on the station display). --set-dim and --screen-dim are opaque mixes of the ink into the material, so the
    printing reads at 4.5:1 or better on every face it sits on (the body, the keys, the display); --set-faint is for rules and rings only.
@@ -16,6 +16,10 @@
 
 /* ── the set: one object ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .radio-set {
+  /* R8-10: the set is a dark instrument in every theme, so everything in it takes the deck's accent (tokens.css --hy-deck-*): the needle, the
+     Play key and the tuned preset are one violet in the light theme too, never the light ground's deep accent beside the lavender */
+  --violet: var(--hy-deck-accent-ink); --on-accent: var(--hy-deck-on-accent-ink);
+  --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink);
   --set-ink: var(--hy-color-palette-ink-full);
   --set-dim: color-mix(in srgb, var(--hy-color-palette-ink-pure) 64%, var(--hy-control-surface));      /* 5:1 on the lightest key face */
   --set-faint: var(--hy-color-palette-ink-faint);
@@ -117,7 +121,13 @@
 .radio-set .ai-card.in-set .ai-note.warn::before { content: "! "; }
 .radio-set .call-row { font-size: 13px; }
 .radio-set .call-row-note { color: var(--screen-dim); white-space: normal; overflow: visible; }
-.radio-set .call-row:has(> .call-row-note[data-phase="idle"]) { display: none; }   /* the hint is the Call in key's own name; a queued call is said here */
+/* the hint is the Call in key's own name; a queued call is said here. R8-12: the line's room is kept while no call waits (hidden, not removed),
+   so a call being queued moves nothing below it; the captions give up a line of their height for it (they scroll a long sentence) */
+.radio-set .call-row:has(> .call-row-note[data-phase="idle"]) { visibility: hidden; }
+.radio-set .call-row-note { display: block; min-height: 1.3em; line-height: 1.3; }
+.radio-set .ai-card.in-set > .ai-note:empty { grid-row: 2; grid-column: 1; }   /* an empty note takes no row (nor its gap): it waits in the song's cell, still rendered (a live region) */
+@media (orientation: portrait) { .radio-set .ai-card.in-set:has(> .call-row) .ai-captions { height: 2.6em; } }
+@media (orientation: portrait) and (min-height: 860px) { .radio-set .ai-card.in-set:has(> .call-row) .ai-captions { height: 3.9em; } }
 .radio-set .call-ring { margin-top: 4px; background: var(--hy-control-surface-raised); box-shadow: 0 0 0 2px var(--violet); }
 
 /* ── the meter: TALK | MUSIC ────────────────────────────────────────────────────────────────────────────────────────────────── */

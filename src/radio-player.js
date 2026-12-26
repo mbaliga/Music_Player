@@ -137,7 +137,7 @@ export class RadioUI {
   _kindLabel(st) {
     if (!isYou(st.station)) return '';
     const cfg = this._cfg(), by = writerLabel(cfg);
-    if (st.kind === 'you') return by ? `Your show · by ${by}` : 'Your show · offline';
+    if (st.kind === 'you') return by ? `Your show · by ${by}` : 'Your show';   // with no writer it works offline: its line on the set says so in the one phrase (R8-23)
     return youCityReady(cfg).ok ? `Your city · by ${by}` : 'Your city';
   }
 

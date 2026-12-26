@@ -75,7 +75,7 @@ test('R3-21: a note writes a name whole, or shortened by words', async () => {
   const { noteName, NAME_MAX } = await import('../src/ui/toast.js');
   assert.equal(noteName('Double Set · CD 1 / Cold Front'), 'Double Set · CD 1 / Cold Front');
   const long = 'The Very Long Anthology of Rainy Tuesday Afternoons / The Orchestra of Everything';
-  assert.equal(noteName(long), 'The Very Long Anthology of Rainy Tuesday…');
+  assert.equal(noteName(long), 'The Very Long Anthology of Rainy Tuesday');   // R8-18: whole words, no ellipsis
   assert.ok(noteName(long).length <= NAME_MAX);
   assert.equal(noteName('Morning Walk / Bright Eyes Ensemble And Friends Of The Band', 20), 'Morning Walk');
   assert.equal(noteName('Supercalifragilisticexpialidocious', 10), 'Supercalifragilisticexpialidocious');   // one word: whole, the note wraps it

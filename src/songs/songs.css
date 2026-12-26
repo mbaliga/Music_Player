@@ -73,6 +73,13 @@
   background: radial-gradient(circle, var(--hy-control-surface) 0 3px, color-mix(in srgb, var(--hy-color-palette-field-void) 60%, transparent) 3.5px 15px, transparent 15.5px),
               repeating-radial-gradient(circle, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px);
   box-shadow: 0 0 0 1px var(--hy-control-rim-soft); }
+/* R8-09: a song from a CD album shows a CD peeking out (the carousel's and the CD player's disc: the same silver sweep as fx.css's CD), with its
+   clear hub and the hole through it, never a black record */
+.sg-grid .sg-art[data-art="cover"][data-kind="cd"]::before {
+  --sg-cd: color-mix(in srgb, var(--hy-color-palette-ink-pure) 80%, var(--hy-color-palette-provenance-cloud));
+  background: radial-gradient(circle closest-side, var(--surface2) 0 12%, color-mix(in srgb, var(--hy-color-palette-ink-pure) 35%, transparent) calc(12% + .5px) 36%, var(--hy-color-palette-material-stone) calc(36% + .5px) calc(38% + .5px), transparent calc(38% + 1px)),
+              conic-gradient(from 20deg, var(--sg-cd), var(--hy-color-palette-material-stone), var(--hy-color-palette-ink-pure), var(--hy-color-palette-material-stone), var(--sg-cd));
+  box-shadow: 0 0 0 1px var(--hy-control-rim-soft), inset 0 0 0 1px color-mix(in srgb, var(--hy-color-palette-field-void) 25%, transparent); }
 .sg-grid .sg-art[data-art="cover"] .sg-cover { display: block; position: absolute; left: 0; top: 0; width: 88px; height: 88px; border-radius: 4px; overflow: hidden;
   background: var(--hy-control-surface) center / cover no-repeat;
   box-shadow: 0 0 0 1px var(--hy-control-rim-soft), 3px 0 8px color-mix(in srgb, var(--hy-color-palette-field-void) 45%, transparent); }

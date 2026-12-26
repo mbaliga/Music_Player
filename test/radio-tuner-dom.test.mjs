@@ -94,7 +94,7 @@ test('with the shows loaded the band settles on the first show, names it, and of
   const first = sorted()[0];
   assert.equal(read.dataset.k, `canned|${first.id}`);
   assert.equal(text(read, '.tuner-name'), first.name);
-  assert.equal(text(read, '.tuner-kind'), 'Offline show');
+  assert.equal(text(read, '.tuner-kind'), 'Works offline');   // R8-23: the one phrase
   assert.equal(glass.getAttribute('role'), 'slider');
   assert.equal(glass.getAttribute('aria-valuetext'), `${first.dial} FM, ${first.name}`);
   assert.equal(play.hidden, false);

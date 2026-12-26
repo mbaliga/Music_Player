@@ -21,7 +21,7 @@ test('R7-03: the card file never stacks above its room: a short screen holds few
 
 test('R7-03: the card tabs stand at the sides, right and left in turn, inside the card\'s own button', () => {
   const js = rd('src/browse/record-bin.js'), css = rd('src/browse/shelf.css');
-  assert.match(js, /'rbin-tab ' \+ \(i % 2 \? 'rbin-tab-l' : 'rbin-tab-r'\)/);
+  assert.match(js, /'rbin-tab rbin-tab-' \+ tb\.side/);   // R8-08: the sides take turns among the tabbed cards (indexTabs)
   assert.match(css, /\.rbin-tab-r \{ left: calc\(100% - var\(--rb-tabw, 0px\) \+ 2px\)/);
   assert.match(css, /\.rbin-file \.rbin-sl \{ left: calc\(50% - var\(--rb-size\) \/ 2 - var\(--rb-tabw\)\); width: calc\(var\(--rb-size\) \+ 2 \* var\(--rb-tabw\)\)/);
   assert.match(js, /W = root\.offsetWidth \|\| 360; H = root\.offsetHeight \|\| 400;/, 'measured by layout, not by the zooming box on screen');
