@@ -62,3 +62,11 @@ test('cassette labels are fitted once laid out: an unmeasured svg is watched (Re
   assert.match(core, /if \(!fit\(svg\)\) watchFit\(svg\);/);
   assert.match(core, /function watchFit\(svg\)/);
 });
+
+test('R7-09: no now-line name is cut with an ellipsis: a long one runs as a ticker; a tour audit counts any CSS ellipsis that cuts words', () => {
+  const css = rd('src/turntable/turntable.css'), st = rd('src/turntable/stage.js'), lib = rd('src/turntable/library.css');
+  assert.ok(!/\.tt-now-(title|sub) \{[^}]*text-overflow: ellipsis/.test(css), 'the now line has no CSS ellipsis');
+  assert.match(css, /@keyframes tt-tick/); assert.match(st, /function tick\(box, tx\)/);
+  assert.ok(!/\.tl-landscape[^{]*\.tl-title \{[^}]*line-clamp/.test(lib), 'the landscape album title is never clamped');
+  assert.match(rd('scripts/verify-tour.py'), /1c\. R7-09: ANY visible text that CSS cuts with an ellipsis/);
+});
