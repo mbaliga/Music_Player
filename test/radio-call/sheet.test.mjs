@@ -1,5 +1,5 @@
 // The call sheet and the incoming-call card (src/radio/call/sheet.js) on a small stand-in DOM, with a fake recorder: the three states
-// (ready "On air in the next break" -> recording -> sent), the typed fallback when there is no microphone, the request shown after
+// (ready "Say something for the hosts" -> recording -> sent), the typed fallback when there is no microphone, the request shown after
 // sending, Cancel call, the privacy note behind the info key, and the ring card's Answer / Decline / missed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,7 +58,7 @@ test('ready -> recording -> sent: the status says when it airs, the music is duc
     const sh = openCallSheet({ session: s, doc, win: withMic, recorderFactory: fakeRecorder(), stationName: 'You City' });
     assert.equal(s.open, true);
     assert.equal(sh.state(), 'ready');
-    assert.equal(part(sh.el, 'call-status').textContent, 'On air in the next break.');
+    assert.equal(part(sh.el, 'call-status').textContent, 'Say something for the hosts. It goes out in the next break.');   // R9-17: not "On air" before anything is sent
     assert.ok(sh.el.find((e) => e.textContent === 'Call You City Radio'), 'the full station name, never "Call You City" (R1-33)');
     // the privacy note sits behind the info key
     const key = part(sh.el, 'call-privacy');

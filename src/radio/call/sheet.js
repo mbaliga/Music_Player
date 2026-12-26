@@ -3,7 +3,7 @@
 // privacy note, a capsule text field for typing. Browser glue only; what goes on air and when is decided in the show (show-runner.js).
 //
 //   openCallSheet({ session, mode: 'in'|'out', question?, stationName?, doc?, win?, recorderFactory?, onClose? }) -> { el, close, state() }
-//     states: ready ("On air in the next break") -> recording (the timer, the words as they are heard) -> sent; typing is the fallback
+//     states: ready ("Say something for the hosts. It goes out in the next break.", R9-17: nothing is on air before it is sent) -> recording (the timer, the words as they are heard) -> sent; typing is the fallback
 //     when there is no microphone or no permission, and can be chosen at any time ("Type instead").
 //   mountRingCard(host, { question, stationName, onAnswer, onDecline, timeoutMs, timers }) -> { el, remove() }
 //
@@ -56,7 +56,7 @@ export function openCallSheet({ session, mode = 'in', question = '', stationName
     alt.hidden = false;
     main.disabled = false;
     if (s === 'ready') {
-      status.textContent = words || (answering ? 'Say your answer: it goes on air right after.' : 'On air in the next break.');
+      status.textContent = words || (answering ? 'Say your answer: it goes on air right after.' : 'Say something for the hosts. It goes out in the next break.');
       main.textContent = 'Start talking'; alt.textContent = 'Type instead';
     } else if (s === 'recording') {
       status.textContent = words || 'Recording. Talk now.';

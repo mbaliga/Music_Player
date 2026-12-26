@@ -1360,7 +1360,7 @@ def tour(b, w, h, tag, landscape=False):
     step('radio tuner', s_radio_tuner)
 
     # ── 6c. Calling in to You Radio, typed (the harness has no microphone, so the sheet's typed fallback is used): the playing station's
-    #       Call in key opens the Hyle sheet ("On air in the next break"), a typed request that names a song in the library is matched and
+    #       Call in key opens the Hyle sheet ("Say something for the hosts"), a typed request that names a song in the library is matched and
     #       shown as next up, and the call waits for the next break. The station is stopped and the flag put back afterwards. ────────────
     def s_radio_call():
         radio_ready(page)      # You and You City are always on the dial; preset 1 is You
@@ -1374,7 +1374,7 @@ def tour(b, w, h, tag, landscape=False):
         page.click('.set-keys [data-act="call-in"]')
         page.wait_for_selector('.call-sheet[role=dialog]', timeout=5000)
         st = page.inner_text('.call-sheet [data-part="call-status"]')
-        check(st.startswith('On air in the next break') or 'type' in st.lower(), f'{tag}: the call sheet opens ("{st}")')
+        check((st.startswith('Say something for the hosts') or 'type' in st.lower()) and not st.startswith('On air'), f'{tag}: the call sheet opens, and says nothing is on air before it is sent ("{st}") (R9-17)')
         check(page.locator('.call-sheet .hy-info[data-part="call-privacy"]').count() == 1, f'{tag}: the privacy note is behind a Hyle info key')
         shot(page, 'radio-call-sheet')
         if page.get_attribute('.call-sheet', 'data-state') == 'ready': page.click('.call-sheet [data-act="alt"]')   # Type instead (no microphone here)
