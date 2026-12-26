@@ -168,6 +168,29 @@ PLAY_KEYS_JS = r"""(sel) => {
   return out;
 }"""
 
+# R7-03: the card file's index tabs. Each tab is checked against the art of every card behind it (a card in front covers the tab, so it
+# cannot be covered by it), inset 4 px for the 3D boxes' slant; the deepest card's art stands inside the file, under the view switch.
+CARD_TABS_JS = r"""() => {
+  const f = document.querySelector('#pageAlbums .rbin-file'); if (!f) return null;
+  const R = (e) => e.getBoundingClientRect(), cut = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const cards = [...f.querySelectorAll('.rbin-sl')].filter((c) => c.style.display !== 'none' && c.style.visibility !== 'hidden' && !(c.style.opacity !== '' && +c.style.opacity < 0.05) && c.style.pointerEvents !== 'none');
+  const name = (c) => (c.getAttribute('aria-label') || '').slice(0, 16), bad = [], fr = R(f);
+  const head = Math.max(0, ...[...document.querySelectorAll('#pageAlbums > .page-head, #pageAlbums > .vswitch-row')].filter((e) => e.getClientRects().length).map((e) => R(e).bottom));
+  for (const a of cards) {
+    const t = a.querySelector('.rbin-tab'); if (!t) { bad.push([name(a), 'no tab']); continue; }
+    const tr = R(t);
+    if (tr.left < 0 || tr.right > innerWidth || tr.top < head - 1) bad.push([name(a), 'tab off the file', Math.round(tr.left), Math.round(tr.right), Math.round(tr.top)]);
+    for (const b of cards) {
+      if (b === a || +b.style.zIndex > +a.style.zIndex) continue;
+      const a0 = R(b.querySelector('.rbin-art')), ar = { left: a0.left + 4, right: a0.right - 4, top: a0.top + 4, bottom: a0.bottom - 4 };
+      if (cut(tr, ar) > 0) bad.push([name(a) + ' tab', 'on', name(b), Math.round(cut(tr, ar))]);
+    }
+    const ar = R(a.querySelector('.rbin-art'));
+    if (ar.top < Math.max(fr.top, head) - 1) bad.push([name(a), 'stands under the view switch', Math.round(ar.top), Math.round(head)]);
+  }
+  return { n: cards.length, bad, cap: (document.querySelector('.rbin-cap-t') || {}).textContent };
+}"""
+
 def open_menu(page):
     """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
     menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
@@ -629,6 +652,33 @@ AUDIT_JS = r'''(opts) => {
     }
   }
 
+  // 1c. R7-09: ANY visible text that CSS cuts with an ellipsis (text-overflow: ellipsis, or a -webkit-line-clamp), not only a control's:
+  // a title, a caption, a toast. It counts when the words really are cut: the laid-out text is wider than the box it shows in, measured to
+  // the fraction of a pixel (scrollWidth and clientWidth are whole pixels). An element may opt out only with data-clip-ok="<why>", a
+  // reason a reader can check (none do today).
+  { const seenTxt = new Set(issues.overflow);
+    for (const h of all('*')) {
+      if (MEDIA(h) || h.closest('svg') || h.closest('[data-clip-ok]')) continue;
+      const s = cs(h); const clampN = s.webkitLineClamp && s.webkitLineClamp !== 'none';
+      if (s.textOverflow !== 'ellipsis' && !clampN) continue;
+      if (!/\S/.test(h.textContent || '') || !shown(h)) continue;
+      const v = vrect(h); if (!v || occluded(h, v.cx, v.cy)) continue;
+      const label = clip(h.textContent, 40), where = `"${label}" ${desc(h)}`;
+      if ([...seenTxt].some((m) => m.startsWith(where))) continue;
+      let cutW = 0, cutH = 0;
+      if (clampN) { if (h.scrollHeight > h.clientHeight + 1) cutH = h.scrollHeight - h.clientHeight; }
+      else if (/hidden|clip/.test(s.overflowX)) {
+        const b = h.getBoundingClientRect(), inner = b.width - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0) - (parseFloat(s.borderLeftWidth) || 0) - (parseFloat(s.borderRightWidth) || 0);
+        const rg = document.createRange(); rg.selectNodeContents(h);
+        const rs = [...rg.getClientRects()].filter((r) => r.width >= 0.5 && r.height >= 1);
+        const left = rs.length ? Math.min(...rs.map((r) => r.left)) : 0, right = rs.length ? Math.max(...rs.map((r) => r.right)) : 0;
+        if (rs.length && right - left > inner + 0.5) cutW = right - left - inner;
+        else if (h.scrollWidth > h.clientWidth + 0.5) cutW = h.scrollWidth - h.clientWidth;
+      }
+      if (cutW > 0 || cutH > 0) issues.overflow.push(`${where}: text cut with an ellipsis (${cutW ? `${Math.ceil(cutW)} px too wide` : `${Math.ceil(cutH)} px of lines hidden`})`);
+    }
+  }
+
   // 1b. a field's placeholder (the hint a person reads before typing) cut off by the field
   { const cv = document.createElement('canvas').getContext('2d');
     for (const f of all('input[placeholder], textarea[placeholder]')) {
@@ -968,6 +1018,16 @@ def tour(b, w, h, tag, landscape=False):
         hid = page.evaluate("(() => { const l = document.querySelector('#ttStage .tt-lib'); return !!l && !!l.closest('[inert]'); })()")
         check(hid and not page.evaluate(STAGE_EXPOSED_JS), f'{tag}: under the card file the carousel and the turntable are both out of TalkBack and Tab (R2-05)')
         shot(page, 'card-file')
+        # R7-03: no card's index tab sits on the art (the printed name) of a card behind it, the deepest card stands below the view switch, and
+        # every tab is on screen: from the first record and from two further on (fewer cards behind, each band wider)
+        tab_bad = []
+        page.focus('.rbin [role=listbox]')
+        for step in range(3):
+            r = page.evaluate(CARD_TABS_JS)
+            if not r or r['n'] < 1 or r['bad']: tab_bad.append(r)
+            page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown'); page.wait_for_timeout(900)
+        page.keyboard.press('Home'); page.wait_for_timeout(900)
+        check(not tab_bad, f'{tag}: card file: no index tab covers the name of a record behind it, and the top card stands clear of the view switch ({tab_bad[:2]})')
         bx, by = center(page, '#pageAlbums .rbin')[:2]
         c0 = page.evaluate("document.querySelector('.rbin [role=listbox]').getAttribute('aria-activedescendant')")
         T.drag(T.line(bx, by + 60, bx, by - 40, 8)); page.wait_for_timeout(700)
@@ -1591,6 +1651,9 @@ def tour_landscape(b):
         shot(page, 'playing')
         # R6-08: the lyrics sheet's Previous / Play-Pause / Next are on screen and at least 44 px at every landscape size, in both views
         page.click('.page:not([hidden]) .ly-key'); page.wait_for_selector('.ly-ov:not([hidden])', timeout=8000); page.wait_for_timeout(800)
+        # R7-07: the demo record plays, so the sheet names it and says why there are no lyrics, never "Nothing playing"
+        lyt = page.evaluate("[document.querySelector('.ly-ov .ly-title').textContent, (document.querySelector('.ly-ov .ly-msg:not([hidden])') || {}).textContent || '']")
+        check(lyt[0] == 'Demo record' and 'demo record' in lyt[1].lower(), f'{tag}: with the demo record playing, the lyrics sheet names it and says it has no lyrics ({lyt})')
         LYK = """(() => [...document.querySelectorAll('.ly-ov .ly-trans .ly-tk')].map(b => { const r = b.getBoundingClientRect();
           return { label: b.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), dis: b.disabled,
             on: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.ly-tk') === b }; }))()"""
@@ -1808,6 +1871,9 @@ def phase_sweep(b, w, h, theme):
         for lay in ['arc', 'grid', 'list']:
             page.evaluate(f"{APP}.songs().setLayout('{lay}')"); page.wait_for_timeout(700); shot(f'songs-{lay}', want=br if lay != 'arc' else None)
         radio_ready(page); page.wait_for_timeout(600); shot('radio')
+        # R7-08: the radio set fits whole in its scroller (both preset rows, the dial glass), at every landscape size the sweep runs
+        rs = page.evaluate("(() => { const s = document.querySelector('#paneRadio .radio-scroll'); return [s.scrollHeight, s.clientHeight]; })()")
+        check(rs[0] <= rs[1] + 1, f'{tag}: the radio set fits its screen without a scroll, both preset rows whole (content {rs[0]} px in {rs[1]} px)')
         drawer_to(page, 'booth'); page.wait_for_selector('.fx-row', timeout=10000); page.wait_for_timeout(400)
         idle = page.locator('.fx-idle button')      # nothing plays yet: the pad's own card offers Play (the Booth plays on a spinning record)
         if idle.count() and idle.first.is_visible(): idle.first.click(); page.wait_for_timeout(1200)
@@ -2413,6 +2479,8 @@ def phase_long(b, w=412, h=915):
         row(len(LONG_FMTS)).tap(); page.wait_for_timeout(2500)
         after, notes = page.evaluate(NOWQ), page.evaluate('window.__notes')
         check(any(f'Cannot play "{BROKEN[1]}"' in n for n in notes), f'{tag}: a tap on a song that cannot play says which song ({notes})')
+        bn = [n for n in notes if 'Cannot play' in n]
+        check(bn and all("can't read" in n and not re.search(r'decod|encodingerror|audio data', n, re.I) for n in bn), f'{tag}: ... in plain words, never the decoder\'s own message ({bn}) (R7-11)')
         check(after and before and after[0] == before[0] and after[1] == before[1] and pstate(page)['playing'] and rms(page) > 0.01,
               f'{tag}: ... and the song that was playing goes on, nothing else starts ({before} -> {after})')
         shot(page, 'broken-song-note')

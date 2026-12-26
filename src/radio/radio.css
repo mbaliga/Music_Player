@@ -285,7 +285,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto auto 1fr;   /* the right column the widest: its three presets keep a station's one-word name whole (Rattletrap, Lamplight) at 780 x 360 */
     grid-template-areas: "screen top deck" "screen meter deck" "screen glass presets"; }
   .radio-set > .set-help { grid-area: auto / 1 / auto / -1; }   /* an implicit row, only when shown: no empty gap */
-  .radio-set > .set-screen { align-self: stretch; min-height: 0; }
+  .radio-set > .set-screen { align-self: stretch; min-height: 0; contain: size; overflow-y: auto; overscroll-behavior: contain; }   /* the display takes the rows' height and scrolls its own words; a long note never stretches the set past the screen (R7-08) */
   .radio-set > .set-presets { align-self: end; }
   .radio-set > .tuner-glass { align-self: end; }
   .radio-set > .set-deck { align-self: start; }
@@ -293,6 +293,15 @@
   .tuner-freq b { font-size: 32px; }
   .tuner-name { font-size: var(--hy-font-size-lg); }
   .radio-set .ai-card.in-set .ai-captions { height: 5.2em; }
+}
+/* a very short landscape screen (780 x 360): the set fits whole above the band kept for the search key (R7-08): the right column widens so
+   each preset keeps its name on one line, the knob is smaller and the set's padding tighter, so both preset rows show without a scroll */
+@media (orientation: landscape) and (max-height: 380px) {
+  .radio-set { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.4fr); row-gap: 6px; padding: 6px 10px 6px; }
+  .set-deck { grid-template-columns: 88px minmax(0, 1fr); gap: 12px; }
+  .set-knob { width: 88px; height: 88px; }
+  .set-knob-cap { inset: 10px; }
+  .set-presets { gap: 5px; }
 }
 /* a very narrow phone: a smaller knob, so the keys keep room for whole words */
 @media (max-width: 340px) {

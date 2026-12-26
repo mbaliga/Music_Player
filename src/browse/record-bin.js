@@ -81,6 +81,14 @@ export function cardBand(size, room = null, knobs = CARD, bands = knobs.bands) {
   let sum = 0; for (let k = 0; k < bands; k++) sum += knobs.recede ** Math.min(k, bands - 1) * Math.min(1, bands - k);
   return clamp(room / sum, knobs.minBand * size, knobs.maxBand * size);
 }
+/** How many bands (cards behind the front one) the room holds at no less than minBand each: knobs.bands when it is roomy or unknown. */
+export function cardFit(size, room = null, knobs = CARD) {
+  if (!(room > 0)) return knobs.bands;
+  let fit = knobs.bands;
+  const sum = (b) => { let t = 0; for (let k = 0; k < b; k++) t += knobs.recede ** Math.min(k, b - 1) * Math.min(1, b - k); return t; };
+  while (fit > 1 && room / sum(fit) < knobs.minBand * size - 1e-9) fit--;
+  return fit;
+}
 /** How far above the front card's top edge card d's top edge stands (px), for first band `band`: the receding bands summed, fractional d too. */
 export function cardRise(d, band, knobs = CARD) {
   const q = knobs.recede, k = Math.floor(d), f = d - k;
@@ -98,10 +106,12 @@ const leanFactor = (s, h, tilt, P) => { const a = tilt * Math.PI / 180; return M
 export function cardPoses(n, cursor, size, knobs = CARD, room = null) {
   // near the end of the library fewer sleeves stand behind: they share the room among themselves (each band wider, up to maxBand), so the file
   // still fills the space above the front card (shared by at least two, so the last sleeve never stands alone halfway up the screen)
-  const out = [], band = cardBand(size, room, knobs, clamp(n - 1 - cursor, 2, knobs.bands));
+  // a short screen holds fewer bands: never so many that the narrowest band would have to stand above the file's top (R7-03, 360 x 640)
+  const fit = cardFit(size, room, knobs), behind = Math.min(knobs.behind, fit + 1);
+  const out = [], band = cardBand(size, room, knobs, clamp(n - 1 - cursor, Math.min(2, fit), fit));
   for (let i = 0; i < n; i++) {
     const d = i - cursor;
-    if (d < -knobs.ahead || d > knobs.behind) { out.push({ i, visible: false }); continue; }
+    if (d < -knobs.ahead || d > behind) { out.push({ i, visible: false }); continue; }
     if (d < 0) {                                             // flipped past: falling forward about its bottom edge, fading
       const f = Math.min(1, -d);
       out.push({ i, visible: true, d, y: 0, zt: 0, scale: 1, rotX: -knobs.flip * f, opacity: clamp(1 + d * 1.25, 0, 1), z: 2000 + Math.round(d * 10), shade: 0, band });   // gone by the time it lies flat (it never covers the caption)
@@ -114,7 +124,7 @@ export function cardPoses(n, cursor, size, knobs = CARD, room = null) {
       y: shown - size - cardRise(d, band, knobs),
       zt: -knobs.depth * d,
       scale, rotX,
-      opacity: d > knobs.behind - 1 ? clamp(knobs.behind - d, 0, 1) : 1,
+      opacity: d > behind - 1 ? clamp(behind - d, 0, 1) : 1,
       z: 1000 - Math.round(d * 10),
       shade: Math.min(0.55, d * knobs.shade),
     });
@@ -184,19 +194,22 @@ export function mountRecordBin(host, opts) {
     const a = el('span', 'rbin-art', b); const pic = art && art(it, 'tile'); if (pic) a.appendChild(pic);
     el('i', 'rbin-shade', b).setAttribute('aria-hidden', 'true');
     if (!landscape) {
-      // the card's index tab (the title's letter), standing above its top edge like a divider in a card file
-      const t = el('span', 'rbin-tab', b); t.setAttribute('aria-hidden', 'true'); t.textContent = tabLetter(it.title); t.style.left = (6 + (tabLetter(it.title).charCodeAt(0) % 6) * 13) + '%'; }
+      // the card's index tab (the title's letter), standing out from its side at the top like a thumb-index divider: never above the card,
+      // where it sat on the name printed across the top of the sleeve behind it (R7-03). Neighbours take turns, right and left, so each tab
+      // has two bands of height before the next tab on its side.
+      const t = el('span', 'rbin-tab ' + (i % 2 ? 'rbin-tab-l' : 'rbin-tab-r'), b); t.setAttribute('aria-hidden', 'true'); t.textContent = tabLetter(it.title); }
     if (it.mark) b.dataset.mark = it.mark;
     b.__i = i;
     nodes[i] = b; return b;
   }
   // the card file's front card stands FILE_FOOT px above the file's foot (the caption and the search key below it); the bin keeps BIN_CAP px
   // under its crate for the caption (two lines of title and the artist), clear of the round search key at the bottom right (shelf.css)
-  const FILE_FOOT = 168, TAB = 24, BIN_CAP = 76;
+  const FILE_FOOT = 168, TOP_GAP = 12, BIN_CAP = 76;
   let room = null;
   function measure() {
-    const r = root.getBoundingClientRect();
-    W = r.width || 360; H = r.height || 400;
+    // layout sizes, not the box on screen: the shelf zooms in with a transform as the ladder changes rung, and a measure taken mid-zoom
+    // (getBoundingClientRect) stacked the file taller than its room, its deepest card under the view switch (R7-03)
+    W = root.offsetWidth || 360; H = root.offsetHeight || 400;
     if (landscape) {
       // the crate: the sleeves (and the one rising out of it) over its lip, all above the caption: a sleeve's top rises 0.64 of its size
       // above the row's middle, the lip's foot stands 0.6 below it (shelf.css .rbin-crate)
@@ -208,8 +221,8 @@ export function mountRecordBin(host, opts) {
       room = null;
     } else {
       size = Math.round(Math.min(W * 0.74, H * 0.52));
-      // the room above the front card's art that the cards behind fill: up to the file's top, less the deepest card's tab and a margin
-      room = Math.max(0, H - FILE_FOOT - size - TAB - 10);
+      // the room above the front card's art that the cards behind fill: up to the file's top, less a margin (the tabs stand at the sides)
+      room = Math.max(0, H - FILE_FOOT - size - TOP_GAP);
       root.style.setProperty('--rb-foot', FILE_FOOT + 'px');
     }
     root.style.setProperty('--rb-size', size + 'px');
@@ -230,6 +243,11 @@ export function mountRecordBin(host, opts) {
       b.style.opacity = p.opacity == null || p.opacity >= 1 ? '' : String(Math.round(p.opacity * 100) / 100);
       b.style.visibility = p.opacity === 0 ? 'hidden' : '';
       b.firstChild.nextSibling.style.opacity = p.shade.toFixed(2);
+      if (!landscape) {
+        // the tab is as tall as the room before the next tab on its side (the card two places in front): two bands, in the card's own px
+        const tab = b.lastChild, gap = p.d >= 2 ? cardRise(p.d, p.band) - cardRise(p.d - 2, p.band) : p.band * 2;
+        tab.style.height = Math.round(clamp(gap / p.scale - 4, 14, 30)) + 'px';
+      }
       const on = p.i === cur;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = -1;
       if (on) stage.setAttribute('aria-activedescendant', b.id);

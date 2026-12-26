@@ -2413,6 +2413,14 @@ function lyricsSong() {
   const track = lt ? { ...lt, durationSec: lt.durationSec || state.T } : { id: it.id, file: it.file, title: it.title, artist: it.artist, album: (state.albumMeta && state.albumMeta.title) || '', durationSec: state.T };
   return { key: `a:${it.id || it.title}`, track, timeSec, canSeek: !state.jumping };
 }
+// what plays when it is not a song the sheet can look lyrics up for: the sheet names it rather than saying "Nothing playing" (R7-07)
+function lyricsNowPlaying() {
+  const oi = ownerInfo();
+  if (oi && oi.own === 'radio') return { key: 'radio:' + oi.title, title: oi.title, sub: 'Radio', note: "A station's songs come without lyrics." };
+  if (!state.track) return null;
+  if (state.albumId === TEST_PRESSING_ID || (state.albumMeta && state.albumMeta.builtin)) return { key: 'demo', title: 'Demo record', sub: 'Built-in demo sound', note: 'No lyrics for the demo record. Play one of your songs to see its lyrics.' };
+  return null;
+}
 async function openLyrics(o = {}) {
   if (!lyricsPanel) {
     lyricsLoading = lyricsLoading || Promise.all([import('./lyrics/panel.js'), import('./lyrics/provider.js'), import('./lyrics/vocal-cut.js'), import('./tags.js')]).then(([P, V, C, T]) => {
@@ -2436,6 +2444,7 @@ async function openLyrics(o = {}) {
       };
       lyricsPanel = P.createLyricsPanel({
         getSong: lyricsSong,
+        nowPlaying: lyricsNowPlaying,
         seek: (t) => { const q = state.queue; if (q) goTo({ index: q.index, time: Math.max(0, Math.min(t, state.T - 0.5)) }, false); },
         find, vocals,
         // R6-08: the sheet's own Previous / Play-Pause / Next, acting on whatever the engine plays (a record, a CD or a tape), as the mini bar does

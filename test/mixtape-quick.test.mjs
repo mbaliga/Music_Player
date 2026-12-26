@@ -87,3 +87,10 @@ test('quick mix: the queue first, then recent plays, then 20 random playable son
   assert.equal(quickMixPick({ library: [] }).tracks.length, 0);
   assert.match(quickMixName(new Date(2026, 5, 4)), /^Quick mix · 4 Jun/);
 });
+
+test('album tape name: a long album or artist is shortened by whole words, never cut inside a word (R7-09)', () => {
+  const n = albumTapeName('Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition)', 'Godspeed You! Black Emperor');
+  assert.ok(n.length <= MAX_NAME, n);
+  const words = 'Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition) Godspeed You! Black Emperor'.split(' ');
+  for (const w of n.replace(/…/g, '').split(/ \/ | /)) assert.ok(words.includes(w), `"${w}" is a whole word of the names (${n})`);
+});

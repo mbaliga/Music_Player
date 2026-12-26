@@ -86,6 +86,34 @@ export function fillRibbon(pts, T, env, s, wv, th0) {
     pts[k + 2] = C.x + ri * c; pts[k + 3] = C.y + ri * sn;
   }
 }
+/** fillRibbon over [i0, i1] only, from any peak pair (hi, lo: arrays indexed like env.hi / env.lo); `k` scales the amplitude (the
+ *  loupe's core layer). Same geometry as fillRibbon, so a range drawn this way lies exactly on the spiral. No allocation. */
+export function fillRibbonRange(pts, T, hi, lo, s, wv, th0, i0, i1, k = 1) {
+  const { n, rU, cU, sU } = T;
+  const c0 = Math.cos(th0), s0 = Math.sin(th0);
+  const { base, peak, width } = AMP;
+  const gm = peak - base;
+  for (let i = Math.max(0, i0); i <= Math.min(n - 1, i1); i++) {
+    const d = (i / (n - 1) - s) / width;
+    const amp = (base + gm * Math.exp(-d * d) * wv) * k;
+    const c = cU[i] * c0 - sU[i] * s0, sn = sU[i] * c0 + cU[i] * s0, r = rU[i];
+    const ro = r + hi[i] * amp + 0.4, ri = r + lo[i] * amp - 0.4, q = 4 * i;
+    pts[q] = C.x + ro * c; pts[q + 1] = C.y + ro * sn;
+    pts[q + 2] = C.x + ri * c; pts[q + 3] = C.y + ri * sn;
+  }
+}
+/** The loupe's two envelopes over [i0, i1]: the peaks smoothed a little (1-2-1, so a single noisy bin never spikes the magnified edge)
+ *  into hiS / loS, and the body: the mean level over +-r bins (an RMS-like inner band, as a waveform view draws it) into core. */
+export function loupeEnvelopes(env, i0, i1, hiS, loS, core, r = 5) {
+  const n = env.n, H = env.hi, L = env.lo;
+  for (let i = Math.max(0, i0); i <= Math.min(n - 1, i1); i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    hiS[i] = (H[a] + 2 * H[i] + H[b]) / 4; loS[i] = (L[a] + 2 * L[i] + L[b]) / 4;
+    let sum = 0, cnt = 0;
+    for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { sum += (H[j] - L[j]) * 0.5; cnt++; }
+    core[i] = cnt ? sum / cnt : 0;
+  }
+}
 /** playhead index and the highlight window */
 export function playIndex(s, n = M) { return Math.max(0, Math.min(n - 1, Math.round(s * (n - 1)))); }
 export function highlightRange(iS, n = M) {

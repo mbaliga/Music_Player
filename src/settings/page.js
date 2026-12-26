@@ -110,7 +110,13 @@ function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
   for (const inp of [urlIn, userIn, passIn]) inp.addEventListener('change', () => { if (inp === urlIn && urlIn.value.trim() && !urlF.report()) return; save(); });
   // Test and Sync now sleep (Hyle's dormant form) until the address reads as a server address: nothing to act on before that (R2-26)
   const addressOk = () => { const v = String(urlIn.value || '').trim(); if (!v) return false; try { return !!sv.checkUrl(v).ok; } catch { return false; } };
-  const paintKeys = () => { for (const b of [testBtn, syncBtn]) if (b && !b.dataset.busy) { const on = addressOk(); b.disabled = !on; b.title = on ? '' : 'Add your server’s address first'; } };
+  // asleep, the keys say why under them (Hyle: a dormant key gives its reason, R7-14)
+  const why = h('div', { class: 'st-text st-why', 'data-part': 'keys-why' });
+  const paintKeys = () => {
+    const on = addressOk();
+    for (const b of [testBtn, syncBtn]) if (b && !b.dataset.busy) { b.disabled = !on; b.title = on ? '' : 'Add your server’s address first'; }
+    if (why) { why.textContent = on ? '' : 'Add your server’s address first to test it or sync.'; why.hidden = on; }
+  };
   const busy = (b, label, run) => async () => {
     if (b.disabled) return;
     const was = b.textContent; b.disabled = true; b.dataset.busy = '1'; b.textContent = label;
@@ -139,7 +145,7 @@ function sourcesGroup(sv, { group, row, reg, painters, confirm }) {
     row('Server address', 'The address you open your server at, like https://music.example.com or http://192.168.1.20:4533 on your home Wi-Fi.', h('div', { class: 'st-grow' }, urlF.el)),
     row('User name', null, userF.el),
     row('Password', 'Kept on this phone only. Runout sends the server a one-time code made from it, never the password itself.', passF.el),
-    h('div', { class: 'st-btns' }, testBtn, syncBtn), result, statusLine,
+    h('div', { class: 'st-btns' }, testBtn, syncBtn), why, result, statusLine,
     transcode, shown,
     h('div', { class: 'st-btns' }, forget));
 }

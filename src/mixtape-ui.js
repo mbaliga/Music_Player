@@ -266,7 +266,7 @@ export class MixtapeUI {
     return this.list.slice().reverse().map((m) => {
       const n = songCount(m);
       return { id: m.id, cfg: cassetteCfg(m), name: m.name || 'Untitled tape', length: tapeMark(m),
-        meta: `${n} song${n === 1 ? '' : 's'} · ${m.tape.length === 'LP' ? 'Long play' : m.tape.length}` };
+        meta: `${n} song${n === 1 ? '' : 's'} · ${tapeMark(m)}` };   // every tape states its length one way, as a C-length (a Long play tape the smallest that holds it, R7-12)
     });
   }
 

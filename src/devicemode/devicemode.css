@@ -14,19 +14,23 @@
 .page-actions:has(.dm-key) { padding-right: 4px; }
 .dm-key { position: relative; width: 44px; height: 44px; flex: none; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink2, #888); order: 99; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .dm-key:focus-visible { outline: 2px solid var(--shell-accent, var(--violet)); outline-offset: 1px; border-radius: 12px; }
-.dm-housing { position: absolute; left: 4px; top: 10px; width: 36px; height: 24px; border-radius: 12px; background: #050507; box-shadow: inset 0 2px 4px rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,255,255,.06), 0 1px 0 rgba(255,255,255,.06); border: 1px solid var(--border, rgba(255,255,255,.07)); }
-:root[data-theme="light"] .dm-housing { background: #cfd0d6; box-shadow: inset 0 2px 4px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.8); }
-.dm-thumb { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; color: #b9b9c3; background: linear-gradient(180deg, #3a3a44, #1c1c22); box-shadow: 0 1px 2px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.18); transition: transform .16s var(--ease, ease), color .16s; }
-:root[data-theme="light"] .dm-thumb { background: linear-gradient(180deg, #fff, #cfd0d6); color: #44444c; }
-.dm-key[aria-pressed="true"] .dm-thumb { transform: translateX(12px); color: var(--hy-accent-ink, #8E7BFF); }
-.dm-key[aria-pressed="true"] .dm-thumb[style] { transition: none; }
-.dm-led { position: absolute; right: 3px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #2a2a30; box-shadow: inset 0 1px 1px rgba(0,0,0,.8); }
-.dm-key[aria-pressed="true"] .dm-led { background: var(--violet, #8E7BFF); box-shadow: 0 0 6px var(--violet, #8E7BFF); }
-.dm-ring { position: absolute; inset: 0; width: 44px; height: 44px; transform: rotate(-90deg); pointer-events: none; opacity: 0; }
+/* a Hyle state key (R7-04): a hard square, the padlock in it; the state reads by the shackle (lifted open / shut), and locked the square is
+   filled with the accent in ink and the padlock set in the ground colour. Surfaces that stay dark in the light theme (the turntable, the deck)
+   set the four --dm-* colours (src/shell/chrome.css, src/hyle/hyle.css, src/cassette/cassette.css); nothing slides. */
+.dm-key { --dm-face: var(--hy-control-surface-raised, #212128); --dm-mark: var(--ink2, #b9b9c3); --dm-on: var(--hy-accent-ink, #a593ff); --dm-on-mark: var(--hy-on-accent-ink, #07070a); --dm-edge: var(--hy-color-border-hairline, rgba(255,255,255,.08)); }
+:root[data-theme="light"] .dm-key { --dm-face: #e4e5ea; --dm-mark: #44444c; --dm-edge: rgba(0,0,0,.14); }
+.dm-housing { position: absolute; left: 5px; top: 5px; width: 34px; height: 34px; box-sizing: border-box; border-radius: 3px; background: var(--dm-face); border: 1px solid var(--dm-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 2px rgba(0,0,0,.35); }
+.dm-thumb { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dm-mark); }
+.dm-key[aria-pressed="true"] .dm-housing { background: var(--dm-on); border-color: var(--dm-on); }
+.dm-key[aria-pressed="true"] .dm-thumb { color: var(--dm-on-mark); }
+.dm-glyph .dm-shut { display: none; }
+.dm-key[aria-pressed="true"] .dm-glyph .dm-shut { display: inline; }
+.dm-key[aria-pressed="true"] .dm-glyph .dm-open { display: none; }
+.dm-ring { position: absolute; inset: 0; width: 44px; height: 44px; pointer-events: none; opacity: 0; }
 .dm-holding .dm-ring { opacity: 1; }
-.dm-ring circle { fill: none; stroke-width: 2.4; }
-.dm-ring-bg { stroke: rgba(255,255,255,.1); }
-.dm-ring-fg { stroke: var(--violet, #8E7BFF); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }
+.dm-ring path { fill: none; stroke-width: 2.4; }
+.dm-ring-bg { stroke: color-mix(in srgb, var(--dm-mark) 22%, transparent); }
+.dm-ring-fg { stroke: var(--dm-on); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: butt; }
 .dm-key-float { position: fixed; z-index: 400; right: var(--rt-key-zone, 76px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: none;   /* beside the round search key, which owns the corner (R1-07) */ background: color-mix(in srgb, var(--surface, #111) 85%, transparent); border-radius: 14px; }
 body[data-dm-overlay="1"] .dm-key-float { display: block; }
 @media (prefers-reduced-motion: reduce) { body[data-devicemode~="locked"] .dm-thumb { transition: none; } }
@@ -93,11 +97,10 @@ body[data-devicemode~="aod"] :is(button, [role=button], input, select) { border:
 body[data-devicemode~="aod"] .dm-key { -webkit-text-fill-color: initial; }
 body[data-devicemode~="aod"] .dm-key * { -webkit-text-fill-color: initial !important; }
 body[data-devicemode~="aod"] .dm-housing { border-color: var(--dm-accent) !important; box-shadow: 0 0 8px var(--dm-glow) !important; background: #000 !important; }
-body[data-devicemode~="aod"] .dm-thumb { background: #000 !important; border: 1px solid var(--dm-accent) !important; color: var(--dm-accent) !important; }
+body[data-devicemode~="aod"] .dm-thumb { color: var(--dm-accent) !important; }
 body[data-devicemode~="aod"] .dm-glyph, body[data-devicemode~="aod"] .dm-glyph * { fill: var(--dm-accent) !important; stroke: var(--dm-accent) !important; color: var(--dm-accent) !important; opacity: 1 !important; }
-body[data-devicemode~="aod"] .dm-led { background: var(--dm-accent) !important; box-shadow: 0 0 5px var(--dm-glow) !important; }
 body[data-devicemode~="aod"] .dm-ring-fg { transition: stroke-dashoffset .8s linear !important; stroke: var(--dm-accent) !important; }
-body[data-devicemode~="aod"] .dm-ring circle { stroke-width: 2.4px !important; }
+body[data-devicemode~="aod"] .dm-ring path { stroke-width: 2.4px !important; }
 body[data-devicemode~="aod"] .dm-ui { background: none !important; }
 body[data-devicemode~="aod"] :is(.dm-clock, .dm-np) { display: block; position: fixed; left: 50%; transform: translateX(-50%); max-width: 84vw; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none !important; translate: var(--dm-sx) var(--dm-sy); color: var(--dm-text) !important; -webkit-text-fill-color: var(--dm-text) !important; }
 /* readable but dim: a thin face, mid-grey, nothing bright; the whole face drifts with the pixel shift */

@@ -102,9 +102,20 @@
 .tt-now { position: absolute; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 18px; grid-template-areas: "title time" "sub sub" "seek seek"; column-gap: 10px; align-content: end; min-width: 0; color: var(--tt-ink);
   font-family: var(--tt-font); -webkit-user-select: none; user-select: none; }
 .tt-now[hidden], .tt-empty[hidden], .tt-empty-btn[hidden] { display: none; }
-.tt-now-title { grid-area: title; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tt-ink); }
+.tt-now-title { grid-area: title; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; color: var(--tt-ink); }
 .tt-now-time { grid-area: time; font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; color: var(--tt-ink-2); white-space: nowrap; }
-.tt-now-sub { grid-area: sub; font-size: 12px; line-height: 1.25; color: var(--tt-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tt-now-sub { grid-area: sub; font-size: 12px; line-height: 1.25; color: var(--tt-ink-2); white-space: nowrap; overflow: hidden; min-width: 0; }
+/* R7-09: a name wider than its row is never cut with an ellipsis: it runs past as a ticker (stage.js tick), out to its end and back with a
+   pause at each end, its far edge fading; with less motion asked for it wraps instead */
+.tt-now :is(.tt-now-title, .tt-now-sub) > .tt-tx { display: inline-block; max-width: none; }
+.tt-now .tt-tick { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); }
+.tt-now .tt-tick > .tt-tx { animation: tt-tick var(--tick-s, 8s) ease-in-out infinite alternate; }
+@keyframes tt-tick { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(calc(-1 * var(--tick, 0px))); } }
+@media (prefers-reduced-motion: reduce) { .tt-now .tt-tick { white-space: normal; -webkit-mask-image: none; mask-image: none; } .tt-now .tt-tick > .tt-tx { animation: none; } }
+/* a band a little short for two rows: the rows close up (the artist keeps its own row) */
+.tt-now[data-compact="1"] { grid-template-rows: auto auto 16px; }
+.tt-now[data-compact="1"] .tt-now-title { font-size: 15px; line-height: 1.15; }
+.tt-now[data-compact="1"] :is(.tt-now-time, .tt-now-sub) { line-height: 1.2; }
 /* the seek bar: a 4 px line in a 48 px target; it reaches up over the text rows (they are not interactive) so the band stays short */
 .tt-seek { grid-area: seek; align-self: end; margin-top: -32px; pointer-events: none; }
 .tt-hud[data-live="1"] .tt-seek { pointer-events: auto; }
