@@ -322,7 +322,7 @@
 }
 
 
-/* the shelf's generated tiles: the frequency large in mono and the name, on a colour from the station's id, with the glass's grain */
+/* the shelf's generated tiles: the frequency large in mono (the caption under the tile names the station), on a colour from the station's id, with the glass's grain */
 #paneRadio > .shelf { z-index: 6; }
 .tuner-tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; box-sizing: border-box; padding: 12px; overflow: hidden;
   color: var(--hy-color-palette-ink-pure); background: linear-gradient(160deg, var(--tile-a, var(--hy-control-surface-high)), var(--tile-b, var(--hy-control-groove))); }
@@ -331,14 +331,12 @@
 .tuner-tile-f { display: flex; align-items: baseline; gap: 4px; font-family: var(--ui-mono); }
 .tuner-tile-f b { font-size: clamp(18px, 22cqw, 34px); font-weight: 500; line-height: 1; }
 .tuner-tile-f small { font-size: 12px; font-weight: 600; letter-spacing: .08em; }   /* full ink: the tile's colour varies with the station, the words must not */
-.tuner-tile-n { font-size: 12.5px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; }
 #paneRadio .shelf-tile .shelf-art { container-type: inline-size; }
 .tuner-tile.row { justify-content: center; align-items: center; padding: 4px; }
 .tuner-tile.row .tuner-tile-f { flex-direction: column; align-items: center; gap: 0; }
 .tuner-tile.row .tuner-tile-f b { font-size: 14px; }
 .tuner-tile.row .tuner-tile-f small { display: none; }   /* the row's own text says the band */
 .shelf[data-rung="grid-small"] .tuner-tile { padding: 8px; }
-.shelf[data-rung="grid-small"] .tuner-tile-n { display: none; }
 
 /* the radio pill (hidden by the shell; kept for the always-on display's Stop) */
 .radio-pill { position: fixed; left: 12px; bottom: 12px; z-index: 90; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 6px 6px 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;

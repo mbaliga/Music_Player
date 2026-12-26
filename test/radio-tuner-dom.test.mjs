@@ -197,10 +197,10 @@ test('the tuned station is remembered, internet favourites and You Radio join th
   assert.equal(t.current.key, 'ai-you|you');
 });
 
-test('shelf tiles: frequency and name on a colour from the id', () => {
+test('shelf tiles: the frequency on a colour from the id; the name is the caption\'s alone (R9-08)', () => {
   const st = { key: 'canned|x', band: 'FM', freq: 91.5, name: 'A Station', short: 'A Station' };
   const tile = tileArt(st, 'tile');
-  assert.match(tile.textContent, /91\.5FMA Station/);
+  assert.equal(tile.textContent, '91.5FM', 'no second copy of the name inside the art');
   assert.match(tile.style.getPropertyValue('--tile-a'), /^color-mix\(in srgb, var\(--hy-/);
   assert.equal(tileArt(st, 'row').textContent, '91.5FM');
 });

@@ -56,12 +56,11 @@ const s = (tag, attrs = {}, text) => {
   return e;
 };
 
-/** The shelf's generated tile for a tuner station: its frequency large (mono) and its name, on a colour from its id. */
+/** The shelf's generated tile for a tuner station: its frequency large (mono), on a colour from its id. Its name is the caption's (R9-08). */
 export function tileArt(st, size) {
   const c = tileColours(st.key);
   const t = h('span', { class: 'tuner-tile' + (size === 'row' ? ' row' : ''), 'aria-hidden': 'true' },
-    h('span', { class: 'tuner-tile-f' }, h('b', {}, formatFreq(st.band, st.freq)), h('small', {}, st.band)),
-    size === 'row' ? null : h('span', { class: 'tuner-tile-n' }, st.name || st.short));   // the station's one name, as its caption says (R8-23); a long one wraps
+    h('span', { class: 'tuner-tile-f' }, h('b', {}, formatFreq(st.band, st.freq)), h('small', {}, st.band)));   // the frequency only: the tile's caption names the station, once (R9-08)
   t.style.setProperty('--tile-a', c.top); t.style.setProperty('--tile-b', c.bottom);
   return t;
 }
