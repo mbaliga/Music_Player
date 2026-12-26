@@ -9,7 +9,8 @@
 import { buzz } from '../haptics.js';
 import { createMachine } from './state.js';
 import { createSettings, DEFAULTS } from './settings.js';
-import { createKeepAwake } from './keepawake.js';
+import { createKeepAwake, sleepNote } from './keepawake.js';
+import { toast } from '../ui/toast.js';
 import { getDisplayPlugin, createDisplayControl } from './native.js';
 import { frameGate } from './framegate.js';
 import { pixelShift, minuteOf } from './pixelshift.js';
@@ -37,6 +38,8 @@ export function initDeviceMode(opts = {}) {
   const keep = createKeepAwake({ native: getDisplayPlugin(win), nav: win.navigator, doc });
   const display = createDisplayControl(getDisplayPlugin(win));
   const keys = [];                 // every lock key instance (one per header + the floating one)
+  const inApp = () => { try { const c = win.Capacitor; return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform()); } catch { return false; } };
+  let sleepShown = false;
   const reduced = () => { try { return win.matchMedia('(prefers-reduced-motion: reduce)').matches || readBlob(storage, 'appearance')?.reduceMotion === 'reduce'; } catch { return false; } };
   let section = 'albums', timer = 0, hintT = 0, shiftT = 0, fadeT = 0, aodApplied = false, np = { title: '', playing: false };
   let ui = null, hintEl = null, noticeEl = null, npEl = null, clockEl = null, clockT = 0, faceStyle = null, popTrapped = false, ignorePop = 0;
@@ -85,7 +88,9 @@ export function initDeviceMode(opts = {}) {
       _setGuard({ locked: st.locked, aod: aodApplied, fxPadWhileLocked: S().fxPadWhileLocked });
       for (const k of keys) k.setLocked();
       if (st.locked !== prev.locked) { haptic(st.locked ? 14 : [10, 40, 10]); if (st.locked) trapBack(); else untrapBack(); persist(); if (!st.locked) { clearHint(); noticeEl && (noticeEl.hidden = true); blurFrozen(false); } else blurFrozen(true); }
-      if (st.wake !== prev.wake || st.locked !== prev.locked) keep.set(st.wake && st.locked).then((r) => { if (st.wake && r && !r.held) showHint('The screen may still turn off on its own (keep-awake unavailable).', 4000); });
+      // the screen could not be held on: a plain note in the app's own note place (the shared toast, clear of the record and the keys),
+      // only in the app on a phone, once a session (R8-17)
+      if (st.wake !== prev.wake || st.locked !== prev.locked) keep.set(st.wake && st.locked).then((r) => { const m = st.wake && sleepNote(r, { inApp: inApp(), shown: sleepShown }); if (m && !aodApplied) { sleepShown = true; toast(m, { tone: 'warn', doc }); } });
       if (st.aod !== prev.aod) setAod(st.aod);
       if (st.notice === 'timeout' && prev.notice !== 'timeout') showNotice();
       if (!st.locked && prev.locked) { setAod(false); }

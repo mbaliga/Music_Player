@@ -100,9 +100,12 @@ button, input, textarea, select { font-family: inherit; }
   border-radius: 50%; background: var(--c0); box-shadow: inset 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); }
 .hy-disc i { position: absolute; left: 50%; top: 50%; width: calc(var(--d) * .167); height: calc(var(--d) * .917); margin: calc(var(--d) * -.4585) 0 0 calc(var(--d) * -.0835); border-radius: 999px; background: #fff;
   box-shadow: 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); transform: rotate(90deg); transition: transform 180ms cubic-bezier(.2, .8, .2, 1); }
-.hy-row[aria-checked="true"] .hy-disc { background: var(--hy-ok); }
-.hy-row[aria-checked="true"] .hy-disc i { transform: rotate(180deg); }
+/* the same disc on a lone on/off key (.hy-tog, a <button aria-pressed>: the header lock key, Karaoke) */
+:is(.hy-row[aria-checked="true"], .hy-tog[aria-pressed="true"]) .hy-disc { background: var(--hy-ok); }
+:is(.hy-row[aria-checked="true"], .hy-tog[aria-pressed="true"]) .hy-disc i { transform: rotate(180deg); }
 .hy-row.neg .hy-disc { --c0: var(--hy-err); }
+@media (prefers-reduced-motion: reduce) { .hy-disc i { transition: none; } }
+:root:is([data-motion="reduce"], [data-reduce-motion="reduce"]) .hy-disc i { transition: none; }
 .hy-row:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
 
 /* the info key and its note: explanatory copy lives here, not on the surface */
@@ -192,7 +195,21 @@ button, input, textarea, select { font-family: inherit; }
   #shell .page:has(> .vswitch-row) { --vswitch-h: 0px; }
   #shell .page > .vswitch-row { position: absolute; z-index: 306; top: var(--safe-top, 0px); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 360px));
     height: var(--head-h, 56px); padding: 0; background: none; }
-  #shell #pageAlbums > .vswitch-row { top: var(--safe-top, 0px); left: max(60px, env(safe-area-inset-left, 0px)); transform: none; width: min(400px, calc(100% - 340px)); height: var(--albums-head-h, 48px); background: none; }
+  #shell #pageAlbums > .vswitch-row { top: var(--safe-top, 0px); left: max(60px, env(safe-area-inset-left, 0px)); transform: none; width: min(400px, calc(100% - 420px)); height: var(--albums-head-h, 48px); background: none; }
+  /* R8-04: the band fits the real space in the header: it starts after the page's title (Records: after Back) and stops 8 px short of the
+   * header's first key, wherever the keys are and however many there are, so it can never lie over a key and take its taps. The keys' box
+   * is the anchor (CSS anchor positioning); centred on the screen while there is room on both sides, else shifted into the gap. Engines
+   * without anchor positioning keep the sizes above (Records: 420 px kept clear on the right, more than its five keys take). */
+  @supports (anchor-name: --rt-keys) {
+    #shell .page { anchor-scope: --rt-keys, --rt-lead; }
+    #shell .page > .page-head > .page-actions { anchor-name: --rt-keys; }
+    #shell .page > .page-head > .page-title { anchor-name: --rt-lead; }
+    #shell #pageAlbums[data-browse="1"] > .page-head > .page-actions { flex: 0 1 auto; }   /* the box hugs its keys, so its left edge is the first key's */
+    #shell .page > .vswitch-row { transform: none; width: auto;
+      left: max(calc(anchor(--rt-lead right, 60px) + 12px), calc(50% - 210px));
+      right: max(calc(anchor(--rt-keys left, 360px) + 8px), calc(50% - 210px)); }
+    #shell #pageAlbums > .vswitch-row { width: auto; max-width: 400px; left: max(60px, env(safe-area-inset-left, 0px)); right: calc(anchor(--rt-keys left, 420px) + 8px); }
+  }
   /* as specific as the portrait rule above (and later), so the band's own rule wins here whatever the bar's hidden state */
   #shell #pageAlbums:has(> .vswitch-row:not([hidden])) .tt-lib, #shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 0; }
   #shell #pageAlbums[data-browse="1"]:has(> .vswitch-row) { --vswitch-h: 8px; }   /* the shelf keeps a strip under the band, so a note fits there */
@@ -475,6 +492,11 @@ body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 9
 /* Lyrics key in every page header: a plain round icon key like the menu key, never a filled tile */
 .page-head .page-actions > button.ly-key { background: transparent; border: 0; box-shadow: none; color: var(--ink); border-radius: 50%; }
 .page-head .page-actions > button.ly-key:active { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+/* the header's lyrics key takes the app's own focus ring like every other header key, for keyboard focus only (R8-20; here, not in
+ * lyrics.css, which only loads with the sheet) */
+.ly-key { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ly-key:focus { outline: none; }
+.ly-key:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 2px; }
 
 /* (the lyrics sheet, its Karaoke key and its vocals choice capsule: src/lyrics/lyrics.css; the capsule itself is .hy-cells above) */
 

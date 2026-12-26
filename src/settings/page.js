@@ -191,6 +191,8 @@ export function mountSettings(host, deps) {
     const cur = store.get('appearance.accent');
     for (const b of sws) b.setAttribute('aria-checked', String(b.dataset.id === cur));
     const r = resolveAccent(cur); if (r && !ACCENT_PRESETS.some((a) => a.id === cur) && document.activeElement !== hex) { hex.value = r.hex; hexF.settle(); }
+    // the empty field's hint is the accent in use, not violet's code whatever is picked (R8-11)
+    hex.placeholder = r ? r.hex : '#RRGGBB';
   };
   hex.addEventListener('input', () => {
     let v = hex.value.trim(); if (v && v[0] !== '#') v = '#' + v;

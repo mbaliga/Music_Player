@@ -27,12 +27,10 @@ test('R7-03: the card tabs stand at the sides, right and left in turn, inside th
   assert.match(js, /W = root\.offsetWidth \|\| 360; H = root\.offsetHeight \|\| 400;/, 'measured by layout, not by the zooming box on screen');
 });
 
-test('R7-04: the lock key is a hard square holding a padlock (shut or open shackle), never a sliding thumb', () => {
+test('R7-04 (replaced by R8-03): the lock key keeps its padlock (shut or open shackle) and never slides a thumb', () => {
   const css = rd('src/devicemode/devicemode.css'), js = rd('src/devicemode/lockkey.js');
   assert.ok(!/\.dm-thumb[^{]*\{[^}]*translateX/.test(css), 'no thumb slides');
   assert.ok(!/dm-led/.test(js), 'no LED');
-  assert.match(css, /\.dm-housing \{ position: absolute; left: 5px; top: 5px; width: 34px; height: 34px; box-sizing: border-box; border-radius: 3px;/);
-  assert.match(css, /\.dm-key\[aria-pressed="true"\] \.dm-housing \{ background: var\(--dm-on\)/);
   assert.match(js, /class="dm-shut"/); assert.match(js, /class="dm-open"/);
   assert.match(css, /\.dm-key\[aria-pressed="true"\] \.dm-glyph \.dm-shut \{ display: inline; \}/);
 });

@@ -1735,6 +1735,27 @@ def tour_landscape(b):
 
 # R4-06: what stands on a landscape Records screen, as boxes: nothing off the screen, no two of them overlapping (a title under a key, a chip cut
 # by the edge, the caption under the round search key). `sels` names what to measure on this screen (only what is visible counts).
+# R8-04: in landscape the view switch lives in the header band. Its box (the row, which takes taps, and the switch in it) must never reach a
+# header key's box, and a tap at the middle of every header key must land on that key, not on the switch.
+BAND_JS = """() => { const R = (e) => e.getBoundingClientRect(); const p = document.querySelector('#shell .page:not([hidden])'); if (!p) return null;
+  const row = p.querySelector(':scope > .vswitch-row:not([hidden])'); if (!row || !row.getClientRects().length || getComputedStyle(row).display === 'none') return { band: false };
+  const boxes = [row, row.querySelector('.vswitch')].filter(Boolean).map(R).filter((r) => r.width > 0);
+  const keys = [...p.querySelectorAll(':scope > .page-head button, :scope > .page-head .dm-key')].filter((k) => k.getClientRects().length && R(k).width > 0 && getComputedStyle(k).visibility !== 'hidden');
+  const name = (k) => (k.getAttribute('aria-label') || k.textContent.trim() || k.className).slice(0, 24);
+  const over = [], stolen = [];
+  for (const k of keys) { const a = R(k);
+    if (boxes.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5)) over.push(`${name(k)} ${Math.round(a.left)}-${Math.round(a.right)}`);
+    const x = (a.left + a.right) / 2, y = (a.top + a.bottom) / 2, hit = document.elementFromPoint(x, y);
+    if (hit && row.contains(hit)) stolen.push(name(k)); }
+  const r = R(row); return { band: true, row: [Math.round(r.left), Math.round(r.right)], keys: keys.length, over, stolen }; }"""
+
+def check_band(page, where):
+    """R8-04: the view switch's band never lies over a header key (landscape)."""
+    g = page.evaluate(BAND_JS)
+    if not g or not g.get('band'): return g
+    check(not g['over'] and not g['stolen'], f'{where}: the view switch (x {g["row"][0]}-{g["row"][1]}) stays clear of all {g["keys"]} header keys (over {g["over"]}; taps taken {g["stolen"]})')
+    return g
+
 LAND_GEOM_JS = """(sels) => { const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[hidden], [inert]');
   const items = [];
   for (const s of sels) for (const e of document.querySelectorAll(s)) if (vis(e)) { const r = e.getBoundingClientRect(); if (r.width && r.height) items.push({ n: s.split(' ').pop(), l: r.left, t: r.top, r: r.right, b: r.bottom }); }
@@ -1779,6 +1800,7 @@ def tour_small_landscape(b):
         for (W, H) in [(780, 360), (846, 390), (915, 412)]:
             page.set_viewport_size({'width': W, 'height': H}); page.wait_for_timeout(900)
             geom(CAROUSEL_SELS, 'the carousel with a 75-character title (title, keys, toolbar, library line, search key)')
+            check_band(page, f'{tag} {W}x{H} carousel')
             row = page.evaluate("['.tl-playalb', '.tl-maketape', '.tl-flip'].map(s => Math.round(document.querySelector('#pageAlbums ' + s).getBoundingClientRect().top))")
             check(max(row) - min(row) <= 2, f'{tag} {W}x{H}: Play album, Make tape and the Tracklist key stand in one row (tops {row})')
             if W == 780: shot(page, 'carousel-long-title')
@@ -1789,6 +1811,7 @@ def tour_small_landscape(b):
         for (W, H) in [(780, 360), (846, 390), (896, 405), (915, 412)]:
             page.set_viewport_size({'width': W, 'height': H}); page.wait_for_timeout(700)
             geom(BIN_SELS, 'the record bin (the sleeve in front, its caption, the search key)')
+            check_band(page, f'{tag} {W}x{H} record bin')
             if W == 780: shot(page, 'bin-long-title')
         page.keyboard.press('Escape'); page.wait_for_timeout(400)
         # a short page: with the mini player up, the "Tape made" card makes the page room and the records library stands far shorter; the
@@ -1834,6 +1857,7 @@ def phase_sweep(b, w, h, theme):
     last = {}
     def shot(name, vs='prev', want=None):
         shot0(page, name, vs=vs)
+        if w > h: check_band(page, f'{tag} {name}')      # R8-04: every landscape screen with a view switch
         path = sorted(f for f in os.listdir(SHOTS) if f.startswith(tag + '-') and f.endswith(f'-{name}.png'))[-1]
         top = 112 if h > w else 56     # below the header (and the view-switch bar): the screen's own ground
         g = shade(os.path.join(SHOTS, path), (0, top, w, h))

@@ -71,7 +71,7 @@ test('the deck keys (AUTO and FLIP among them) are on the Mixtapes live list; th
 test('devicemode.css has no at-rule nested inside a selector (invalid CSS)', () => {
   const css = rd('src/devicemode/devicemode.css');
   assert.ok(!/\]\s*@media/.test(css) && !/[a-z\]\)]\s+@media/i.test(css.replace(/\}\s*@media/g, '}')), 'an @media must start a rule, not follow a selector');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ body\[data-devicemode~="locked"\] \.dm-thumb/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.dm-key \.hy-disc i \{ transition: none; \} \}/);
 });
 
 test('the timeout notice is guarded like the hint card: not shown in AOD, cleared on entering it', () => {

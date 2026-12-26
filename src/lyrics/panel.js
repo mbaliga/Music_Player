@@ -51,7 +51,7 @@ export function createLyricsPanel(deps) {
     <div class="ly-head">
       <button type="button" class="ly-close" aria-label="Close lyrics">✕</button>
       <div class="ly-what"><div class="ly-title"></div><div class="ly-artist"></div></div>
-      <button type="button" class="ly-kbtn" aria-pressed="false"><span class="ly-kmark" aria-hidden="true"></span>Karaoke</button>
+      <button type="button" class="ly-kbtn hy-tog" aria-pressed="false"><span class="ly-kname">Karaoke</span><span class="hy-disc" aria-hidden="true"><i></i></span></button>
     </div>
     <div class="ly-prog" aria-hidden="true"><div class="ly-bar"><i></i></div><span class="ly-time"></span></div>
     <div class="ly-body">

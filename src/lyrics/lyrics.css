@@ -23,11 +23,10 @@ body:has(> .tp:not(.hidden)) .ly-ov { z-index: 125; }
 .ly-head button { min-width: 48px; min-height: 48px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: inherit;
   font-size: var(--hy-font-size-sm); font-weight: var(--hy-font-weight-medium); padding: 0 16px; cursor: pointer; white-space: nowrap; }
 .ly-close { padding: 0 !important; font-size: var(--hy-font-size-md) !important; }
-/* Karaoke on: accent fill with contrast text AND a filled mark before the word (a cue that survives greyscale); off: an empty ring */
-.ly-kbtn { display: inline-flex; align-items: center; gap: 8px; }
-.ly-kmark { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
-.ly-kbtn[aria-pressed="true"] { background: var(--violet); color: var(--on-accent); border-color: transparent; font-weight: var(--hy-font-weight-semibold); }
-.ly-kbtn[aria-pressed="true"] .ly-kmark { background: currentColor; }
+/* Karaoke on/off is Hyle's round disc toggle (R8-07; the owner's 6 Dec ruling): the word in a capsule, the disc at its right end, grey off and
+   green on, its white pill turning clockwise to switch on (hyle.css .hy-tog .hy-disc). The pill's turn is the cue that survives greyscale. */
+.ly-head .ly-kbtn { --hy-h: 48px; position: relative; display: inline-flex; align-items: center; padding: 0 calc(var(--hy-h) * 1.02) 0 16px; }
+.ly-kname { pointer-events: none; }
 .ly-head button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .ly-what { flex: 1; min-width: 0; }
 .ly-title { font-size: var(--hy-font-size-md); font-weight: var(--hy-font-weight-semibold); line-height: var(--hy-font-lineHeight-tight); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -101,6 +100,7 @@ body:has(> .tp:not(.hidden)) .ly-ov { z-index: 125; }
 .ly-vnote:empty { display: none; }
 .ly-key { min-width: 48px; min-height: 48px; border-radius: 24px; border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .ly-key[hidden] { display: none; }
+
 @media (orientation: landscape) and (max-height: 640px) {
   .ly-body { padding: 12px 20px 40vh; } .ly-list { padding-top: 10vh; } .ly-line { font-size: var(--hy-font-size-xl); }
   .ly-k1 span.ly-words { font-size: clamp(22px, 3.4vw, 30px); } .ly-ov.karaoke .ly-kara { gap: 10px; }

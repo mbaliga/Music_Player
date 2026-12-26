@@ -13,16 +13,19 @@
 /* ── the lock key ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .page-actions:has(.dm-key) { padding-right: 4px; }
 .dm-key { position: relative; width: 44px; height: 44px; flex: none; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink2, #888); order: 99; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-.dm-key:focus-visible { outline: 2px solid var(--shell-accent, var(--violet)); outline-offset: 1px; border-radius: 12px; }
-/* a Hyle state key (R7-04): a hard square, the padlock in it; the state reads by the shackle (lifted open / shut), and locked the square is
-   filled with the accent in ink and the padlock set in the ground colour. Surfaces that stay dark in the light theme (the turntable, the deck)
-   set the four --dm-* colours (src/shell/chrome.css, src/hyle/hyle.css, src/cassette/cassette.css); nothing slides. */
+.dm-key:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 0; border-radius: 50%; }
+/* Hyle's round disc toggle at header size (R8-03; the owner's 6 Dec ruling, "only the round disc toggle as drawn (grey/red off, green on)").
+   The disc and its white pill are hyle.css's .hy-disc, switched by .hy-tog[aria-pressed]: grey at rest (unlocked), green on (locked), the
+   pill turning clockwise to lock and anticlockwise to unlock, the colour change instant. A 30 px disc at the key's upper left; the padlock badge
+   on its lower right is a small raised chip (--dm-face, --dm-edge) holding the padlock in --dm-mark: the shackle stands open while unlocked and
+   is shut while locked. Surfaces that stay dark in the light theme (the turntable, the deck) set the --dm-* colours (src/shell/chrome.css,
+   src/hyle/hyle.css, src/cassette/cassette.css); the disc's own grey and green are the same in every theme. */
 .dm-key { --dm-face: var(--hy-control-surface-raised, #212128); --dm-mark: var(--ink2, #b9b9c3); --dm-on: var(--hy-accent-ink, #a593ff); --dm-on-mark: var(--hy-on-accent-ink, #07070a); --dm-edge: var(--hy-color-border-hairline, rgba(255,255,255,.08)); }
 :root[data-theme="light"] .dm-key { --dm-face: #e4e5ea; --dm-mark: #44444c; --dm-edge: rgba(0,0,0,.14); }
-.dm-housing { position: absolute; left: 5px; top: 5px; width: 34px; height: 34px; box-sizing: border-box; border-radius: 3px; background: var(--dm-face); border: 1px solid var(--dm-edge); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 2px rgba(0,0,0,.35); }
-.dm-thumb { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dm-mark); }
-.dm-key[aria-pressed="true"] .dm-housing { background: var(--dm-on); border-color: var(--dm-on); }
-.dm-key[aria-pressed="true"] .dm-thumb { color: var(--dm-on-mark); }
+.dm-key .dm-housing.hy-disc { --d: 30px; box-sizing: border-box; left: 5px; top: 5px; right: auto; margin: 0; }
+.dm-thumb { position: absolute; right: 0; bottom: 0; width: 21px; height: 21px; box-sizing: border-box; display: grid; place-items: center; border-radius: 50%;
+  background: var(--dm-face); border: 1px solid var(--dm-edge); color: var(--dm-mark); box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.dm-thumb .dm-glyph { width: 14px; height: 14px; }
 .dm-glyph .dm-shut { display: none; }
 .dm-key[aria-pressed="true"] .dm-glyph .dm-shut { display: inline; }
 .dm-key[aria-pressed="true"] .dm-glyph .dm-open { display: none; }
@@ -33,8 +36,8 @@
 .dm-ring-fg { stroke: var(--dm-on); stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: butt; }
 .dm-key-float { position: fixed; z-index: 400; right: var(--rt-key-zone, 76px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: none;   /* beside the round search key, which owns the corner (R1-07) */ background: color-mix(in srgb, var(--surface, #111) 85%, transparent); border-radius: 14px; }
 body[data-dm-overlay="1"] .dm-key-float { display: block; }
-@media (prefers-reduced-motion: reduce) { body[data-devicemode~="locked"] .dm-thumb { transition: none; } }
-:root[data-reduce-motion="reduce"] .dm-thumb { transition: none; }
+@media (prefers-reduced-motion: reduce) { .dm-key .hy-disc i { transition: none; } }
+:root:is([data-motion="reduce"], [data-reduce-motion="reduce"]) .dm-key .hy-disc i { transition: none; }
 
 /* ── hints, the timeout notice, the AOD title ─────────────────────────────────────────────────────────────────────────── */
 .dm-hint, .dm-notice { position: fixed; z-index: 500; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 64px); max-width: min(88vw, 420px); padding: 10px 14px; border-radius: 12px; background: rgba(20,20,26,.94); color: #e8e8f0; font-size: 13px; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; }
@@ -96,8 +99,9 @@ body[data-devicemode~="aod"] :is(button, [role=button], input, select) { border:
 /* the lock key in AOD: lit, small, and it never sits at one fixed full-white point (shifted with the whole face) */
 body[data-devicemode~="aod"] .dm-key { -webkit-text-fill-color: initial; }
 body[data-devicemode~="aod"] .dm-key * { -webkit-text-fill-color: initial !important; }
-body[data-devicemode~="aod"] .dm-housing { border-color: var(--dm-accent) !important; box-shadow: 0 0 8px var(--dm-glow) !important; background: #000 !important; }
-body[data-devicemode~="aod"] .dm-thumb { color: var(--dm-accent) !important; }
+body[data-devicemode~="aod"] .dm-housing { border: 1.5px solid var(--dm-accent) !important; box-shadow: 0 0 8px var(--dm-glow) !important; background: #000 !important; }
+body[data-devicemode~="aod"] .dm-housing i { background: var(--dm-accent) !important; }
+body[data-devicemode~="aod"] .dm-thumb { color: var(--dm-accent) !important; border-color: var(--dm-accent) !important; background: #000 !important; }
 body[data-devicemode~="aod"] .dm-glyph, body[data-devicemode~="aod"] .dm-glyph * { fill: var(--dm-accent) !important; stroke: var(--dm-accent) !important; color: var(--dm-accent) !important; opacity: 1 !important; }
 body[data-devicemode~="aod"] .dm-ring-fg { transition: stroke-dashoffset .8s linear !important; stroke: var(--dm-accent) !important; }
 body[data-devicemode~="aod"] .dm-ring path { stroke-width: 2.4px !important; }
