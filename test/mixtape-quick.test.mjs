@@ -92,5 +92,6 @@ test('album tape name: a long album or artist is shortened by whole words, never
   const n = albumTapeName('Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition)', 'Godspeed You! Black Emperor');
   assert.ok(n.length <= MAX_NAME, n);
   const words = 'Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition) Godspeed You! Black Emperor'.split(' ');
-  for (const w of n.replace(/…/g, '').split(/ \/ | /)) assert.ok(words.includes(w), `"${w}" is a whole word of the names (${n})`);
+  for (const w of n.split(/ \/ | /)) assert.ok(words.includes(w), `"${w}" is a whole word of the names (${n})`);
+  assert.equal(n, 'Lift Your Skinny Fists / Godspeed You!', 'R8-18: whole words, no ellipsis');
 });

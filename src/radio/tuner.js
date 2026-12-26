@@ -35,7 +35,8 @@ import { motionReduced } from '../haptics.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const H = 112;                    // glass height, px (the strip's own coordinates)
-export const KIND = Object.freeze({ offline: 'Offline show', you: 'Your show', 'you-city': 'Your city', favourite: 'Favourite', recent: 'Recent', internet: 'Internet radio' });
+export const KIND = Object.freeze({ offline: 'Works offline',   // R8-23: the one phrase for a pre-written show, on the set, the tiles, its label while it plays and in search
+  you: 'Your show', 'you-city': 'Your city', favourite: 'Favourite', recent: 'Recent', internet: 'Internet radio' });
 const TUNED_KEY = 'runout.radio.tuned';
 
 const h = (tag, props = {}, ...kids) => {
@@ -60,7 +61,7 @@ export function tileArt(st, size) {
   const c = tileColours(st.key);
   const t = h('span', { class: 'tuner-tile' + (size === 'row' ? ' row' : ''), 'aria-hidden': 'true' },
     h('span', { class: 'tuner-tile-f' }, h('b', {}, formatFreq(st.band, st.freq)), h('small', {}, st.band)),
-    size === 'row' ? null : h('span', { class: 'tuner-tile-n' }, st.short || st.name));
+    size === 'row' ? null : h('span', { class: 'tuner-tile-n' }, st.name || st.short));   // the station's one name, as its caption says (R8-23); a long one wraps
   t.style.setProperty('--tile-a', c.top); t.style.setProperty('--tile-b', c.bottom);
   return t;
 }

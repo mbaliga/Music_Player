@@ -2011,11 +2011,14 @@ function albumArt(a, size) {
   try { paintCover(c.getContext('2d'), px, specForAlbum(a)); } catch { /* no 2d context */ }
   return c;
 }
+// the card file's thumb index follows the records' order (R8-08): the artist's letter when sorted by artist, the title's by album; genre and
+// colour are not alphabetical, so they get no tabs
+const indexKey = (a) => (SORTS[view.sort] || 'artist') === 'artist' ? (a.artist || '') : SORTS[view.sort] === 'album' ? (a.title || '') : null;
 function ensureAlbumShelf() {
   if (albumShelf) return albumShelf;
   albumShelf = mountShelf(el('pageAlbums'), {
     id: 'albums', title: 'Records', bespokeLabel: 'Carousel', beforeOpen: () => !foreignShelfBlocked(),   // one name per place (R2-11): the records library is Records on every rung
-    items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null, a.unavailable ? 'Server offline' : a.remote ? 'Server' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null })),
+    items: () => albums.map((a) => ({ key: a.id, title: a.title, sub: [a.artist, a.kind === 'cd' ? 'CD' : null, a.unavailable ? 'Server offline' : a.remote ? 'Server' : null].filter(Boolean).join(' · '), album: a, mark: a.id === state.albumId ? 'current' : null, indexBy: indexKey(a) })),
     art: (it, size) => albumArt(it.album, size),
     onPick: (it, i, rung) => {
       albumShelf.close(); tlib.focus(i, { animate: false });

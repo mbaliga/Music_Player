@@ -69,7 +69,7 @@ export const AI_TYPE_YOU_CITY = 'ai-you-city';
 export const aiYouStation = () => ({ type: AI_TYPE_YOU, id: 'you', name: 'You Radio', tags: ['ai'] });
 export const aiYouCityStation = (slug = 'home') => ({
   type: AI_TYPE_YOU_CITY, id: `you-city:${String(slug).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'home'}`,
-  name: 'You City Radio', tags: ['ai'],
+  name: 'You City', tags: ['ai'],   // one name everywhere: the set, the presets, the tiles, search and the call sheet (R8-23)
 });
 
 /**
@@ -114,7 +114,7 @@ function createAiYouSession(station, env = {}, loadHost, loadCore, loadCloud) {
   // The call sheet and the ring card name the station in full ("Call You Radio", "You City Radio is calling"): "Call You" read as if the
   // station were calling the listener (review R1-33). panelOpts: where the Radio tab wants the keys and the voices (attachPanel's second argument).
   let panelOpts = {};
-  const mountPanel = () => { try { if (inner && panelEl && mod && mod.mountYouPanel) { unmount && unmount(); unmount = mod.mountYouPanel(panelEl, inner, { ...panelOpts, onStop: () => api.stop(), stationName: station.type === AI_TYPE_YOU_CITY ? 'You City Radio' : 'You Radio' }); } } catch { /* the panel is optional */ } };
+  const mountPanel = () => { try { if (inner && panelEl && mod && mod.mountYouPanel) { unmount && unmount(); unmount = mod.mountYouPanel(panelEl, inner, { ...panelOpts, onStop: () => api.stop(), stationName: station.type === AI_TYPE_YOU_CITY ? 'You City' : 'You Radio' }); } } catch { /* the panel is optional */ } };
   const api = {
     usesEngine: true,
     onChange(fn) { cb = fn; },
@@ -173,7 +173,7 @@ export function registerAiStationTypes({ isEnabled, loadCore, loadHost, loadClou
   if (!on) return false;
   const make = (station, env) => (typeof loadHost === 'function' && env && env.aiHost ? createAiYouSession(station, env, loadHost, loadCore, loadCloud) : createAiStubSession(station, env, loadCore));
   registerStationType({ id: AI_TYPE_YOU, label: 'You Radio', createSession: make });
-  if (typeof loadCloud === 'function') registerStationType({ id: AI_TYPE_YOU_CITY, label: 'You City Radio', createSession: make });
+  if (typeof loadCloud === 'function') registerStationType({ id: AI_TYPE_YOU_CITY, label: 'You City', createSession: make });
   return true;
 }
 

@@ -41,11 +41,12 @@ test('R1-37: the walkthrough is five short coach marks that point at real contro
   assert.equal(placeCard(null, { w: 340, h: 180 }, view).place, 'centre');
 });
 
-test('R1-37: the logo is drawn in the Hyle palette, not the orange-red PNG', () => {
-  const svg = logoSvg(44);
-  assert.match(svg, /--hy-color-palette-provenance-native/);
-  assert.match(svg, /--hy-color-palette-accent-violet/);
-  assert.doesNotMatch(svg, /#fe5031/i);
+test('R8-15 (replaces R1-37): one Runout mark: the drawer and the walkthrough show the launcher icon\'s own mark, never a second redrawn R', () => {
+  const m = logoSvg(56, 'Runout');
+  assert.match(m, /^<img class="rt-logo" src="\.\/assets\/icon-192\.png" width="56" height="56" alt="Runout"/);
+  assert.match(logoSvg(44), /alt="" aria-hidden="true"/, 'unnamed, it is decoration');
+  assert.doesNotMatch(m, /<svg|provenance-native/, 'no redrawn radium R');
+  assert.match(read('scripts/apply-icon.py'), /assets\/logo\.png/, 'the launcher icon is made from the same logo');
   assert.doesNotMatch(read('index.html'), /class="drawer-mark" src=/);
 });
 

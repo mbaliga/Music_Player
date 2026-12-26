@@ -120,3 +120,17 @@ test('player skins: nsIds prefixes every id / url(#) / href="#"; no duplicate or
   assert.equal(nsIds('<g id="a"/><use href="#a" x="1"/><rect fill="url(#a)" data-id="z"/>', 'p-'),
     '<g id="p-a"/><use href="#p-a" x="1"/><rect fill="url(#p-a)" data-id="z"/>');
 });
+
+test('R8-19: the side letter on a dot badge reads on its badge in every style, whatever accent and paper the tape is given', async () => {
+  const inkContrast = (await import('../src/cassette/core.js')).helpers.contrast;
+  const dots = Cassette.styles().filter((s) => (Cassette.style(s.id) || {}).badge === 'dot');
+  assert.ok(dots.length >= 5, 'the dot-badge styles are there');
+  const pick = (svg, re) => { const m = re.exec(svg); return m && m[1]; };
+  for (const s of dots) for (const slots of [{}, { accent: '#FFFFFF' }, { accent: '#EFEEE7', paper: '#F4F2EC' }, { accent: '#111111', ink: '#1B1B1B' }, { accent: '#808080' }, { accent: '#F2C94C', paper: '#FFFFFF' }]) {
+    const m = Cassette.render(cfg(s.id, { reelStandIns: true, slots }));
+    const fill = pick(m, /<text[^>]*fill="(#[0-9A-Fa-f]{3,6})"[^>]*data-part="side-letter"/);
+    const badge = pick(m, /<circle cx="\d+" cy="\d+" r="2[24]" fill="(#[0-9A-Fa-f]{3,6})"[^>]*\/><text[^>]*data-part="side-letter"/);
+    assert.ok(fill && badge, `${s.id}: the side badge is drawn`);
+    assert.ok(inkContrast(fill, badge) >= 3, `${s.id} ${JSON.stringify(slots)}: the side letter ${fill} on its badge ${badge} reads (${inkContrast(fill, badge).toFixed(2)}:1)`);
+  }
+});

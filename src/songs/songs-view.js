@@ -274,6 +274,7 @@ export function mountSongs(host, deps) {
       if (!arts) arts = songCovers(tracksNow());
       const a = arts.get(t) || null;
       q.art.dataset.art = a ? 'cover' : 'letter';
+      q.art.dataset.kind = a && a.kind === 'cd' ? 'cd' : 'vinyl';   // a CD album's songs show a CD peeking out of the sleeve, not a record (R8-09)
       q.artL.textContent = a ? '' : tileGlyph(t.title);
       if (a !== q.cover) { q.cover = a; paintSleeve(q, a); }
     } else q.artL.textContent = tileGlyph(t.title);

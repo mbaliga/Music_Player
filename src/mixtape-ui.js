@@ -418,7 +418,7 @@ export class MixtapeUI {
     const first = made.tapes[0], many = made.tapes.length > 1;
     const nm = noteName(first.name);   // whole, or shortened by words: the snackbar wraps it to a second line, never cuts it
     const left = made.leftOff ? ` ${made.leftOff} song${made.leftOff === 1 ? '' : 's'} did not fit.` : '';
-    cardNote(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${nm.endsWith('…') ? '' : '.'}${left}`, {
+    cardNote(many ? `${made.tapes.length} tapes made from ${made.used} songs.${left}` : `Tape made: ${nm}${/[.!?…]$/.test(nm) ? '' : '.'}${left}`, {
       ms: 10000, short: many ? `${made.tapes.length} tapes made.` : 'Tape made.',
       actions: [
         { label: 'Play', onAction: () => { this._go(); this.startPlayback(first); } },

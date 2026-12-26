@@ -1,7 +1,7 @@
 // record-bin.test.mjs — the record bin / card file poses (src/browse/record-bin.js), without a DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { binPoses, binLayout, rowX, cardPoses, cursorFromX, tabLetter, BIN, CARD } from '../src/browse/record-bin.js';
+import { binPoses, binLayout, rowX, cardPoses, cursorFromX, tabLetter, indexTabs, BIN, CARD } from '../src/browse/record-bin.js';
 import { shelfLadder, rememberedRung } from '../src/browse/shelf.js';
 
 test('bin: packed tight away from the cursor, open around it, the sleeve under the finger faces you and rises', () => {
@@ -32,10 +32,10 @@ test('card file: behind the cursor the cards stand stacked into depth, before it
   assert.equal(P[10 + CARD.behind + 1].visible, false); assert.equal(P[10 - CARD.ahead - 1].visible, false);
 });
 
-test('finger x maps the whole row across the width; tab letters skip articles', () => {
+test('finger x maps the whole row across the width; tab letters file as the library sorts (no article skipped, accents folded)', () => {
   assert.equal(cursorFromX(0, 900, 50, 50), 0); assert.equal(cursorFromX(900, 900, 50, 50), 49); assert.equal(cursorFromX(450, 900, 51, 50), 25);
   assert.equal(cursorFromX(100, 900, 1), 0);
-  assert.equal(tabLetter('The Night Shift'), 'N'); assert.equal(tabLetter('  ...'), '#'); assert.equal(tabLetter('ébène'), 'É'); assert.equal(tabLetter('1999'), '1');
+  assert.equal(tabLetter('The Night Shift'), 'T'); assert.equal(tabLetter('  ...'), '#'); assert.equal(tabLetter('ébène'), 'E'); assert.equal(tabLetter('1999'), '1');
 });
 
 test('shelf ladder: a page may add its own rung between its bespoke view and the grid, and it is the first one a pinch reaches', () => {
@@ -66,4 +66,13 @@ test('bin layout: the row uses the width; the first and last sleeves stand whole
     assert.ok(L.anchor - size / 2 >= m - 0.5 && L.anchor + size / 2 <= W - m + 0.5, `cursor ${c} sleeve on screen`);
     assert.ok(Math.abs(cursorFromX(L.anchor, W, 60, L.pad) - c) < 1e-6, `cursor ${c} under the finger`);
   }
+});
+
+test('R8-08: the card file\'s tabs are a thumb index of the active sort: one tab per letter, sides in turn, none for a sort that is not alphabetical', () => {
+  const by = (keys) => indexTabs(keys.map((k, i) => ({ title: 'Title ' + i, indexBy: k })));
+  const T = by(['Arca', 'Aphex Twin', 'Burial', 'Boards of Canada', 'Brian Eno', 'Caribou', 'The Durutti Column']);
+  assert.deepEqual(T.map((t) => t && t.letter), ['A', null, 'B', null, null, 'C', 'T']);
+  assert.deepEqual(T.filter(Boolean).map((t) => t.side), ['r', 'l', 'r', 'l'], 'the tabbed cards take turns, right and left');
+  assert.ok(by([null, null, null]).every((t) => t === null), 'genre / colour order: no tabs');
+  assert.deepEqual(indexTabs([{ title: 'Night Shift' }, { title: 'Nocturne' }]).map((t) => t && t.letter), ['N', null], 'no indexBy: the title');
 });

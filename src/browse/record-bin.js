@@ -6,7 +6,9 @@
 // It is the rung next to the coverflow on the albums' pinch ladder (src/browse/shelf.js): carousel -> bin / card file -> grid -> small grid -> list.
 //
 //   const bin = mountRecordBin(body, { items, art, onPick, landscape, startIndex, matchMedia })   bin.destroy()   bin.cursor   bin.mode
-//   items = [{ key, title, sub?, mark? }]   art(item, 'tile') -> Node   onPick(item, index)
+//   items = [{ key, title, sub?, mark?, indexBy? }]   art(item, 'tile') -> Node   onPick(item, index)
+//   indexBy: the text the records are sorted by (the artist when sorted by artist): the card file's index tabs show its letter, one tab on the
+//   first card of each letter, as a thumb index does. null = the sort is not alphabetical (genre, colour): no tabs. Left out = the title.
 //
 // The poses are pure functions (binPoses, cardPoses) and tested without a DOM (test/record-bin.test.mjs). Titles reach the DOM by textContent.
 
@@ -154,10 +156,28 @@ export function binLayout(n, cursor, size, width, m = 12, knobs = BIN) {
 
 /** Landscape: which sleeve a finger at x (0..width) points to: the whole row maps across the width, so one sweep reaches every record. */
 export const cursorFromX = (x, width, n, pad = 0) => (n <= 1 ? 0 : clamp(((x - pad) / Math.max(1, width - 2 * pad)) * (n - 1), 0, n - 1));
-/** The card-file tab's letter: the title's first letter or digit (A..Z, 0..9), '#' otherwise. */
+/** The card-file tab's letter: the sort key's first letter or digit (A..Z, 0..9), '#' otherwise. It files the way the library sorts
+ *  (library.js: localeCompare, so "The Night Shift" stands under T and "Ébène" beside the E's): no article is skipped, accents fold away. */
 export function tabLetter(title) {
-  const m = /[\p{L}\p{N}]/u.exec(String(title || '').replace(/^(the|a|an)\s+/i, ''));
+  const m = /[\p{L}\p{N}]/u.exec(String(title || '').normalize('NFD').replace(/\p{M}+/gu, ''));
   return m ? m[0].toUpperCase() : '#';
+}
+
+/**
+ * The card file's thumb index (R8-08): for each item, its tab's letter and side, or null. The letter follows the active sort (item.indexBy, else
+ * the title); only the first card of each letter carries a tab, and the tabs take turns right and left (so each has room before the next on its
+ * side). A sort that is not alphabetical (indexBy null on every item) gives no tabs at all.
+ */
+export function indexTabs(items) {
+  const out = []; let prev = null, k = 0;
+  for (const it of items) {
+    const key = it && 'indexBy' in it ? it.indexBy : it && it.title;
+    if (key == null) { out.push(null); prev = null; continue; }
+    const letter = tabLetter(key);
+    if (letter === prev) { out.push(null); continue; }
+    out.push({ letter, side: k++ % 2 ? 'l' : 'r' }); prev = letter;
+  }
+  return out;
 }
 
 export function mountRecordBin(host, opts) {
@@ -168,6 +188,7 @@ export function mountRecordBin(host, opts) {
   let reduced = false;
   try { reduced = !!(opts.matchMedia || win.matchMedia)('(prefers-reduced-motion: reduce)').matches; } catch { /* */ }
   const n = items.length;
+  const tabs = indexTabs(items);
   const el = (tag, cls, parent) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
 
   // The whole bin takes the finger, but only the sleeves' band is the list (role, focus, keys): the caption under the bin is text, so a note
@@ -194,10 +215,14 @@ export function mountRecordBin(host, opts) {
     const a = el('span', 'rbin-art', b); const pic = art && art(it, 'tile'); if (pic) a.appendChild(pic);
     el('i', 'rbin-shade', b).setAttribute('aria-hidden', 'true');
     if (!landscape) {
-      // the card's index tab (the title's letter), standing out from its side at the top like a thumb-index divider: never above the card,
-      // where it sat on the name printed across the top of the sleeve behind it (R7-03). Neighbours take turns, right and left, so each tab
-      // has two bands of height before the next tab on its side.
-      const t = el('span', 'rbin-tab ' + (i % 2 ? 'rbin-tab-l' : 'rbin-tab-r'), b); t.setAttribute('aria-hidden', 'true'); t.textContent = tabLetter(it.title); }
+      // the card's index tab (the sort key's letter, on the first card of that letter: indexTabs), standing out from its side at the top like a
+      // thumb-index divider: never above the card, where it sat on the name printed across the top of the sleeve behind it (R7-03). The tabs
+      // take turns, right and left, so each has at least two bands of height before the next tab on its side.
+      const tb = tabs[i];
+      // data-tab says why a card has no tab (for checks): 'same-letter' (the card in front of it carries its letter) or 'none' (not an index sort)
+      b.dataset.letter = tb ? tb.letter : (it && 'indexBy' in it && it.indexBy == null ? '' : tabLetter(it && 'indexBy' in it ? it.indexBy : it.title));
+      b.dataset.tab = tb ? 'own' : b.dataset.letter ? 'same-letter' : 'none';
+      if (tb) { const t = el('span', 'rbin-tab rbin-tab-' + tb.side, b); t.setAttribute('aria-hidden', 'true'); t.textContent = tb.letter; } }
     if (it.mark) b.dataset.mark = it.mark;
     b.__i = i;
     nodes[i] = b; return b;
@@ -243,10 +268,13 @@ export function mountRecordBin(host, opts) {
       b.style.opacity = p.opacity == null || p.opacity >= 1 ? '' : String(Math.round(p.opacity * 100) / 100);
       b.style.visibility = p.opacity === 0 ? 'hidden' : '';
       b.firstChild.nextSibling.style.opacity = p.shade.toFixed(2);
-      if (!landscape) {
-        // the tab is as tall as the room before the next tab on its side (the card two places in front): two bands, in the card's own px
-        const tab = b.lastChild, gap = p.d >= 2 ? cardRise(p.d, p.band) - cardRise(p.d - 2, p.band) : p.band * 2;
-        tab.style.height = Math.round(clamp(gap / p.scale - 4, 14, 30)) + 'px';
+      if (!landscape && tabs[p.i]) {
+        // the tab is as tall as the room before the next tab on its side (the nearest tabbed card in front on the same side: at least two
+        // places in front), in the card's own px
+        let j = p.i - 1; while (j >= 0 && !(tabs[j] && tabs[j].side === tabs[p.i].side)) j--;
+        const ahead = j < 0 ? 2 : p.i - j, dj = Math.max(0, p.d - ahead);
+        const gap = p.d >= ahead ? cardRise(p.d, p.band) - cardRise(dj, p.band) : p.band * ahead;
+        b.lastChild.style.height = Math.round(clamp(gap / p.scale - 4, 14, 30)) + 'px';
       }
       const on = p.i === cur;
       b.setAttribute('aria-selected', String(on)); b.tabIndex = -1;

@@ -86,7 +86,8 @@ export function createStage(host, hooks = {}) {
   // R3-13: while a record change is under way, what names the record (the now-playing line, its time and the dot display's title and number)
   // keeps naming the record that is leaving; the new record's words are held here and shown when it lands on the mat (the swap ends). The
   // display's LOADING note may show once the mat is bare ('wait'), never while the old record is still lifting off.
-  let hold = null;   // null, or { now, time, disp: {} } (now / time undefined = nothing new to show)
+  let hold = null;   // null, or { now, time, seek, disp: {} } (now / time / seek undefined = nothing new to show)
+  // R8-13: the seek bar's playhead is held with the time beside it, so the bar and "0:04 / 0:09" change together when the new record lands
   const HELD_DISP = ['name', 'msg', 'trackCount', 'trackIndex', 'loading'];
   /** The readable now-playing line: { title, sub, show, mode }. All strings are untrusted and go through textContent. */
   function applyNow(o) {
@@ -108,6 +109,7 @@ export function createStage(host, hooks = {}) {
     Object.assign(view, h.disp); dirty = true;
     if (h.now !== undefined) applyNow(h.now);
     if (h.time !== undefined) applyNowTime(h.time);
+    if (h.seek !== undefined) { seek.set(h.seek.t, h.seek.T); mirrorSeekAria(); }
   }
   const dispatch = (a) => {
     const r = reduce(P, a); P = r.state;
@@ -531,7 +533,7 @@ export function createStage(host, hooks = {}) {
     /** the seek bar under the now-playing text: paint the playhead (seconds) or hide / dim it (a tape, a station or nothing loaded owns the engine) */
     setSeek(o = {}) {
       if (o.enabled !== undefined) { seek.setEnabled(!!o.enabled); nowEl.dataset.seek = o.enabled ? '1' : '0'; grabG.setAttribute('aria-disabled', String(!o.enabled)); }
-      if (o.t !== undefined) seek.set(o.t, o.T);
+      if (o.t !== undefined) { if (hold) hold.seek = { t: o.t, T: o.T }; else seek.set(o.t, o.T); }   // held with the time during a record change (R8-13)
       mirrorSeekAria();
     },
     /** the stage's Previous / Next keys: false dims and disarms one (nothing to step to) */
@@ -586,7 +588,7 @@ export function createStage(host, hooks = {}) {
       const sNow = preview ? preview.s : playheadS(P, view.posS);
       const r = dispatch({ type: 'changeRecord', id, instant: reducedFn() || !visible || !W || outline });
       if (r.effects.includes('recordOut')) { outRec = painter.snapshot(outRec); outRec.s = sNow; outBare = bare; }   // from a bare mat nothing lifts off
-      if (P.swap && !hold) hold = { now: undefined, time: undefined, disp: {} };   // the old record's words stay until the new one lands
+      if (P.swap && !hold) hold = { now: undefined, time: undefined, seek: undefined, disp: {} };   // the old record's words stay until the new one lands
       ghost = null; drop = null; kick();
       return id;
     },
