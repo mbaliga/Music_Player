@@ -9,6 +9,8 @@
 //     onRemove(pos)         the song at position pos of Up next leaves the queue (main.js edits the queue, then calls un.refresh())
 //     onMove(from, to)      it moves                              onPlay(pos)  it plays now
 //     shuffled()            -> bool: shuffle is on (the list says the order is the shuffle's)
+//     then()                -> { label, items } | null: what plays after this queue runs out (the next disc of a CD set, R9-05); listed
+//                              under its label as plain rows (not editable: it is not in the queue until its disc goes in)
 //   un.open() · un.close() · un.refresh() · un.isOpen
 import { upcoming, upNextSummary } from './upnext-model.js';
 
@@ -17,7 +19,7 @@ const CROSS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true
 
 export function mountUpNext(deps) {
   const doc = deps.doc || document;
-  let d = null, list = null, sum = null, nowT = null, nowS = null, empty = null, note = null, was = null, drag = null;
+  let d = null, list = null, sum = null, nowT = null, nowS = null, empty = null, note = null, was = null, drag = null, thenH = null, thenL = null;
   const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function build() {
@@ -38,7 +40,9 @@ export function mountUpNext(deps) {
     note = mk('p', 'un-note');
     list = mk('ol', 'un-list'); list.setAttribute('aria-label', 'Songs up next');
     empty = mk('p', 'un-empty', 'Nothing after this song. Hold a song anywhere in Runout, or use its More key, to play it next or add it here.');
-    const body = mk('div', 'un-body'); body.append(now, note, list, empty);
+    thenH = mk('h3', 'un-then-h'); thenH.id = h.id + '-then';
+    thenL = mk('ol', 'un-list un-then'); thenL.setAttribute('aria-labelledby', thenH.id); thenL.dataset.part = 'upnext-then';
+    const body = mk('div', 'un-body'); body.append(now, note, list, empty, thenH, thenL);
     d.append(head, body);
     d.addEventListener('cancel', (e) => { e.preventDefault(); api.close(); });
     d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); api.close(); } });
@@ -77,7 +81,15 @@ export function mountUpNext(deps) {
     note.textContent = deps.shuffled && deps.shuffled() && up.length > 1 ? 'Shuffle is on: this is the order it picked.' : '';
     note.hidden = !note.textContent;
     list.replaceChildren(...up.map((slot, pos) => rowFor(items[slot], pos)));
-    empty.hidden = up.length > 0;
+    const then = deps.then ? deps.then() : null;
+    const more = then && Array.isArray(then.items) && then.items.length ? then : null;
+    empty.hidden = up.length > 0 || !!more;
+    thenH.textContent = more ? more.label : ''; thenH.hidden = !more;
+    thenL.replaceChildren(...(more ? more.items.map((it) => {
+      const { title = 'Untitled', sub = '' } = deps.describe(it) || {};
+      const li = mk('li', 'un-row un-row-then'); const tx = mk('span', 'un-main');
+      tx.append(mk('span', 'un-t', title), mk('span', 'un-s', sub)); li.append(tx); return li;
+    }) : [])); thenL.hidden = !more;
     if (focusPos >= 0) {
       const row = list.children[Math.min(focusPos, list.children.length - 1)];
       const b = row && row.querySelector(focusPart === 'rm' ? '.un-rm' : focusPart === 'main' ? '.un-main' : '.un-grip');

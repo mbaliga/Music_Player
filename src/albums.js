@@ -214,3 +214,28 @@ export function orderForPlayAll(list) {
     return String(a.album || '').localeCompare(String(b.album || '')) || cmpNum(a.discNo || 1, b.discNo || 1) || cmpNum(a.trackNo || 1e6, b.trackNo || 1e6) || String(a.title || '').localeCompare(String(b.title || '')) || x[1] - y[1];
   }).map((x) => x[0]);
 }
+
+// ── multi-disc CD sets (R9-05) ───────────────────────────────────────────────
+// Each disc of a CD set is its own shelf item, id "<album key>\0cd<n>" (shelfItems). Play album on one disc plays on through the
+// set: at the end of a disc (or Next on its last track) the next disc of the same album goes into the player.
+/** The album key and disc number a CD disc's shelf id carries, or null (a vinyl, a one-disc id, anything else). */
+export function discOfId(id) {
+  const m = /^([\s\S]*)\0cd(\d+)(?:#\d+)?$/.exec(String(id ?? ''));
+  return m ? { key: m[1], disc: parseInt(m[2], 10) } : null;
+}
+/**
+ * The index in `items` (shelf / carousel items, each with an `id`) of the disc of the same CD set that comes after (dir 1) or before
+ * (dir -1) items[index], by disc number whatever the sort order, or -1 (not a CD set, or the last / first disc).
+ */
+export function siblingDisc(items, index, dir = 1) {
+  const list = Array.isArray(items) ? items : [];
+  const me = list[index] && discOfId(list[index].id);
+  if (!me) return -1;
+  let best = -1, bestDisc = 0;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i] && discOfId(list[i].id);
+    if (!o || o.key !== me.key || o.disc === me.disc || (dir > 0 ? o.disc < me.disc : o.disc > me.disc)) continue;
+    if (best < 0 || (dir > 0 ? o.disc < bestDisc : o.disc > bestDisc)) { best = i; bestDisc = o.disc; }
+  }
+  return best;
+}

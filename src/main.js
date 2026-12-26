@@ -45,7 +45,7 @@ import { createArtwork } from './artwork.js';                // album art as bas
 import { createRationale, showRationaleCard } from './notify-rationale.js';   // the one-line reason shown before the OS notification dialog        // background playback: timer-driven loop while hidden, native media service, media buttons (docs/DEVICE_LIBRARY.md)
 import { installBackButton } from './backbutton.js';      // hardware Back: close the topmost layer, else minimise
 import { LibraryManager } from './library.js';
-import { orderForPlayAll } from './albums.js';
+import { orderForPlayAll, siblingDisc } from './albums.js';
 import { isAccessError, shortTitle, friendlyReason, LOST_ACCESS } from './errtext.js';
 import { describeLibrary, foundToast } from './device/summary.js';
 import { albumTapeName as albumTapeNameOf } from './mixtape-quick.js';
@@ -410,6 +410,10 @@ function openUpNext() {
       onMove: (from, to) => { if (hasRecordQueue()) editQueue(moveUpcoming(state.queue, from, to)); },
       onPlay: (pos) => upNextPlay(pos),
       shuffled: () => playMode().shuffle,
+      then: () => {   // R9-05: the next disc of a CD set plays after this one
+        const k = siblingDiscOf(1), it = k >= 0 ? shelf[k] : null;
+        return it ? { label: `Then ${albums[k].title || 'the next disc'}`, items: queueFor(it, 0).items } : null;
+      },
     });
   }
   upNext.open();
@@ -1036,7 +1040,8 @@ function loop(now, hidden = false) {   // hidden: the page is not visible, so no
     // A CD runs on to the next track by itself; so does a record side with more tracks on it (the needle crosses the gap).
     if (state.view === 'cd' && state.queue && nextGood(state.queue, state.queue.index, 1, true) >= 0) {
       goTo({ index: nextGood(state.queue, state.queue.index, 1, true), time: 0 }, false, { natural: true });
-    } else if (state.view === 'cd') state.cdPlaying = false;   // the disc ran out: paused at the end, so the mini bar / media session stop claiming it plays and Play can restart it
+    } else if (state.view === 'cd' && siblingDiscOf(1) >= 0) changeDisc(1);   // R9-05: the last song of CD 1 of a set: CD 2 goes in and plays on
+    else if (state.view === 'cd') state.cdPlaying = false;   // the disc ran out: paused at the end, so the mini bar / media session stop claiming it plays and Play can restart it
     else if (state.view === 'vinyl' && state.vinylOwned && pl.playing) onVinylTrackEnd();
   }
   if (t < state.T - 0.2) state.reachedEnd = false;
@@ -1061,6 +1066,29 @@ function loop(now, hidden = false) {   // hidden: the page is not visible, so no
 // Follows the shuffle order and Repeat (src/playorder.js); `natural` = the track ran out by itself (Repeat one replays it, a pressed Next still advances).
 function nextGood(q, from, dir, natural = false) {
   return stepSlot({ n: q.items.length, order: q.order, from, dir, repeat: playMode().repeat, natural, playable: (j) => { const it = q.items[j]; return !!(it && it.file && !it.bad); } });
+}
+// R9-05: a CD set plays on through its discs. The disc after (dir 1) or before (dir -1) the CD that plays, as an index in `albums`
+// (parallel to `shelf`), or -1: not a CD of a set, its last / first disc, or Repeat is on (Repeat keeps to the disc, as it always has).
+function siblingDiscOf(dir) {
+  const q = state.queue;
+  if (!q || q.kind !== 'cd' || state.view !== 'cd' || q.albumId == null || playMode().repeat !== 'off') return -1;
+  const i = indexOfAlbum(q.albumId);
+  return i < 0 ? -1 : siblingDisc(albums, i, dir);
+}
+/** The next (dir 1, from its first song) or previous (dir -1, from its last song) disc of the set goes into the CD player and plays. */
+async function changeDisc(dir) {
+  const k = siblingDiscOf(dir);
+  if (k < 0) return false;
+  const n = shelf[k] ? shelf[k].tracks.length : 0;
+  const my = ++intent; state.jumping = false;
+  if (await loadAlbum(k, dir > 0 ? 0 : Math.max(0, n - 1), my) && my === intent) {
+    state.cdPlaying = true;
+    try { tlib.focus(k, { animate: false }); } catch { /* the carousel follows the disc in the player */ }
+    refreshNowPlaying();
+    return true;
+  }
+  if (my === intent && dir > 0 && state.reachedEnd) state.cdPlaying = false;   // the next disc would not load: the set stops at the end of this one
+  return false;
 }
 // The record ran out: the next playable track of the side (the needle crosses the gap and goes on), or the end of the album (frozen at the runout).
 function onVinylTrackEnd() {
@@ -1643,9 +1671,16 @@ function stepTrack(dir) {
   const base = state.jumping && state.jumpTarget ? state.jumpTarget.index : q.index;   // taps in a row step from where the last one is going
   const t = state.engine.position / state.engine.sampleRate;
   let target;
-  if (dir > 0) { const j = nextGood(q, base, 1); target = j >= 0 ? { index: j, time: 0 } : null; }
-  else if (base === q.index && !state.jumping && t > TONEARM_KNOBS.prevRestartSec) target = { index: base, time: 0 };
-  else { const j = nextGood(q, base, -1); target = j >= 0 ? { index: j, time: 0 } : { index: q.index, time: 0 }; }
+  if (dir > 0) {
+    const j = nextGood(q, base, 1);
+    if (j < 0 && !state.jumping && siblingDiscOf(1) >= 0) { changeDisc(1); return; }   // R9-05: Next on the last song of CD 1: CD 2
+    target = j >= 0 ? { index: j, time: 0 } : null;
+  } else if (base === q.index && !state.jumping && t > TONEARM_KNOBS.prevRestartSec) target = { index: base, time: 0 };
+  else {
+    const j = nextGood(q, base, -1);
+    if (j < 0 && !state.jumping && siblingDiscOf(-1) >= 0) { changeDisc(-1); return; }   // Previous on the first song of CD 2: the last song of CD 1
+    target = j >= 0 ? { index: j, time: 0 } : { index: q.index, time: 0 };
+  }
   if (!target) return;
   if (state.view === 'vinyl') { state.fx?.lift(); playTarget(target, { needle: true }); }
   else goTo(target, false);
@@ -2783,7 +2818,7 @@ function refreshNowPlaying() {
   if (p && !p.ended && !p.paused) src.mixtape = { title: p.mix.name || 'Mixtape', sub: `Mixtape · ${Math.max(1, p.idx + 1)} of ${p.files.length}`, playing: true, canNext: p.idx + 1 < p.files.length, canPrev: true };
   const q = state.queue;
   if (q && !state.radioOn && (state.view === 'cd' ? state.cdPlaying : (stage.player.playing && state.vinylOwned))) {
-    src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${isRightNowQueue() ? 'Right now' : q.kind === 'cd' ? 'CD' : 'Vinyl'} · ${q.index + 1} of ${q.items.length}${modeSuffix()}`, playing: true, canNext: q.index + 1 < q.items.length || playMode().repeat !== 'off' || (playMode().shuffle && q.items.length > 1), canPrev: true };
+    src.album = { title: q.items[q.index].title || (state.track && state.track.name) || 'Album', sub: `${isRightNowQueue() ? 'Right now' : q.kind === 'cd' ? 'CD' : 'Vinyl'} · ${q.index + 1} of ${q.items.length}${modeSuffix()}`, playing: true, canNext: q.index + 1 < q.items.length || playMode().repeat !== 'off' || (playMode().shuffle && q.items.length > 1) || siblingDiscOf(1) >= 0, canPrev: true };
   }
   if (p && !p.ended && p.paused && !state.mixtapes.playerOpen && !miniHold) miniHold = 'mixtape';   // a paused tape whose player was closed stays on the mini bar, resumable
   if (miniHold && (src.radio || src[miniHold])) miniHold = null;          // something is playing again: no hold needed

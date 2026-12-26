@@ -181,7 +181,9 @@ body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
 .un-now-t, .un-t { font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .un-now-s, .un-s { font-size: 12px; line-height: 1.3; color: var(--hy-ink-2, var(--ink2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .un-note { margin: 10px 6px 0; font-size: 13px; color: var(--hy-ink-2, var(--ink2)); }
-.un-note[hidden], .un-empty[hidden] { display: none; }
+.un-note[hidden], .un-empty[hidden], .un-then-h[hidden], .un-then[hidden] { display: none; }
+.un-then-h { margin: 18px 6px 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--hy-ink-2, var(--ink2)); }
+.un-row-then { padding-left: 48px; }   /* lines up with the rows above (their grip is 44 px + the gap); no grip or remove key: not in the queue yet */
 .un-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .un-row { position: relative; display: flex; align-items: center; gap: 4px; min-height: 56px; border-bottom: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .08));
   background: var(--hy-pane, var(--surface)); transition: transform 120ms var(--hy-easing-standard, ease); touch-action: pan-y; }

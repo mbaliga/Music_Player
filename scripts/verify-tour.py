@@ -2125,6 +2125,18 @@ def phase_journey(b, w=412, h=915):
         cdv = page.evaluate(CDV_JS); alb = page.evaluate(f'{APP}.state.albumId') or ''
         check('cd 2' in landed.lower() and alb.endswith('cd2') and cdv['shown'] and 'Back 1' in cdv['title'], f'{tag}: after swiping round to "{landed}", spreading back puts THAT CD on ({alb.replace(chr(0), "/")}, {cdv})')
         cd_play_check('the swiped-to CD 2', 'Double Set', 'Back 1')
+        # R9-05: a CD set plays on through its discs. Previous on CD 2's first song puts CD 1 in at its last song, and Next on that last song
+        # puts CD 2 back in and plays its first song (the end of a disc runs on the same way; the unit test covers which disc is next).
+        page.tap('#cdPlay'); page.wait_for_timeout(500)
+        for _ in range(2):
+            if (page.evaluate(f'{APP}.state.albumId') or '').endswith('cd1'): break
+            page.tap('#cdPrev'); page.wait_for_timeout(1500)
+        alb = page.evaluate(f'{APP}.state.albumId') or ''; ttl = page.inner_text('#cdTitle'); hz = dom(page); want = tone_of('Double Set', 'Front 3')
+        check(alb.endswith('cd1') and 'Front 3' in ttl and is_tone(hz, want), f'{tag}: Previous on the first song of CD 2 plays the last song of CD 1 ({alb.replace(chr(0), "/")}, "{ttl}", {hz} Hz == {want} Hz) (R9-05)')
+        page.tap('#cdNext'); page.wait_for_timeout(2200)
+        alb = page.evaluate(f'{APP}.state.albumId') or ''; ttl = page.inner_text('#cdTitle'); hz = dom(page); want = tone_of('Double Set', 'Back 1')
+        check(alb.endswith('cd2') and 'Back 1' in ttl and is_tone(hz, want), f'{tag}: Next on the last song of CD 1 puts CD 2 in and plays its first song ({alb.replace(chr(0), "/")}, "{ttl}", {hz} Hz == {want} Hz) (R9-05)')
+        page.tap('#cdPlay'); page.wait_for_timeout(400)
         zoom_to_library(page, T, w, h)
     step('carousel CD spread back (R5-01)', s_cd_spread)
 
