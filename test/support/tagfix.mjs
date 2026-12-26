@@ -104,6 +104,29 @@ export function makeOgg(pairs, { opus = false, seconds = 0, rate = 44100, preSki
   return cat(oggPage(0, [idp], { bos: true }), oggPage(1, [cm]), new Uint8Array(500).fill(0x11), ...(seconds > 0 ? [oggPage(2, [new Uint8Array(40)], { granule })] : []));
 }
 
+/** Ogg FLAC: packet 1 is 0x7F 'FLAC' 1.0, the header count, 'fLaC' and STREAMINFO; packet 2 the VORBIS_COMMENT block. streamTotal:false
+ *  leaves STREAMINFO's sample count 0, so the length comes from the last page's granule. */
+export function makeOggFlac(pairs, { seconds = 0, rate = 44100, streamTotal = true } = {}) {
+  const flac = makeFlac(pairs, { durationSec: streamTotal ? seconds : 0, rate, audioBytes: 0 });   // fLaC + STREAMINFO block + VORBIS_COMMENT block
+  const si = flac.subarray(4, 4 + 4 + 34), vcLen = flac.length - 4 - 38;
+  const idp = cat(Uint8Array.of(0x7f), ascii('FLAC'), Uint8Array.of(1, 0, 0, 1), ascii('fLaC'), Uint8Array.of(0, 0, 0, 34), si.subarray(4));
+  const cm = cat(Uint8Array.of(0x84, vcLen >> 16, (vcLen >> 8) & 255, vcLen & 255), flac.subarray(4 + 38 + 4));
+  const granule = seconds > 0 ? Math.round(seconds * rate) : 0;
+  return cat(oggPage(0, [idp], { bos: true }), oggPage(1, [cm]), new Uint8Array(500).fill(0x11), ...(seconds > 0 ? [oggPage(2, [new Uint8Array(40)], { granule })] : []));
+}
+/** A raw ADTS stream: `frames` AAC-LC frames at 44.1 kHz stereo (1024 samples each), each frame header followed by filler. vary: frame sizes
+ *  wander (300..440 bytes) as a variable-bitrate stream's do. The filler never holds 0xFF, so no frame sync is found inside a frame. */
+export function makeAdts({ frames = 100, vary = false } = {}) {
+  const parts = [];
+  for (let i = 0; i < frames; i++) {
+    const len = vary ? 300 + ((i * 37) % 141) : 371;
+    const f = new Uint8Array(len).fill(0x21);
+    f.set([0xff, 0xf1, (1 << 6) | (4 << 2) | 0, (2 << 6) | ((len >> 11) & 3), (len >> 3) & 255, ((len & 7) << 5) | 0x1f, 0xfc]);
+    parts.push(f);
+  }
+  return cat(...parts);
+}
+
 // ── MP4 ──
 const atom = (type, ...kids) => { const b = cat(...kids); return cat(be32(8 + b.length), ascii(type), b); };
 const dataAtom = (type, payload) => atom('data', be32(type), be32(0), payload);

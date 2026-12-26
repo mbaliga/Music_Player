@@ -257,11 +257,9 @@ with sync_playwright() as p:
         shot('albums-after-gestures')
 
         # ---- light theme (the reference is light)
-        page.click('#btnTheme') if False else None
         T.drag(T.line(10, 420, 150, 420, 8)); settle(page)
-        for _ in range(3):   # the Theme pill cycles Light -> Dark -> OLED: step until Light
-            page.click('#btnTheme'); page.wait_for_timeout(400)
-            if page.evaluate('document.documentElement.dataset.theme') == 'light': break
+        SKY = '#drawerTheme [data-part="theme-sky"]'   # the drawer's sun/moon capsule (R6-15): a press is Light <-> dark
+        if page.evaluate('document.documentElement.dataset.theme') != 'light': page.click(SKY); page.wait_for_timeout(400)
         shot('drawer-open-light')
         lt = page.evaluate('''(() => { const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); };
           const t = document.querySelector('#pageAlbums .page-title'), lb = document.getElementById('btnLibrary'), hz = document.querySelector('#pageAlbums .dm-housing'), k = document.querySelector('#pageAlbums .page-search');
@@ -270,11 +268,9 @@ with sync_playwright() as p:
         # the header's chrome sits on the dark player surface; the round search key (bottom-right, R1-07) is a key with its own face, so its
         # glyph is judged against that face
         check(lt['theme'] == 'light' and lt['title'] > 0.6 and lt['records'] > 0.6 and lt['housing'] < 0.1 and lt['page'] < 0.05 and lt['keyContrast'] >= 3, f'{tag}: light theme: the player surface stays dark, the chrome on it is light-on-dark, and the search key reads on its own face ({lt})')
-        page.click('#btnTheme'); page.wait_for_timeout(300)   # Light -> Dark
+        page.click(SKY); page.wait_for_timeout(300)   # Light -> Dark
         th = lambda: page.evaluate('document.documentElement.dataset.theme + "/" + (document.documentElement.dataset.tone || "")')
-        check(th() == 'dark/soft', f'{tag}: the drawer Theme pill goes Light -> Dark ({th()})')
-        page.click('#btnTheme'); page.wait_for_timeout(300)
-        check(th() == 'dark/' and 'OLED' in page.get_attribute('#btnTheme', 'aria-label'), f'{tag}: ... -> OLED, and the pill says so ({th()})')
+        check(th().startswith('dark/'), f'{tag}: the drawer theme capsule goes Light -> Dark ({th()})')
         page.keyboard.press('Escape'); settle(page)
 
         # ---- walkthrough does not cover the hamburger

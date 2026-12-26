@@ -77,7 +77,7 @@ export function mountSongs(host, deps) {
   // sort and filter live behind ONE key, the same place on the grid and the list (R2-09): the filter capsule and the sort choice open under it
   const tools = el('div', 'sg-tools'); tools.id = 'sg-tools-' + (++toolSeq); tools.hidden = true;
   const toolKey = el('button', 'sg-chip sg-toolkey'); toolKey.type = 'button';
-  toolKey.setAttribute('aria-expanded', 'false'); toolKey.setAttribute('aria-controls', tools.id); toolKey.dataset.form = 'more';
+  toolKey.setAttribute('aria-expanded', 'false'); toolKey.setAttribute('aria-controls', tools.id); toolKey.dataset.form = 'more'; toolKey.dataset.hyAct = 'share'; toolKey.dataset.hyWays = '2';   // two ways out: Sort and Filter
   const toolIc = el('span', 'sg-toolic'); toolIc.setAttribute('aria-hidden', 'true');
   toolIc.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>';
   toolKey.append(toolIc, el('span', 'sg-toollbl', 'Sort and filter'));

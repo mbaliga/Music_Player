@@ -129,6 +129,6 @@ test('a chosen option carries a cue besides colour (the owner cannot rely on hue
   const css = rd('src/cassette/cassette.css');
   assert.match(css, /\.ed-gauge\.on \.g-top b::before\{content:/);           // a mark on the chosen side
   assert.match(css, /\.ed-sty\[aria-pressed="true"\]::after\{content:'\\2713'/); // a check on the chosen look
-  assert.match(css, /\.ed-tabs button\.on\{[^}]*font-weight:700/);            // the chosen tab is bolder
+  assert.match(rd('src/hyle/hyle.css'), /\.hy-cells > \.hy-cell\[aria-selected="true"\] \{[^}]*font-weight: 650/);   // the chosen tab (a Hyle cell) is bolder
   assert.match(css, /\.tp-songs li\.now::before\{content:'\\25B6/);           // the song under the head is marked
 });

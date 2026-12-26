@@ -991,7 +991,7 @@ export class MixtapeUI {
     } else p.tp = { ...p.tp, pos: { ...p.tp.pos, [side]: { index, frac: 0 } } };
     p.ended = false;
     this._dispatch({ type: 'play' });
-    if (p.idx !== flat) this._goto(flat);
+    if (p.idx !== flat) this._goto(flat, 0, { manual: true });
   }
 
   _playable(from, dir) {
@@ -1003,7 +1003,7 @@ export class MixtapeUI {
     const p = this.play; if (!p || p.loading) return;
     if (dir < 0 && p.lastT > 2 && p.idx >= 0) { this.d.seekFrac?.(0); return; }   // like a deck: restart first
     const i = this._playable(p.idx + dir, dir);
-    if (i >= 0) this._goto(i); else if (dir < 0) this.d.seekFrac?.(0);
+    if (i >= 0) this._goto(i, 0, { manual: true }); else if (dir < 0) this.d.seekFrac?.(0);
     this._buzz(10);
   }
   _skip(sec) {
@@ -1080,7 +1080,7 @@ export class MixtapeUI {
     const frac = Math.max(0, Math.min(0.985, loc.frac));
     this._dispatch({ type: 'seek', index: i - lo, frac });
     if (i === p.idx) { this.d.seekFrac?.(frac); this.d.muteBus?.(false); }
-    else this._goto(i, frac).then(() => this.d.muteBus?.(false));
+    else this._goto(i, frac, { manual: true }).then(() => this.d.muteBus?.(false));
   }
 
   /** Whole-SIDE tape progress (each side is its own tape: B's is not a mirror of A's). */
@@ -1096,8 +1096,10 @@ export class MixtapeUI {
     return tapeProgress(index, this._nSide(side), frac, p.sideDurs[side]);
   }
 
-  /** Start song `i` (flat index). If it cannot be decoded the next playable song in the direction of travel is tried; with none left a natural advance ends the
-   *  side and a manual jump falls back to the song that is still loaded, so the index shown is always the one that is audible. */
+  /** Start song `i` (flat index). If it cannot be decoded, a song the listener picked (opts.manual: a row, Next / Previous, a scrub across songs) is tried
+   *  alone, as albums do (main.js jumpTo, R6-03): the tape stays on the song that is still loaded and says so. Otherwise (the tape starting, the run going
+   *  on) the next playable song in the direction of travel is tried; with none left a natural advance ends the side and any other start falls back to the
+   *  song that is still loaded, so the index shown is always the one that is audible. */
   async _goto(i, frac = 0, opts = {}) {
     const p = this.play;
     if (!p || !p.files[i]) return;
@@ -1128,6 +1130,12 @@ export class MixtapeUI {
         if (stale() || (e && e.message === 'superseded')) return;
         this.msg.textContent = 'Could not play “' + (p.mix.tracks[k] ? p.mix.tracks[k].title : 'that song') + '”.'; this.msg.classList.remove('hidden');
         p.files[k] = null; p.q = { ...p.q, playable: p.q.playable.map((v, j) => (j === k ? false : v)) };   // never offered again this session
+        const name = (j) => (p.mix.tracks[j] ? p.mix.tracks[j].title : 'that song');
+        if (opts.manual) {   // the listener's own pick: nothing else starts; the loaded song stays, and the note says which one that is
+          p.idx = prev; p.loading = false; this._fillList();
+          if (prev >= 0 && p.files[prev]) this.msg.textContent = 'Could not play “' + name(k) + '”. Still on “' + name(prev) + '”.';
+          return;
+        }
         const nxt = this._playable(k + dir, dir);
         if (nxt >= 0) { k = nxt; p.idx = k; this._fillList(); continue; }
         if (opts.natural) { p.loading = false; p.ended = true; this._dispatch({ type: 'sideEnd' }); return; }   // the run is over: nothing is audible, nothing claims to play

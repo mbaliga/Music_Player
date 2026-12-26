@@ -9,10 +9,11 @@
 //   join    a round end sits in a round hollow   two become one
 //   reduce  its right end runs down small        much becomes little
 //   find    a disc and a bar                     a lens and its handle
+//   share   one round outlet for each way out    the outlets become the choices (data-hy-ways: how many; 3 when unset)
 //   keep    a disc inside the square             it is held
 //   remove  a disc bitten out of the square      it is let go
 //
-// Every key with data-hy-act="copy|join|reduce|find|keep|remove" gets one <svg aria-hidden> as its first child, sized to the key, with its
+// Every key with data-hy-act="copy|join|reduce|find|share|keep|remove" gets one <svg aria-hidden> as its first child, sized to the key, with its
 // parts as paths (class body / twin / part / glass / held / hole / loose; hyle.css colours them from the key's --act-fill / --act-mark). The
 // svg ignores the pointer, so the key's own box stays the target and the tour's audits read the key, not the drawing.
 //
@@ -21,11 +22,18 @@
 //          right end of a row is exactly what the toggle looks like when it is off)
 //   find   the glass is lighter than the key (hyle.css .glass), with a glint, so in the dark theme the lens never reads as a hole
 // and join's seam is a hairline (Hyle's gap is .075 of the height), so the part reads as the socket of one key, not a second blank key.
+// Round 7 (review: "a cut-off curve inside a square", "jigsaw pieces cut apart"), so each act reads as one fused, intentional object:
+//   join    the socket is the key's own colour a step toward its ink (hyle.css .part), so the round end plainly sits IN it: a plug in its
+//           socket, not a curve drawn inside one square
+//   reduce  the full height runs down a long, smooth shoulder into the small round end (a spout), never Hyle's short quarter-circle
+//           neck, which beside a round-ended key read as a jigsaw tab
+//   share   the outlets reach the key's own right edge (x = w - q, not w - h/6, so two outlets stay inside the box); an open key
+//           (aria-expanded="true") draws its outlets opened wide, so the state reads by shape, not by colour alone
 //
 // `act()` is geometry only (no DOM), so it is unit tested under plain Node; `mountActs()` is the only part that touches a document.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const DRAWN = ['copy', 'join', 'reduce', 'find', 'keep', 'remove'];
+export const DRAWN = ['copy', 'join', 'reduce', 'find', 'share', 'keep', 'remove'];
 export const ACTS = ['send', 'back', ...DRAWN];
 
 const n2 = (v) => Math.round(v * 100) / 100 + 0;
@@ -44,7 +52,7 @@ const frame = (w, h, ox = 0, oy = 0) => {
  * The parts of one act at w x h. `u` runs 0..1 through a press; 0 and 1 are both at rest, and nothing moves further than a fifth of the height.
  * Returns [{ kind, d, opacity }], drawn in order (later on top).
  */
-export function act(verb, w, h, u = 0) {
+export function act(verb, w, h, u = 0, held = 3) {
   const s = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0, r = h / 2, c = hard(h), out = [];
   const add = (kind, d, opacity = 1) => out.push({ kind, d, opacity });
   /** Two hard corners on the left, then whatever the right side is. Starts at the top right, ends at the foot. */
@@ -67,9 +75,16 @@ export function act(verb, w, h, u = 0) {
       break;
     }
     case 'reduce': {
-      // The full height runs down two quarter circles into a small round end, which gets smaller still.
-      const R = h * (0.17 - 0.06 * s), q = r - R, x = w - r;
-      add('body', left(x, `A${n2(q)} ${n2(q)} 0 0 0 ${n2(x + q)} ${n2(q)}A${n2(R)} ${n2(R)} 0 0 1 ${n2(x + q)} ${n2(h - q)}A${n2(q)} ${n2(q)} 0 0 0 ${n2(x)} ${n2(h)}`));
+      // The full height runs down a long, smooth shoulder (level where it leaves the square, level where it meets the end) into a small
+      // round end, which gets smaller still under a press. One spout, never a neck and a knob.
+      const R = h * (0.17 - 0.06 * s), L = Math.min(h * 0.8, w * 0.4), x = w - h * 0.17 - L, m = x + L * 0.5, e = w - h * 0.17;
+      add('body', left(x, `C${n2(m)} 0 ${n2(m)} ${n2(r - R)} ${n2(e)} ${n2(r - R)}A${n2(R)} ${n2(R)} 0 0 1 ${n2(e)} ${n2(r + R)}C${n2(m)} ${n2(r + R)} ${n2(m)} ${n2(h)} ${n2(x)} ${n2(h)}`));
+      break;
+    }
+    case 'share': {
+      // one round outlet for each way out, set side by side down the key's right end; they open wider under a press (and while open)
+      const n = Math.max(2, Math.min(5, Math.round(held))), q = h / n / 2, x = w - q;
+      add('body', left(x, Array.from({ length: n }, (_, i) => `A${n2(q * (1 + 0.5 * s))} ${n2(q)} 0 0 1 ${n2(x)} ${n2((i + 1) * 2 * q)}`).join('')));
       break;
     }
     case 'find': {
@@ -103,8 +118,8 @@ export function act(verb, w, h, u = 0) {
 }
 
 /** The markup of one act's drawing at w x h (the svg's inner paths). */
-export function actMarkup(verb, w, h, u = 0) {
-  return act(verb, w, h, u).map((p) => `<path class="${p.kind}" d="${p.d}"${p.opacity < 1 ? ` opacity="${p.opacity.toFixed(3)}"` : ''}/>`).join('');
+export function actMarkup(verb, w, h, u = 0, held = 3) {
+  return act(verb, w, h, u, held).map((p) => `<path class="${p.kind}" d="${p.d}"${p.opacity < 1 ? ` opacity="${p.opacity.toFixed(3)}"` : ''}/>`).join('');
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -117,17 +132,19 @@ export function drawAct(el, u = 0) {
   if (!DRAWN.includes(verb)) { if (svg) svg.remove(); el.removeAttribute('data-hy-drawn'); return; }
   const w = el.offsetWidth, h = el.offsetHeight;
   if (w < 2 || h < 2) return;
+  const ways = Number(el.getAttribute('data-hy-ways')) || 3;
+  if (verb === 'share' && !(u > 0) && el.getAttribute('aria-expanded') === 'true') u = 0.5;   // open: the outlets stand opened
   if (!svg) {
     svg = el.ownerDocument.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'hy-actsvg'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
     el.insertBefore(svg, el.firstChild);
   }
-  const key = `${verb} ${w} ${h} ${u.toFixed(3)}`;
+  const key = `${verb} ${w} ${h} ${u.toFixed(3)} ${ways}`;
   if (svg.getAttribute('data-k') !== key) {
     svg.setAttribute('data-k', key);
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.setAttribute('width', String(w)); svg.setAttribute('height', String(h));
-    svg.innerHTML = actMarkup(verb, w, h, u);
+    svg.innerHTML = actMarkup(verb, w, h, u, ways);
   }
   if (!el.hasAttribute('data-hy-drawn')) el.setAttribute('data-hy-drawn', '');
 }
@@ -167,13 +184,13 @@ export function mountActs(doc = typeof document !== 'undefined' ? document : nul
   if (typeof win.MutationObserver === 'function') {
     mo = new win.MutationObserver((recs) => {
       for (const m of recs) {
-        if (m.type === 'attributes') { const t = m.target; if (DRAWN.includes(t.getAttribute('data-hy-act'))) take(t); else drawAct(t); continue; }
+        if (m.type === 'attributes') { const t = m.target; if (DRAWN.includes(t.getAttribute('data-hy-act'))) take(t); else if (m.attributeName === 'data-hy-act') drawAct(t); continue; }
         const t = m.target;
         if (t.nodeType === 1 && t.matches && t.matches(SEL)) drawAct(t);   // its words were replaced and took the drawing with them
         m.addedNodes.forEach(scan);
       }
     });
-    mo.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-hy-act'] });
+    mo.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-hy-act', 'aria-expanded'] });
   }
   // fonts and late layout: draw once more when the page has settled
   if (win.requestAnimationFrame) win.requestAnimationFrame(() => doc.querySelectorAll(SEL).forEach((el) => drawAct(el)));

@@ -224,9 +224,9 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .ed-gauge.over .g-sub{color:var(--cs-danger-ink)}.ed-gauge.on.over .g-sub{color:inherit;font-weight:700}
 
 /* the four tabs: a Hyle choice capsule (the 24 Dec ruling: a filled option with contrast text, no underline; the chosen one is bolder) */
-.ed-tabs{position:sticky;top:0;z-index:3;display:flex;flex:none;gap:3px;margin:0 12px 6px;padding:3px;border-radius:999px;background:var(--cs-surface2)}
-.ed-tabs button{flex:1;min-width:0;min-height:44px;padding:0 6px;background:none;border:0;border-radius:999px;color:var(--cs-ink2);font-weight:500;font-size:15px;letter-spacing:.01em;cursor:pointer;white-space:nowrap}
-.ed-tabs button.on{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
+/* the tabs are Hyle cells (hyle.css .ed .ed-tabs.hy-cells): only where they sit is set here */
+.ed-tabs{position:sticky;top:0;z-index:3;flex:none;margin:0 12px 6px}
+.ed-tabs button{letter-spacing:.01em}
 .ed-panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
 .ed-panel.fill{overflow:hidden}
 .ed-panel > *{width:100%;max-width:760px;margin-left:auto;margin-right:auto;box-sizing:border-box}
@@ -240,9 +240,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 .ed .fld::placeholder{color:var(--cs-ink3)}
 .ed-h{margin:20px 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--cs-ink2)}
 .ed-lens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}   /* five lengths: three, then two, as tiles (a capsule of five would crush 'Long play') */
-.ed-len{display:grid;gap:3px;justify-items:center;padding:9px 4px;min-height:56px;border-radius:20px;border:0;background:var(--cs-surface2);color:var(--cs-ink);cursor:pointer}
-.ed-len b{font-size:16px;font-weight:600}.ed-len small{font-size:12px;color:var(--cs-ink2);white-space:nowrap}
-.ed-len.on{background:var(--cs-accent);color:var(--cs-on-accent)}.ed-len.on b{font-weight:800}.ed-len.on small{color:inherit;opacity:.82}
+.ed-len{display:grid;justify-items:center}   /* its look is the Hyle state cell (hyle.css .ed .ed-lens > .ed-len) */
 .ed-caps{margin:10px 2px 0;font-size:12.5px;line-height:1.5;color:var(--cs-ink2)}
 .ed-switch{display:flex;gap:12px;align-items:flex-start;width:100%;margin-top:18px;padding:12px 14px;border-radius:20px;border:0;background:var(--cs-surface2);color:var(--cs-ink);text-align:left;cursor:pointer;min-height:44px}
 .ed-switch .sw-track{flex:none;width:44px;height:26px;border-radius:13px;background:var(--cs-surface3);box-shadow:inset 0 0 0 1.5px var(--cs-hair2);position:relative;transition:background .15s;margin-top:2px}
@@ -287,7 +285,7 @@ body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{displ
 
 /* Add tab: search + virtual list */
 .pk{display:flex;flex-direction:column;flex:1;min-height:0;padding:8px 14px 0;gap:8px}
-.pk-seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;flex:none;padding:3px;border-radius:22px;background:var(--cs-surface2)}
+.pk-seg{display:grid;grid-template-columns:1fr 1fr;flex:none}   /* its look is the Hyle state cell (hyle.css .ed .pk-seg) */
 .pk-sidebtn{display:grid;gap:2px;text-align:left;padding:7px 14px;min-height:48px;border-radius:19px;border:0;background:none;color:var(--cs-ink);cursor:pointer;font:inherit}
 .pk-sidebtn b{font-size:13.5px;font-weight:600}.pk-sidebtn small{font-size:12px;color:var(--cs-ink2);font-variant-numeric:tabular-nums}
 .pk-sidebtn.on{background:var(--cs-accent);color:var(--cs-on-accent)}.pk-sidebtn.on b{font-weight:800}.pk-sidebtn.on small{color:inherit;opacity:.82}

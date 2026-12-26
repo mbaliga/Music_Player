@@ -124,6 +124,19 @@ test('a song that cannot be decoded: the next playable song is tried; with none 
   assert.equal(ui.play.ended, true); assert.ok(c.some((x) => x[0] === 'dispatch' && x[1] === 'sideEnd'));
 });
 
+test('R7: a tape song the listener picks that cannot play is tried alone: the tape stays on the loaded song and says so (as albums do)', async () => {
+  const tried = [];
+  const { ui } = tapeUI({ playFile: async (f) => { tried.push(f); if (f.startsWith('bad')) throw new Error('decode'); return { frames: 100, channels: null, nch: 2 }; } });
+  const files = ['ok0', 'bad1', 'ok2'];
+  ui.play = { idx: 0, loading: false, ended: false, paused: false, files, tok: 0, q: { playable: files.map(Boolean), cur: 0 }, mix: { tracks: files.map((f, i) => ({ title: 'T' + i })) } };
+  ui._playable = (from, dir) => { for (let i = from; i >= 0 && i < files.length; i += dir) if (files[i]) return i; return -1; };
+  await ui._goto(1, 0, { manual: true });
+  assert.deepEqual(tried, ['bad1'], 'only the picked song is tried');
+  assert.equal(ui.play.idx, 0, 'still on the song that is loaded'); assert.equal(ui.play.loading, false);
+  assert.match(ui.msg.textContent, /Could not play “T1”\. Still on “T0”\./);
+  assert.equal(ui.play.files[1], null, 'never offered again this session');
+});
+
 // ── review 6f15b2c: a tape with nothing playable must not hold the engine; a new tape ends the old one ───────────────────
 test('startPlayback with no playable track leaves the tape ENDED + released (engineOwner would otherwise say "mixtape" forever)', async () => {
   const { ui, calls } = tapeUI({ getLibraryTracks: () => [], closeLibrary() {}, relink: null });

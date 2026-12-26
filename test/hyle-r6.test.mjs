@@ -48,7 +48,8 @@ test('R6-15: the drawer\'s foot has drawn glyphs and the Settings theme capsule 
   assert.match(foot, /id="drawerTheme"/);
   assert.equal((foot.match(/class="ig" aria-hidden="true"><svg/g) || []).length, 2, 'Help and Audiophile carry drawn glyphs');
   assert.ok(!/>\?<|>☾<|<span class="ic" aria-hidden="true">◦<\/span><span class="lb"/.test(foot), 'no typed characters as icons');
-  assert.match(foot, /id="btnTheme" type="button" hidden/, 'the old pill stays only as a hidden hook');
+  assert.ok(!/id="btnTheme"/.test(html), 'the old pill and its hidden hook are gone (R7)');
+  assert.ok(!/btnTheme/.test(read('src/main.js')), 'nothing listens for it');
   assert.match(read('src/shell/shell.css'), /--peek: #c9cbd1;/, 'the peeking card is a card, not a coloured slab');
   assert.ok(!/--peek: color-mix\(in srgb, var\(--violet\)/.test(read('src/shell/shell.css')));
 });

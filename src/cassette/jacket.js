@@ -59,12 +59,43 @@ export function spineForms(title) {
   return out;
 }
 
-/** Write the longest of `forms` that fits `el` without overflow (the last form when none does). Pure DOM measuring; returns the form used. */
+/**
+ * Does the text of `el` fit its box? scrollWidth / clientWidth are whole pixels (and scrollWidth never reads under clientWidth), so a name that
+ * overflows by a fraction of a pixel passes them and still shows the spine's ellipsis ("Short Cuts / Tiny Ta…", review R7). Where the page can
+ * measure, the text is measured to the fraction against the box, with the spine's slight tilt taken off for the moment of the measure (no
+ * frame is drawn in between).
+ */
+function textFits(el) {
+  if (el.scrollWidth > el.clientWidth) return false;
+  const doc = el.ownerDocument, win = doc && doc.defaultView;
+  if (!doc || !doc.createRange || !el.getBoundingClientRect) return true;
+  const st = el.style, tr = st ? st.transform : '';
+  if (st) st.transform = 'none';
+  const rg = doc.createRange(); rg.selectNodeContents(el);
+  const tw = rg.getBoundingClientRect().width, cs = win && win.getComputedStyle ? win.getComputedStyle(el) : null;
+  const avail = el.getBoundingClientRect().width - (cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0);
+  if (st) st.transform = tr;
+  return tw <= avail + 0.001;
+}
+
+/**
+ * Write the longest of `forms` that fits `el` without overflow (textFits). Pure DOM measuring; returns the form used. When not even the
+ * shortest form fits, it is written a little smaller (down to 8 px) rather than cut, so no spine ever shows an ellipsis.
+ */
 export function fitSpine(el, forms) {
   if (!el || !forms || !forms.length) return '';
+  const st = el.style, ds = el.dataset;
+  if (st && ds && ds.fs0 != null) { st.fontSize = ds.fs0; delete ds.fs0; }   // a shrink from an earlier fit is undone: the room may have grown
   for (const t of forms) {
     if (el.textContent !== t) el.textContent = t;
-    if (el.scrollWidth <= el.clientWidth + 1) return t;
+    if (textFits(el)) return t;
+  }
+  const win = el.ownerDocument && el.ownerDocument.defaultView;
+  if (st && ds && win && win.getComputedStyle && el.clientWidth > 0) {
+    const fs0 = st.fontSize || '';
+    let px = parseFloat(win.getComputedStyle(el).fontSize) || 12;
+    while (px > 8 && !textFits(el)) { px -= 0.5; st.fontSize = px + 'px'; }
+    if (st.fontSize !== fs0) ds.fs0 = fs0;
   }
   return el.textContent;
 }

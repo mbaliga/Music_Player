@@ -239,7 +239,6 @@ function installSettingsAndSearch() {
     if ((path === 'turntable.discSize' || path === '*') && stage) stage.setDiscSize(all.turntable.discSize);
     if (path === 'playback.shuffle' || path === 'playback.repeat' || path === '*') onPlayModeChange();
   });
-  el('btnTheme').addEventListener('click', () => settings.cycleTheme());
 
   // Search
   search = createSearchLauncher({

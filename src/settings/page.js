@@ -279,10 +279,11 @@ export function mountSettings(host, deps) {
     libBody.push(bool('rescanOnResume', 'Look for new songs when I come back to the app', 'A quick check each time you open Runout.'));
     libBody.push(bool('parseUntagged', 'Read song details from the files', 'Slower the first time, better titles.'));
     const btns = [];
-    if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'find', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone (same as Records)' : 'Rescan music folder (same as Records)')));
+    if (lib.scanNow) btns.push(h('button', { type: 'button', class: 'st-btn primary', 'data-hy-act': 'find', onclick: () => lib.scanNow() }, (lib.deviceAvailable && lib.deviceAvailable() ? 'Rescan phone' : 'Rescan music folder')));   // one line at 360 px: the lens of a two-line find key grew to the key's height (R7)
     if (lib.clearCache) btns.push(confirmBtn('Clear library cache', 'Clear the library cache? Your music files stay; Runout reads them again on the next scan.', 'Clear cache', () => lib.clearCache(), { confirm }));
     btns.push(confirmBtn('Reset library options', 'Reset the library options to how they started?', 'Reset', () => prefs.reset(), { confirm }));
     libBody.push(h('div', { class: 'st-btns' }, ...btns));
+    if (lib.scanNow) libBody.push(h('div', { class: 'st-note' }, 'Rescan does the same as Scan on the Records screen.'));
     if (typeof prefs.subscribe === 'function') prefs.subscribe(() => { for (const p of painters) { try { p(); } catch { /* */ } } });
   } else {
     libBody.push(h('div', { class: 'st-text' }, 'Runout plays music from your own files. Choose a folder to add; your song list is saved on this phone.'));

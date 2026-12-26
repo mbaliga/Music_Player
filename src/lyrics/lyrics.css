@@ -84,8 +84,14 @@ body:has(> .tp:not(.hidden)) .ly-ov { z-index: 125; }
 .ly-tk:disabled { opacity: .45; cursor: default; }
 @media (hover: hover) { .ly-tk:not(:disabled):hover { border-color: var(--ink2); } }
 /* the shortest landscape phones: the keys keep 48 px but the row stays one line */
-@media (orientation: landscape) and (max-height: 430px) { .ly-tk { height: 48px; } .ly-tk.ly-play { height: 48px; } .ly-foot { padding-top: 6px; padding-bottom: 8px; } }
-.ly-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px 12px; border-top: 1px solid var(--border); }
+@media (orientation: landscape) and (max-height: 430px) { .ly-tk { height: 48px; } .ly-tk.ly-play { height: 48px; } }
+/* R7: the transport is the foot's LAST row and shares one line with the round search key (#searchKeyFloat, src/shell/last.css), centre on
+   centre: the foot's bottom padding puts the row's middle where the key's middle is, and the row keeps the key's corner clear on its right
+   (its keys centre in what is left). Where the words came from, and karaoke's Vocals, sit above it. --ly-row is the row's height. */
+.ly-foot { --ly-row: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px calc(10px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + (var(--rt-key, 56px) - var(--ly-row)) / 2); border-top: 1px solid var(--border); }
+.ly-foot > .ly-src { order: 1; } .ly-foot > .ly-vocals { order: 2; } .ly-foot > .ly-vnote { order: 3; }
+.ly-foot > .ly-trans { order: 4; min-height: var(--ly-row); box-sizing: border-box; padding-right: calc(var(--rt-key-zone, 76px) - 16px); }
+@media (orientation: landscape) and (max-height: 430px) { .ly-foot { --ly-row: 48px; padding-top: 6px; } }
 .ly-src { flex: 1; min-width: 160px; font-size: var(--hy-font-size-xs); line-height: var(--hy-font-lineHeight-normal); color: var(--ink2); }
 .ly-vocals { display: none; align-items: center; gap: 10px; }
 .ly-ov.karaoke .ly-vocals { display: flex; }

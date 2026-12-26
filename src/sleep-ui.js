@@ -17,7 +17,7 @@ export function describe(st) {
 export function mountSleep(host, sleep) {
   const get = () => { const s = sleep.state(); return s.mode === 'off' ? 'off' : s.spec; };
   const set = (v) => { if (v === 'off') sleep.cancel(); else sleep.start(v === 'end' ? 'end' : Number(v)); };
-  const control = seg('Sleep timer', OPTIONS, get, set, { state: true });
+  const control = seg('Sleep timer', OPTIONS, get, set);
   control.el.classList.add('sl-seg');
   control.el.querySelectorAll('.hy-cell').forEach((c, i) => c.setAttribute('aria-label', OPTIONS[i].name));
   const line = h('div', { class: 'st-hint sl-line', role: 'status', 'aria-live': 'off' });
