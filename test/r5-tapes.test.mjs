@@ -74,7 +74,7 @@ test('R5-05: the card sits centred just above the bottom bar and counts what it 
 
 test('R5-05: mixtape cards are pinned to their screen; leaving the screen ends them; the toast stands aside', async () => {
   const ui = await read('src/mixtape-ui.js');
-  assert.match(ui, /function cardNote\(text, opts\) \{ const s = showSnackbar\(text, opts\); try \{ pinCard\(lastCard\(\), s, \{ short: opts && opts.short \}\)/);
+  assert.match(ui, /function cardNote\(text, opts\) \{\s+const s = showSnackbar\(text, opts\), card = lastCard\(\);\s+holdCardRoom\(card\);\s+try \{ pinCard\(card, s, \{ short: opts && opts.short \}\)/);   // R9-06: TRY stands aside first
   assert.ok(!/\n\s+showSnackbar\(/.test(ui.replace(/function cardNote[^\n]+/, '')), 'every mixtape card goes through cardNote');
   const t = await read('src/ui/toast.js');
   assert.match(t, /export function toastScreenChanged\(\) \{ if \(S\.current\) endCurrent\(\); if \(C\.el\) endCard\(\); \}/);
