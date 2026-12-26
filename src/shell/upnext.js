@@ -9,12 +9,14 @@
 //     onRemove(pos)         the song at position pos of Up next leaves the queue (main.js edits the queue, then calls un.refresh())
 //     onMove(from, to)      it moves                              onPlay(pos)  it plays now
 //     shuffled()            -> bool: shuffle is on (the list says the order is the shuffle's)
+//     onSearch()            optional: the round search key at the sheet's bottom right (R9-16) closes the sheet and opens search
 //     then()                -> { label, items } | null: what plays after this queue runs out (the next disc of a CD set, R9-05); listed
 //                              under its label as plain rows (not editable: it is not in the queue until its disc goes in)
 //   un.open() · un.close() · un.refresh() · un.isOpen
 import { upcoming, upNextSummary } from './upnext-model.js';
 
 const GRIP = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const SEARCH = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 export function mountUpNext(deps) {
@@ -44,6 +46,12 @@ export function mountUpNext(deps) {
     thenL = mk('ol', 'un-list un-then'); thenL.setAttribute('aria-labelledby', thenH.id); thenL.dataset.part = 'upnext-then';
     const body = mk('div', 'un-body'); body.append(now, note, list, empty, thenH, thenL);
     d.append(head, body);
+    if (deps.onSearch) {   // R9-16: search stays one round key away at the bottom right, over Up next too
+      const sk = mk('button', 'un-search rt-search-key'); sk.type = 'button'; sk.innerHTML = SEARCH; sk.title = 'Search';
+      sk.setAttribute('aria-label', 'Search'); sk.dataset.part = 'upnext-search';
+      sk.addEventListener('click', () => { api.close(); deps.onSearch(); });
+      d.classList.add('has-search'); d.append(sk);
+    }
     d.addEventListener('cancel', (e) => { e.preventDefault(); api.close(); });
     d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); api.close(); } });
     let downOn = null;   // a tap on the dimmed backdrop closes it, not the release of a press that began elsewhere

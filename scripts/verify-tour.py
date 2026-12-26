@@ -2374,6 +2374,10 @@ def phase_journey(b, w=412, h=915):
         page.tap('#btnUpNext'); page.wait_for_timeout(500)
         s0, q0 = page.evaluate(SHEET), page.evaluate(UPQ)
         check(s0 and s0['now'] == q0['now'] and s0['rows'] == q0['up'] and len(s0['rows']) >= 4 and s0['small'] == 0, f'{tag}: Up next from the player lists the album after the playing song, in play order, every key at least 44 px ({s0}, queue {q0})')
+        sk = page.evaluate("""(() => { const k = document.querySelector('.un-sheet[open] .un-search'), d = document.querySelector('.un-sheet[open]'); if (!k || !d) return null;
+          const r = k.getBoundingClientRect(), dr = d.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { w: Math.round(r.width), right: Math.round(dr.right - r.right), bottom: Math.round(dr.bottom - r.bottom), top: !!at && k.contains(at) }; })()""")
+        check(bool(sk) and sk['w'] >= 48 and sk['right'] <= 24 and sk['bottom'] <= 30 and sk['top'], f'{tag}: the round search key sits at the bottom right over Up next too ({sk}) (R9-16)')
         shot(page, 'upnext-album')
         gone = s0['rows'][0]
         page.locator('.un-sheet .un-rm').nth(0).tap(); page.wait_for_timeout(300)

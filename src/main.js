@@ -404,6 +404,7 @@ function openUpNext() {
       onMove: (from, to) => { if (hasRecordQueue()) editQueue(moveUpcoming(state.queue, from, to)); },
       onPlay: (pos) => upNextPlay(pos),
       shuffled: () => playMode().shuffle,
+      onSearch: () => { if (search) search.open(); },
       then: () => {   // R9-05: the next disc of a CD set plays after this one
         const k = siblingDiscOf(1), it = k >= 0 ? shelf[k] : null;
         return it ? { label: `Then ${albums[k].title || 'the next disc'}`, items: queueFor(it, 0).items } : null;
