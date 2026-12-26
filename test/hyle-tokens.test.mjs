@@ -47,3 +47,17 @@ test('a sync keeps the hand-kept theme roles of tokens.css, from their marker li
   assert.ok(out.includes('--hy-x: 1;') && out.endsWith(tail.endsWith('\n') ? tail : tail + '\n'));
   assert.equal(keptTail(':root {}'), '');
 });
+
+test('R9-13: every provenance colour the app ends up with is the approved Radium #CCEC75 or Alien #3ED4FF', () => {
+  const css = readFileSync(new URL('../src/hyle/tokens.css', import.meta.url), 'utf8');
+  const last = (name) => { const all = [...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, 'g'))]; return all.length ? all[all.length - 1][1].trim().toLowerCase() : null; };
+  assert.equal(last('--hy-color-palette-provenance-native'), '#ccec75');
+  assert.equal(last('--hy-color-provenance-native'), '#ccec75');
+  const first = (name) => { const m = new RegExp(`${name}:\\s*([^;]+);`).exec(css); return m ? m[1].trim().toLowerCase() : null; };
+  assert.equal(first('--hy-local-ink'), '#ccec75', 'the dark grounds\' provenance words (Light keeps its own darker inks for contrast)');
+  assert.equal(last('--hy-color-palette-provenance-cloud'), '#3ed4ff');
+  assert.equal(last('--hy-color-provenance-cloud'), '#3ed4ff');
+  assert.equal(first('--hy-cloud-ink'), '#3ed4ff');
+  const tail = css.slice(css.indexOf('THEME ROLES'));
+  assert.ok(/--hy-color-provenance-native:\s*#ccec75/.test(tail), 'the override sits in the hand-kept tail, which the sync keeps');
+});

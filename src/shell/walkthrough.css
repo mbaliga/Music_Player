@@ -35,7 +35,7 @@
 .wt-body { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(236, 232, 228, .72); }
 .wt-cta { flex: none; margin-top: 12px; }
 .wt-cta[hidden] { display: none; }
-.wt-scan { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--hy-color-palette-provenance-native, #c7ef9e); color: var(--hy-color-text-inverse, #0a0809);
+.wt-scan { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--hy-color-palette-provenance-native, #ccec75); color: var(--hy-color-text-inverse, #0a0809);
   font: 600 15px var(--hy-font-family-sans, Archivo, system-ui, sans-serif); cursor: pointer; }
 .wt-scan:focus-visible { outline: 2px solid var(--hy-color-text-primary, #ece8e4); outline-offset: 2px; }
 

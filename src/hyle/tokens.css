@@ -112,6 +112,13 @@
  * grounds. Values that follow the theme come from src/hyle/hyle.css (--bg, --surface, --ink…, set per theme there) or from a custom theme;
  * the accent follows Settings > Appearance (theme.js writes --violet, --on-accent and the two accent-ink values inline on <html>).
  * Contrast: every *-ink role reads at 4.5:1 or better on ground, pane, control and field in its own theme (test/hyle-contrast.test.mjs). */
+/* R9-13: the owner approved Radium #CCEC75 (local glow) and Alien #3ED4FF (cloud glow) in Oct 2026. Hyle's token file (cc80dde, above) still
+ * carries #c7ef9e / #35e0ff for provenance, so every provenance mark (the mini bar's dots, the set's lamp, the words) takes the approved pair
+ * here. Drop this block once Hyle's own color.json says the same. */
+:root {
+  --hy-color-palette-provenance-native: #ccec75; --hy-color-palette-provenance-cloud: #3ed4ff;
+  --hy-color-provenance-native: #ccec75; --hy-color-provenance-cloud: #3ed4ff;
+}
 :root {
   /* the accent as words: Hyle's accent-ink. Defaults for violet; theme.js recomputes both for any other accent */
   --accent-ink-dark: #a593ff;
