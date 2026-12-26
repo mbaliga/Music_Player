@@ -32,6 +32,9 @@
 .fx-tip span { flex: 1 1 auto; min-width: 0; }
 .fx-tip-ok { flex: none; min-width: 64px; min-height: 48px; white-space: nowrap; }   /* the look is Hyle's primary key (.hy-btn.primary) */
 .fx-screen.has-tip .fx-deck { display: none; }
+/* R9-15: while the tip is up it says what the big pad does, so the plate's band of words under the touch face steps aside: at 360 x 780 that keeps the
+   switch row (Latch, Ring, Tempo, Snap back) whole on screen above the mini bar instead of half under it. The hint is back with "Got it". */
+@media (orientation: portrait) { .fx-screen.has-tip .fx-plate-foot { display: none; } }
 
 /* ── layout: one grid, portrait first ───────────────────────────────────────────────────────────────────────────────────── */
 /* Portrait (R4-04): what the Booth is for comes first and is all on screen when it opens: the deck strip (or the first-visit tip), the rack,
