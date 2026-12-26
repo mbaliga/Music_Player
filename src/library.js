@@ -3,6 +3,7 @@
 // Two sources of audio files:
 //   1. File System Access API (showDirectoryPicker) — recursive folder scan.
 //   2. <input webkitdirectory> — fallback for WebViews / older Chrome.
+// Registered sources join them: the phone's own library (src/device/) and a self-hosted Subsonic / Navidrome server (src/sources/).
 //
 // Metadata: tags.js (pure) reads ID3v2 / FLAC / Ogg / MP4 tags incl. track +
 // disc numbers; libindex.js + library-store.js persist the scanned metadata
@@ -17,7 +18,7 @@ import { readFileTags } from './tags.js';
 import { trackId, serializeIndex, parseIndex, mergeScanned, uniqueTrackIds, replaceByPath, pruneMissing, linkSummary } from './libindex.js';
 import { saveIndex, loadIndex, saveHandle, loadHandles } from './library-store.js';
 import { libraryPrefs } from './library-prefs.js';
-import { trackSource, filterDeviceTracks, mergeSources, deriveArtists, deriveGenres, folderTrackFields, hiddenBreakdown } from './library-model.js';
+import { trackSource, filterDeviceTracks, mergeSources, appendRemote, deriveArtists, deriveGenres, folderTrackFields, hiddenBreakdown } from './library-model.js';
 
 // ── Dominant hue extraction from album art ───────────────────────────────────
 async function dominantHue(imageUrl) {
@@ -144,11 +145,13 @@ export class LibraryManager {
   _rebuild() {
     const p = libraryPrefs.get();
     const lists = [];
+    let remote = [];
     for (const [name, all] of this._sourceAll) {
       if (!p.sources[name]) continue;
+      if (name === 'server') { remote = all; continue; }   // a music server's songs come last and never stand in for a local copy (appendRemote)
       lists.push(name === 'device' ? filterDeviceTracks(all, p) : all);
     }
-    this._merged = mergeSources(lists, p.sources.folder ? this._folder : []);
+    this._merged = appendRemote(mergeSources(lists, p.sources.folder ? this._folder : []), remote);
     this._hidden = { total: 0, systemSounds: 0, short: 0, folders: 0 };
     for (const [name, all] of this._sourceAll) if (name === 'device' && p.sources[name]) {
       const h = hiddenBreakdown(all, p);
@@ -188,12 +191,29 @@ export class LibraryManager {
     }
 
     if (!files?.length) return;
+    this._noteSidecars(files);
     await this._ingest(files.filter(f => AUDIO_RE.test(f.name)), onProgress, true);   // a folder scan: the same folder again adds nothing twice
   }
 
   // Add files directly (drag-drop or file input).
   async addFiles(fileList, onProgress) {
     await this._ingest(Array.from(fileList).filter(f => AUDIO_RE.test(f.name)), onProgress);
+  }
+
+  // Lyrics files next to the songs (song.mp3 + song.lrc): kept by path without extension, read on demand by src/lyrics (never persisted).
+  _noteSidecars(files) {
+    if (!this._lrc) this._lrc = new Map();
+    for (const f of files || []) {
+      if (!/\.lrc$/i.test(f.name)) continue;
+      const p = (f.runoutPath || f.webkitRelativePath || f.name).replace(/\.lrc$/i, '').toLowerCase();
+      this._lrc.set(p, f);
+    }
+  }
+  /** the .lrc File beside a folder track, or null */
+  lrcFor(track) {
+    if (!this._lrc || !track) return null;
+    const p = (track.path || (track.file && track.file.name) || '').replace(/\.[^./]+$/, '').toLowerCase();
+    return (p && this._lrc.get(p)) || null;
   }
 
   async _ingest(audioFiles, onProgress, rescan = false) {
@@ -256,6 +276,7 @@ export class LibraryManager {
           if (perm !== 'granted') perm = await handle.requestPermission({ mode: 'read' });
           if (perm !== 'granted') continue;
           const files = await collectFilesFromDir(handle, [], handle.name || name);
+          this._noteSidecars(files);
           await this._ingest(files.filter((f) => AUDIO_RE.test(f.name)), onProgress);
           any = true;
         } catch {}

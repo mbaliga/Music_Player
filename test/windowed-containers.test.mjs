@@ -90,3 +90,43 @@ test('probe: junk and unsupported containers return null, never throw', async ()
   const fr = fileReader({ size: 10, slice: (a, b) => ({ arrayBuffer: async () => new Uint8Array(b - a).buffer }) });
   assert.equal((await fr.read(2, 5)).length, 5); assert.equal((await fr.read(20, 5)).length, 0);
 });
+
+// R6-03: M4A / AAC, ADTS AAC and Ogg (Vorbis, Opus, FLAC) are windowed too. These windows are END-ALIGNED: the decoder may prime or drop samples at
+// a stream's start, but its output ends exactly at endSample (decodedEnd where given), so a window's start is read from the decoded length.
+const pcmAt = (bytes, rate) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-f', 'f32le', '-ac', '2', '-ar', String(rate), 'pipe:1'], { input: Buffer.from(bytes), maxBuffer: 1 << 30 }); assert.equal(r.status, 0, String(r.stderr)); const b = r.stdout; return new Float32Array(b.buffer, b.byteOffset, b.byteLength >> 2); };
+const endAligned = (w, d) => (w.decodedEnd ?? w.endSample) - d.length / 2;
+const wholeOf = (p, rate) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'f32le', '-ac', '2', '-ar', String(rate), 'pipe:1'], { maxBuffer: 1 << 30 }); assert.equal(r.status, 0); return new Float32Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.byteLength >> 2); };
+for (const [name, kind, codec, rate] of [
+  ['w.m4a', 'mp4', ['-c:a', 'aac', '-b:a', '128k'], 44100],
+  ['f.m4a', 'mp4', ['-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart'], 44100],
+  ['w.aac', 'adts', ['-c:a', 'aac', '-b:a', '128k', '-f', 'adts'], 44100],
+  ['w.ogg', 'ogg', ['-c:a', 'libvorbis', '-q:a', '4'], 44100],
+  ['w.opus', 'ogg', ['-c:a', 'libopus', '-b:a', '96k'], 48000],
+  ['w.oga', 'ogg', ['-c:a', 'flac', '-f', 'ogg'], 44100],
+]) {
+  test(`${name}: windows decode to the same samples as the whole file, wherever they start, the last one included`, { skip: !HAVE }, async () => {
+    const p = gen(name, codec);
+    const r = reader(p), info = await probe(r);
+    assert.equal(info.kind, kind);
+    assert.equal(info.sampleRate, rate);
+    assert.ok(Math.abs(info.totalSamples - 70 * rate) < 2048, `length ${info.totalSamples} ~ 70 s`);
+    const whole = wholeOf(p, rate);
+    for (const [s, e] of [[0, 10 * rate], [20.3 * rate, 45.7 * rate], [41 * rate, 41 * rate + 100], [60 * rate, info.totalSamples]]) {
+      const w = await locate(r, info, Math.floor(s), Math.floor(e));
+      assert.ok(w.alignEnd, 'end-aligned');
+      assert.ok(w.startSample <= Math.floor(s) && w.endSample >= Math.min(Math.floor(e), info.totalSamples), `covers ${s}-${e}: ${w.startSample}-${w.endSample}`);
+      const d = pcmAt(w.bytes, rate), out0 = endAligned(w, d);
+      assert.ok(out0 <= w.startSample, `the lead-in is decoded before the asked start (${out0} > ${w.startSample}, ${s}-${e})`);
+      let m = 0;
+      for (let k = w.startSample; k < w.endSample; k++) m = Math.max(m, Math.abs(d[(k - out0) * 2] - whole[k * 2]));
+      assert.ok(m < 1e-3, `${name} ${s}-${e}: max difference ${m}`);
+      assert.ok(w.bytes.length < r.size * ((e - s) / info.totalSamples + 0.15) + 300000, 'a window reads about its own share of the file');
+    }
+  });
+}
+test('MP4 that cannot be windowed (ALAC, fragmented) and broken Ogg say so with null', { skip: !HAVE }, async () => {
+  assert.equal(await probe(reader(gen('a.alac.m4a', ['-c:a', 'alac']))), null, 'ALAC does not decode in the WebView');
+  assert.equal(await probe(reader(gen('frag.m4a', ['-c:a', 'aac', '-movflags', '+frag_keyframe+empty_moov']))), null, 'a fragmented MP4');
+  const ogg = readFileSync(gen('c.ogg', ['-c:a', 'libvorbis'])); ogg[30] ^= 0xFF;   // a broken first page
+  assert.equal(await probe({ size: ogg.length, read: async (o, l) => new Uint8Array(ogg.subarray(o, o + l)) }), null);
+});

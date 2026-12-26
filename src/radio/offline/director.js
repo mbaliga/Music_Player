@@ -23,7 +23,9 @@ const UNITS = [['song'], ['over', 'song'], ['song', 'break'], ['song'], ['over',
 const PURPOSES = ['time', 'trivia', 'banter', 'you', 'trivia', 'chat', 'sun', 'banter', 'holiday', 'time', 'you', 'trivia'];
 const KIND_SEC = { song: 200, talk_over_intro: 12, talk_break: 40, back_sell: 16, station_id: 6, sign_on: 20 };
 
-export function createOfflineDirector({ seed = 1 } = {}) {
+// extraPurposes (the cloud stations, src/radio/cloud): { purpose: [fact ids] } added to the break rotation; `purposes` replaces the rotation.
+export function createOfflineDirector({ seed = 1, extraPurposes = null, purposes = null } = {}) {
+  const ROT = purposes || PURPOSES;
   const calls = [];
   let seq = 0, unit = 0, purposeIx = 0;
 
@@ -36,7 +38,7 @@ export function createOfflineDirector({ seed = 1 } = {}) {
       case 'you': return pick('hist.top', 'hist.total', 'hist.first');
       case 'sun': return pick('sun.rise', 'sun.set', 'sun.polar');
       case 'holiday': return pick('holiday.today', 'season.now');
-      default: return [];
+      default: return extraPurposes && extraPurposes[purpose] ? pick(...extraPurposes[purpose]) : [];
     }
   }
   const available = (snapshot, purpose) => ['banter', 'chat', 'back_sell'].includes(purpose) || purposeFacts(snapshot, purpose).length > 0;
@@ -65,8 +67,8 @@ export function createOfflineDirector({ seed = 1 } = {}) {
           else if (k === 'over') slots.push({ slotId: id(), kind: 'talk_over_intro', targetSec: KIND_SEC.talk_over_intro, talk: { budgetSec: 10, purpose: 'intro', factIds: [], mode: 'over_intro', mood: 'warm' } });
           else if (k === 'back_sell') slots.push({ slotId: id(), kind: 'back_sell', targetSec: KIND_SEC.back_sell, talk: { budgetSec: 12, purpose: 'back_sell', factIds: [], mood: 'warm' } });
           else {
-            let p = PURPOSES[purposeIx++ % PURPOSES.length], tries = 0;
-            while (!available(snapshot, p) && tries++ < PURPOSES.length) p = PURPOSES[purposeIx++ % PURPOSES.length];
+            let p = ROT[purposeIx++ % ROT.length], tries = 0;
+            while (!available(snapshot, p) && tries++ < ROT.length) p = ROT[purposeIx++ % ROT.length];
             slots.push({ slotId: id(), kind: 'talk_break', targetSec: KIND_SEC.talk_break, talk: { budgetSec: 30, purpose: p, factIds: purposeFacts(snapshot, p), mood: p === 'banter' ? 'wry' : 'warm', mode: 'between_songs' } });
           }
         }

@@ -58,8 +58,16 @@ def rebuild(page):   # a sort-chip toggle rebuilds the shelf (the web scan path 
 def add(page, files):
     page.evaluate(ADD, [[os.path.basename(f)[:-4] for f in files], [b64(f) for f in files]]); rebuild(page)
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def to_section(page, sec):
-    page.click('.page:not([hidden]) .hamburger'); page.click(f'.drawer-item[data-section="{sec}"]')
+    open_menu(page); page.click(f'.drawer-item[data-section="{sec}"]')
     page.wait_for_function('s => { const p = document.querySelector(`.page[data-section="${s}"]`); return p && !p.hidden }', arg=sec); time.sleep(0.8)
 
 def main():
@@ -106,14 +114,16 @@ def main():
         # 6 + empty-library radio, 7
         b, page = fresh(p, [])
         to_section(page, 'radio')
-        page.evaluate("document.querySelector('.dial-play[data-play]').click()"); time.sleep(1)
-        txt = page.evaluate('document.querySelector(".radio-now").innerText')
+        # the Radio tab is a tuner: it rests on a pre-written show; Play with an empty library says so on the set's own screen (.set-notice)
+        page.wait_for_function('document.querySelectorAll(".tuner .tn-st").length >= 6', timeout=10000)
+        page.evaluate("document.querySelector('.tuner-play').click()"); time.sleep(1)
+        txt = page.evaluate('(document.querySelector(".tuner .set-notice:not([hidden])") || {}).innerText || ""')
         check('Scan your music' in txt and 'Open Albums' in txt and 'Retry' not in txt, '6: empty library: the card says scan first, has Open Albums, no Retry (%r)' % txt)
         check(page.evaluate('window.__rt.app().radio().session') is None, '6: no session was started')
         check(page.evaluate('!!document.querySelector(".ai-panel:not(.hidden)")') is False, '6: no big "Nothing to play yet" panel')
         to_section(page, 'mixtapes'); page.click('#mtNew'); time.sleep(0.8)
         page.click('.ed-bar .pl', force=True); time.sleep(0.8)
-        check(page.evaluate('document.querySelector(".ed-toast")?.innerText') == 'Add songs first' and page.evaluate('!!document.querySelector(".ed-ov")'), '7: Save and play on an empty tape stays in the editor and says "Add songs first"')
+        check(page.evaluate("(document.querySelector('#rtToast:not([hidden]) .rt-toast-msg, .ed .pk-status.note, .ed .tk-note.note') || {}).textContent").strip() == 'Add songs first' and page.evaluate('!!document.querySelector(".ed-ov")'), '7: Save and play on an empty tape stays in the editor and says "Add songs first"')
         check(page.evaluate('localStorage.getItem("runout.mixtapes")') is None, '7: nothing was saved')
         b.close()
     print('FAILED: %d' % len(fails) if fails else 'ALL OK'); sys.exit(1 if fails else 0)

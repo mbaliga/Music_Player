@@ -20,6 +20,14 @@ import { Cassette } from './core.js';
 (function () {
   'use strict';
   var C = Cassette, h = C.helpers, t = h.text, R = h.rect;
+  // A shell that prints a tape length (Memphis "90", Stereo Blue and Signal "60", Smoke "C 60", Aqua and Cobalt "74") prints the tape's own (cfg.mark 'C30' -> '30', R5-11).
+  // A tape past a C120 (its mark is a running time) prints no number rather than a wrong one; a bare shell with no tape keeps its design's.
+  function minutes(c, design) {
+    var mark = c.cfg && c.cfg.mark;
+    if (mark == null || mark === '') return design;
+    var m = /^C(\d{2,3})$/.exec(String(mark));
+    return m ? m[1] : '';
+  }
 
   /* 1. The original: your Figma file, colour for colour ------------------- */
   C.registerStyle({
@@ -41,7 +49,7 @@ import { Cassette } from './core.js';
     editable: ['body', 'panel', 'accent', 'paper', 'ink'],
     print: function (c) {
       return t(404, 312, 'TYPE I · NORMAL POSITION', { size: 14, ls: 3, fill: c.S.print, anchor: 'middle', op: 0.9 }) +
-        t(404, 357, 'C 60', { size: 50, anchor: 'middle', fill: c.S.print, op: 0.95, ls: 2 });
+        (minutes(c, '60') ? t(404, 357, 'C ' + minutes(c, '60'), { size: 50, anchor: 'middle', fill: c.S.print, op: 0.95, ls: 2 }) : '');   // the tape's own length (R7-12)
     }
   });
 
@@ -51,7 +59,7 @@ import { Cassette } from './core.js';
     editable: ['body', 'panel', 'accent', 'paper', 'ink'],
     print: function (c) {
       var A = c.S.accent;
-      return t(112, 260, '74', { size: 66, weight: 700, italic: 1, anchor: 'middle', fill: A }) +
+      return (minutes(c, '74') ? t(112, 260, minutes(c, '74'), { size: 66, weight: 700, italic: 1, anchor: 'middle', fill: A }) : '') +   // the tape's own length (R7-12)
         h.ellipse(693, 222, 40, 17, A, { rot: -12 }) + h.ellipse(693, 222, 18, 7, '#FFFFFF', { op: 0.92, rot: -12 }) + h.circle(693, 222, 5, A) +
         t(404, 336, 'LOW NOISE · HIGH OUTPUT', { size: 16, ls: 5, anchor: 'middle', fill: '#12303C', op: 0.7 });
     }
@@ -87,7 +95,7 @@ import { Cassette } from './core.js';
     editable: ['body', 'panel', 'accent', 'paper', 'ink'],
     print: function (c) {
       return t(404, 318, 'HIGH BIAS · TYPE II', { size: 15, ls: 4, anchor: 'middle', fill: c.S.print, op: 0.85 }) +
-        t(738, 268, '74', { size: 84, weight: 700, anchor: 'end', fill: c.S.accent, op: 0.95 }) +
+        (minutes(c, '74') ? t(738, 268, minutes(c, '74'), { size: 84, weight: 700, anchor: 'end', fill: c.S.accent, op: 0.95 }) : '') +   // the tape's own length (R7-12)
         t(86, 225, 'CHROME', { size: 20, ls: 7, anchor: 'middle', rot: -90, fill: c.S.print, op: 0.85 });
     }
   });
@@ -102,7 +110,7 @@ import { Cassette } from './core.js';
       return h.path('M70 354L136 258L200 354Z', '#2F3E9E') + R(560, 302, 160, 56, A) + h.circle(716, 246, 18, '#27B3A4') +
         h.circle(98, 196, 12, 'none', { stroke: '#1B2146', sw: 4 }) + R(268, 322, 120, 8, '#1B2146', { op: 0.85 }) + R(268, 338, 84, 8, '#27B3A4');
     },
-    print: function (c) { return t(708, 348, '90', { size: 48, weight: 700, anchor: 'end', fill: '#FFFFFF' }); }
+    print: function (c) { var n = minutes(c, '90'); return n ? t(708, 348, n, { size: 48, weight: 700, anchor: 'end', fill: '#FFFFFF' }) : ''; }
   });
 
   /* 9-17. Opaque label shells --------------------------------------------------- */
@@ -151,8 +159,8 @@ import { Cassette } from './core.js';
     deco: function (c) { return R(53, 141, 703, 4, c.S.accent) + R(53, 147, 703, 4, '#F08A3A') + R(53, 153, 703, 4, '#F5C443'); },
     print: function (c) {
       return t(74, 352, 'STEREO', { size: 66, italic: 1, weight: 700, fill: c.S.print }) +
-        t(738, 356, '60', { size: 84, weight: 700, anchor: 'end', fill: c.S.accent }) +
-        t(404, 338, '2×30 MIN', { size: 16, ls: 4, anchor: 'middle', fill: c.S.print, op: 0.7 });
+        (minutes(c, '60') ? t(738, 356, minutes(c, '60'), { size: 84, weight: 700, anchor: 'end', fill: c.S.accent }) +
+          t(404, 338, '2×' + (+minutes(c, '60') / 2) + ' MIN', { size: 16, ls: 4, anchor: 'middle', fill: c.S.print, op: 0.7 }) : '');
     }
   });
 
@@ -162,7 +170,7 @@ import { Cassette } from './core.js';
     editable: ['body', 'panel', 'accent', 'paper', 'ink'],
     deco: function (c) { return R(53, 318, 703, 36, c.S.accent); },
     print: function (c) {
-      return t(116, 262, '60', { size: 72, weight: 700, anchor: 'middle', fill: c.S.print }) +
+      return (minutes(c, '60') ? t(116, 262, minutes(c, '60'), { size: 72, weight: 700, anchor: 'middle', fill: c.S.print }) : '') +
         t(693, 208, 'N.R.', { size: 20, ls: 2, weight: 700, anchor: 'middle', fill: c.S.print }) +
         h.circle(676, 224, 5, c.S.print) + h.circle(710, 224, 5, 'none', { stroke: c.S.print, sw: 2 }) +
         t(404, 343, 'NORMAL BIAS · 120µs EQ', { size: 19, ls: 4, anchor: 'middle', fill: '#1C1C1E', op: 0.85 });
@@ -176,7 +184,7 @@ import { Cassette } from './core.js';
     deco: function (c) { return R(53, 306, 703, 2, c.S.print, { op: 0.7 }); },
     print: function (c) {
       return t(114, 237, 'HI-FI', { size: 40, weight: 700, anchor: 'middle', fill: c.S.print }) +
-        t(694, 237, 'C-60', { size: 40, weight: 700, anchor: 'middle', fill: c.S.print }) +
+        (minutes(c, '60') ? t(694, 237, 'C-' + minutes(c, '60'), { size: 40, weight: 700, anchor: 'middle', fill: c.S.print }) : '') +   // the tape's own length (R7-12)
         t(404, 334, 'LOW NOISE · 120µs EQ', { size: 15, ls: 5, anchor: 'middle', fill: '#0F2A36', op: 0.8 });
     }
   });

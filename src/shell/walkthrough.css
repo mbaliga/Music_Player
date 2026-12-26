@@ -1,0 +1,52 @@
+/* walkthrough.css — the first-run coach marks (src/walkthrough.js). A spotlight ring on the real control, a short card beside it with a notch
+   pointing at it, Hyle colours throughout (R1-37). The card sizes to its words: no half-empty slab. */
+.wt-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, .72); }
+.wt-overlay.hidden { display: none; }
+.wt-overlay[data-spot="1"] { background: transparent; }
+/* the spotlight: a ring round the control, and the dim is the ring's own shadow, so the control itself stays bright */
+.wt-ring { position: fixed; z-index: 0; pointer-events: auto; border: 2px solid var(--violet);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--violet) 30%, transparent), 0 0 0 200vmax rgba(0, 0, 0, .72);
+  animation: wtPulse 1.6s var(--hy-easing-standard, ease) infinite; }
+.wt-ring.hidden { display: none; }
+@keyframes wtPulse { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--violet) 0%, transparent), 0 0 0 200vmax rgba(0, 0, 0, .72); } }
+@media (prefers-reduced-motion: reduce) { .wt-ring { animation: none; } }
+
+.wt-card { position: fixed; z-index: 1; box-sizing: border-box; width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
+  display: flex; flex-direction: column; padding: 18px 18px 12px; border-radius: 20px;
+  background: var(--hy-control-surface-raised, #212128); color: var(--hy-color-text-primary, #ece8e4);
+  border: 1px solid var(--hy-color-border-strong, rgba(255, 255, 255, .14));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 24px 60px rgba(0, 0, 0, .6);
+  font-family: var(--hy-font-family-sans, Archivo, system-ui, sans-serif); }
+/* the notch that points at the control (drawn on the card's edge nearest it) */
+.wt-card[data-place="below"]::before, .wt-card[data-place="above"]::before {
+  content: ''; position: absolute; left: calc(var(--wt-arrow-x, 50%) - 8px); width: 14px; height: 14px; transform: rotate(45deg);
+  background: var(--hy-control-surface-raised, #212128); border: 1px solid var(--hy-color-border-strong, rgba(255, 255, 255, .14)); }
+.wt-card[data-place="below"]::before { top: -8px; border-right: 0; border-bottom: 0; }
+.wt-card[data-place="above"]::before { bottom: -8px; border-left: 0; border-top: 0; }
+.wt-card[data-place="below"], .wt-card[data-place="above"] { overflow: visible; }
+
+.wt-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; border-radius: 12px; color: var(--hy-color-text-secondary, rgba(236, 232, 228, .42)); cursor: pointer; }
+.wt-x:hover { color: var(--hy-color-text-primary, #ece8e4); }
+.wt-icon { margin: 0 0 10px; line-height: 0; }
+.wt-icon:empty { display: none; }
+.wt-icon .rt-logo { display: block; border-radius: 14px; }
+.wt-title { margin: 0 40px 6px 0; font-size: var(--hy-font-size-lg, 18px); font-weight: 600; line-height: 1.25; color: var(--hy-color-text-primary, #ece8e4); }
+.wt-body { margin: 0; font-size: 15px; line-height: 1.5; color: rgba(236, 232, 228, .72); }
+.wt-cta { flex: none; margin-top: 12px; }
+.wt-cta[hidden] { display: none; }
+.wt-scan { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--hy-color-palette-provenance-native, #ccec75); color: var(--hy-color-text-inverse, #0a0809);
+  font: 600 15px var(--hy-font-family-sans, Archivo, system-ui, sans-serif); cursor: pointer; }
+.wt-scan:focus-visible { outline: 2px solid var(--hy-color-text-primary, #ece8e4); outline-offset: 2px; }
+
+.wt-foot { flex: none; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.wt-dots { display: flex; justify-content: center; gap: 6px; }
+.wt-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--hy-color-text-faint, rgba(236, 232, 228, .18)); transition: width .2s; }
+.wt-dot.on { width: 18px; border-radius: 3px; background: var(--violet); }
+.wt-nav { display: flex; align-items: center; gap: 6px; }
+.wt-sp { flex: 1; }
+.wt-nav button { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 999px; font: 600 15px var(--hy-font-family-sans, Archivo, system-ui, sans-serif); white-space: nowrap; cursor: pointer;
+  border: 1px solid var(--hy-color-border-strong, rgba(255, 255, 255, .14)); background: transparent; color: var(--hy-color-text-primary, #ece8e4); }
+.wt-nav .wt-skip { border-color: transparent; padding: 0 10px; color: rgba(236, 232, 228, .72); }
+.wt-nav .wt-next { border-color: var(--violet); background: var(--violet); color: var(--on-accent, #0a0809); }
+.wt-nav button:focus-visible, .wt-x:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }

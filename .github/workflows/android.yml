@@ -9,9 +9,10 @@ name: Android APK + AAB
 #
 # Caveat (spec §3): a Capacitor APK runs the web build inside the system
 # WebView, which uses the web-Android audio output path the spec flags as the
-# latency weak point — and cross-origin isolation headers aren't sent for the
-# local scheme, so SharedArrayBuffer is unavailable and the engine takes its
-# postMessage fallback. This measures *wrapped-web* feel, not native Oboe.
+# latency weak point. Android WebView ignores COOP/COEP; scripts/apply-android-isolation.mjs
+# adds Document-Isolation-Policy + the WebView profile allowlist (androidx.webkit 1.18.0,
+# WebView 153+) so the engine can take its SharedArrayBuffer path; on an older WebView it
+# keeps the postMessage fallback. This measures *wrapped-web* feel, not native Oboe.
 
 on:
   push:
@@ -79,10 +80,48 @@ jobs:
       - name: Install Runout display plugin (Device mode)
         run: node scripts/apply-android-display.mjs android
 
+      # rhythm-feed/1 (README, "Sharing with Ebbflow"): the vendored provider + store, the hooks MediaPlaybackService calls, a dangerous read
+      # permission only an app the person allows can hold, and its dialog strings. Listening totals only, no network. Fails if an anchor moved.
+      - name: Install Runout rhythm feed (listening totals for Ebbflow)
+        run: node scripts/apply-android-rhythm-feed.mjs android
+
       # Background playback (foreground MediaPlaybackService + DevicePlayback plugin), the hardware-Back fallback, the edge-gesture exclusion,
       # and the app-level manifest / theme settings (black system bars, allowBackup=false, adjustResize). Fails the build if an anchor moved.
       - name: Install Runout playback service, Back / gesture glue and black theme
         run: node scripts/apply-android-playback.mjs android
+
+      # The You / You City writers: plain http only to this phone itself (ASOM on 127.0.0.1), https everywhere else; coarse location for
+      # "Use this phone's location" (asked only when tapped). Fails the build if an anchor moved.
+      - name: Install Runout station network rules and coarse location
+        run: node scripts/apply-android-network.mjs android
+
+      # "Right now" (src/context/): the DeviceSignals plugin (battery, audio output, live step cadence, Health Connect heart rate + steps,
+      # read only). Adds ACTIVITY_RECOGNITION + two Health Connect READ permissions and the permission-usage alias Android 14 requires.
+      - name: Install Runout signals plugin (Right now)
+        run: node scripts/apply-android-signals.mjs android
+
+      # Calling in to You / You City: the CallIn plugin (Android's on-device speech recogniser; whether the phone is in a call), RECORD_AUDIO
+      # and MODIFY_AUDIO_SETTINGS (asked only when the listener first taps "Start talking"), and the RecognitionService <queries> entry.
+      # Fails the build if an anchor moved.
+      - name: Install Runout call-in plugin and microphone permission
+        run: node scripts/apply-android-callin.mjs android
+
+      # Pairing with ASOM (the on-device model service) for the You / You City writers: the AsomPair plugin (ASOM's own consent screen,
+      # the token kept in Runout's private storage) and the <queries> entries Android 11+ needs to see ASOM at all. No new permission.
+      # Fails the build if an anchor moved.
+      - name: Install Runout ASOM pairing plugin
+        run: node scripts/apply-android-asom.mjs android
+
+      # Secrets (the Claude / OpenAI-compatible / ASOM keys, the music server password): the SecureStore plugin, AES-GCM under a key held
+      # by the Android Keystore (src/net/secure-store.js moves any older plain-text copy into it). No permission. Fails if an anchor moved.
+      - name: Install Runout secure storage plugin
+        run: node scripts/apply-android-securestore.mjs android
+
+      # Low-latency audio (R3-01): the RunoutIsolation plugin sends Document-Isolation-Policy on the app's own pages and puts that one origin on
+      # the WebView profile's cross-origin-isolated allowlist (androidx.webkit 1.18.0, WebView 153+), so the engine can use SharedArrayBuffer.
+      # Adds androidx.webkit 1.18.0 to app/build.gradle; "Build debug APK" drops that one line again if Gradle refuses it. No permission.
+      - name: Install Runout cross-origin isolation (low-latency audio path)
+        run: node scripts/apply-android-isolation.mjs android
 
       # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
       - name: Compute version
@@ -100,6 +139,7 @@ jobs:
       - name: Resolve signing secrets
         id: signing
         env:
+          RUNOUT_UPLOAD_KEYSTORE_B64: ${{ secrets.RUNOUT_UPLOAD_KEYSTORE_B64 }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -107,6 +147,7 @@ jobs:
           KEYSTORE_FILE: ${{ secrets.KEYSTORE_FILE }}
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          RUNOUT_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.RUNOUT_UPLOAD_KEYSTORE_PASSWORD }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -115,6 +156,7 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          RUNOUT_UPLOAD_KEY_ALIAS: ${{ secrets.RUNOUT_UPLOAD_KEY_ALIAS }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -122,6 +164,7 @@ jobs:
           ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          RUNOUT_UPLOAD_KEY_PASSWORD: ${{ secrets.RUNOUT_UPLOAD_KEY_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -133,12 +176,26 @@ jobs:
       - name: Sync web assets into the Android project
         run: npx --no-install cap sync android
 
-      # The sideload build never depends on secrets (the debug build type ignores the release signing config).
+      # The debug build never depends on secrets (the debug build type ignores the release signing config). It is the sideload APK only
+      # when no release key resolves; with the key, the release-signed APK is staged instead (see "Stage artifacts").
+      # If the newer androidx.webkit is what breaks the build, build again without it: the APK then keeps the postMessage audio path (the
+      # plugin still compiles: it reaches the 1.18 API by reflection) and Settings > Privacy & about says so. Either way the summary says which.
       - name: Build debug APK
         run: |
           cd android
           chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+          if ./gradlew assembleDebug --stacktrace; then
+            WEBKIT="androidx.webkit 1.18.0: the APK can take the low-latency (SharedArrayBuffer) audio path on WebView 153+"
+          else
+            echo "::warning::assembleDebug failed with androidx.webkit 1.18.0; building again with Capacitor's own androidx.webkit (postMessage audio path)"
+            node ../scripts/apply-android-isolation.mjs . --without-webkit-upgrade
+            ./gradlew assembleDebug --stacktrace
+            WEBKIT="Capacitor's androidx.webkit (1.18.0 was refused): the APK stays on the postMessage audio path"
+          fi
+          echo "audio isolation: $WEBKIT"
+          ./gradlew -q :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.webkit:webkit | head -5 || true
+          echo "## Audio path" >> "$GITHUB_STEP_SUMMARY"
+          echo "- $WEBKIT" >> "$GITHUB_STEP_SUMMARY"
 
       # Release AAB (+ release APK when really signed). If the real signing key fails inside Gradle (e.g. wrong key password), fall back to a
       # debug-signed bundle rather than shipping nothing, and say so loudly.
@@ -166,8 +223,13 @@ jobs:
           SHORT=$(git rev-parse --short=7 HEAD)
           SUF=""; [ "${{ steps.release.outputs.signed }}" = true ] || SUF="-debugsigned"
           mkdir -p out/apk out/release
-          cp android/app/build/outputs/apk/debug/app-debug.apk "out/apk/runout-${SHORT}.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk out/apk/app-debug.apk
+          # The APK people install: signed with the release key whenever the secrets resolve, so every build installs over the last one
+          # (a debug APK is signed by each runner's own throwaway key, and Android refuses to update an app signed by a different key).
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          if [ "${{ steps.release.outputs.signed }}" = true ] && [ -f android/app/build/outputs/apk/release/app-release.apk ]; then APK=android/app/build/outputs/apk/release/app-release.apk; fi
+          echo "sideload APK: $APK"
+          cp "$APK" "out/apk/runout-${SHORT}.apk"
+          cp "$APK" out/apk/app-debug.apk
           AAB=$(ls android/app/build/outputs/bundle/release/*.aab)
           cp "$AAB" "out/release/runout-${SHORT}${SUF}.aab"
           cp "$AAB" "out/release/app-release${SUF}.aab"
@@ -272,7 +334,7 @@ jobs:
             Auto-built from the latest push on main (build ${{ needs.build-apk.outputs.short }}).
             Sideload: runout-${{ needs.build-apk.outputs.short }}.apk (debug-signed). Play bundle: ${{ needs.build-apk.outputs.aab }}
             (${{ needs.build-apk.outputs.signed == 'true' && 'release-signed' || 'DEBUG-signed, not uploadable to Play; add the signing secrets' }}).
-            v0 web build wrapped in a Capacitor WebView (postMessage fallback, not native Oboe — see README §3).
+            v0 web build wrapped in a Capacitor WebView (SharedArrayBuffer audio path on WebView 153+, postMessage fallback on older WebViews; not native Oboe — see README).
             For a guaranteed-fresh download use the per-build file names rather than the cached stable ones.
           files: dist/*
           fail_on_unmatched_files: true

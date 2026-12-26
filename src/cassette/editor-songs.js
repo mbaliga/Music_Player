@@ -40,6 +40,25 @@ export function summarizeAdd(side, tracks, res, m) {
   return `Added ${res.added} of ${tracks.length} to side ${side}. ${res.skipped.length} did not fit (${why}).`;
 }
 
+/**
+ * A passing note shown IN PLACE of a tab's own status line (non-interactive text), so it never floats over the editor's keys (the
+ * shared toast's rule: a note never covers a control). The line keeps its normal text underneath; `text()` returns the note while it
+ * is up, else null. `onEnd` repaints the line when the note is done.
+ */
+export function createFlash(onEnd, now = () => Date.now()) {
+  let cur = null, timer = 0;
+  return {
+    show(text, { bad = false, ms } = {}) {
+      const t = String(text || ''); if (!t) return;
+      const life = Number.isFinite(ms) ? ms : Math.min(9000, 3500 + 45 * t.length);
+      cur = { text: t, bad: !!bad, until: now() + life };
+      clearTimeout(timer); timer = setTimeout(() => { cur = null; onEnd && onEnd(); }, life);
+    },
+    text() { return cur && now() < cur.until ? cur : null; },
+    clear() { clearTimeout(timer); cur = null; },
+  };
+}
+
 // ═════════════════════════════════════════════════════════════════════════════
 // Add tab
 // ═════════════════════════════════════════════════════════════════════════════
@@ -55,6 +74,7 @@ export function createAddTab(E) {
   const input = h('input', { class: 'pk-q', type: 'search', placeholder: 'Search songs, artists, albums', 'aria-label': 'Search your whole library', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' });
   const selBtn = h('button', { class: 'pk-sel-toggle', type: 'button', 'aria-pressed': 'false', title: 'Pick several songs at once, then add them together', onclick: () => { selectMode = !selectMode; if (!selectMode) selected.clear(); paintAll(); } }, 'Pick several');
   const status = h('div', { class: 'pk-status', 'aria-live': 'polite' });
+  const flash = createFlash(() => { if (root.isConnected) paintHead(); });
   const scroller = h('div', { class: 'pk-scroll', tabindex: '-1' });
   const spacer = h('div', { class: 'pk-spacer' });
   scroller.append(spacer);
@@ -83,7 +103,7 @@ export function createAddTab(E) {
 
   function sideTitle(side) {
     const r = remaining(E.m, side), info = sideInfo(E.m, side);
-    return [h('b', {}, `Side ${side}`), h('small', {}, isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} · ${info.count} of ${sideSongCap(E.m)} songs` : `${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs`)];
+    return [h('b', {}, `Side ${side}`), h('small', {}, isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} · ${info.count} song${info.count === 1 ? '' : 's'}` : `${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs`)];
   }
   function paintHead() {
     onTape = tapeSides(E.m);
@@ -98,6 +118,9 @@ export function createAddTab(E) {
     else status.textContent = `${picker ? picker.browse().length : 0} albums · ${lib.length} songs · “Pick several” adds many at once`;
     selBtn.setAttribute('aria-pressed', String(selectMode)); selBtn.classList.toggle('on', selectMode);
     if (selectMode && lib.length) status.textContent = selected.size ? `${selected.size} picked. Tap more songs, then Add.` : 'Tap songs to pick several, then tap Add. Tap “Pick several” again to stop.';
+    const f = flash.text();   // a passing note ("Added 7 songs to side A.") takes the line's place for a few seconds
+    if (f) status.textContent = f.text;
+    status.classList.toggle('note', !!f); status.classList.toggle('bad', !!(f && f.bad));
     bar.classList.toggle('hidden', !(selectMode && selected.size));
     if (selectMode && selected.size) {
       bar.replaceChildren(h('span', {}, `${selected.size} selected`),
@@ -113,7 +136,7 @@ export function createAddTab(E) {
     if (!lib.length) {
       const native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
       const scan = E.ctx.scanMusic ? h('button', { class: 'pk-scan', type: 'button', onclick: async () => { try { await E.ctx.scanMusic(); } catch { /* cancelled */ } E.libraryChanged(); setTimeout(() => E.libraryChanged(), 2500); } }, native ? 'Scan phone' : 'Scan music') : null;
-      spacer.style.height = '0px'; spacer.replaceChildren(h('div', { class: 'pk-empty' }, E.ctx.scanMusic ? 'Your library is empty. Scan your music to add songs.' : (native ? 'Your library is empty. Open Albums and tap Scan phone first.' : 'Your library is empty. Scan your music folder in Albums first.'), scan));
+      spacer.style.height = '0px'; spacer.replaceChildren(h('div', { class: 'pk-empty' }, E.ctx.scanMusic ? 'Your library is empty. Scan your music to add songs.' : (native ? 'Your library is empty. Open Records and tap Scan phone first.' : 'Your library is empty. Scan your music folder from Records first.'), scan));
       return;
     }
     if (!rows.length) { spacer.style.height = '0px'; spacer.replaceChildren(h('div', { class: 'pk-empty' }, q.trim() ? 'No songs match.' : 'Nothing to show.')); return; }
@@ -179,6 +202,8 @@ export function createAddTab(E) {
     refresh() { if (picker) paintAll(); },
     libraryChanged() { picker = null; if (root.isConnected) ensurePicker(); },
     focusSearch() { input.focus(); },
+    /** Show a passing note in the status line (instead of a floating toast over the side keys). -> true */
+    say(text, o) { flash.show(text, o); paintHead(); return true; },
     /** Seed the search (e.g. from a search result). */
     setQuery(text) { input.value = text; q = text; if (picker) compute(); },
   };
@@ -194,7 +219,8 @@ export function createTracksTab(E) {
   const segB = h('button', { class: 'pk-sidebtn', type: 'button', onclick: () => E.setSide('B') });
   const seg = h('div', { class: 'pk-seg', role: 'group', 'aria-label': 'Side to edit' }, segA, segB);
   const meter = h('div', { class: 'tk-meter', role: 'img' });
-  const note = h('div', { class: 'tk-note' });
+  const note = h('div', { class: 'tk-note', 'aria-live': 'polite' });
+  const flash = createFlash(() => { if (root.isConnected) paintHead(); });
   const relink = h('div', { class: 'tk-relink' });
   const acts = h('div', { class: 'tk-acts' });
   const list = h('ol', { class: 'tk-list' });
@@ -215,9 +241,12 @@ export function createTracksTab(E) {
     meter.replaceChildren(...refs.map((r, i) => { const d = refSeconds(r); return h('i', { class: 'seg' + (d.est ? ' est' : '') + (i % 2 ? ' alt' : ''), style: { width: (d.sec / total * 100).toFixed(2) + '%' }, title: r.title }); }));
     const r = remaining(E.m, side);
     note.textContent = over ? `Side ${side} is over by ${fmtDur(info.sec - cap)}: remove a song to make room.`
-      : isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} on Long play (no time limit) · ${info.count} of ${sideSongCap(E.m)} songs${info.est ? ' (~ = estimated length)' : ''}`
+      : isLongPlay(E.m) ? `${fmtDur(info.sec, info.est)} on Long play (no limits) · ${info.count} song${info.count === 1 ? '' : 's'}${info.est ? ' (~ = estimated length)' : ''}`
       : `${fmtDur(info.sec, info.est)} of ${fmtDur(cap)} · ${fmtDur(r.sec)} left · ${info.count} of ${sideSongCap(E.m)} songs${info.est ? ' (~ = estimated length)' : ''}`;
     note.classList.toggle('bad', over);
+    const f = flash.text();   // a passing note ("Moved … to side B.") takes the line's place for a few seconds
+    if (f) { note.textContent = f.text; note.classList.toggle('bad', f.bad); }
+    note.classList.toggle('note', !!f);
   }
 
   function paintActs() {
@@ -276,7 +305,7 @@ export function createTracksTab(E) {
       return li;
     }));
     const tot = sideInfo(m, side);
-    list.append(h('li', { class: 'tk-foot' }, h('span', {}, `Side ${side} total`), h('b', {}, fmtDur(tot.sec, tot.est)), h('small', {}, isLongPlay(m) ? `${refs.length} of ${sideSongCap(m)} songs · no time limit` : `of ${fmtDur(sideCapacity(m))} · ${refs.length} of ${sideSongCap(m)} songs`)));
+    list.append(h('li', { class: 'tk-foot' }, h('span', {}, `Side ${side} total`), h('b', {}, fmtDur(tot.sec, tot.est)), h('small', {}, isLongPlay(m) ? `${refs.length} song${refs.length === 1 ? '' : 's'} · no limits` : `of ${fmtDur(sideCapacity(m))} · ${refs.length} of ${sideSongCap(m)} songs`)));
   }
 
   function menuEl(i, r, side) {
@@ -366,5 +395,5 @@ export function createTracksTab(E) {
 
   function paint() { paintHead(); paintActs(); paintList(); }
   root.addEventListener('click', (e) => { if (menuAt >= 0 && !(e.target.closest && e.target.closest('.tk-menu'))) { menuAt = -1; paintList(); } });
-  return { el: root, show: paint, refresh: paint };
+  return { el: root, show: paint, refresh: paint, say(text, o) { flash.show(text, o); paintHead(); return true; } };
 }

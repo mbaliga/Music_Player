@@ -5,21 +5,27 @@
 //   svg.tt-bot (phone body, phone frame, platter + mat)  ->  .tt-libbg  ->  canvas.tt-disc (disc, spiral, label, display)
 //   ->  svg.tt-top (slot, controls, arm, dimple, hit areas)  ->  .tt-lib (the zoom-out library, mounted by main.js)
 // Drawing is demand-driven: update() redraws only while something moves (needsFrame) or after a change marks the stage dirty.
-import { C, RDISC, BTN, PORTRAIT_TRANSFORM, DISP, SLOT } from './geometry.js';
-import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM } from './camera.js';
+import { C, RDISC, PORTRAIT_TRANSFORM, DISC, setDiscSize, discDist, controlLayout } from './geometry.js';
+import { camFor, rectOf, viewBoxFor, layers, discPlacement, easeZ, pinchZ, pinchSettle, wheelZ, wheelSettle, ZOOM, sm, PORTRAIT_TOP_PAD, hudBox, HUD_BAND, STAGE_RESERVE } from './camera.js';
 import { armPose, armTransform, dimpleTransform, sFromPointer, grabOffset } from './arm.js';
-import { createPlayer, reduce, playheadS, needsFrame, ARM_Z } from './state.js';
+import { createPlayer, reduce, playheadS, needsFrame, ARM_Z, recordLook, SWAP } from './state.js';
 import { DiscPainter } from './disc-draw.js';
 import { botSvgInner, topSvgInner, LABEL_SVG } from './stage-svg.js';
-import { fillSilence, fillPlaceholder, computePeaks, binRange } from './spiral.js';
+import { fillSilence, fillPlaceholder, computePeaks, binRange, makeTables } from './spiral.js';
+import { applyProfile } from './peaks-cache.js';
 import { eqFromBytes, eqFake, EQ_BARS } from './display.js';
 import { classifyArmFlick } from '../tonearm.js';
 import { paintLabel } from './label-art.js';
 import { allowsGesture } from '../devicemode/guard.js';
 import { createSeekBar } from '../ui/seekbar.js';   // device mode: frozen gestures while locked (docs/DEVICE_MODE.md)
+import { accentNow } from './palette.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const BRAKE_R = 217;   // inside the label = palm brake (hold)
+const BRAKE_R = 217;   // inside the label = palm brake (hold); disc-frame units (scaled with the disc size)
+/** canvas matrix product M∘F ([a b c d e f] order): a point goes through F first */
+const mul = (M, F) => [M[0] * F[0] + M[2] * F[1], M[1] * F[0] + M[3] * F[1], M[0] * F[2] + M[2] * F[3], M[1] * F[2] + M[3] * F[3], M[0] * F[4] + M[2] * F[5] + M[4], M[1] * F[4] + M[3] * F[5] + M[5]];
+
+const PAST_STEP = 0.22;   // one step of the shared zoom ladder (Shared-Libraries-asoc web/zoom-ladder PINCH_STEP_THRESHOLD)
 
 export function createStage(host, hooks = {}) {
   const reducedFn = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -33,11 +39,14 @@ export function createStage(host, hooks = {}) {
   const top = mk('svg', 'tt-layer tt-top', true); top.setAttribute('preserveAspectRatio', 'xMidYMid meet'); top.setAttribute('viewBox', '222.5 -15 1241 561');
   top.setAttribute('data-lock-surface', ''); top.setAttribute('role', 'group'); top.setAttribute('aria-label', 'Turntable'); top.innerHTML = topSvgInner();
   const libEl = mk('div', 'tt-lib');
-  const sr = mk('button', 'tt-sr'); sr.type = 'button'; sr.textContent = 'Open album library';
+  const sr = mk('button', 'tt-sr'); sr.type = 'button'; sr.textContent = 'Open Records';
   // the readable layer: what is playing, and the empty-state card (DOM text, never the SVG: it truncates with CSS and reads with a screen reader)
   const hud = mk('div', 'tt-hud');
   const nowEl = mk('div', 'tt-now', false); nowEl.setAttribute('role', 'group'); nowEl.setAttribute('aria-label', 'Now playing'); nowEl.hidden = true;
   const nowTitle = mk('span', 'tt-now-title', false), nowTime = mk('span', 'tt-now-time', false), nowSub = mk('div', 'tt-now-sub', false);
+  // the words sit in an inner span, so a name longer than its row can run past as a ticker (R7-09: never cut with an ellipsis)
+  const nowTitleTx = mk('span', 'tt-tx', false), nowSubTx = mk('span', 'tt-tx', false);
+  nowTitle.append(nowTitleTx); nowSub.append(nowSubTx);
   // the seek bar (UX review: seek was only the 38 px tonearm dimple): a thin visible bar under the now-playing text, tap or drag; the tonearm gesture stays
   const seek = createSeekBar({ label: 'Seek in this track', onSeek: (f) => { if (allowsGesture('tonearm-drag') && hooks.seekFrac) hooks.seekFrac(f); }, doc: document });
   seek.el.classList.add('tt-seek'); seek.el.setAttribute('data-lock-surface', '');
@@ -45,10 +54,15 @@ export function createStage(host, hooks = {}) {
   const emptyEl = mk('div', 'tt-empty', false); emptyEl.hidden = true;
   const emptyT = mk('div', 'tt-empty-title', false), emptyB = mk('div', 'tt-empty-body', false), emptyBtn = mk('button', 'tt-empty-btn', false); emptyBtn.type = 'button';
   emptyEl.append(emptyT, emptyB, emptyBtn);
-  hud.append(nowEl, emptyEl);
+  // the first-run prompt lives IN the now-playing band (R2-07): its key takes the time's place at the band's end, so it covers nothing (the dot
+  // display, the instrument's face, stays whole) and the demo's name is printed once (the band's title; the card's own title and line are read
+  // by a screen reader only)
+  nowEl.append(emptyEl);
+  hud.append(nowEl);
   host.append(bot, libBg, cv, top, hud, libEl, sr);
 
   const $ = (id) => host.querySelector('#tt-' + id);
+  const platterHit = host.querySelector('#tt-platterHit');
   const botRot = $('botRot'), topRot = $('topRot'), matG = $('matG'), phoneFrame = $('phoneFrame');
   const armG = $('arm'), grabG = $('grab'), playBtn = $('playBtn'), playIcon = $('playIcon'), dispHit = $('dispHit');
   const ctl = { b78: $('b78'), b33: $('b33'), b45: $('b45'), bm: $('bm'), bp: $('bp'), prev: $('prev'), next: $('next') };
@@ -63,20 +77,54 @@ export function createStage(host, hooks = {}) {
   let ghost = null, drop = null, lib = null, lastLive = null, lastZ = -1, outline = false, libOpen = false, outlineAt = 0, outlineSig = '', pendingLabel, stats = { draws: 0, places: 0 };
   const anaBuf = new Uint8Array(32);
   let labelCv = null, labelTok = 0;
+  let lastBands = [];   // the record's bands as last set (grooveSpread)
+  let outRec = null, swapSeq = 0;   // record change: the outgoing record's snapshot (grooves + label + playhead) and the change counter
+  // R3-12: a bare platter (the mat only, the dot display dark) while the player asks for an album: the built-in record the app holds behind it
+  // is not the user's record and is not shown. A record change from a bare platter has no outgoing record to lift off (outBare).
+  let bare = false, outBare = false;
 
+  // R3-13: while a record change is under way, what names the record (the now-playing line, its time and the dot display's title and number)
+  // keeps naming the record that is leaving; the new record's words are held here and shown when it lands on the mat (the swap ends). The
+  // display's LOADING note may show once the mat is bare ('wait'), never while the old record is still lifting off.
+  let hold = null;   // null, or { now, time, seek, disp: {} } (now / time / seek undefined = nothing new to show)
+  // R8-13: the seek bar's playhead is held with the time beside it, so the bar and "0:04 / 0:09" change together when the new record lands
+  const HELD_DISP = ['name', 'msg', 'trackCount', 'trackIndex', 'loading'];
+  /** The readable now-playing line: { title, sub, show, mode }. All strings are untrusted and go through textContent. */
+  function applyNow(o) {
+    const show = o.show !== false && !!(o.title || o.sub);
+    if (nowEl.hidden === show) nowEl.hidden = !show;
+    if (nowTitleTx.textContent !== (o.title || '')) nowTitleTx.textContent = o.title || '';
+    if (nowSubTx.textContent !== (o.sub || '')) nowSubTx.textContent = o.sub || '';
+    nowEl.dataset.mode = o.mode || '';
+    placeHud();
+  }
+  function applyNowTime(text) { if (nowTime.textContent !== text) nowTime.textContent = text; }
+  function releaseHold(all) {
+    if (!hold) return;
+    if (!all) {   // the mat is bare: the loading note may show
+      if ('loading' in hold.disp) { view.loading = hold.disp.loading; delete hold.disp.loading; dirty = true; }
+      return;
+    }
+    const h = hold; hold = null;
+    Object.assign(view, h.disp); dirty = true;
+    if (h.now !== undefined) applyNow(h.now);
+    if (h.time !== undefined) applyNowTime(h.time);
+    if (h.seek !== undefined) { seek.set(h.seek.t, h.seek.T); mirrorSeekAria(); }
+  }
   const dispatch = (a) => {
     const r = reduce(P, a); P = r.state;
     for (const e of r.effects) {
       if (e === 'beginAudio') { P = reduce(P, { type: 'audioBegan' }).state; if (hooks.beginAudio) hooks.beginAudio(); }
       else if (hooks.effect) hooks.effect(e);
     }
+    if (hold) { if (!P.swap) releaseHold(true); else if (P.swap.ph === 'wait') releaseHold(false); }
     return r;
   };
 
   // ── camera ────────────────────────────────────────────────────────────────────────────────────────────────────────────
   function applyCam() {
     if (!W) return;
-    const L = layers(P.z), cam = camFor(portrait, W, H, L.k, reserveBottom()), vb = viewBoxFor(cam, W, H);
+    const L = layers(P.z), cam = camFor(portrait, W, H, L.k, reserveBottom(), topPad()), vb = viewBoxFor(cam, W, H);
     bot.setAttribute('viewBox', vb); top.setAttribute('viewBox', vb);
     MX = cam.M;
     host.style.background = `rgb(${L.bg[0]},${L.bg[1]},${L.bg[2]})`;
@@ -94,16 +142,13 @@ export function createStage(host, hooks = {}) {
     placeHud();
     lastZ = P.z; dirty = true;
   }
-  // Controls: every button is a visible shape (bg) inside a larger transparent hit area, >= 48 css px wherever the layout allows it. The hit rect is sized from the
-  // camera scale so it is 48 px on a phone, capped at the pitch between neighbouring keys (80 stage units across the rows in landscape; in portrait the columns are
-  // spread to 86 so they can reach 48 px at 360 x 780) so two keys never share a touch. Play is the big one and says Play / Stop.
-  const COL_PITCH_PORT = 86, COL_PITCH = 80;             // stage units between key columns (portrait) / key rows (landscape)
-  const MIN_HIT = 48;
-  const CTL_DIM = { land: { s: [104, 80, 92, 62], p: [124, 80, 116, 68] }, port: { s: [COL_PITCH_PORT, 104, 64, 92], p: [COL_PITCH_PORT, 116, 72, 108] } };
-  const PLAY_X = 1329;
+  // Controls: every key is a visible shape (bg) inside a larger transparent hit area. geometry.js controlLayout places them for the camera's rest
+  // scale: hit areas >= 48 css px both ways wherever the stage has room (the pitch between keys grows as the stage shrinks), never shared by two
+  // keys, never under the tonearm's sweep, the display or the now-playing band (test/turntable-arm-clearance.test.mjs). Play is the big key.
   // the strip under the stage that the seek bar needs (the stage is fitted above it): css px
-  const RESERVE = { port: 8, land: 4 };
+  const RESERVE = STAGE_RESERVE;
   const reserveBottom = () => (portrait ? RESERVE.port : RESERVE.land);
+  const topPad = () => (portrait ? PORTRAIT_TOP_PAD : 0);   // portrait: the label's centre and title come down into view (camera.js)
   // SVG text cannot wrap: when the user's text size is larger (CSS px scale with the WebView's text zoom) shrink the label until it fits its key
   function fitKeyText(t, keyW) {
     if (!t) return;
@@ -112,46 +157,61 @@ export function createStage(host, hooks = {}) {
     const max = keyW * 0.86;
     if (w > max && w > 0) t.style.fontSize = (parseFloat(getComputedStyle(t).fontSize) * max / w).toFixed(1) + 'px';
   }
-  const colY = (y) => (portrait ? 378 + (y - 378) * (COL_PITCH_PORT / COL_PITCH) : y);   // portrait: the key columns are spread
+  let keys = controlLayout(false, 0).keys;
   function layoutControls() {
-    const D = portrait ? CTL_DIM.port : CTL_DIM.land;
-    const s0 = portrait ? Math.min(W / 561, (H - reserveBottom()) / 1241) : Math.min(W / 1241, (H - reserveBottom()) / 561);
-    const cap = portrait ? COL_PITCH_PORT : COL_PITCH, grow = (n) => (s0 > 0 ? Math.min(cap, Math.max(n, Math.ceil(MIN_HIT / s0))) : n);   // never wider than the pitch
-    for (const [id, b] of Object.entries(BTN)) {
+    const s0 = camFor(portrait, W, H, 1, reserveBottom(), topPad()).s0;
+    keys = controlLayout(portrait, s0).keys;
+    for (const [id, k] of Object.entries(keys)) {
       const el = id === 'play' ? playBtn : ctl[id];
       if (!el) continue;
-      const cx = id === 'play' ? PLAY_X : b.x, cy = colY(b.y), d = id === 'play' ? D.p : D.s;
       const hit = el.querySelector('.hit-area'), bg = el.querySelector('.bg');
-      const set = (r, w, h, rx) => { r.setAttribute('x', cx - w / 2); r.setAttribute('y', cy - h / 2); r.setAttribute('width', w); r.setAttribute('height', h); if (rx != null) r.setAttribute('rx', rx); };
-      // the pitch-limited dimension is the one across the columns (portrait: width) / rows (landscape: height)
-      set(hit, portrait ? grow(d[0]) : d[0], portrait ? d[1] : grow(d[1]));
-      set(bg, d[2], d[3], Math.round(Math.min(d[2], d[3]) * (id === 'play' ? 0.3 : 0.26)));
-      const tx = el.querySelector('text:not(.lbl)'); if (tx) { tx.setAttribute('x', cx); tx.setAttribute('y', cy + 11); }
-      const ico = el.querySelector('.ico'); if (ico) ico.setAttribute('transform', `translate(${cx} ${cy})`);
-      if (portrait) el.setAttribute('transform', `rotate(-90 ${cx} ${cy})`); else el.removeAttribute('transform');
-      fitKeyText(el.querySelector('text:not(.lbl)'), d[2]);
+      // portrait: the key is drawn in a frame turned -90 degrees about its centre, so its local width is its stage height
+      const set = (r, R, rx) => {
+        const w = portrait ? R.y1 - R.y0 : R.x1 - R.x0, h = portrait ? R.x1 - R.x0 : R.y1 - R.y0;
+        const x = portrait ? k.x - w / 2 : R.x0, y = portrait ? k.y - h / 2 : R.y0;
+        r.setAttribute('x', +x.toFixed(2)); r.setAttribute('y', +y.toFixed(2)); r.setAttribute('width', +w.toFixed(2)); r.setAttribute('height', +h.toFixed(2));
+        if (rx != null) r.setAttribute('rx', rx);
+      };
+      set(hit, k.hit); set(bg, k.bg, k.rx);
+      const tx = el.querySelector('text:not(.lbl)'); if (tx) { tx.setAttribute('x', k.x); tx.setAttribute('y', +(k.y + 11).toFixed(2)); }
+      const ico = el.querySelector('.ico'); if (ico) ico.setAttribute('transform', `translate(${k.x} ${+k.y.toFixed(2)})`);
+      if (portrait) el.setAttribute('transform', `rotate(-90 ${k.x} ${+k.y.toFixed(2)})`); else el.removeAttribute('transform');
+      fitKeyText(el.querySelector('text:not(.lbl)'), portrait ? k.bg.y1 - k.bg.y0 : k.bg.x1 - k.bg.x0);
     }
-    fitKeyText(playLbl, D.p[2]);
-    playFace.setAttribute('transform', `translate(${PLAY_X} ${colY(BTN.play.y)})`);
+    const p = keys.play;
+    fitKeyText(playLbl, portrait ? p.bg.y1 - p.bg.y0 : p.bg.x1 - p.bg.x0);
+    playFace.setAttribute('transform', `translate(${p.x} ${+p.y.toFixed(2)})`);
     playIcon.setAttribute('transform', `translate(0 ${portrait ? -22 : -13})`);
     playLbl.setAttribute('y', portrait ? 30 : 22);
   }
   // the now-playing band: a stage-space rectangle mapped through the camera, so it follows the rotation / letterboxing and never meets the disc or arm
-  const HUD_BAND = { port: [1386, 127, 1463, 536], land: [950, 490, 1452, 542] };
-  function mapRect(M, x0, y0, x1, y1) {
-    const px = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]);
-    const xs = px.map((q) => q[0]), ys = px.map((q) => q[1]);
-    return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
-  }
   function placeHud() {
     if (!W) return;
-    const r = mapRect(MX, ...(portrait ? HUD_BAND.port : HUD_BAND.land));
-    const w = Math.max(0, r.right - r.left), h = Math.max(0, r.bottom - r.top) + reserveBottom();   // the band runs down into the strip the camera keeps free for the seek bar
+    // the band runs down into the strip the camera keeps free for the seek bar, and stops short of the search key's corner (camera.js hudBox)
+    const r = hudBox(MX, portrait ? HUD_BAND.port : HUD_BAND.land, W, H, reserveBottom()), w = r.width, h = r.height;
     const st = nowEl.style;
     // anchored by its BOTTOM edge with a minimum height: at a larger text size the band grows upward instead of laying the seek bar over the artist line
     st.left = r.left.toFixed(1) + 'px'; st.width = w.toFixed(1) + 'px'; st.top = 'auto'; st.height = 'auto'; st.minHeight = h.toFixed(1) + 'px'; st.bottom = Math.max(0, H - (r.top + h)).toFixed(1) + 'px';
-    nowEl.dataset.tight = h < 46 ? '1' : '';
+    nowEl.dataset.tight = h < 46 ? '1' : ''; nowEl.dataset.compact = '';
+    nowEl.dataset.narrow = w < 250 ? '1' : '';   // a 320 px phone: the first-run key leaves the title too little room for a second line beside it
+    // a band whose lines need more than its height would grow upward onto the keys: first the two rows a little closer (the artist keeps
+    // its own row, R7-09: in the one-line layout it was squeezed to "Built-in …"), else fold it into the one-line layout
+    if (!nowEl.dataset.tight && !nowEl.hidden && nowEl.scrollHeight > h + 1) {
+      nowEl.dataset.compact = '1';
+      if (nowEl.scrollHeight > h + 1) { nowEl.dataset.compact = ''; nowEl.dataset.tight = '1'; }
+    }
+    tick(nowTitle, nowTitleTx); tick(nowSub, nowSubTx);
   }
+  // a name wider than its row runs past as a ticker (out to its end and back, with a pause at each end), never cut with an ellipsis (R7-09)
+  function tick(box, tx) {
+    if (nowEl.hidden) return;
+    const over = tx.getBoundingClientRect().width - box.clientWidth;
+    const on = over > 0.5;
+    box.classList.toggle('tt-tick', on);
+    if (on) { box.style.setProperty('--tick', Math.ceil(over + 4) + 'px'); box.style.setProperty('--tick-s', Math.max(6, Math.round((over + 4) / 18)) + 's'); }
+  }
+  // the scan card steps aside while a hand is on the arm or the record (and while the record plays: main.js hides it then too)
+  function setTouch(on) { const v = on ? '1' : ''; if (hud.dataset.touch !== v) hud.dataset.touch = v; }
   function resize() {
     // layout size, not the transformed box: the shell card is scaled while the drawer opens / closes, and a measurement taken then left the
     // stage (and the now-playing band) laid out for the shrunken card after it settled back
@@ -202,17 +262,26 @@ export function createStage(host, hooks = {}) {
   // a press that starts on a control never starts a scratch
   const isCtl = (t) => !!(t.closest && t.closest('.ctl, #tt-playBtn, #tt-dispHit, #tt-grab'));
 
+  // the tonearm is a slider too (TalkBack reads it): it says what the seek bar says, the same value and the same words (R1-26)
+  function mirrorSeekAria() {
+    for (const a of ['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']) {
+      const v = seek.el.getAttribute(a);
+      if (v != null && grabG.getAttribute(a) !== v) grabG.setAttribute(a, v);
+    }
+  }
+  mirrorSeekAria();
+
   // ── the tonearm dimple: the drag handle ───────────────────────────────────────────────────────────────────────────────
   let arm = null;   // { id, grabDX, trail:[] }
   grabG.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;
+    if (!e.isPrimary || bare || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;   // a bare mat has no groove to set the arm in
     e.preventDefault(); e.stopPropagation();
     const before = P.dragging;
     dispatch({ type: 'dragStart', s: view.posS });
     if (!P.dragging || before) return;
     const p = stagePt(e);
     arm = { id: e.pointerId, grabDX: grabOffset(P.armS, p.x), trail: [{ x: p.x, y: p.y, t: performance.now() }] };
-    grabG.classList.add('drag');
+    grabG.classList.add('drag'); setTouch(true);
     try { grabG.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     if (hooks.armGrab) hooks.armGrab(P.armS);
     kick();
@@ -227,7 +296,7 @@ export function createStage(host, hooks = {}) {
   });
   const endArm = (e) => {
     if (!arm || (e && e.pointerId !== arm.id)) return;
-    const a = arm; arm = null; grabG.classList.remove('drag');
+    const a = arm; arm = null; grabG.classList.remove('drag'); setTouch(!!scratch);
     const s = P.armS, flick = classifyArmFlick(a.trail);
     dispatch({ type: 'dragEnd', s });
     if (hooks.armRelease) hooks.armRelease(s, flick.dir, a.trail);
@@ -235,7 +304,7 @@ export function createStage(host, hooks = {}) {
   };
   grabG.addEventListener('pointerup', endArm); grabG.addEventListener('pointercancel', endArm);
   grabG.addEventListener('keydown', (e) => {   // keyboard: left/right nudge the playhead a little (inner groove = left)
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || bare || (hooks.canGrab && !hooks.canGrab()) || !allowsGesture('tonearm-drag')) return;
     e.preventDefault();
     if (hooks.armNudge) hooks.armNudge(e.key === 'ArrowLeft' ? 1 : -1);
   });
@@ -243,13 +312,14 @@ export function createStage(host, hooks = {}) {
   // ── the platter: scratch on the groove annulus, palm brake on the label ───────────────────────────────────────────────
   let scratch = null;   // { id, mode: 'scratch'|'brake', angle }
   top.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || scratch || arm || isCtl(e.target)) return;
-    const p = stagePt(e), d = Math.hypot(p.x - C.x, p.y - C.y);
+    if (!e.isPrimary || scratch || arm || isCtl(e.target) || P.swap || bare) return;   // no scratching a record that is being changed, or a bare mat
+    const p = stagePt(e), d = discDist(p);   // disc-frame units: the same thresholds for every disc size
     if (d > RDISC) return;
     const mode = d <= BRAKE_R ? 'brake' : 'scratch';
     if (!allowsGesture(mode === 'brake' ? 'platter-brake' : 'platter-scrub')) return;   // locked: the record is a frozen face
-    scratch = { id: e.pointerId, mode, angle: Math.atan2(p.y - C.y, p.x - C.x) };
+    scratch = { id: e.pointerId, mode, angle: Math.atan2(p.y - DISC.cy, p.x - DISC.cx) };
     try { top.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+    setTouch(true);
     if (mode === 'brake') hooks.brake && hooks.brake(true);
     else hooks.scratchBegin && hooks.scratchBegin(scratch.angle);
     kick();
@@ -257,18 +327,18 @@ export function createStage(host, hooks = {}) {
   top.addEventListener('pointermove', (e) => {
     if (!scratch || e.pointerId !== scratch.id || scratch.mode !== 'scratch') return;
     const p = stagePt(e);
-    scratch.angle = Math.atan2(p.y - C.y, p.x - C.x);
+    scratch.angle = Math.atan2(p.y - DISC.cy, p.x - DISC.cx);
     if (hooks.scratchMove) hooks.scratchMove(scratch.angle);
   });
   const endScratch = (e) => {
     if (!scratch || (e && e.pointerId !== scratch.id)) return;
-    const m = scratch.mode; scratch = null;
+    const m = scratch.mode; scratch = null; setTouch(!!arm);
     if (m === 'brake') hooks.brake && hooks.brake(false); else hooks.scratchEnd && hooks.scratchEnd();
   };
   top.addEventListener('pointerup', endScratch); top.addEventListener('pointercancel', endScratch);
 
   // ── zoom: two-finger pinch (IN = zoom out), Ctrl+wheel ─────────────────────────────────────────────────────────────────
-  const ptrs = new Map(); let pinch = null, wheelT = 0;
+  const ptrs = new Map(); let pinch = null, wheelT = 0, wheelZ0 = null;
   const dist = () => { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); };
   window.addEventListener('pointerdown', (e) => {
     if (!host.contains(e.target)) return;
@@ -285,16 +355,21 @@ export function createStage(host, hooks = {}) {
     if (!ptrs.has(e.pointerId)) return;
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size >= 2) {
-      dispatch({ type: 'pinchMove', z: pinchZ(pinch.z0, dist() / pinch.d0) });
+      pinch.ratio = dist() / pinch.d0;
+      dispatch({ type: 'pinchMove', z: pinchZ(pinch.z0, pinch.ratio) });
       applyCam(); kick();
     }
   }, true);
   const ptrEnd = (e) => {
     if (!ptrs.delete(e.pointerId)) return;
     if (pinch && ptrs.size < 2) {
-      const settle = pinchSettle(P.z, pinch.z0); pinch = null;
+      // Already zoomed out to the carousel and the fingers closed by a whole ladder step more: zoom past it, to the shelf's grid
+      // (src/browse/shelf.js, the shared zoom ladder's threshold: ln(1/ratio) >= 0.22).
+      const past = pinch.z0 >= 0.99 && pinch.ratio > 0 && -Math.log(pinch.ratio) >= PAST_STEP;
+      const z0 = pinch.z0, settle = pinchSettle(P.z, z0); pinch = null;
+      if (past && hooks.zoomPast) { hooks.zoomPast(); return; }
       dispatch({ type: 'pinchEnd', settle }); kick();
-      if (hooks.pinchEnd) hooks.pinchEnd(settle);
+      if (hooks.pinchEnd) hooks.pinchEnd(settle, z0);   // z0: where the gesture began (an open library closed by the fingers is a user's way back)
     }
   };
   window.addEventListener('pointerup', ptrEnd, true); window.addEventListener('pointercancel', ptrEnd, true);
@@ -302,10 +377,12 @@ export function createStage(host, hooks = {}) {
     if (!e.ctrlKey) return;
     e.preventDefault();
     if (!allowsGesture('pinch-zoom')) return;
+    if (P.z >= 0.999 && e.deltaY > 0 && hooks.zoomPast && !P.zGest) { hooks.zoomPast(); return; }   // ctrl+wheel out, already at the carousel: the shelf
+    if (wheelZ0 === null) wheelZ0 = P.z;
     dispatch({ type: 'pinchStart' });
     dispatch({ type: 'pinchMove', z: wheelZ(P.z, e.deltaY) }); applyCam(); kick();
     clearTimeout(wheelT);
-    wheelT = setTimeout(() => { dispatch({ type: 'pinchEnd', settle: wheelSettle(P.z) }); kick(); }, ZOOM.WHEEL_IDLE_MS);
+    wheelT = setTimeout(() => { const settle = wheelSettle(P.z), z0 = wheelZ0; wheelZ0 = null; dispatch({ type: 'pinchEnd', settle }); kick(); if (hooks.pinchEnd) hooks.pinchEnd(settle, z0); }, ZOOM.WHEEL_IDLE_MS);
   }, { passive: false });
 
   // ── frame ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -318,7 +395,7 @@ export function createStage(host, hooks = {}) {
   function setLiveUI(on) {
     if (playOvr !== null) on = playOvr;
     if (on === lastLive) return; lastLive = on;
-    playBtn.classList.toggle('live', on);
+    playBtn.classList.toggle('live', on); hud.dataset.playing = on ? '1' : '';
     if (hooks.liveChange) hooks.liveChange(on);
     playIcon.setAttribute('d', on ? 'M-8 -8 H8 V8 H-8 Z' : 'M-7 -9 L10 0 L-7 9 Z');
     playBtn.setAttribute('aria-label', on ? 'Stop' : 'Play'); playLbl.textContent = on ? 'Stop' : 'Play';
@@ -345,25 +422,54 @@ export function createStage(host, hooks = {}) {
         if (view.ana && P.playing) { view.ana.getByteFrequencyData(anaBuf); vals = eqFromBytes(anaBuf, painter.eqVals); }
         else vals = eqFake(view.level, scrollT, painter.eqVals);
       }
+      const dark = bare && !P.swap && !view.loading && !view.msg && !preview;   // a bare platter: nothing to number (a short message still shows)
       painter.drawDisplay(ctx, {
-        portrait, active: preview ? preview.lit : view.lit, mode: view.dispMode,
-        name: view.loading ? 'LOADING...' : view.name, msg: view.msg, trackCount: view.trackCount, trackIndex: view.trackIndex, now: scrollT * 1000, vals,
+        portrait, active: dark ? false : preview ? preview.lit : view.lit, mode: view.dispMode,
+        name: view.loading ? 'LOADING...' : dark ? '' : view.name, msg: view.msg, trackCount: dark ? 0 : view.trackCount, trackIndex: view.trackIndex, now: scrollT * 1000, vals,
       });
       ctx.globalAlpha = 1;
     }
-    const place = P.z > 0.002 ? discPlacement(P.z, MX, slotRect(), C, RDISC) : null;
-    setM(place ? place.M : MX);
-    painter.drawDisc(ctx, s, 1, view.dust);
-    if (!place && (ghost || drop)) { setM(MX); painter.drawGhost(ctx, ghost, drop, portrait); }
+    const place = P.z > 0.002 ? discPlacement(P.z, MX, slotRect(), { x: DISC.cx, y: DISC.cy }, DISC.r) : null;
+    const base = mul(place ? place.M : MX, DISC.frame);   // the record is drawn in its own frame (geometry.js disc sizes)
+    const look = recordLook(P.swap);
+    if (look.out && outRec && !outBare) drawRecord(base, outRec.s, look.out.h, look.out.slide, outRec);
+    if (look.inn && !bare) drawRecord(base, s, look.inn.h, look.inn.drop * APPROACH, null);
+    if (!place && !P.swap && (ghost || drop)) { setM(mul(MX, DISC.frame)); painter.drawGhost(ctx, ghost, drop, portrait, DISC.k); }
+  }
+  // A record change (state.js recordLook): the record is LIFTED (scale + a growing, offset shadow) and SLID, never faded. The slide runs away from the
+  // arm (stage -x, a little down: off the left edge / the top in portrait); zoomed out it rises toward the carousel slot. A new record comes in from
+  // APPROACH of that way and is lowered onto the mat.
+  const APPROACH = 0.3;
+  function swapMatrix(b, h, off) {
+    if (h === 0 && off === 0) return b;
+    const cx = b[0] * C.x + b[2] * C.y + b[4], cy = b[1] * C.x + b[3] * C.y + b[5];
+    const rs = Math.hypot(b[0], b[1]) * RDISC;
+    let dx = -b[0] + 0.25 * b[2], dy = -b[1] + 0.25 * b[3];
+    let n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const zf = sm(0.3, 0.6, P.z); dx *= 1 - zf; dy = dy * (1 - zf) - zf;
+    n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const dist = rs * 2.2 * off, sc = 1 + SWAP.LIFT * h;
+    return [sc * b[0], sc * b[1], sc * b[2], sc * b[3], sc * (b[4] - cx) + cx + dx * dist, sc * (b[5] - cy) + cy + dy * dist];
+  }
+  function drawRecord(b, s, h, off, rec) {
+    const m = swapMatrix(b, h, off);
+    if (h > 0.001) {
+      const rs = Math.hypot(m[0], m[1]) * RDISC;
+      setM(m); painter.drawLiftShadow(ctx, h, rs * 0.035 * h * DPR, rs * 0.06 * h * DPR, Math.min(64, rs * (0.02 + 0.08 * h)) * DPR);
+    }
+    setM(m);
+    painter.drawDisc(ctx, s, 1, view.dust, rec);
   }
 
   // Always-on display (device mode): hairline circles only (platter, disc, label, spindle), the dot display dimmed and static. No spiral, no
   // mat / cover art / label image; the arm and the slot are the SVG layer's hairlines (devicemode.css). Redrawn only when something changed.
   function drawOutline(L) {
-    setM(MX);
-    ctx.lineWidth = 1.25 / Math.max(0.2, Math.sqrt(Math.abs(MX[0] * MX[3] - MX[1] * MX[2])));
+    const dmx = mul(MX, DISC.frame);
+    setM(dmx);
+    ctx.lineWidth = 1.25 / Math.max(0.02, Math.sqrt(Math.abs(dmx[0] * dmx[3] - dmx[1] * dmx[2])));
     ctx.strokeStyle = 'rgba(190,190,205,.75)'; ctx.fillStyle = 'rgba(0,0,0,0)';
     for (const r of [RDISC + 2, RDISC, BRAKE_R, 9]) { ctx.beginPath(); ctx.arc(C.x, C.y, r, 0, Math.PI * 2); ctx.stroke(); }
+    setM(MX);
     if (L.showDisplay) {
       ctx.globalAlpha = 0.3;
       painter.drawDisplay(ctx, { portrait, active: view.lit, mode: 0, name: view.loading ? 'LOADING...' : view.name, trackCount: view.trackCount, trackIndex: view.trackIndex, now: 0, vals: null });
@@ -398,6 +504,7 @@ export function createStage(host, hooks = {}) {
     get player() { return P; },
     get portrait() { return portrait; },
     get zoom() { return P.z; },
+    get zoomTarget() { return P.zT; },   // where the zoom is heading (0 the player, 1 the library): a close in progress already reads 0
     get size() { return { W, H }; },
     dispatch(a) { const r = dispatch(a); kick(); return r; },
     update, draw, resize, kick,
@@ -411,21 +518,23 @@ export function createStage(host, hooks = {}) {
     },
     /** The readable now-playing line: { title, sub, show }. All strings are untrusted and go through textContent. */
     setNow(o = {}) {
-      const show = o.show !== false && !!(o.title || o.sub);
-      if (nowEl.hidden === show) nowEl.hidden = !show;
-      if (nowTitle.textContent !== (o.title || '')) nowTitle.textContent = o.title || '';
-      if (nowSub.textContent !== (o.sub || '')) nowSub.textContent = o.sub || '';
-      nowEl.dataset.mode = o.mode || '';
-      placeHud();
+      if (hold) { hold.now = { ...o }; return; }   // a record change is under way: shown when the new record lands (R3-13)
+      applyNow(o);
     },
     /** elapsed / total of what is playing, "0:42 / 3:21"; '' hides it */
+    setNowTime(text) { if (hold) { hold.time = text; return; } applyNowTime(text); },
+    /** R3-12: true = the platter is bare (mat only, the display dark) while the player asks for an album; false = the record on it is shown */
+    setBare(v) { const b = !!v; if (b === bare) return; bare = b; dirty = true; kick(); },
+    get bare() { return bare; },
+    /** the stage holds the now line and the display's title while a record change is under way (R3-13) */
+    get holdingNow() { return !!hold; },
     /** a tape / station owns the engine: true = it is playing (key says Stop), false = paused (Play), null = the platter's own state */
     setPlayOverride(v) { const n = v == null ? null : !!v; if (n === playOvr) return; playOvr = n; lastLive = null; setLiveUI(!!(P.playing || P.starting)); },
-    setNowTime(text) { if (nowTime.textContent !== text) nowTime.textContent = text; },
     /** the seek bar under the now-playing text: paint the playhead (seconds) or hide / dim it (a tape, a station or nothing loaded owns the engine) */
     setSeek(o = {}) {
-      if (o.enabled !== undefined) { seek.setEnabled(!!o.enabled); nowEl.dataset.seek = o.enabled ? '1' : '0'; }
-      if (o.t !== undefined) seek.set(o.t, o.T);
+      if (o.enabled !== undefined) { seek.setEnabled(!!o.enabled); nowEl.dataset.seek = o.enabled ? '1' : '0'; grabG.setAttribute('aria-disabled', String(!o.enabled)); }
+      if (o.t !== undefined) { if (hold) hold.seek = { t: o.t, T: o.T }; else seek.set(o.t, o.T); }   // held with the time during a record change (R8-13)
+      mirrorSeekAria();
     },
     /** the stage's Previous / Next keys: false dims and disarms one (nothing to step to) */
     setTransport(o = {}) {
@@ -434,7 +543,7 @@ export function createStage(host, hooks = {}) {
     /** the empty-state card: { show, title, body, button } (button = label of the one action, '' for none) */
     setEmpty(o = {}) {
       const show = !!o.show;
-      emptyEl.hidden = !show;
+      emptyEl.hidden = !show; hud.dataset.empty = show ? '1' : '';
       emptyT.textContent = o.title || ''; emptyB.textContent = o.body || '';
       emptyBtn.textContent = o.button || ''; emptyBtn.hidden = !o.button;
     },
@@ -453,46 +562,97 @@ export function createStage(host, hooks = {}) {
         im.src = album.coverUrl;
       }
     },
-    /** what the dot display shows */
-    setDisplay(o) { Object.assign(view, o); dirty = true; },
+    /** what the dot display shows (its title and number wait for the new record to land during a record change: R3-13) */
+    setDisplay(o) {
+      if (hold && o) {
+        const now = {};
+        for (const k in o) { if (HELD_DISP.includes(k) && !(k === 'loading' && P.swap && P.swap.ph === 'wait')) hold.disp[k] = o[k]; else now[k] = o[k]; }
+        o = now;
+      }
+      Object.assign(view, o); dirty = true;
+    },
     setSpeedUI(id) {
       for (const k of ['b78', 'b33', 'b45']) { const on = k === 'b' + id; ctl[k].classList.toggle('on', on); ctl[k].setAttribute('aria-pressed', String(on)); }
       dirty = true;
     },
-    setGhost(g) { ghost = g; dirty = true; kick(); },
+    setGhost(g) { if (g && !ghost) painter.accent = accentNow(); ghost = g; dirty = true; kick(); },
     setDrop(s) { drop = s == null ? null : { s, t: 0, t0: performance.now() }; kick(); },
+    /**
+     * A different record is going onto the platter (state.js 'changeRecord'): the arm parks, this record lifts off and slides away, the mat waits
+     * for recordReady(id) (the new record is decoded, or the load failed and this one comes back), the record is lowered onto the mat, and only then
+     * may the arm deploy for a Play asked meanwhile. Instant under reduced motion, while the stage is hidden or in the always-on outline.
+     * Returns the change id to pass to recordReady.
+     */
+    changeRecord() {
+      const id = ++swapSeq;
+      const sNow = preview ? preview.s : playheadS(P, view.posS);
+      const r = dispatch({ type: 'changeRecord', id, instant: reducedFn() || !visible || !W || outline });
+      if (r.effects.includes('recordOut')) { outRec = painter.snapshot(outRec); outRec.s = sNow; outBare = bare; }   // from a bare mat nothing lifts off
+      if (P.swap && !hold) hold = { now: undefined, time: undefined, seek: undefined, disp: {} };   // the old record's words stay until the new one lands
+      ghost = null; drop = null; kick();
+      return id;
+    },
+    recordReady(id) { dispatch({ type: 'recordReady', id }); kick(); },
+    /** Settings > Appearance > Disc size ('12' | '10' | '7' | '4'): the record, its mat and the platter's hit area move / scale together; the arm's stop follows */
+    setDiscSize(id) {
+      const was = DISC.id, L = setDiscSize(id);
+      if (L.id !== was) painter.tables = makeTables();   // the groove radius along the chord depends on the layout
+      applyDiscFrame(); placeArm(); dirty = true; kick();
+      return L.id;
+    },
+    get discSize() { return DISC.id; },
+    /** the record change in progress, or null: { ph: 'park'|'off'|'wait'|'on', t, ready, id } (test hook) */
+    get swap() { return P.swap; },
     /**
      * Fill the spiral's peaks. layout = buildArmLayout(...) (bands in unit s), current = index of the decoded track, channels/frames its PCM.
      * Other bands get a quiet placeholder groove, gaps stay bare vinyl.
      */
-    setRecord({ layout, current, channels, frames }) {
+    // Each band, best source first: the decoded PCM of the current track (min/max peaks), a cached peak profile of that track
+    // (peaks-cache.js: any track decoded this session, incl. the idle back-fill), the current track's RMS envelope (a windowed long
+    // track whose PCM is never whole), else the quiet placeholder. `profileFor(index)` -> profile | null.
+    setRecord({ layout, current, channels, frames, profileFor = null, envelope = null }) {
       const env = painter.env; fillSilence(env, 0, env.n - 1);
       const Lc = channels && channels[0], Rc = channels && channels[1];
       const mono = !Lc ? null : Rc ? (i) => (Lc[i] + Rc[i]) * 0.5 : (i) => Lc[i];
       const bands = layout ? layout.bands : [{ index: 0, uA: 0, uB: 1 }];
+      let real = 0;
       for (const b of bands) {
         const [i0, i1] = binRange(b.uA, b.uB);
-        if (b.index === current && mono) computePeaks(env, mono, frames, i0, i1);
-        else fillPlaceholder(env, i0, i1, b.index + 1);
-      }
-      dirty = true;
-    },
-    /** like setRecord but from the app's RMS envelope (a gapless join: the PCM is the engine's): a mirrored one-sided shape */
-    setRecordFromEnvelope(layout, current, envelope) {
-      const env = painter.env; fillSilence(env, 0, env.n - 1);
-      const bands = layout ? layout.bands : [{ index: 0, uA: 0, uB: 1 }];
-      for (const b of bands) {
-        const [i0, i1] = binRange(b.uA, b.uB);
-        if (b.index === current && envelope && envelope.length) {
+        const prof = profileFor ? profileFor(b.index) : null;
+        if (b.index === current && mono) { computePeaks(env, mono, frames, i0, i1); real++; }
+        else if (prof && applyProfile(env, prof, i0, i1)) real++;
+        else if (b.index === current && envelope && envelope.length) {
           for (let i = i0; i <= i1; i++) { const v = envelope[Math.min(envelope.length - 1, Math.floor((i - i0) / Math.max(1, i1 - i0) * envelope.length))]; env.hi[i] = v; env.lo[i] = -v; }
+          real++;
         } else fillPlaceholder(env, i0, i1, b.index + 1);
       }
-      dirty = true;
+      stats.realBands = real; stats.bands = bands.length; lastBands = bands.map((x) => ({ index: x.index, uA: x.uA, uB: x.uB }));
+      dirty = true; kick();
+    },
+    /** like setRecord but from the app's RMS envelope for the current band (a windowed long track): a mirrored one-sided shape */
+    setRecordFromEnvelope(layout, current, envelope, profileFor = null) {
+      api.setRecord({ layout, current, channels: null, frames: 0, profileFor, envelope });
     },
     /** device mode AOD: outline-only draw (see drawOutline); the CSS shows the canvas + hairline SVG while body[data-aod-outline] */
     setOutline(on) { on = !!on; if (on === outline) return; outline = on; outlineSig = ''; if (!on && pendingLabel !== undefined) { const a = pendingLabel; pendingLabel = undefined; api.setLabelArt(a); } cv.dataset.outline = on ? '1' : ''; dirty = true; ghost = null; drop = null; if (visible) { placeArm(); draw(); } kick(); },
     get outline() { return outline; },
     get stats() { return stats; },
+    /**
+     * How the groove's thickness varies in each band (test hook): the peak-to-peak height (hi - lo, 0..2) of every bin, as
+     * { index, min, max, p10, p90 } per band. A real track's band spreads widely; a steady tone or the placeholder stays narrow.
+     */
+    grooveSpread() {
+      const env = painter.env, out = [];
+      for (const b of lastBands) {
+        const [i0, i1] = binRange(b.uA, b.uB); const v = [];
+        for (let i = i0; i <= i1; i += 2) v.push(env.hi[i] - env.lo[i]);
+        v.sort((x, y) => x - y);
+        if (!v.length) continue;
+        const q = (f) => v[Math.min(v.length - 1, Math.floor(f * (v.length - 1)))];
+        out.push({ index: b.index, min: v[0], max: v[v.length - 1], p10: q(0.1), p90: q(0.9) });
+      }
+      return out;
+    },
     /** true while the disc wears the album's own label (test hook) */
     get hasLabelArt() { return !!painter.labelArt; },
     layers: () => layers(P.z),
@@ -511,9 +671,16 @@ export function createStage(host, hooks = {}) {
     live() { preview = null; dirty = true; kick(); },
     tip: (s) => armPose(s, 1),
     setName(n) { view.name = n; dirty = true; },
+    dotDisplay: () => ({ lit: !!(preview ? preview.lit : view.lit), msg: !!view.msg, trackIndex: view.trackIndex, trackCount: view.trackCount }),   // what the dot display shows (tour: R9-07)
     setScroll(ms) { scrollT = ms / 1000; dirty = true; },
-    geom: { C, RDISC },
+    geom: { C, RDISC, disc: () => DISC },
   };
+  function applyDiscFrame() {
+    const f = DISC.frame;
+    if (f[0] === 1 && f[4] === 0 && f[5] === 0) matG.removeAttribute('transform'); else matG.setAttribute('transform', `matrix(${f.map((v) => +v.toFixed(4)).join(' ')})`);
+    if (platterHit) { platterHit.setAttribute('cx', DISC.cx); platterHit.setAttribute('cy', DISC.cy); platterHit.setAttribute('r', +DISC.r.toFixed(2)); }
+  }
+  applyDiscFrame();
   resize();
   placeArm();
   return api;

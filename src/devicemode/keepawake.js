@@ -53,3 +53,12 @@ export function createKeepAwake(env = {}) {
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
   };
 }
+
+/** The note a listener sees when locking could not keep the screen on (review R8-17): plain words, and only in the app on a phone (a
+ *  browser tab has no keep-awake promise to break), only when the hold really failed, and once a session. Pure.
+ *  status = createKeepAwake().status; { inApp, shown } -> the message, or '' for none. */
+export const SLEEP_NOTE = 'Your phone may still turn the screen off while locked.';
+export function sleepNote(status, { inApp = false, shown = false } = {}) {
+  if (!inApp || shown || !status || !status.wanted || status.held) return '';
+  return SLEEP_NOTE;
+}

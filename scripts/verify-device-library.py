@@ -100,7 +100,7 @@ try:
         check(not re.search(r'test pressing', pg.evaluate('document.body.innerText'), re.I), 'first run: no "test pressing" wording anywhere on screen')
         check(pg.evaluate('document.querySelector(".tt-now-title").textContent') == 'Demo record', 'first run: the readable line names the demo record')
         lbr = pg.evaluate('(() => { const r = document.querySelector("#btnLibrary").getBoundingClientRect(); return [r.width, r.height, document.querySelector("#btnLibrary").innerText.trim()]; })()')
-        check(lbr[0] >= 44 and lbr[1] >= 44 and lbr[2] == 'Library', f'first run: the Library button is visible and labelled ({lbr})')
+        check(lbr[0] >= 44 and lbr[1] >= 44 and lbr[2] == 'Records', f'first run: the Records button is visible and labelled ({lbr})')
         check(pg.evaluate('(() => { const e = document.querySelector(".tt-empty"); return !e || e.hidden || getComputedStyle(e).display === "none"; })()'), 'first run: the permission card speaks (no second empty-state card on top of it)')
 
         # ── 2. Allow -> scanning progress -> library ──────────────────────────────
@@ -123,12 +123,18 @@ try:
         check(not any(t == 'cover' for t in info['titles']), 'the .jpg row is not a track')
         check(any(t.startswith('Found In Tags') for t in info['titles']), 'untagged files were read through DeviceFile and tagged (tags.js)')
         check(info['status']['phase'] == 'idle', f"scan finished: phase {info['status']['phase']}")
-        # what the user sees after the scan: a toast with the count, the shelf opened for them, a nudge to pick, and a Rescan chip
-        toast = pg.evaluate('(() => { const t = document.getElementById("rtToast"); return t ? [t.textContent, getComputedStyle(t).display] : null; })()')
+        # what the user sees after the scan: a toast with the count, the Library home (the stacks, R1-08) with the carousel waiting behind
+        # the Records stack, a nudge to pick there, and a Rescan chip (the note is read first: a note ends when its screen changes)
+        toast = pg.evaluate('(() => { const t = document.getElementById("rtToast"), m = t && !t.hidden && t.querySelector(".rt-toast-msg"); return t ? [m ? m.textContent : "", getComputedStyle(t).display] : null; })()')
         check(toast and re.match(r'^Found \d+ songs', toast[0]), f'a "Found N songs" toast after the scan ({toast})')
-        check(pg.evaluate('window.__rt.app().stage.zoom') == 1, 'the library (coverflow) opens by itself after the first scan')
+        check(pg.evaluate('window.__rt.app().shell().current') == 'library', 'the first scan lands on the Library stacks')
+        pg.click('#pageLibrary .stk[data-section="albums"]'); pg.wait_for_timeout(1300)
+        check(pg.evaluate('window.__rt.app().stage.zoom') == 1, 'the Records stack opens the records carousel')
         nudge = pg.evaluate('(() => { const e = document.querySelector(".tl-pick"); return e && !e.hidden ? e.textContent : null; })()')
-        check(nudge == 'Pick an album', f'the "Pick an album" nudge is up ({nudge!r})')
+        # the nudge is first-run STATE, not an instruction: it shows while the demo is still on the platter, and goes once the focused album
+        # has been put on the platter (main.js scheduleAdopt / syncPickHint: "Pick an album" would then read as an instruction)
+        plat = pg.evaluate("(() => { const a = window.__rt.app(), s = a.state; const f = a.albums[a.tlib.getFocus()]; return { demo: s.albumId === 'builtin:test-pressing' || !!(a.albums.find((x) => x.id === s.albumId) || {}).builtin, on: s.albumId, focused: f && f.id }; })()")
+        check((nudge == 'Pick an album') == plat['demo'] and (plat['demo'] or plat['on'] == plat['focused']), f'"Pick an album" shows exactly while the demo is on the platter; otherwise the focused album is the one on it (nudge {nudge!r}, {plat})')
         pg.screenshot(path=os.path.join(OUT, '03b-library-after-scan.png'))
         chip = pg.evaluate('document.querySelector(".tl-scan").innerText.trim().toLowerCase()')
         foot = pg.evaluate('document.querySelector(".tl-foot").textContent')

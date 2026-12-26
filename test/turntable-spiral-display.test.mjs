@@ -42,7 +42,7 @@ test('fillRibbon matches a direct computation and does not allocate', () => {
   const s = 0.4, th0 = G.phiOf(s);
   S.fillRibbon(pts, T, env, s, 1, th0);
   for (const i of [0, 1, 5000, 5599, 13999]) {
-    const u = i / 13999, d = (u - s) / (0.17 / 12), amp = 0.9 + (25 - 0.9) * Math.exp(-d * d);
+    const u = i / 13999, d = (u - s) / (0.17 / 12), amp = S.AMP.base + (S.AMP.peak - S.AMP.base) * Math.exp(-d * d);
     const ang = G.thG(u) + th0, r = G.rOf(u);
     const ro = r + env.hi[i] * amp + 0.4, ri = r + env.lo[i] * amp - 0.4;
     near(pts[4 * i], G.C.x + ro * Math.cos(ang), 0.02); near(pts[4 * i + 1], G.C.y + ro * Math.sin(ang), 0.02);
@@ -51,10 +51,10 @@ test('fillRibbon matches a direct computation and does not allocate', () => {
   // the magnified part: amplitude is largest at the playhead
   const iS = S.playIndex(s);
   const wid = (i) => Math.hypot(pts[4 * i] - pts[4 * i + 2], pts[4 * i + 1] - pts[4 * i + 3]);
-  assert.ok(wid(iS) > 10 * wid(iS + 3000));
+  assert.ok(wid(iS) > 6 * wid(iS + 3000));   // magnified under the needle; the far turns stay small but thick enough to show the music (base 2.4)
   assert.equal(iS, Math.round(0.4 * 13999)); assert.deepEqual(S.highlightRange(0), [0, S.highlightRange(0)[1]]);
   // wv = 0 (waveform off) = the tiny base amplitude everywhere
-  S.fillRibbon(pts, T, env, s, 0, th0); assert.ok(wid(iS) < 3);
+  S.fillRibbon(pts, T, env, s, 0, th0); assert.ok(wid(iS) < S.AMP.base + 1);
 });
 
 test('the playhead stays at the stylus: the playhead point lands on thS(s) for any s (also while scratching)', () => {

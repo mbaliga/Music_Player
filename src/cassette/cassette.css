@@ -1,16 +1,45 @@
 /* cassette.css — everything the cassette system needs (fonts, players, shelf, editor,
    back-of-case, now-playing overlay). Loaded once from index.html. Ported from the
-   owner's handoff; Google Fonts replaced by the bundled OFL/Apache pen fonts. */
+   owner's handoff; Google Fonts replaced by the bundled OFL/Apache pen fonts.
 
+   Colour rule (Hyle, review R1-01): every piece of UI chrome here takes a Hyle token through the --cs-* names below; the accent is the
+   app's accent (--violet), so it follows the person's accent choice. Only the physical objects keep their own printed colours: the
+   cassette shells and labels, the J-card jackets, the back of the case and the player chassis (deck, player, Walkman). */
 /* ── bundled pen fonts (src/fonts/README.md; nothing is fetched at runtime) ── */
 @font-face { font-family: 'Caveat'; src: url('../fonts/Caveat.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: 'Patrick Hand'; src: url('../fonts/PatrickHand.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Permanent Marker'; src: url('../fonts/PermanentMarker.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Special Elite'; src: url('../fonts/SpecialElite.woff2') format('woff2'); font-display: swap; }
 
+/* ── the cassette screens' names for Hyle tokens (component-local). The player and the editor are machined surfaces and stay dark in every
+   theme (docs/SHELL.md "Chrome": player surfaces stay dark), so they use the dark palette tokens; the Mixtapes page follows the theme. ── */
+:root {
+  --cs-accent: var(--violet, var(--hy-color-palette-accent-violet));
+  --cs-on-accent: var(--on-accent, var(--hy-color-action-on-primary));
+  --cs-wash: color-mix(in srgb, var(--cs-accent) 16%, transparent);
+  --cs-wash-strong: color-mix(in srgb, var(--cs-accent) 28%, transparent);
+  --cs-ground: var(--hy-color-palette-field-near);
+  --cs-surface: var(--hy-control-surface);
+  --cs-surface2: var(--hy-control-surface-raised);
+  --cs-surface3: var(--hy-control-surface-high);
+  --cs-hair: var(--hy-color-palette-hairline-default);
+  --cs-hair2: var(--hy-color-palette-hairline-strong);
+  --cs-ink: var(--hy-color-palette-ink-pure);
+  --cs-ink2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 68%, transparent);
+  --cs-ink3: color-mix(in srgb, var(--hy-color-palette-ink-pure) 58%, transparent);   /* quiet text still reads at 4.5:1 on the raised surface */
+  --cs-danger: var(--hy-color-feedback-danger);
+  --cs-danger-ink: color-mix(in srgb, var(--hy-color-feedback-danger) 72%, var(--hy-color-palette-ink-pure));
+  --cs-warn: var(--hy-color-feedback-warning);
+  --cs-warn-ink: color-mix(in srgb, var(--hy-color-feedback-warning) 62%, var(--hy-color-palette-ink-pure));
+  --cs-ok: var(--hy-color-feedback-success);
+  --cs-scrim: color-mix(in srgb, var(--hy-color-palette-field-void) 62%, transparent);
+  --cs-shade: color-mix(in srgb, var(--hy-color-palette-field-void) 46%, transparent);
+  --cs-note-room: calc(124px + env(safe-area-inset-bottom, 0px));   /* the shared toast's zone: scrolled content ends above it */
+}
+
 /* ── player skins ─────────────────────────────────────────────────────────── */
 .cp-fit{position:relative;width:100%;overflow:hidden}
-.cp{position:absolute;left:0;top:0;transform-origin:0 0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.cp{position:absolute;left:0;top:0;transform-origin:0 0;font-family:Archivo, system-ui, sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .cp svg.cp-art{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .cp svg.cp-over{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}
 .cp .cp-win{position:absolute;overflow:hidden;isolation:isolate;cursor:pointer}
@@ -18,76 +47,101 @@
 .cp .cp-cass{position:absolute;transition:transform .95s cubic-bezier(.3,.8,.25,1),opacity .4s}
 .cp .cp-cass svg{display:block;width:100%;height:100%}
 .sk-deck .key{cursor:pointer;outline:none}.sk-deck .key .cap{transition:transform .07s ease-out}.sk-deck .key.down .cap{transform:translateY(8px)}
-.sk-deck .key:focus-visible .ring{stroke:#8fe3ff;opacity:1}.sk-deck .ring{fill:none;stroke:transparent;stroke-width:6;opacity:0}
-.sk-deck .seg{fill:rgba(255,255,255,.06);transition:fill .05s}.sk-deck .seg.on{fill:#d9d9dd}.sk-deck .vu{transition:fill .06s}
-.sk-player .label{font-family:"Arial Narrow","Roboto Condensed",sans-serif-condensed,Arial,sans-serif;font-weight:700;font-size:78px;fill:#d9d9d4;letter-spacing:1px}
-.sk-player .lcd-label{font-family:"Arial Narrow","Roboto Condensed",sans-serif-condensed,Arial,sans-serif;font-weight:700;font-size:34px;fill:#1c331d;letter-spacing:3px}
-.sk-player .seg{fill:#1c331d;opacity:.07}.sk-player .seg.on{opacity:1}.sk-player .bar{fill:#1c331d}.sk-player .bar.off{fill:#64855c}
+.sk-deck .key:focus-visible .ring{stroke:var(--cs-accent);opacity:1}.sk-deck .ring{fill:none;stroke:transparent;stroke-width:6;opacity:0}
+/* the chassis' own printed colours (artwork, not UI chrome): the deck's counter segments, the player's green LCD */
+.sk-deck{--dk-seg-on:#d9d9dd}.sk-player{--pl-label:#d9d9d4;--pl-lcd-ink:#1c331d;--pl-lcd-off:#64855c}
+.sk-deck .seg{fill:rgba(255,255,255,.06);transition:fill .05s}.sk-deck .seg.on{fill:var(--dk-seg-on)}.sk-deck .vu{transition:fill .06s}
+.sk-player .label{font-family:"Arial Narrow","Roboto Condensed",sans-serif-condensed,Arial,sans-serif;font-weight:700;font-size:78px;fill:var(--pl-label);letter-spacing:1px}
+.sk-player .lcd-label{font-family:"Arial Narrow","Roboto Condensed",sans-serif-condensed,Arial,sans-serif;font-weight:700;font-size:34px;fill:var(--pl-lcd-ink);letter-spacing:3px}
+.sk-player .seg{fill:var(--pl-lcd-ink);opacity:.07}.sk-player .seg.on{opacity:1}.sk-player .bar{fill:var(--pl-lcd-ink)}.sk-player .bar.off{fill:var(--pl-lcd-off)}
 .sk-player .btn{cursor:pointer;outline:none}.sk-player .btn .face{transition:transform .05s}.sk-player .btn:active .face,.sk-player .btn.down .face{transform:translateY(7px)}
-.sk-player .btn:focus-visible .rim{stroke:#fff;stroke-width:5}.sk-player [id$="lcdOff"]{transition:opacity .2s}
-@media (prefers-reduced-motion:reduce){.cp .cp-cass{transition:none}}
+.sk-player .btn:focus-visible .rim{stroke:var(--cs-accent);stroke-width:5}.sk-player [id$="lcdOff"]{transition:opacity .2s}
+/* the lit parts of every skin take the app's accent (never a fixed amber): the side in the deck, the AUTO lamp, the blinking note */
+.sk-deck .dk-side[data-on="true"],.sk-walkman .wm-side[data-on="true"]{fill:var(--cs-accent);filter:drop-shadow(0 0 10px color-mix(in srgb,var(--cs-accent) 55%,transparent))}
+.sk-deck .dk-lamp[data-on="true"],.sk-walkman .wm-lamp[data-on="true"],.sk-player .pl-lamp[data-on="true"]{fill:var(--cs-accent);filter:drop-shadow(0 0 8px var(--cs-accent))}
+.sk-deck .dk-msg,.sk-walkman .wm-msg{fill:var(--cs-accent)}
+.sk-player .pl-auto[data-on="true"],.sk-deck .side-key.down .cap text{fill:var(--cs-accent)}
+/* the Walkman (src/cassette/walkman.js): brushed-metal keys that sink when pressed; the play and AUTO keys latch */
+.sk-walkman .key{cursor:pointer;outline:none}.sk-walkman .key .cap{transition:transform .07s ease-out}.sk-walkman .key.down .cap{transform:translateY(7px)}
+.sk-walkman .ring{fill:none;stroke:transparent;stroke-width:6;opacity:0}.sk-walkman .key:focus-visible .ring{stroke:var(--cs-accent);opacity:1}
+@media (prefers-reduced-motion:reduce){.cp .cp-cass,.sk-walkman .key .cap,.sk-deck .key .cap{transition:none}}
 
 /* ── shelf: stack + spines ────────────────────────────────────────────────── */
 .cs-stack{position:relative;margin:10px 26px 24px 8px}
 .cs-card{position:absolute;left:0;right:0;border:0;background:none;padding:0;cursor:pointer;transition:transform .45s cubic-bezier(.25,.8,.25,1),filter .3s;text-align:left;display:block}
 .cs-card svg{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 14px rgba(0,0,0,.28))}
-.cs-card:focus-visible{outline:2px solid #6C9CFF;outline-offset:4px;border-radius:14px}
-.cs-lib{position:relative;width:100%;background:#101114;border-radius:14px}
+.cs-card:focus-visible{outline:2px solid var(--cs-accent);outline-offset:4px;border-radius:14px}
+.cs-lib{position:relative;width:100%;background:var(--surface);border-radius:14px}
 @media (prefers-reduced-motion:reduce){.cs-card{transition:none}}
 .mt-shelf{flex:1;min-height:0;overflow-y:auto;padding-bottom:24px}
 .mt-shelf .lib-list{display:grid;gap:5px;align-content:start;padding:14px 0 24px}
 .mt-empty{padding:40px 24px;text-align:center;color:var(--ink2);line-height:1.6}
 
-/* ── now playing (name only; tap the cassette for the song list) ──────────── */
-.tp{position:fixed;inset:0;z-index:120;background:radial-gradient(circle at 50% 40%,#1c1c24,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom));overflow:hidden;touch-action:manipulation;--tp-chrome:318px}
+/* ── now playing: the player, the tape's name, Songs. Only the name shows while a tape plays; a tap on the cassette (or Songs) lists the songs ── */
+.tp{position:fixed;inset:0;z-index:120;background:radial-gradient(circle at 50% 40%,var(--cs-surface2),var(--hy-color-palette-field-void) 70%);color:var(--cs-ink);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:0 12px max(8px,env(safe-area-inset-bottom));overflow:hidden;touch-action:manipulation;--tp-chrome:188px}
 .tp.hidden{display:none}
 .tp-host{flex:none;width:min(100%,calc((100dvh - var(--tp-chrome)) * var(--ar,.667)));max-width:640px}
-.tp-top{width:100%;max-width:640px;display:grid;gap:6px}
-.tp-row{display:flex;align-items:center;gap:8px}.tp-row .sp{flex:1}
-.tp-ctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.tp .tp-back{width:auto;height:auto;flex:none;display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:44px;padding:0 14px 0 8px;border-radius:12px;background:rgba(255,255,255,.1);color:#e8e8f0;border:1px solid rgba(255,255,255,.2);font:700 14px system-ui,sans-serif;cursor:pointer}
-.tp-back span{white-space:nowrap}
-.tp-chip{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;background:rgba(255,255,255,.1);color:#e8e8f0;border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:0 9px;min-width:0;font:600 12.5px system-ui,sans-serif;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}
-.tp-chip .tp-ico{flex:none}
-.tp-chip[aria-pressed="true"]{background:#e8e8f0;color:#101114}
-.tp-look{flex:none}
-.tp-np{width:100%;max-width:640px;display:grid;gap:3px;color:#e8e8f0;min-width:0}
-.tp-np-main{display:flex;align-items:center;gap:10px;min-width:0}
-.tp-np-text{flex:1;min-width:0;display:grid;gap:1px}
-.tp-np-tape{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(232,232,240,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tp-np-song{font-size:19px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tp-np-artist{font-size:13.5px;color:rgba(232,232,240,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tp-np-time{font-size:13px;font-variant-numeric:tabular-nums;color:#ffb347;font-weight:600}
-.tp-np-next{font-size:12px;color:rgba(232,232,240,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:64px;min-height:1.2em}   /* the lock key floats at the bottom right: keep clear of it */
-.tp-songs-btn{position:relative;z-index:6;flex:none;display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;padding:0 14px;border-radius:12px;border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer}
-.tp-songs-btn[aria-expanded="true"]{background:#fff;color:#101114}
-.tp-back:focus-visible,.tp-chip:focus-visible,.tp-songs-btn:focus-visible{outline:2px solid #8fb4ff;outline-offset:2px}
+/* the app's standard header (R2-24): the same height, places and keys as every section's .page-head (src/shell/shell.css): Back where the
+   menu key sits, the section's name, then the look key, the lyrics key and the lock key (main.js and devicemode mount the last two) */
+.tp > .tp-head{align-self:stretch;width:auto;max-width:none;margin:0 0 0 -6px;padding:var(--safe-top,env(safe-area-inset-top,0px)) 0 0 0;gap:2px}
+.tp .tp-head .tp-title{flex:1 1 auto;min-width:0;color:var(--cs-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp .tp-head .tp-back,.tp .tp-head .tp-look{width:48px;height:48px;min-width:48px;min-height:48px;padding:0;justify-content:center;background:none;border-radius:12px;color:var(--cs-ink)}
+.tp .tp-head .tp-back:active,.tp .tp-head .tp-look:active{transform:scale(.92)}
+.tp > .tp-head .page-actions > button.ly-key{color:var(--cs-ink)}
+/* the lock key sits in this header, so the floating one (devicemode) stays away while the deck is up, unless the lyrics sheet covers it */
+body:has(> .tp:not(.hidden)):not(:has(.ly-ov:not([hidden]))) .dm-key-float{display:none}
+/* the lock key's housing on the dark deck in the light theme (as on the turntable's page, src/shell/chrome.css) */
+:root[data-theme="light"] .tp .dm-key{--dm-face:var(--hy-control-surface-raised);--dm-mark:var(--cs-ink2);--dm-edge:var(--cs-hair2);--dm-on:var(--hy-deck-accent-ink,var(--cs-accent));--dm-on-mark:var(--hy-deck-on-accent-ink)}
+.tp .tp-back,.tp .tp-chip,.tp .tp-songs-btn{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:44px;min-width:44px;margin:0;border:0;border-radius:999px;background:var(--cs-surface2);color:var(--cs-ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.tp .tp-back{width:auto;height:auto;padding:0 16px 0 10px;border:0}   /* .btn-close is a 32 px circle: this one is a pill that holds its word */
+.tp .tp-chip{padding:0 16px 0 12px}
+.tp .tp-songs-btn{position:relative;z-index:6;padding:0 16px 0 12px}
+.tp .tp-songs-btn[aria-expanded="true"]{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
+.tp-ico{flex:none}
+.tp-back:focus-visible,.tp-chip:focus-visible,.tp-songs-btn:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
+.tp .tp-head .tp-back:focus-visible,.tp .tp-head .tp-look:focus-visible{outline-offset:-2px}
+.tp-np{width:100%;max-width:640px;display:grid;gap:4px;color:var(--cs-ink);min-width:0;padding-right:60px}   /* the lock key floats at the bottom right: keep clear of it */
+/* a tall portrait phone: the lock key sits well below this row, so Songs lines up with the deck's right edge */
+@media (orientation:portrait) and (min-height:700px){.tp-np{padding-right:0}
+  /* the deck and its name sit centred in the room under the top row, not stuck to it over an empty band */
+  .tp:not(.hidden) > .tp-host{margin-top:auto}.tp:not(.hidden) > .tp-np{margin-bottom:auto}}
+.tp-np-main{display:flex;align-items:center;gap:12px;min-width:0}
+.tp-np-text{flex:1;min-width:0;display:grid;gap:2px}
+.tp-np-tape{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.005em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tp-np-side{font:500 12px/1.3 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.14em;text-transform:uppercase;color:var(--cs-ink2)}
+.tp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (orientation:landscape) and (max-height:600px){
-  .tp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:20px;row-gap:10px;align-items:start;justify-items:stretch;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
-  .tp-host{grid-column:1;grid-row:1 / span 2;width:calc((100dvh - 16px) * var(--ar,.667));align-self:center}
-  .tp-top{grid-column:2;grid-row:1;max-width:none}
-  .tp-np{grid-column:2;grid-row:2;max-width:none;align-self:start;gap:6px;padding-right:56px}
-  .tp-np-song{font-size:24px}.tp-np-artist{font-size:15px}.tp-np-time{font-size:14px}.tp-np-next{padding-right:0}
+  .tp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:20px;row-gap:4px;align-items:start;justify-items:stretch;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  /* the header runs across the top, as on every other screen; the deck and its name share the rest */
+  .tp > .tp-head{grid-column:1 / -1;grid-row:1;margin-left:-8px}
+  .tp-host{grid-column:1;grid-row:2;width:calc((100dvh - var(--head-h,56px) - var(--safe-top,0px) - 16px) * var(--ar,.667));align-self:center}
+  .tp-np{grid-column:2;grid-row:2;max-width:none;align-self:start;gap:6px;padding-right:0}   /* the lock key is at the bottom: Songs lines up with the Look chip above it */
+  .tp-np-tape{font-size:26px}
+  /* the Pocket shell in two (R5-06): the window and counter fill the height on the left; the tape's name, then the key rail, on the right */
+  .tp[data-split="1"]{grid-template-rows:auto auto minmax(0,1fr)}
+  .tp[data-split="1"] > .tp-host{grid-row:2 / span 2;align-self:start;max-width:none}
+  .tp[data-split="1"] > .tp-np{grid-row:2}
+  .tp[data-split="1"] > .tp-rail{display:block;grid-column:2;grid-row:3;position:relative;min-height:0;align-self:stretch;margin:2px calc(var(--rt-key-zone,76px) - 14px) 0 0}
+  .tp-rail .cp-rail{position:absolute;inset:0}
+  .tp-rail .cp-rail-art{display:block;width:100%;height:100%}
 }
-.tp-list{position:absolute;left:12px;right:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));max-height:min(48%,420px);overflow-y:auto;z-index:4;list-style:none;margin:0;padding:0;background:rgba(13,13,18,.94);border:1px solid rgba(255,255,255,.14);border-radius:14px;counter-reset:n;backdrop-filter:blur(8px)}
+.tp-rail{display:none}
+.tp[data-split="1"] .tp-rail{display:block}
+.tp-list{position:absolute;left:12px;right:12px;bottom:max(68px,calc(env(safe-area-inset-bottom) + 60px));max-height:min(48%,420px);overflow-y:auto;z-index:4;list-style:none;margin:0;padding:0;background:color-mix(in srgb,var(--cs-surface) 96%,transparent);border:1px solid var(--cs-hair2);border-radius:20px;backdrop-filter:blur(8px)}
 .tp-list.hidden{display:none}
-.tp-list li{counter-increment:n;padding:12px 16px;font-size:14px;color:#e8e8f0;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.1)}
-.tp-list li::before{content:counter(n) '  ';color:rgba(232,232,240,.66)}
-.tp-list li.now{color:#b9a6ff;font-weight:700}
-.tp-list li.missing{opacity:.4;cursor:default}
-.tp-list small{color:rgba(232,232,240,.66);font-size:12px}
-.tp-msg{color:#e8e8f0;font-size:13px;line-height:1.5;padding-right:60px}
+.tp-msg{color:var(--cs-ink);font-size:13px;line-height:1.5}
 .tp-msg.hidden{display:none}
 
 /* ── back of the case + editor (the owner's mixtape-deck page CSS) ────────── */
-.chip{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:#fff;font-size:13.5px;font-weight:600;line-height:1;cursor:pointer}
-.chip.primary{background:#D92D26;color:#fff;border-color:#D92D26}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-size:14px;font-weight:500;line-height:1;cursor:pointer}
+.chip.primary{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:600}
 .chip[disabled]{opacity:.45;cursor:default}
+.chip:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
 /* back of the case */
-.bk-ov { position:fixed; inset:0; z-index:240; display:grid; place-items:center; align-content:center; gap:16px; padding:20px; background:rgba(10,11,13,.62); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); animation:bk-fade .25s both; }
+.bk-ov { position:fixed; inset:0; z-index:240; display:grid; place-items:center; align-content:center; gap:16px; padding:20px; background:var(--cs-scrim); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); animation:bk-fade .25s both; }
 @keyframes bk-fade { from { opacity:0 } }
 .bk-stage { perspective:1400px; }
-.bk-card { container-type:inline-size; position:relative; width:min(340px,82vw); aspect-ratio:337/523; background:#ecebe7; color:#181818; border-radius:7px; box-shadow:0 0 0 1px rgba(0,0,0,.35),0 30px 60px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.5); font-family:"Helvetica Neue",Helvetica,Arial,Roboto,sans-serif; overflow:hidden; animation:bk-open .6s cubic-bezier(.25,.8,.25,1) both; transform-origin:left center; }
+.bk-card { container-type:inline-size; position:relative; width:min(340px,82vw); aspect-ratio:337/523; --bk-paper:#ecebe7; --bk-ink:#181818; background:var(--bk-paper); color:var(--bk-ink); border-radius:7px; box-shadow:0 0 0 1px rgba(0,0,0,.35),0 30px 60px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.5); font-family:"Helvetica Neue",Helvetica,Arial,Roboto,sans-serif; overflow:hidden; animation:bk-open .6s cubic-bezier(.25,.8,.25,1) both; transform-origin:left center; }
 @keyframes bk-open { from { transform:rotateY(-80deg) translateX(-6%); opacity:.2 } }
 .bk-card::before { content:""; position:absolute; inset:0; background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 -.18'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); opacity:.5; mix-blend-mode:multiply; pointer-events:none; }
 .bk-card::after { content:""; position:absolute; inset:0; background:linear-gradient(115deg,rgba(255,255,255,.55),rgba(255,255,255,0) 30%,rgba(255,255,255,0) 70%,rgba(0,0,0,.07)); pointer-events:none; }
@@ -98,7 +152,7 @@
 .bk-list li { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bk-list button { all:unset; display:block; width:100%; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:3px; }
 .bk-list button:hover, .bk-list button:focus-visible { background:rgba(0,0,0,.08); }
-.bk-list button:focus-visible { outline:2px solid #1B63E8; }
+.bk-list button:focus-visible { outline:2px solid var(--cs-accent); }
 .bk-list button::after { content:"\25B6"; float:right; font-size:.6em; opacity:0; padding-right:1.2cqw; line-height:2.2; }
 .bk-list button:hover::after { opacity:.7; }
 .bk-side { position:absolute; right:10.5cqw; top:36cqw; bottom:3cqw; width:9cqw; writing-mode:vertical-rl; transform:rotate(180deg); font-size:3.9cqw; line-height:1.15; white-space:nowrap; }
@@ -108,331 +162,214 @@
 .bk-foot p { margin:0 0 3.2cqw; hyphens:auto; -webkit-hyphens:auto; }
 .bk-foot small { display:block; font-size:2.4cqw; letter-spacing:.01em; }
 .bk-actions { display:flex; gap:10px; }
-.bk-actions .chip { border-color:transparent; }
-.bk-actions .chip.ghost { background:rgba(255,255,255,.14); color:#fff; border-color:rgba(255,255,255,.3); }
+.bk-actions .chip.ghost { background:var(--cs-surface2); color:var(--cs-ink); }
 @media (prefers-reduced-motion:reduce) { .bk-card, .bk-ov { animation:none; } }
-/* mixtape editor */
-.ed-ov { position:fixed; inset:0; z-index:250; background:#272729; animation:bk-fade .25s both; }
-.ed { position:absolute; inset:0; width:100%; height:100%; padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; color:#fff; background:radial-gradient(120% 60% at 50% 0%,#69696d 0%,#3d3d40 46%,#272729 100%); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; animation:ed-up .35s cubic-bezier(.25,.8,.25,1) both; }
 
-@keyframes ed-up { from { transform:translateY(24px); opacity:0 } }
-.ed button { font:inherit; color:inherit; }
-.ed-bar { display:flex; align-items:center; justify-content:space-between; padding:max(14px,env(safe-area-inset-top)) 12px 4px; flex:none; }
-.ed-bar button { background:none; border:0; cursor:pointer; padding:10px; border-radius:12px; font-size:15px; font-weight:700; line-height:1; display:inline-flex; align-items:center; gap:6px; }
-.ed-bar button:hover { background:rgba(255,255,255,.08); }
-.ed button:focus-visible, .ed input:focus-visible { outline:2px solid #8fb4ff; outline-offset:2px; }
-.ed-bar .sv { color:#ffb347; }
-.ed-bar h2 { margin:0; font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:#b9b9be; font-weight:600; }
-.ed-scroll { flex:1; overflow-y:auto; overscroll-behavior:contain; padding-bottom:48px; -webkit-overflow-scrolling:touch; }
-.ed-hero { display:grid; justify-items:center; gap:4px; padding:6px 38px 0; }
-.ed-tape { width:100%; border:0; background:none; padding:0; cursor:pointer; filter:drop-shadow(0 18px 18px rgba(0,0,0,.5)); border-radius:14px; }
-.ed-tape svg { display:block; width:100%; height:auto; }
-.ed-hint { font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:#a5a5aa; margin:8px 0 6px; }
-.ed .f { width:100%; box-sizing:border-box; background:transparent; border:0; border-bottom:1px solid rgba(255,255,255,.0); color:#fff; text-align:center; font:inherit; padding:5px 4px; border-radius:6px; }
-.ed .f::placeholder { color:rgba(255,255,255,.35); }
-.ed .f:hover { background:rgba(255,255,255,.05); }
-.ed .f:focus { outline:none; background:rgba(255,255,255,.09); border-bottom-color:rgba(255,255,255,.4); }
-.ed .f.t { font-size:25px; font-weight:700; letter-spacing:.01em; }
-.ed .f.g { font-size:14px; color:#d0d0d4; }
-.ed-by { display:flex; align-items:baseline; justify-content:center; gap:6px; font-size:13px; color:#9b9ba0; width:100%; }
-.ed-by .f { width:auto; max-width:70%; font-size:13px; color:#c4c4c9; text-align:left; field-sizing:content; min-width:9ch; }
-.ed-plates { display:flex; justify-content:center; gap:14px; padding:20px 20px 0; }
-.ed .plate { border:0; cursor:pointer; padding:14px 20px; min-width:138px; border-radius:4px; background:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px),linear-gradient(#efefeb,#cfcfca); color:#6a6a6f; font-weight:800; letter-spacing:.22em; font-size:12.5px; text-transform:uppercase; box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(0,0,0,.18) inset,0 4px 10px rgba(0,0,0,.45); text-shadow:0 1px 0 rgba(255,255,255,.85); }
-.ed .plate:active { transform:translateY(1px); box-shadow:0 1px 0 #fff inset,0 -1px 0 rgba(0,0,0,.18) inset,0 1px 4px rgba(0,0,0,.45); }
-.ed .plate:disabled { opacity:.45; cursor:default; }
-.ed-head { display:flex; justify-content:space-between; padding:24px 20px 8px; font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:#a5a5aa; }
-.ed-row { position:relative; display:flex; align-items:center; gap:4px; padding:11px 6px 11px 20px; border-top:1px solid rgba(255,255,255,.08); }
-.ed-row:last-of-type { border-bottom:1px solid rgba(255,255,255,.08); }
-.ed-main { flex:1; min-width:0; text-align:left; background:none; border:0; cursor:pointer; padding:2px 0; }
-.ed-main b { display:block; font-size:17px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ed-main small { display:block; margin-top:2px; font-size:13px; color:#a2a2a7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ed-dots { width:42px; height:42px; display:grid; place-items:center; border-radius:50%; background:none; border:0; cursor:pointer; flex:none; }
-.ed-dots:hover { background:rgba(255,255,255,.08); }
-.ed-menu { position:absolute; right:10px; top:46px; z-index:6; min-width:176px; padding:6px; border-radius:12px; background:#f3f3f0; color:#17181b; box-shadow:0 14px 34px rgba(0,0,0,.55); display:grid; }
-.ed-menu button { background:none; border:0; text-align:left; padding:10px 12px; border-radius:8px; font-size:14.5px; font-weight:600; cursor:pointer; color:#17181b; }
-.ed-menu button:hover { background:rgba(0,0,0,.07); }
-.ed-menu button:disabled { opacity:.35; cursor:default; }
-.ed-menu .rm { color:#c4271f; }
-.ed-empty { padding:26px 20px; text-align:center; color:#a2a2a7; font-size:14px; border-top:1px solid rgba(255,255,255,.08); }
-.ed-del { display:block; margin:26px auto 0; background:none; border:0; color:#ff8a80; font-weight:700; font-size:14px; cursor:pointer; padding:10px 16px; border-radius:10px; }
-.ed-del:hover { background:rgba(255,90,80,.12); }
-.ed-scrim { position:absolute; inset:0; z-index:9; background:rgba(0,0,0,.5); animation:bk-fade .2s both; }
-.ed-sheet { position:absolute; left:0; right:0; bottom:0; z-index:10; max-height:84%; overflow:auto; background:#f4f4f1; color:#17181b; border-radius:24px 24px 0 0; padding:10px 18px calc(20px + env(safe-area-inset-bottom)); animation:ed-sheet .3s cubic-bezier(.25,.8,.25,1) both; }
-@keyframes ed-sheet { from { transform:translateY(40px); opacity:0 } }
-.ed-sheet::before { content:""; display:block; width:38px; height:4px; border-radius:2px; background:rgba(0,0,0,.2); margin:0 auto 14px; }
-.ed-sheet h3 { margin:0 0 12px; font-size:17px; }
-.ed-sheet label { display:grid; gap:5px; font-size:12px; letter-spacing:.06em; font-weight:600; color:#5b5f66; margin-bottom:12px; }
-.ed-sheet input { font:inherit; font-size:16px; color:#17181b; padding:12px 13px; border-radius:11px; border:1.5px solid #d4d6da; background:#fff; letter-spacing:0; font-weight:500; }
-.ed-sheet input:focus { outline:none; border-color:#1B63E8; }
-.ed-sheet .acts { display:flex; gap:10px; margin-top:6px; }
-.ed-sheet .acts button { flex:1; padding:13px; border-radius:12px; border:1.5px solid #d4d6da; background:#fff; color:#17181b; font-size:15px; font-weight:700; cursor:pointer; }
-.ed-sheet .acts .go { background:#17181b; color:#fff; border-color:#17181b; }
-.ed-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
-.ed-sty { background:#fff; border:2px solid transparent; border-radius:12px; padding:6px 6px 8px; cursor:pointer; display:grid; gap:4px; text-align:center; font-size:12px; font-weight:600; color:#3a3d43; box-shadow:0 1px 3px rgba(0,0,0,.12); }
-.ed-sty[aria-pressed="true"] { border-color:#D92D26; }
-.ed-sty .th svg { display:block; width:100%; height:auto; }
-.ed-pens { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
-.ed-pens button { padding:9px 14px; border-radius:999px; border:1.5px solid #d4d6da; background:#fff; font-size:13.5px; font-weight:700; cursor:pointer; color:#17181b; }
-.ed-pens button[aria-pressed="true"] { background:#17181b; color:#fff; border-color:#17181b; }
-.ed-warn { position:absolute; inset:0; z-index:12; display:grid; place-items:center; padding:20px; background:rgba(0,0,0,.6); animation:bk-fade .2s both; }
-.ed-warn-card { width:min(100%,380px); display:grid; gap:14px; padding:20px; border-radius:18px; background:#f4f4f1; color:#17181b; box-shadow:0 20px 50px rgba(0,0,0,.5); }
-.ed-warn-card b { font-size:17px; }
-.ed-warn-card p { margin:0; font-size:14px; line-height:1.45; color:#4a4d54; }
-.ed-warn-acts { display:grid; gap:8px; }
-.ed-warn button { border:0; border-radius:12px; padding:12px 14px; min-height:48px; font-weight:700; font-size:15px; cursor:pointer; background:#e5e6e9; color:#17181b; }
-.ed-warn .sv2 { background:#17181b; color:#fff; }
-.ed-warn .dc { background:#D92D26; color:#fff; }
-
-/* editor additions (Runout): song picker, status tags, sliders, ink dots */
-.ed .tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.04em;background:rgba(255,179,71,.18);color:#ffb347}
-.ed .tag.miss{background:rgba(255,90,80,.16);color:#ff8a80}
-.ed-row.dim .ed-main{opacity:.6}
-.ed-relink{margin:14px 20px 0;padding:11px 14px;border-radius:12px;background:rgba(255,179,71,.12);color:#ffd28a;font-size:13px;line-height:1.5;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.ed-relink button{flex:none;border:0;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer;background:#ffb347;color:#241600}
-.ed-sheet .pick-q{width:100%;margin-bottom:10px}
-.ed-sheet .pick-rows{max-height:44vh;overflow:auto;border:1.5px solid #d4d6da;border-radius:12px;background:#fff;margin-bottom:12px}
-.ed-sheet .pick-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 13px;font-size:14px;border-bottom:1px solid #e8e9ec;cursor:pointer;color:#17181b;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
-.ed-sheet .pick-row small{display:block;color:#6b7078;font-size:12px}
-.ed-sheet .pick-row b{font-size:18px;color:#D92D26;flex:none}
-.ed-sheet .pick-row.added b{color:#2a8f4a}
-.ed-sheet .rng{display:grid;gap:4px;font-size:12px;letter-spacing:.06em;font-weight:600;color:#5b5f66;margin-bottom:12px}
-.ed-sheet .rng input{padding:0;border:0;background:none;accent-color:#17181b}
-.ed-dots-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.ed-dots-row button{width:30px;height:30px;border-radius:50%;border:2px solid #d4d6da;cursor:pointer;padding:0}
-.ed-dots-row button[aria-pressed="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #17181b}
-.ed-sheet .row2{display:grid;grid-template-columns:70px 1fr;gap:10px}
-.ed-pens button{font-size:15px}
-
-/* ── shelf: tape length + side counts, shown subtly on each strip ─────────── */
-.cs-card{position:absolute}
-.cs-meta{position:absolute;right:11%;top:5.5%;font:700 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.06em;color:#fff;background:rgba(10,10,12,.46);padding:3px 7px;border-radius:999px;pointer-events:none;white-space:nowrap;backdrop-filter:blur(2px)}
-
-/* ── suggested tapes row (Mixtapes page) ───────────────────────────────────── */
-.mt-sug{margin:6px 0 4px}
-.mt-sug-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2,#9b9ba0);padding:0 2px}
-.mt-sug-hide{background:none;border:0;color:inherit;cursor:pointer;min-width:44px;min-height:44px;display:grid;place-items:center;border-radius:10px}
-.mt-sug-row{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-.mt-sug-chip{flex:0 0 auto;width:172px;scroll-snap-align:start;border-radius:14px;border:1px solid var(--border,rgba(255,255,255,.14));background:var(--surface2,rgba(255,255,255,.06));overflow:hidden;display:grid}
-.mt-sug-open{display:grid;gap:2px;text-align:left;width:100%;padding:8px 10px 4px;border:0;background:none;color:var(--ink,#fff);cursor:pointer;font:inherit}
-.mt-sug-prev{width:100%;margin-bottom:4px;pointer-events:none}
-.mt-sug-prev svg{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
-.mt-sug-open b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mt-sug-open small{font-size:12px;color:var(--ink2,#9b9ba0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mt-sug-open em{font-style:normal;font-size:12px;color:var(--ink2,#9b9ba0);font-variant-numeric:tabular-nums}
-.mt-sug-acts{display:flex;gap:6px;padding:4px 6px 8px 10px;align-items:center}
-.mt-sug-create{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:12px;border:0;background:var(--secondary,#7c5cff);color:var(--on-secondary,var(--on-accent,#111));font:700 13.5px system-ui,sans-serif;cursor:pointer}
-.mt-sug-x{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;background:none;color:var(--ink2,#9b9ba0);cursor:pointer;border-radius:12px}
-.mt-sug-open:focus-visible,.mt-sug-x:focus-visible,.mt-sug-hide:focus-visible,.mt-sug-create:focus-visible{outline:2px solid #8fb4ff;outline-offset:2px}
-
-@media (max-height:520px){
-  .mt-sug-chip{width:300px}
-  .mt-sug-open{grid-template-columns:104px 1fr;column-gap:10px;align-content:center}
-  .mt-sug-open > *{grid-column:2}
-  .mt-sug-open .mt-sug-prev{grid-column:1;grid-row:1 / span 3;align-self:center;margin:0}
-}
-/* ── shelf bar, view toggle, per-tape menu, spines rows, wide grid ─────────── */
-#mtBar{gap:6px;align-items:center}
-#mtBar .lib-scan,#mtBar .sort-chip{min-height:44px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center}
-.mt-view{display:inline-flex;border:1.5px solid var(--border,rgba(255,255,255,.2));border-radius:14px;overflow:hidden;flex:none}
-.mt-view-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;padding:0 12px;border:0;background:none;color:var(--ink2,#9b9ba0);font:600 13px system-ui,sans-serif;cursor:pointer}
-.mt-view-btn.active{background:var(--secondary,#7c5cff);color:var(--on-secondary,var(--on-accent,#111))}
-.mt-view-btn:focus-visible{outline:2px solid #8fb4ff;outline-offset:-3px}
-.cs-more{position:absolute;right:2px;top:4px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(10,10,12,.5);color:#fff;cursor:pointer;z-index:5;backdrop-filter:blur(2px)}
-.cs-more:focus-visible{outline:2px solid #8fb4ff;outline-offset:2px}
-.cs-stack .cs-more{right:-8px}
-.cs-stack .cs-meta{right:56px}
-.cs-cap{font-size:12px;color:var(--ink2,#9b9ba0);padding:3px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.cs-row{display:flex;align-items:center;gap:2px}
-.cs-rowmain{flex:1;min-width:0}.cs-rowmain .cs-cap{white-space:normal}
-.cs-row .cs-more{position:static;flex:none;background:none;color:var(--ink2,#9b9ba0)}
-.cs-cell{position:relative}
-.cs-cell .cs-card{position:static;width:100%}
-.cs-cell .cs-cap{padding:6px 4px 0}
-.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 20px;padding:10px 4px 24px}
-#pageMixtapes .mt-body .mt-shelf{max-width:none}
-@media (max-width:699px){#pageMixtapes .mt-body .mt-shelf{max-width:460px}}
-.cs-wide .lib-list{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))!important;gap:12px 18px!important}
-.mt-menu-ov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-.mt-menu{width:min(100%,460px);background:#1b1b22;color:#f1f1f5;border-radius:18px 18px 0 0;padding:8px 8px max(10px,env(safe-area-inset-bottom));display:grid;gap:2px}
-@media (min-width:700px) and (min-height:521px){.mt-menu-ov{align-items:center}.mt-menu{border-radius:18px}}
-.mt-menu-title{padding:12px 14px 10px;font-weight:700;font-size:16px;display:grid;gap:2px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:4px}
-.mt-menu-title small{font-weight:500;font-size:12px;color:#a8a8b2}
-.mt-menu-item{display:grid;gap:1px;text-align:left;min-height:52px;padding:8px 14px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;cursor:pointer;align-content:center}
-.mt-menu-item b{font-size:15px}.mt-menu-item small{font-size:12px;color:#a8a8b2}
-.mt-menu-item:active,.mt-menu-item:focus-visible{background:rgba(255,255,255,.1);outline:none}
-.mt-menu-cancel{text-align:center}
-.mt-menu-danger b{color:#ff9a90}
-
-/* ── player: side tabs in the revealed tracklist ───────────────────────────── */
-.tp-sides{display:flex;border-bottom:1px solid rgba(255,255,255,.12);position:sticky;top:0;background:rgba(13,13,18,.97);z-index:1}
-.tp-side{flex:1;min-height:44px;background:none;border:0;color:rgba(232,232,240,.66);font:600 13px/1 system-ui,sans-serif;cursor:pointer;letter-spacing:.06em}
-.tp-side.on{color:#fff;box-shadow:inset 0 -2px 0 #ffb347}
-.tp-side small{opacity:.6;font-weight:500}.tp-in{color:#ffb347;font-style:normal;font-size:12px}
-.tp-songs{list-style:none;margin:0;padding:0;counter-reset:n}
-.tp-songs li{counter-increment:n;padding:12px 16px;font-size:14px;color:#e8e8f0;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.1)}
-.tp-songs li::before{content:counter(n) '  ';color:rgba(232,232,240,.66)}
-.tp-songs li.now{color:#b9a6ff;font-weight:700}
-.tp-songs li.missing{opacity:.4;cursor:default}
-.tp-songs small{color:rgba(232,232,240,.66);font-size:12px}
-
-/* ═══ mixtape editor v4: preview + gauges, tabs, song picker, tracklist ═══════ */
+/* ═══ the mixtape editor: a full-screen page (header, hero preview + gauges, the four tabs, a scrolling body). Dark in every theme. ═══ */
+.ed-ov{position:fixed;inset:0;z-index:250;background:var(--cs-ground);animation:bk-fade .25s both}
+.ed{position:absolute;inset:0;width:100%;height:100%;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;color:var(--cs-ink);
+  background:radial-gradient(120% 60% at 50% 0%,var(--cs-surface3) 0%,var(--cs-surface) 46%,var(--cs-ground) 100%);font-family:var(--ui-font,Archivo,system-ui,sans-serif);animation:ed-up .35s cubic-bezier(.25,.8,.25,1) both}
+@keyframes ed-up{from{transform:translateY(24px);opacity:0}}
+.ed button{font:inherit;color:inherit}
+.ed button:focus-visible,.ed input:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
 .ed .sp{flex:1}
-.ed-bar{gap:2px}
-.ed-bar h2{margin:0 0 0 2px;font-size:12px;letter-spacing:.16em}
-.ed-bar .pl{color:#fff;background:rgba(255,255,255,.1);padding:10px 14px;border-radius:999px;min-height:44px}
-.ed-bar button{min-width:44px;min-height:44px;justify-content:center}
-.ed-top{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:12px;padding:4px 14px 8px;align-items:center;flex:none}
-.ed-prevwrap{position:relative;min-width:0}
-.ed-top .ed-tape{display:block;width:100%;padding:0;margin:0}
-.ed-flipchip{position:absolute;left:6px;bottom:-4px;display:inline-flex;align-items:center;gap:5px;font:700 12px/1 system-ui,sans-serif;letter-spacing:.04em;color:#fff;background:rgba(10,10,12,.7);padding:5px 8px;border-radius:999px;pointer-events:none}
-.ed-gauges{display:grid;gap:8px;min-width:0}
-.ed-gauge{display:grid;gap:5px;text-align:left;padding:8px 10px;min-height:56px;border-radius:12px;border:1.5px solid rgba(255,255,255,.14);background:rgba(0,0,0,.22);color:#fff;cursor:pointer;font:inherit;min-width:0}
-.ed-gauge.on{border-color:#ffb347;background:rgba(255,179,71,.1)}
+/* the round search key (R4-17): the shell's key, same size and corner, over the editor; it opens Add with the search field focused */
+.ed .ed-search{position:absolute;right:max(var(--rt-key-inset,12px),env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;box-sizing:border-box;width:var(--rt-key,56px);height:var(--rt-key,56px);margin:0;padding:0;display:grid;place-items:center;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+  background:var(--hy-control-surface-raised,var(--surface2));color:var(--hy-color-text-primary,var(--ink));border:1px solid var(--hy-color-border-strong,var(--border));box-shadow:inset 0 1.5px 0 var(--hy-control-rim-soft,transparent),0 8px 24px var(--cs-shadow,rgba(0,0,0,.45))}
+.ed .ed-search svg{display:block;width:22px;height:22px}
+.ed .ed-search:active{transform:scale(.94)}
+.ed[data-tab="add"] .ed-search{display:none}   /* on Add the search field itself is on screen: the key would only cover the list's add keys */
+/* wherever the key shows, the tab's scroll area ends above it (R5-14), as every page's last row does above the shell's key: nothing of the
+   editor (an ink swatch, the Wear slider, a song row) ever sits under it */
+.ed:not([data-tab="add"]) > .ed-panel{margin-bottom:calc(var(--rt-key,56px) + 18px + env(safe-area-inset-bottom,0px))}
+.ed-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ed .hidden,.ed-panel > .hidden{display:none!important}
+
+/* header: Back, the tape's name (tap to rename), Play, Save (the accent: the one primary action) */
+.ed-bar{display:flex;align-items:center;justify-content:space-between;gap:0;min-height:56px;flex:none;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 6px max(4px,env(safe-area-inset-left,0px))}
+.ed-bar button{background:none;border:0;cursor:pointer;min-width:44px;min-height:44px;padding:10px;border-radius:999px;font-size:15px;font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ed-bar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}   /* "New / Edit mixtape" stays for screen readers */
+.ed-bar .bk{flex:none;color:var(--cs-ink);padding:10px;gap:2px}
+.ed-bar .bk svg{flex:none;width:22px;height:22px}
+.ed-bar .ed-namechip{flex:1 1 auto;min-width:0;gap:4px;margin:0 2px;padding:0 4px;color:var(--cs-ink);font-size:15px;line-height:1.2;justify-content:flex-start;text-align:left}
+/* the tape's name in whole words over at most two lines (a 40-character name fits at 360 px); a long name steps down a size */
+.ed-namechip b{font-weight:700;min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;text-wrap:balance}
+.ed-namechip.long b{font-size:13px}
+.ed-namechip.unnamed b{font-weight:500;color:var(--cs-ink2)}
+.ed-namechip span{color:var(--cs-ink2);flex:none}
+.ed-bar .pl{flex:none;color:var(--cs-ink);background:var(--cs-surface2);padding:10px 12px}
+.ed-bar .sv{flex:none;min-width:56px;padding:10px 16px;margin-left:6px;font-size:16px;font-weight:700;color:var(--cs-on-accent);background:var(--cs-accent)}
+
+/* hero: the cassette across the width, the two side gauges under it (the chosen side is filled with the accent and bolder) */
+.ed-top{display:grid;grid-template-columns:1fr;justify-items:center;gap:22px 10px;padding:2px 14px 10px;align-items:center;flex:none}
+.ed-prevwrap{position:relative;min-width:0;width:min(100%,calc(34dvh * 1.58),460px)}
+.ed-tape{display:block;width:100%;border:0;background:none;padding:0;margin:0;cursor:pointer;filter:drop-shadow(0 18px 18px rgba(0,0,0,.5));border-radius:14px}
+.ed-tape svg{display:block;width:100%;height:auto}
+/* the side chip stands centred under the shell's foot, clear of its screws and its print (R7-12) */
+.ed-flipchip{position:absolute;left:50%;transform:translateX(-50%);bottom:-17px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-height:28px;font:600 12px/1 var(--ui-font,Archivo,system-ui,sans-serif);letter-spacing:.04em;color:var(--cs-ink);background:var(--cs-shade);padding:5px 10px;border-radius:999px;pointer-events:none}
+.ed-gauges{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0;width:100%;max-width:460px}
+.ed-gauge{display:grid;gap:5px;text-align:left;padding:8px 12px;min-height:60px;border-radius:18px;border:0;background:var(--cs-surface2);color:var(--cs-ink);cursor:pointer;font:inherit;min-width:0}
+.ed-gauge.on{background:var(--cs-accent);color:var(--cs-on-accent)}
 .ed-gauge .g-top{display:flex;justify-content:space-between;gap:6px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ed-gauge .g-top b{font-size:13px}
-.ed-gauge .g-bar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
-.ed-gauge .g-bar i{display:block;height:100%;background:#ffb347;border-radius:3px;transition:width .25s}
-.ed-gauge.full .g-bar i{background:#ff9f43}.ed-gauge.over .g-bar i{background:#ff5d52}
-.ed-gauge .g-sub{font-size:12px;color:#c4c4c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ed-gauge.over .g-sub{color:#ff8a80}
-.ed-tabs{display:flex;flex:none;border-bottom:1px solid rgba(255,255,255,.12);padding:0 8px}
-.ed-tabs button{flex:1;min-height:44px;background:none;border:0;color:#b9b9be;font-weight:700;font-size:13.5px;letter-spacing:.04em;cursor:pointer;border-radius:0}
-.ed-tabs button.on{color:#fff;box-shadow:inset 0 -3px 0 #ffb347}
+.ed-gauge.on .g-top b::before{content:'\25CF\00a0'}   /* the chosen side also carries a mark, not only a colour */
+.ed-gauge .g-bar{display:block;height:6px;border-radius:3px;background:var(--cs-hair2);overflow:hidden}
+.ed-gauge .g-bar i{display:block;height:100%;background:var(--cs-accent);border-radius:3px;transition:width .25s}
+.ed-gauge.on .g-bar{background:color-mix(in srgb,var(--cs-on-accent) 22%,transparent)}
+.ed-gauge.on .g-bar i{background:var(--cs-on-accent)}
+.ed-gauge.full .g-bar i{background:var(--cs-warn)}.ed-gauge.over .g-bar i{background:var(--cs-danger)}
+.ed-gauge .g-sub{font-size:12px;color:var(--cs-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-gauge.on .g-sub{color:inherit;opacity:.8}
+.ed-gauge.over .g-sub{color:var(--cs-danger-ink)}.ed-gauge.on.over .g-sub{color:inherit;font-weight:700}
+
+/* the four tabs: a Hyle choice capsule (the 24 Dec ruling: a filled option with contrast text, no underline; the chosen one is bolder) */
+/* the tabs are Hyle cells (hyle.css .ed .ed-tabs.hy-cells): only where they sit is set here */
+.ed-tabs{position:sticky;top:0;z-index:3;flex:none;margin:0 12px 6px}
+.ed-tabs button{letter-spacing:.01em}
 .ed-panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
 .ed-panel.fill{overflow:hidden}
-.ed-panel > .hidden,.ed .hidden{display:none!important}
-.ed-tab{padding:6px 18px 40px}
-.ed-l{display:grid;gap:4px;margin-top:12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#a5a5aa}
-.ed .fld{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#fff;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.14);border-radius:11px;padding:11px 12px;letter-spacing:0;text-transform:none;min-height:44px}
-.ed .fld:focus{outline:none;border-color:#8fb4ff}
-.ed .fld.light,.ed-l.light{color:#17181b}
-.ed-h{margin:20px 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#a5a5aa}
-.ed-lens{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.ed-len{display:grid;gap:3px;justify-items:center;padding:11px 6px;min-height:56px;border-radius:12px;border:1.5px solid rgba(255,255,255,.16);background:rgba(0,0,0,.2);color:#fff;cursor:pointer}
-.ed-len b{font-size:17px}.ed-len small{font-size:12px;color:#c4c4c9}
-.ed-len.on{border-color:#ffb347;background:rgba(255,179,71,.12)}
-.ed-caps{margin:10px 2px 0;font-size:12.5px;line-height:1.5;color:#b0b0b6}
-.ed-switch{display:flex;gap:12px;align-items:flex-start;width:100%;margin-top:18px;padding:12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.14);background:rgba(0,0,0,.2);color:#fff;text-align:left;cursor:pointer;min-height:44px}
-.ed-switch .sw-track{flex:none;width:44px;height:26px;border-radius:13px;background:#55565b;position:relative;transition:background .15s;margin-top:2px}
-.ed-switch .sw-track i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
-.ed-switch.on .sw-track{background:#ffb347}.ed-switch.on .sw-track i{transform:translateX(18px)}
-.ed-switch .sw-txt{display:grid;gap:3px}.ed-switch b{font-size:15px}.ed-switch small{font-size:12.5px;color:#b0b0b6;line-height:1.45}
+.ed-panel > *{width:100%;max-width:760px;margin-left:auto;margin-right:auto;box-sizing:border-box}
+/* every scrolled tab ends above the shared toast's zone, so a note never sits on the last row or the ink swatches (R1-40) */
+.ed-tab{padding:6px 18px var(--cs-note-room)}
+
+/* Tape tab */
+.ed-l{display:grid;gap:6px;margin-top:12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cs-ink2)}
+.ed .fld{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--cs-ink);background:var(--cs-surface2);border:0;border-radius:999px;padding:0 18px;letter-spacing:0;text-transform:none;min-height:48px}
+.ed .fld:focus{outline:none;box-shadow:0 0 0 2px var(--cs-accent)}
+.ed .fld::placeholder{color:var(--cs-ink3)}
+.ed-h{margin:20px 0 8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--cs-ink2)}
+.ed-lens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}   /* five lengths: three, then two, as tiles (a capsule of five would crush 'Long play') */
+.ed-len{display:grid;justify-items:center}   /* its look is the Hyle state cell (hyle.css .ed .ed-lens > .ed-len) */
+.ed-caps{margin:10px 2px 0;font-size:12.5px;line-height:1.5;color:var(--cs-ink2)}
+.ed-switch{display:flex;gap:12px;align-items:flex-start;width:100%;margin-top:18px;padding:12px 14px;border-radius:20px;border:0;background:var(--cs-surface2);color:var(--cs-ink);text-align:left;cursor:pointer;min-height:44px}
+.ed-switch .sw-track{flex:none;width:44px;height:26px;border-radius:13px;background:var(--cs-surface3);box-shadow:inset 0 0 0 1.5px var(--cs-hair2);position:relative;transition:background .15s;margin-top:2px}
+.ed-switch .sw-track i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--cs-ink2);transition:transform .15s,background .15s}
+.ed-switch.on .sw-track{background:var(--cs-accent);box-shadow:none}.ed-switch.on .sw-track i{transform:translateX(18px);background:var(--cs-on-accent)}
+.ed-switch .sw-txt{display:grid;gap:3px}.ed-switch b{font-size:15px;font-weight:600}.ed-switch small{font-size:12.5px;color:var(--cs-ink2);line-height:1.45}
 .ed-manage{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-.ed-act{padding:11px 16px;min-height:44px;border-radius:11px;border:1.5px solid rgba(255,255,255,.2);background:none;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
-.ed-act.danger{color:#ff8a80;border-color:rgba(255,138,128,.4)}
-.ed-toast{position:absolute;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:20;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:#f4f4f1;color:#17181b;font-size:13.5px;font-weight:600;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:ed-sheet .22s both}
-.ed-toast.bad{background:#ffe3df;color:#7a1710}
-.ed-toast button{border:0;background:#17181b;color:#fff;border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer;min-height:36px}
-.ed-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-/* style tab: the existing sheet widgets on the dark panel */
-.ed-style-tab .ed-sty{background:#fff;color:#3a3d43}
-.ed-style-tab .ed-pens button{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.2);min-height:44px}
-.ed-style-tab .ed-pens button[aria-pressed="true"]{background:#fff;color:#17181b}
-.ed-style-tab .rng{display:grid;gap:4px;font-size:12px;letter-spacing:.06em;font-weight:600;color:#b9b9be;margin-bottom:12px}
-.ed-style-tab .rng input{accent-color:#ffb347;min-height:32px}
-.ed-style-tab .ed-dots-row button{width:44px;height:44px}
-.ed-style-tab .ed-l.light{color:#b9b9be}.ed-style-tab .fld.light{color:#fff}
-.ed-sty{min-height:44px}
+.ed-act{padding:0 18px;min-height:44px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-weight:500;font-size:14px;cursor:pointer}
+.ed-act.danger{color:var(--cs-danger-ink)}
+.ed-act:disabled{opacity:.5;cursor:default}
+
+/* Style tab: 38 looks, the pens, the inks, wear and gloss. The chosen look carries a check mark as well as the accent ring. */
+.ed-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.ed-sty{position:relative;min-height:44px;background:var(--cs-surface2);border:0;border-radius:16px;padding:6px 6px 8px;cursor:pointer;display:grid;gap:4px;text-align:center;font-size:12px;font-weight:500;color:var(--cs-ink2)}
+.ed-sty .th svg{display:block;width:100%;height:auto}
+.ed-sty[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--cs-accent);color:var(--cs-ink);font-weight:700}
+.ed-sty[aria-pressed="true"]::after{content:'\2713';position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--cs-accent);color:var(--cs-on-accent);font-size:13px;font-weight:800;line-height:1}
+.ed-pens{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ed-pens button{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-size:15px;cursor:pointer}
+.ed-pens button[aria-pressed="true"]{background:var(--cs-accent);color:var(--cs-on-accent);box-shadow:inset 0 0 0 2px var(--cs-on-accent)}
+.ed-dots-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ed-dots-row button{width:44px;height:44px;border-radius:50%;border:2px solid var(--cs-hair2);cursor:pointer;padding:0}   /* the ink swatches: their colour is the content */
+.ed-dots-row button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--cs-ground),0 0 0 5.5px var(--cs-accent)}
+.ed-style-tab .rng{display:grid;gap:4px;font-size:12px;letter-spacing:.06em;font-weight:600;color:var(--cs-ink2);margin-bottom:12px}
+.ed-style-tab .rng input{accent-color:var(--cs-accent);width:100%;min-height:44px;height:44px;margin:0;padding:0;border:0;background:none}   /* a full 44 px touch row for the slider */
+.ed-style-tab .ed-l.light{color:var(--cs-ink2)}
+
+/* status tags on a song: estimated length (warning), missing file (danger) */
+.ed .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.04em;background:color-mix(in srgb,var(--cs-warn) 18%,transparent);color:var(--cs-warn-ink)}
+.ed .tag.miss{background:color-mix(in srgb,var(--cs-danger) 18%,transparent);color:var(--cs-danger-ink)}
+
+/* the unsaved-changes question (three ways out, so it keeps its own card; Hyle surfaces and the accent Save) */
+.ed-warn{position:absolute;inset:0;z-index:12;display:grid;place-items:center;padding:20px;background:var(--cs-scrim);animation:bk-fade .2s both}
+.ed-warn-card{width:min(100%,380px);display:grid;gap:14px;padding:22px 20px 18px;border-radius:28px;background:var(--cs-surface2);color:var(--cs-ink);box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.ed-warn-card b{font-size:20px;font-weight:600;line-height:1.3;text-align:center}
+.ed-warn-card p{margin:0;font-size:14px;line-height:1.45;color:var(--cs-ink2);text-align:center}
+.ed-warn-acts{display:grid;gap:8px}
+.ed-warn button{border:0;border-radius:999px;padding:0 18px;min-height:48px;font-weight:600;font-size:15px;cursor:pointer;background:var(--cs-surface3);color:var(--cs-ink)}
+.ed-warn .sv2{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
+.ed-warn .kp{background:none;color:var(--cs-ink2)}
+.ed-warn .dc{background:none;color:var(--cs-danger-ink)}
 
 /* Add tab: search + virtual list */
 .pk{display:flex;flex-direction:column;flex:1;min-height:0;padding:8px 14px 0;gap:8px}
-.pk-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
-.pk-sidebtn{display:grid;gap:2px;text-align:left;padding:8px 12px;min-height:48px;border-radius:12px;border:1.5px solid rgba(255,255,255,.14);background:rgba(0,0,0,.22);color:#fff;cursor:pointer;font:inherit}
-.pk-sidebtn b{font-size:13.5px}.pk-sidebtn small{font-size:12px;color:#c4c4c9;font-variant-numeric:tabular-nums}
-.pk-sidebtn.on{border-color:#ffb347;background:rgba(255,179,71,.1)}
+.pk-seg{display:grid;grid-template-columns:1fr 1fr;flex:none}   /* its look is the Hyle state cell (hyle.css .ed .pk-seg) */
+.pk-sidebtn{display:grid;gap:2px;text-align:left;padding:7px 14px;min-height:48px;border-radius:19px;border:0;background:none;color:var(--cs-ink);cursor:pointer;font:inherit}
+.pk-sidebtn b{font-size:13.5px;font-weight:600}.pk-sidebtn small{font-size:12px;color:var(--cs-ink2);font-variant-numeric:tabular-nums}
+.pk-sidebtn.on{background:var(--cs-accent);color:var(--cs-on-accent)}.pk-sidebtn.on b{font-weight:800}.pk-sidebtn.on small{color:inherit;opacity:.82}
 .pk-search{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:none;position:relative}.pk-search .pk-q{flex:1 1 100%}.pk-search .pk-sel-toggle{flex:0 0 auto}
-.pk-ico{position:absolute;left:12px;top:13px;color:#a5a5aa;display:flex;pointer-events:none}
-.pk-q{flex:1;min-width:0;min-height:44px;box-sizing:border-box;padding:10px 12px 10px 38px;border-radius:11px;border:1.5px solid rgba(255,255,255,.16);background:rgba(0,0,0,.28);color:#fff;font:inherit;font-size:16px}
-.pk-q:focus{outline:none;border-color:#8fb4ff}
-.pk-sel-toggle{flex:none;min-width:64px;padding:0 12px;white-space:nowrap;min-height:44px;border-radius:11px;border:1.5px solid rgba(255,255,255,.2);background:none;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
-.pk-sel-toggle.on{background:#fff;color:#17181b}
-.pk-status{flex:none;font-size:12px;color:#a5a5aa;min-height:14px;padding:0 2px}
-.pk-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative;-webkit-overflow-scrolling:touch;border-radius:12px;background:rgba(0,0,0,.18)}
+.pk-ico{position:absolute;left:16px;top:14px;color:var(--cs-ink2);display:flex;pointer-events:none}
+.pk-q{flex:1;min-width:0;min-height:48px;box-sizing:border-box;padding:0 16px 0 42px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font:inherit;font-size:16px}
+.pk-q:focus{outline:none;box-shadow:0 0 0 2px var(--cs-accent)}
+.pk-q::placeholder{color:var(--cs-ink3)}
+.pk-sel-toggle{flex:none;min-width:64px;padding:0 14px;white-space:nowrap;min-height:44px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-weight:500;font-size:13px;cursor:pointer}
+.pk-sel-toggle.on{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
+.pk-status{flex:none;font-size:12.5px;line-height:1.35;color:var(--cs-ink2);min-height:17px;padding:0 2px}
+/* a passing note in the status line's place ("Added 7 songs to side A."): the ink and a mark, not only a colour */
+.pk-status.note,.tk-note.note{color:var(--cs-ink);font-weight:600}
+.pk-status.note::before,.tk-note.note::before{content:'\2713\00a0';color:var(--cs-ok)}
+.pk-status.note.bad,.tk-note.note.bad{color:var(--cs-warn-ink)}
+.pk-status.note.bad::before,.tk-note.note.bad::before{content:'!\00a0';color:inherit}
+.pk-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative;-webkit-overflow-scrolling:touch;border-radius:16px;background:color-mix(in srgb,var(--cs-ground) 55%,transparent);padding-bottom:var(--cs-note-room);box-sizing:border-box}
 .pk-spacer{position:relative;width:100%}
-.pk-row,.pk-alb{position:absolute;left:0;right:0;top:0;height:58px;box-sizing:border-box;border-bottom:1px solid rgba(255,255,255,.07)}
-.pk-row .pk-rowbtn{display:flex;align-items:center;gap:8px;width:100%;height:100%;padding:0 10px 0 14px;background:none;border:0;color:#fff;text-align:left;cursor:pointer;font:inherit}
+.pk-row,.pk-alb{position:absolute;left:0;right:0;top:0;height:58px;box-sizing:border-box;border-bottom:1px solid var(--cs-hair)}
+.pk-row .pk-rowbtn{display:flex;align-items:center;gap:8px;width:100%;height:100%;padding:0 10px 0 14px;background:none;border:0;color:var(--cs-ink);text-align:left;cursor:pointer;font:inherit}
 .pk-main{display:grid;flex:1;min-width:0;gap:2px}
 .pk-main b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pk-main small{font-size:12px;color:#a2a2a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pk-dur{flex:none;font-size:12px;color:#a2a2a7;font-variant-numeric:tabular-nums}
-.pk-act{flex:none;width:44px;height:44px;display:grid;place-items:center;color:#ffb347}
-.pk-act.ok{color:#7ddc97;font-size:12px;font-weight:800}.pk-act.ok span{display:inline-flex;align-items:center;gap:2px}
-.pk-row.on .pk-main,.pk-row.on .pk-dur{opacity:.55}
-.pk-row.sel{background:rgba(255,179,71,.12)}
-.pk-box{width:20px;height:20px;border-radius:6px;border:2px solid rgba(255,255,255,.4)}
-.pk-alb{display:flex;align-items:center;background:rgba(255,255,255,.05)}
-.pk-albmain{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:100%;padding:0 6px 0 10px;background:none;border:0;color:#fff;text-align:left;cursor:pointer;font:inherit}
-.pk-chev{display:flex;color:#a5a5aa;transition:transform .15s}.pk-chev.open{transform:rotate(90deg)}
-.pk-addall{flex:none;margin:0 10px 0 4px;min-width:84px;min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid #ffb347;background:none;color:#ffb347;font-weight:700;font-size:12.5px;cursor:pointer}
-.pk-addall:disabled{border-color:rgba(255,255,255,.18);color:#8a8a90;cursor:default}
-.pk-empty .pk-scan{display:block;margin:14px auto 0;min-height:48px;padding:0 26px;border:0;border-radius:24px;background:#8E7BFF;color:#0b0b0e;font:700 15px system-ui,sans-serif;cursor:pointer}
-.pk-empty{padding:28px 18px;text-align:center;color:#a2a2a7;font-size:14px;line-height:1.5}
-.pk-bar{display:flex;align-items:center;gap:8px;flex:none;padding:8px 2px calc(8px + env(safe-area-inset-bottom));font-size:13px}
-.pk-bar span{flex:1;color:#d0d0d4}
-.pk-go{min-height:44px;padding:0 16px;border-radius:11px;border:0;background:#ffb347;color:#241600;font-weight:800;cursor:pointer}
-.pk-clear{min-height:44px;padding:0 12px;border-radius:11px;border:1.5px solid rgba(255,255,255,.2);background:none;color:#fff;font-weight:700;cursor:pointer}
-.pk button:focus-visible,.tk button:focus-visible{outline:2px solid #8fb4ff;outline-offset:-2px}
+.pk-main small{font-size:12px;color:var(--cs-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-dur{flex:none;font-size:12px;color:var(--cs-ink2);font-variant-numeric:tabular-nums}
+.pk-act{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--cs-accent)}
+.pk-act.ok{color:var(--cs-ok);font-size:12px;font-weight:800}.pk-act.ok span{display:inline-flex;align-items:center;gap:2px}
+/* a song already on the tape: its title steps back to the quiet ink and weight (the ✓ A / ✓ B mark says where); never dimmed below 4.5:1 */
+.pk-row.on .pk-main b{color:var(--cs-ink2);font-weight:500}
+.pk-row.sel{background:var(--cs-wash)}
+.pk-box{width:20px;height:20px;border-radius:6px;border:2px solid var(--cs-ink3)}
+.pk-alb{display:flex;align-items:center;background:color-mix(in srgb,var(--cs-ink) 5%,transparent)}
+.pk-albmain{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:100%;padding:0 6px 0 10px;background:none;border:0;color:var(--cs-ink);text-align:left;cursor:pointer;font:inherit}
+.pk-chev{display:flex;color:var(--cs-ink2);transition:transform .15s}.pk-chev.open{transform:rotate(90deg)}
+.pk-addall{flex:none;margin:0 10px 0 4px;min-width:84px;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--cs-wash-strong);color:var(--cs-ink);font-weight:600;font-size:12.5px;cursor:pointer}
+.pk-addall:disabled{background:var(--cs-surface2);color:var(--cs-ink2);cursor:default}
+.pk-empty{padding:28px 18px;text-align:center;color:var(--cs-ink2);font-size:14px;line-height:1.5}
+.pk-empty .pk-scan{display:block;margin:14px auto 0;min-height:48px;padding:0 26px;border:0;border-radius:999px;background:var(--cs-accent);color:var(--cs-on-accent);font:600 15px var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer}
+.pk-bar{display:flex;align-items:center;gap:8px;flex:none;padding:8px calc(var(--rt-key,56px) + 14px) calc(8px + env(safe-area-inset-bottom)) 2px;font-size:13px}   /* its keys stay clear of the round search key (R4-17) */
+.pk-bar span{flex:1;color:var(--cs-ink2)}
+.pk-go{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700;cursor:pointer}
+.pk-clear{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-weight:500;cursor:pointer}
+.pk button:focus-visible,.tk button:focus-visible{outline:2px solid var(--cs-accent);outline-offset:-2px}
 
 /* Tracks tab */
-.tk{padding:8px 14px 40px;display:flex;flex-direction:column;gap:10px}
-.tk-meter{display:flex;height:14px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden;gap:1px}
-.tk-meter .seg{display:block;height:100%;background:#ffb347;flex:none}
-.tk-meter .seg.alt{background:#ff9230}
+.tk{padding:8px 14px var(--cs-note-room);display:flex;flex-direction:column;gap:10px}
+.tk-meter{display:flex;height:14px;border-radius:7px;background:var(--cs-hair2);overflow:hidden;gap:1px}
+.tk-meter .seg{display:block;height:100%;background:var(--cs-accent);flex:none}
+.tk-meter .seg.alt{background:color-mix(in srgb,var(--cs-accent) 62%,var(--cs-ink))}   /* songs alternate in lightness, not only hue */
 .tk-meter .seg.est{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 3px,transparent 3px 6px)}
-.tk-meter.over .seg{background-color:#ff5d52}
-.tk-note{font-size:12.5px;color:#c4c4c9;line-height:1.45;font-variant-numeric:tabular-nums}.tk-note.bad{color:#ff8a80}
-.tk-relink{display:flex;gap:10px;align-items:center;justify-content:space-between;border-radius:12px;background:rgba(255,179,71,.12);color:#ffd28a;font-size:13px;line-height:1.5}
+.tk-meter.over .seg{background-color:var(--cs-danger)}
+.tk-note{font-size:12.5px;color:var(--cs-ink2);line-height:1.45;font-variant-numeric:tabular-nums}.tk-note.bad{color:var(--cs-danger-ink)}
+.tk-relink{display:flex;gap:10px;align-items:center;justify-content:space-between;border-radius:16px;background:color-mix(in srgb,var(--cs-warn) 14%,transparent);color:var(--cs-warn-ink);font-size:13px;line-height:1.5}
 .tk-relink:not(:empty){padding:11px 14px}
-.tk-relink button{flex:none;border:0;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer;background:#ffb347;color:#241600;min-height:40px}
+.tk-relink button{flex:none;border:0;border-radius:999px;padding:0 14px;font-weight:600;cursor:pointer;background:var(--cs-accent);color:var(--cs-on-accent);min-height:44px}
 .tk-acts{display:flex;flex-wrap:wrap;gap:8px}
-.tk-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:11px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+.tk-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--cs-surface2);color:var(--cs-ink);font-weight:500;font-size:13px;cursor:pointer}
 .tk-btn:disabled{opacity:.4;cursor:default}
-.tk-list{list-style:none;margin:0;padding:0;border-top:1px solid rgba(255,255,255,.08)}
-.tk-row{position:relative;display:flex;align-items:center;gap:2px;border-bottom:1px solid rgba(255,255,255,.08);background:#3a3a3d;transition:transform .12s}
-.tk-row.drag{z-index:5;background:#4a4a4e;box-shadow:0 8px 24px rgba(0,0,0,.5);transition:none}
-.tk-row.arm{background:#5a2a27}
-.tk-grip{flex:none;width:44px;min-height:56px;display:grid;place-items:center;background:none;border:0;color:#8e8e94;cursor:grab;touch-action:none}
+.tk-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--cs-hair)}
+.tk-row{position:relative;display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--cs-hair);background:var(--cs-surface);transition:transform .12s}
+.tk-row.drag{z-index:5;background:var(--cs-surface3);box-shadow:0 8px 24px rgba(0,0,0,.5);transition:none}
+.tk-row.arm{background:color-mix(in srgb,var(--cs-danger) 24%,var(--cs-surface))}
+.tk-grip{flex:none;width:44px;min-height:56px;display:grid;place-items:center;background:none;border:0;color:var(--cs-ink3);cursor:grab;touch-action:none}
 .tk-main{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 0;touch-action:pan-y;background:inherit}
-.tk-n{flex:none;width:22px;font-size:12px;color:#8e8e94;font-variant-numeric:tabular-nums}
+.tk-n{flex:none;width:22px;font-size:12px;color:var(--cs-ink3);font-variant-numeric:tabular-nums}
 .tk-text{display:grid;flex:1;min-width:0;gap:2px}
 .tk-text b{font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-text small{font-size:12px;color:#a2a2a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tk-time{flex:none;display:grid;justify-items:end;gap:2px;font-size:12.5px;font-variant-numeric:tabular-nums}.tk-time small{font-size:12px;color:#8e8e94}
-.tk-foot{display:flex;align-items:baseline;gap:10px;padding:12px 14px;font-size:13px;color:#c4c4c9;background:rgba(255,255,255,.04);font-variant-numeric:tabular-nums}.tk-foot b{color:#fff;font-size:15px}.tk-foot small{margin-left:auto;font-size:12px;color:#a2a2a7}
-.tk-dots{flex:none;width:44px;height:48px;display:grid;place-items:center;background:none;border:0;color:#fff;cursor:pointer;border-radius:50%}
-.tk-menu{position:absolute;right:8px;top:46px;z-index:8;min-width:190px;padding:6px;border-radius:12px;background:#f3f3f0;color:#17181b;box-shadow:0 14px 34px rgba(0,0,0,.55);display:grid}
-.tk-menu button{background:none;border:0;text-align:left;padding:12px;border-radius:8px;font-size:14.5px;font-weight:600;cursor:pointer;color:#17181b;min-height:44px}
-.tk-menu button:hover{background:rgba(0,0,0,.07)}.tk-menu button:disabled{opacity:.35;cursor:default}.tk-menu .rm{color:#c4271f}
-.tk-empty{padding:26px 8px;text-align:center;color:#a2a2a7;font-size:14px}
-.tk .tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,179,71,.18);color:#ffb347}
-.tk .tag.miss{background:rgba(255,90,80,.16);color:#ff8a80}
+.tk-text small{font-size:12px;color:var(--cs-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk-time{flex:none;display:grid;justify-items:end;gap:2px;font-size:12.5px;font-variant-numeric:tabular-nums}.tk-time small{font-size:12px;color:var(--cs-ink3)}
+.tk-foot{display:flex;align-items:baseline;gap:10px;padding:12px 14px;font-size:13px;color:var(--cs-ink2);background:color-mix(in srgb,var(--cs-ink) 4%,transparent);font-variant-numeric:tabular-nums}.tk-foot b{color:var(--cs-ink);font-size:15px}.tk-foot small{margin-left:auto;font-size:12px;color:var(--cs-ink2)}
+.tk-dots{flex:none;width:44px;height:48px;display:grid;place-items:center;background:none;border:0;color:var(--cs-ink);cursor:pointer;border-radius:50%}
+.tk-menu{position:absolute;right:8px;top:46px;z-index:8;min-width:190px;padding:6px;border-radius:20px;background:var(--cs-surface3);color:var(--cs-ink);box-shadow:0 14px 34px rgba(0,0,0,.55);display:grid}
+.tk-menu button{background:none;border:0;text-align:left;padding:12px 14px;border-radius:14px;font-size:14.5px;font-weight:500;cursor:pointer;color:var(--cs-ink);min-height:44px}
+.tk-menu button:hover{background:var(--cs-hair2)}.tk-menu button:disabled{opacity:.35;cursor:default}.tk-menu .rm{color:var(--cs-danger-ink)}
+.tk-empty{padding:26px 8px;text-align:center;color:var(--cs-ink2);font-size:14px}
+.tk .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--cs-warn) 18%,transparent);color:var(--cs-warn-ink)}
+.tk .tag.miss{background:color-mix(in srgb,var(--cs-danger) 18%,transparent);color:var(--cs-danger-ink)}
 .tk-row.dim .tk-main{opacity:.6}
 .bk-sidehead{font-size:3.4cqw;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-top:1.4cqw}
-@media (prefers-reduced-motion:reduce){.ed,.ed-ov,.ed-toast,.tk-row,.ed-gauge .g-bar i,.pk-chev{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.ed,.ed-ov,.tk-row,.ed-gauge .g-bar i,.pk-chev,.ed-switch .sw-track,.ed-switch .sw-track i{animation:none;transition:none}}
 
-.sk-deck .side-key.down .cap text{fill:#ffb347}
-
-
-/* ═══ editor: a full-screen page on a phone (header, hero preview, sticky tabs, scrolling body) ═══════ */
-.ed-bar{min-height:56px;padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:6px;flex:none}
-.ed-bar .bk{color:#fff;padding:10px 12px 10px 8px}
-.ed-bar .sv{min-width:64px;font-size:16px;color:#241600;background:#ffb347;border-radius:999px;padding:10px 18px}
-.ed-bar h2{flex:none;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ed-tabs{position:sticky;top:0;z-index:3;background:#2f2f31}
-.ed-tabs button{min-height:48px;font-size:15px}
-/* hero (Tape, Style): the cassette across the width, capacity gauges under it */
-.ed-top{grid-template-columns:1fr;justify-items:center;gap:10px;padding:2px 14px 10px}
-.ed-top .ed-prevwrap{width:min(100%,calc(34dvh * 1.58),460px)}
-.ed-top .ed-gauges{grid-template-columns:1fr 1fr;width:100%;max-width:460px}
-.ed-top .ed-gauge{min-height:60px}
 /* compact (Add, Tracks): the search / list gets the height, the preview shrinks beside the gauges */
-.ed[data-tab="add"] .ed-top,.ed[data-tab="tracks"] .ed-top{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);justify-items:stretch;padding:2px 14px 8px}
+.ed[data-tab="add"] .ed-top,.ed[data-tab="tracks"] .ed-top{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);justify-items:stretch;padding:2px 14px 20px}
 .ed[data-tab="add"] .ed-top .ed-prevwrap,.ed[data-tab="tracks"] .ed-top .ed-prevwrap{width:auto}
 .ed[data-tab="add"] .ed-top .ed-gauges,.ed[data-tab="tracks"] .ed-top .ed-gauges{grid-template-columns:1fr;max-width:none}
 .ed[data-tab="add"] .ed-top .ed-gauge,.ed[data-tab="tracks"] .ed-top .ed-gauge{min-height:48px}
-.ed-panel > *{width:100%;max-width:760px;margin-left:auto;margin-right:auto;box-sizing:border-box}
-.ed-panel .ed-tab{padding-bottom:max(40px,env(safe-area-inset-bottom,0px))}
-.ed-flipchip{min-height:28px}
 /* a soft keyboard (or a very short portrait window) takes the hero away so the field stays in view */
 @media (max-width:559px) and (max-height:560px){
   .ed .ed-top{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);justify-items:stretch}
@@ -446,20 +383,144 @@
   .ed .ed-top,.ed[data-tab] .ed-top{grid-area:top;grid-template-columns:1fr;justify-items:center;align-content:start;overflow-y:auto;padding:0 12px 10px 14px;min-height:0}
   .ed .ed-top .ed-prevwrap,.ed[data-tab] .ed-top .ed-prevwrap{width:min(100%,calc(58dvh * 1.58))}
   .ed .ed-top .ed-gauges,.ed[data-tab] .ed-top .ed-gauges{grid-template-columns:1fr 1fr;max-width:none;width:100%}
-  .ed .ed-top .ed-gauge,.ed[data-tab] .ed-top .ed-gauge{min-height:56px;padding:6px 8px}
-  .ed-tabs{grid-area:tabs}.ed-panel{grid-area:panel}
+  .ed .ed-top .ed-gauge,.ed[data-tab] .ed-top .ed-gauge{min-height:56px;padding:6px 10px}
+  .ed-tabs{grid-area:tabs;margin-left:0}.ed-panel{grid-area:panel}
 }
 @media (min-width:900px) and (min-height:700px){ .ed-top .ed-prevwrap{width:min(100%,460px)} }
-/* the tape's name, in the editor header on every tab (tap = rename on the Tape tab); the "New / Edit mixtape" caption stays for screen readers */
-.ed-bar h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ed-bar .ed-namechip{flex:1 1 auto;min-width:0;justify-content:center;gap:4px;min-height:44px;margin:0 4px;padding:0 8px;color:#e9e9ee;font-size:15px;overflow:hidden}
-.ed-namechip b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ed-namechip.unnamed b{font-weight:500;color:#b9b9be}
-.ed-namechip span{color:#ffb347;flex:none}
-/* editor header at 360 px and below: nothing may squeeze the Back chevron to a sliver, and the name chip gets the room that is left */
-.ed-bar{gap:0;padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
-.ed-bar .bk{flex:none;padding:10px 10px 10px 6px;gap:2px}
-.ed-bar .bk svg{flex:none;width:20px;height:20px}
-.ed-bar .pl{flex:none;padding:10px 12px}
-.ed-bar .sv{flex:none;min-width:56px;padding:10px 14px}
-.ed-bar .ed-namechip{margin:0 2px;padding:0 4px}
+
+/* ── player: the revealed song list (side tabs as a small Hyle capsule, the song under the head marked ▶ as well as coloured) ── */
+.tp-sides{display:flex;gap:3px;margin:8px;padding:3px;border-radius:999px;background:var(--cs-surface2);position:sticky;top:8px;z-index:1}
+.tp-side{flex:1;min-height:44px;background:none;border:0;border-radius:999px;color:var(--cs-ink2);font:500 13px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;letter-spacing:.04em}
+.tp-side.on{background:var(--cs-accent);color:var(--cs-on-accent);font-weight:700}
+.tp-side small{opacity:.7;font-weight:500}.tp-in{color:var(--cs-accent);font-style:normal;font-size:12px}.tp-side.on .tp-in{color:inherit}
+.tp-side:focus-visible{outline:2px solid var(--cs-accent);outline-offset:2px}
+.tp-songs{list-style:none;margin:0;padding:0;counter-reset:n}
+.tp-songs li{counter-increment:n;padding:12px 16px;font-size:14px;color:var(--cs-ink);cursor:pointer;border-bottom:1px solid var(--cs-hair)}
+.tp-songs li::before{content:counter(n) '  ';color:var(--cs-ink2)}
+.tp-songs li.now{color:var(--cs-accent);font-weight:700}
+.tp-songs li.now::before{content:'\25B6  ';color:inherit}
+.tp-songs li.missing{opacity:.4;cursor:default}
+.tp-songs small{color:var(--cs-ink2);font-size:12px;font-weight:400}
+
+/* ── shelf: tape length + side counts, shown subtly on each strip (a shade over the artwork) ─────────── */
+.cs-meta{position:absolute;right:11%;top:5.5%;font:600 12px/1 var(--ui-font,Archivo,system-ui,sans-serif);letter-spacing:.06em;color:var(--cs-ink);background:var(--cs-shade);padding:3px 8px;border-radius:999px;pointer-events:none;white-space:nowrap;backdrop-filter:blur(2px)}
+
+/* ── suggested tapes: ONE quiet line at the end of the page (the owner's tapes are the hero) ─────────── */
+.mt-sug-line{display:flex;align-items:center;gap:8px;margin:8px 0 0;min-height:48px}
+@media (orientation:portrait){#pageMixtapes[data-card] .mt-sug-line{visibility:hidden}}   /* R9-06: the Tape made card floats over TRY while it is up (TRY keeps its room, so the stack keeps its size) */
+.mt-sug-line .mt-sug-head{flex:none;font:500 12px/1 var(--ui-mono,'JetBrains Mono',ui-monospace,monospace);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);padding-left:2px}
+/* R4-11: only whole suggestions show. The chips wrap, the row is one chip high, so a chip that does not fit goes to a second line that is
+   clipped (and mixtape-ui.js marks it hidden, so it is out of the tab order and the screen reader too); a chip is never cut through its name */
+.mt-sug-line .mt-sug-row{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;height:44px;overflow:hidden}
+.mt-sug-line .mt-sug-chip{flex:none;max-width:100%;border:0;border-radius:999px;background:none}
+.mt-sug-line .mt-sug-chip[data-off]{visibility:hidden}
+.mt-sug-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:0 16px 0 10px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 13.5px/1 var(--ui-font,Archivo,system-ui,sans-serif);white-space:nowrap;cursor:pointer}
+.mt-sug-open b{font-weight:500;min-width:0;white-space:normal;line-height:1.15;text-align:left}   /* a name wider than the whole row (the only chip shown) wraps onto two lines inside its chip */
+.mt-sug-open svg{flex:none;color:var(--hy-accent-ink)}
+.mt-sug-hide{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--ink2);cursor:pointer}
+.mt-sug-open:focus-visible,.mt-sug-hide:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+/* a short landscape phone: the suggestions are a slim column beside the crate instead of a line under it (under it, the line was cut in
+   half by the bottom of the page and the crate's keys by the bottom of its stage) */
+@media (orientation:landscape) and (max-height:520px){
+  #pageMixtapes .mt-shelf.mt-crate-on{display:grid;grid-template-columns:minmax(0,1fr) 208px;column-gap:12px;align-items:start}
+  #pageMixtapes .mt-crate-on > .mt-sug-line{display:grid;grid-template-columns:1fr 44px;grid-template-rows:auto minmax(0,1fr);align-items:center;gap:4px 4px;margin:0;align-self:stretch;min-height:0;contain:size}   /* size containment: the column takes the crate's height, never sets it */
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-head{grid-column:1;grid-row:1}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-hide{grid-column:2;grid-row:1}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-row{grid-column:1 / span 2;grid-row:2;flex-direction:column;flex-wrap:nowrap;height:auto;align-items:stretch;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y proximity;max-height:100%;min-height:0;padding:0 0 18px;-webkit-mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent);mask-image:linear-gradient(180deg,black calc(100% - 22px),transparent)}
+  #pageMixtapes .mt-crate-on > .mt-sug-line .mt-sug-open{width:100%;box-sizing:border-box;white-space:normal;text-align:left;line-height:1.2;padding:6px 14px 6px 10px}
+}
+
+/* ── shelf bar, view switch (Hyle cell buttons), per-tape menu, spines rows, wide grid ─────────── */
+#mtBar{gap:6px;align-items:center}
+#mtBar .lib-scan,#mtBar .sort-chip{min-height:44px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center}
+.cs-more{position:absolute;right:2px;top:4px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--cs-shade);color:var(--cs-ink);cursor:pointer;z-index:5;backdrop-filter:blur(2px)}
+.cs-more:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.cs-stack .cs-more{right:-8px}
+.cs-stack .cs-meta{right:56px}
+.cs-cap{font-size:12px;color:var(--ink2);padding:3px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cs-row{display:flex;align-items:center;gap:2px}
+.cs-rowmain{flex:1;min-width:0}.cs-rowmain .cs-cap{white-space:normal}
+.cs-row .cs-more{position:static;flex:none;background:none;color:var(--ink2)}
+.cs-cell{position:relative}
+.cs-cell .cs-card{position:static;width:100%}
+.cs-cell .cs-cap{padding:6px 4px 0}
+.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 20px;padding:10px 4px 24px}
+#pageMixtapes .mt-body .mt-shelf{max-width:none}
+@media (max-width:699px){#pageMixtapes .mt-body .mt-shelf{max-width:460px}}
+.cs-wide .lib-list{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))!important;gap:12px 18px!important}
+.mt-menu-ov{position:fixed;inset:0;z-index:300;background:var(--cs-scrim);display:flex;align-items:flex-end;justify-content:center}
+.mt-menu{width:min(100%,460px);background:var(--surface);color:var(--ink);border-radius:28px 28px 0 0;padding:8px 8px max(10px,env(safe-area-inset-bottom));display:grid;gap:2px}
+@media (min-width:700px) and (min-height:521px){.mt-menu-ov{align-items:center}.mt-menu{border-radius:28px}}
+.mt-menu-title{padding:12px 14px 10px;font-weight:600;font-size:16px;display:grid;gap:2px;border-bottom:1px solid var(--border);margin-bottom:4px}
+.mt-menu-title small{font-weight:400;font-size:12px;color:var(--ink2)}
+.mt-menu-item{display:grid;gap:1px;text-align:left;min-height:52px;padding:8px 14px;border:0;border-radius:16px;background:none;color:inherit;font:inherit;cursor:pointer;align-content:center}
+.mt-menu-item b{font-size:15px;font-weight:500}.mt-menu-item small{font-size:12px;color:var(--ink2)}
+.mt-menu-item:active,.mt-menu-item:focus-visible{background:color-mix(in srgb,var(--ink) 10%,transparent);outline:none}
+.mt-menu-cancel{text-align:center}
+.mt-menu-danger b{color:var(--hy-color-feedback-danger)}
+
+/* ── jackets (src/cassette/jacket.js): the clear Norelco case, its J-card and the tape inside. A physical object: its own materials,
+   sized by its width (the spine text is in container units, with a px fallback) ── */
+.cj{position:relative;width:100%;aspect-ratio:100/73;container-type:inline-size;border-radius:3.4%/4.6%;background:rgba(14,14,18,.55);box-shadow:0 6px 14px rgba(0,0,0,.42)}
+.cj-card{position:absolute;inset:1.6% 1.4%;border-radius:2.6%/3.6%;background:linear-gradient(170deg,rgba(255,255,255,.10),rgba(0,0,0,.12)),var(--cj-card,#CDA760)}
+.cj-spine{position:absolute;left:3.2%;right:3.2%;top:3.4%;height:13.2%;display:flex;align-items:center;gap:2.4cqw;padding:0 3cqw;border-radius:1.4cqw;background:var(--cj-paper,#EDEBE3);box-shadow:inset 0 -1.1cqw 0 var(--cj-acc,#E9463C);overflow:hidden}
+.cj-name{flex:1 1 auto;min-width:0;font-family:var(--cj-pen,cursive);font-size:15px;font-size:max(12px,6.6cqw);line-height:1.05;color:var(--cj-ink,#2B2A28);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.9cqw}
+.cj-len{flex:none;font:600 12px/1 'Barlow Condensed','Arial Narrow',sans-serif;font-size:max(12px,4.4cqw);letter-spacing:.12em;color:var(--cj-ink,#2B2A28);padding-bottom:.9cqw}
+/* printed text a listener reads, or none: never under 12 px. The tape length shows only on a jacket wide enough for it (the tile under a small
+   jacket says it in the app's own type), and the handwritten name only where its 12 px pen fits the spine (a smaller jacket keeps a blank strip) */
+@container (max-width:239px){.cj-len{display:none}}
+@container (max-width:159px){.cj-name{visibility:hidden}}
+.cj-tape{position:absolute;left:4.2%;right:4.2%;top:19%;bottom:3.6%}
+.cj .cj-tape > svg{display:block;width:100%;height:100%;filter:drop-shadow(0 .7cqw .9cqw rgba(0,0,0,.38))}
+.cj-glass{position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(112deg,rgba(255,255,255,.24) 0,rgba(255,255,255,.07) 26%,rgba(255,255,255,0) 38%,rgba(255,255,255,0) 72%,rgba(255,255,255,.09) 100%);
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.26),inset 0 2px 0 rgba(255,255,255,.34),inset 0 -3px 6px rgba(0,0,0,.28)}
+.cj-glass::before,.cj-glass::after{content:'';position:absolute;top:2%;width:5%;height:2.4%;border-radius:999px;background:rgba(255,255,255,.22)}
+.cj-glass::before{left:6%}.cj-glass::after{right:6%}
+
+/* ── the crate (src/cassette/crate.js): the jackets as a crate dig, the focused one popped out ── */
+#pageMixtapes .mt-body .mt-shelf.mt-crate-on{max-width:none;padding-bottom:0}
+.tc{position:relative;isolation:isolate;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 -12px}
+.tc-row{position:absolute;inset:0}
+.tc .cs-card.tc-case{position:absolute;left:0;top:0;right:auto;padding:0;border:0;background:none;transform-origin:50% 50%;will-change:transform;
+  transition:transform .42s cubic-bezier(.2,.8,.2,1),opacity .3s ease;-webkit-tap-highlight-color:transparent}
+.tc .cs-card.tc-case::after{content:'';position:absolute;inset:0;border-radius:3.4%/4.6%;background:var(--hy-color-palette-field-void);opacity:var(--dim,0);pointer-events:none;transition:opacity .3s ease}
+.tc .tc-case.popped .cj{box-shadow:0 22px 34px rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.4)}
+.tc .tc-case:not(.popped) .cj-tape > svg{filter:none}
+/* the portrait stack shows a thin slice of each tape behind (crate-layout.js STACK_SLICE): the spine strip rides up to the case's top edge
+   and the name sits at the strip's top, so the slice holds the whole name and the stack can run most of the width */
+.tc.tc-stack .cj-spine{top:.8%;align-items:flex-start}
+.tc.tc-stack .cj-name,.tc.tc-stack .cj-len{padding-top:.3cqw}
+.tc .tc-case:focus-visible{outline:2px solid var(--cs-accent);outline-offset:6px;border-radius:12px}
+.tc.tc-drag .tc-case,.tc.tc-instant .tc-case,.tc.tc-drag .tc-case::after,.tc.tc-instant .tc-case::after{transition:none}
+.tc-info{position:absolute;left:0;top:0;z-index:2000;display:flex;flex-direction:column;gap:10px;color:var(--ink);transition:transform .3s ease}
+.tc-text{min-width:0;padding-left:2px}
+.tc-name{font:600 20px/1.2 var(--ui-font,Archivo,system-ui,sans-serif);letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tc-meta{margin-top:3px;font:400 12.5px/1.3 var(--ui-font,inherit);color:var(--ink2);font-variant-numeric:tabular-nums}
+.tc-keys{display:flex;align-items:center;gap:8px}
+.tc-pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--hy-base,var(--surface2));color:var(--ink);font:500 14px/1 var(--ui-font,Archivo,system-ui,sans-serif);cursor:pointer;white-space:nowrap;flex:none;-webkit-tap-highlight-color:transparent}
+.tc-key{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--hy-base,var(--surface2));color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tc-pill:focus-visible,.tc-key:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.tc-keys .hy-info{flex:none;width:44px;height:44px;margin:0}   /* a full 44 px key, like its neighbours */
+.tc-info{min-width:min(236px,calc(100vw - 24px))}   /* Edit look, More and the info key always fit on one row, even beside a small case */
+.tc-info .tc-note{position:absolute;left:0;bottom:calc(100% + 10px);width:max(100%,260px);max-width:calc(100vw - 32px);box-sizing:border-box;margin:0;padding:12px 16px;border-radius:18px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+/* landscape: name and keys on one row under the popped case */
+.tc.tc-wide .tc-info{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.tc.tc-wide .tc-text{flex:1 1 0}
+.tc.tc-wide .tc-name{font-size:17px;-webkit-line-clamp:1}
+/* landscape with room beside the case (R5-12): the name wraps in its own column (a tape name is at most 40 characters: three lines hold it
+   whole), the count under it, the keys under that */
+.tc.tc-wide.tc-side .tc-info{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;gap:12px}
+.tc.tc-wide.tc-side .tc-text{flex:none;width:100%}
+.tc.tc-wide.tc-side .tc-name{font-size:20px;-webkit-line-clamp:3}
+.tc.tc-wide.tc-side .tc-keys{flex-wrap:wrap}
+.tc.tc-wide.tc-side .tc-info .tc-note{bottom:auto;top:0}
+@media (prefers-reduced-motion:reduce){.tc .cs-card.tc-case,.tc-info{transition:none}}
+
+/* ── the Mixtapes shelf (the shared zoom ladder): jackets as the art, no tile box ── */
+#pageMixtapes .shelf-tile .shelf-art{aspect-ratio:100/73;overflow:visible;border-radius:0;background:none;box-shadow:none}
+#pageMixtapes .shelf-row .shelf-art{width:68px;height:50px;display:grid;align-items:center;overflow:visible;border-radius:0;background:none}
+#pageMixtapes .shelf-row .cj{box-shadow:0 3px 8px rgba(0,0,0,.4)}
+#pageMixtapes .shelf .cj-tape > svg{filter:none}
+#pageMixtapes .shelf-tile[data-mark="current"] .shelf-art,#pageMixtapes .shelf-row[data-mark="current"] .shelf-art{box-shadow:none}
+#pageMixtapes .shelf [data-mark="current"] .cj{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--violet)}

@@ -1,0 +1,757 @@
+/* hyle.css — Runout on the Hyle design system. Loaded last (after index.html's inline tokens), so it is the one place the app's look is set.
+ *
+ * Sources, all in github.com/mbaliga/Hyle-Design-System:
+ *   tokens.css               generated from Hyle's tokens/*.json by scripts/sync-hyle-tokens.mjs (never edited by hand)
+ *   capsules (.hy-cap)       docs/reference/capsule-fields.html: the full pill, the left status badge, the tinted wash that spreads from the
+ *                            badge like a light turning on, the round disc toggle (white pill, grey off / red off for a bad outcome / green on,
+ *                            the pill turns clockwise to switch on, anticlockwise to switch off, the colour change instant)
+ *   choice capsule (.hy-cells) src/hyle/cells.ts (24 Dec 2026): a capsule outside, tiles inside with irregular seams, the chosen tile
+ *                            filled with the accent ink and its name in contrast text (fill and weight, so it reads in greyscale too)
+ *   capsule field (.hy-capf) src/hyle/capsule.ts: the left status badge (dot, tick, "!", asterisk, off bar) and its wash
+ *   theme switch (.hy-theme) src/hyle/theme.ts: the sun/moon capsule with Auto fused beside it
+ *   confirm sheet (.hy-sheet) the 8 Dec pop-up: one large question, one accent-filled answer, plain "Take me back"
+ *   type                     Archivo (font.family.sans) for the interface, JetBrains Mono (font.family.mono) for numbers and data
+ * Player surfaces (turntable, cassette deck, CD view) keep their own materials; this file sets the chrome around them. */
+
+@font-face { font-family: 'Archivo'; src: url('../fonts/Archivo.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('../fonts/JetBrainsMono.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
+
+@property --hy-t { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+/* ── the app's tokens, mapped onto Hyle ──
+ * "OLED black" is pixels off (#000, the one place Hyle allows pure black); "Dark" stands on Hyle's inky ground (field.near); Light is Hyle's
+ * light palette. The accent stays user-selectable: Settings writes --violet, --on-accent and --accent-ink-* inline on <html>, which win.
+ * Text levels are contrast-checked (test/hyle-contrast.test.mjs): --ink2 and --ink3 read at 4.5:1 or better on every surface below.
+ * The role names other screens use (--hy-ground, --hy-ink-2, --hy-accent-ink, --hy-deck-*, --hy-paper-*) are in tokens.css. */
+:root {
+  --ui-font: Archivo, system-ui, sans-serif;
+  --ui-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --violet: var(--hy-color-palette-accent-violet);
+  --on-accent: var(--hy-color-action-on-primary);
+  --bg: #000000;
+  --surface: #121212;
+  --surface2: #1e1e1e;
+  --border: rgba(255, 255, 255, 0.08);
+  --ink: #ece8e4;
+  --ink2: rgba(236, 232, 228, 0.68);
+  --ink3: rgba(236, 232, 228, 0.56);
+  --ease: var(--hy-easing-standard);
+  /* capsule parts (dark) */
+  --hy-h: 52px;
+  --hy-base: #1e1e1e;
+  --hy-badge: #34343d;
+  --hy-chev: #6a6a6a;
+  --hy-err: var(--hy-signal);
+  --hy-w-err: rgba(255, 92, 32, 0.40);
+  --hy-w-ok: rgba(48, 165, 104, 0.42);
+  --hy-w-focus: color-mix(in srgb, var(--violet) 38%, transparent);
+  --hy-lean: 8px;           /* the room a choice capsule's inner seam may lean and kink in */
+  --hy-gap: 2px;            /* the strip of ground between tiles */
+}
+:root[data-theme="dark"][data-tone="soft"] {
+  --bg: #0a0809; --surface: #121212; --surface2: #1e1e1e; --border: rgba(255, 255, 255, 0.08);
+  --ink: #ece8e4; --ink2: rgba(236, 232, 228, 0.68); --ink3: rgba(236, 232, 228, 0.56);
+}
+:root[data-theme="light"] {
+  --bg: #ffffff; --surface: #f9f9f9; --surface2: #f1f1f1; --border: #e3e3e8;
+  --ink: #17171c; --ink2: #4d4d57; --ink3: #65656f;
+  --hy-base: #f4f4f6; --hy-badge: #ffffff; --hy-chev: #d6d6dc;
+  --hy-w-err: rgba(255, 92, 32, 0.34); --hy-w-ok: rgba(48, 165, 104, 0.36); --hy-w-focus: color-mix(in srgb, var(--violet) 34%, transparent);
+}
+
+/* the player surfaces stay dark in every theme (src/shell/chrome.css sets their --bg/--ink there). The role names are re-declared on the
+ * same elements so that anything inside reads the dark roles, not the light ones it would inherit from <html>. .hy-deck is the same
+ * context for any other dark surface. */
+.hy-deck,
+:root[data-theme="light"] #pageAlbums,
+:root[data-theme="light"] .tp,
+:root[data-theme="light"] .card:has(#pageAlbums:not([hidden])) .minibar {
+  --ink3: rgba(232, 232, 240, 0.56); --hy-base: #1e1e1e; --hy-badge: #34343d; --hy-chev: #6a6a6a;
+  --hy-ground: var(--bg); --hy-pane: var(--surface); --hy-control: var(--surface2); --hy-field: var(--hy-base); --hy-line: var(--border);
+  --hy-pressed: #2c2c34; --hy-edge: #74747f;
+  --hy-ink: var(--ink); --hy-ink-2: var(--ink2); --hy-ink-3: var(--ink3);
+  --hy-accent-ink: var(--accent-ink-dark); --hy-on-accent-ink: #07070a;
+  --hy-signal-ink: #ff7a47; --hy-ok-ink: #4fc486; --hy-local-ink: #ccec75; --hy-cloud-ink: #3ed4ff; --hy-rail: #050506;
+}
+
+html, body { font-family: var(--ui-font); }
+body { font-feature-settings: 'ss01' 0; -webkit-font-smoothing: antialiased; }
+button, input, textarea, select { font-family: inherit; }
+::selection { background: color-mix(in srgb, var(--violet) 40%, transparent); }
+
+/* ── the capsule ── everything inside is sized from --hy-h */
+.hy-cap { position: relative; min-height: var(--hy-h); border-radius: 999px; background: var(--hy-base); isolation: isolate; --hy-c: transparent; --hy-reach: calc(var(--hy-h) * .7);
+  transition: --hy-t 640ms cubic-bezier(.22, .7, .2, 1); }
+.hy-cap::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: -1; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle farthest-corner at calc(var(--hy-h) / 2) 50%, var(--hy-c) 0, transparent calc(var(--hy-t) * var(--hy-reach)));
+  transition: opacity 360ms ease; }
+.hy-cap[data-wash="on"] { --hy-t: 1; }
+.hy-cap[data-wash="on"]::before { opacity: 1; transition: opacity 50ms linear; }
+.hy-badge { position: absolute; left: calc(var(--hy-h) * .075); top: 50%; width: calc(var(--hy-h) * .85); height: calc(var(--hy-h) * .85); margin-top: calc(var(--hy-h) * -.425); pointer-events: none; }
+.hy-badge svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hy-dot { fill: var(--hy-badge); }
+
+/* settings row: the whole capsule is the switch; the disc toggle sits at the right end */
+.hy-row { display: flex; align-items: center; width: 100%; margin: 0; border: 0; color: var(--ink); font: inherit; font-size: 16px; font-weight: 500; line-height: 1.25; text-align: left; cursor: pointer;
+  padding: 8px calc(var(--hy-h) * 1.1) 8px calc(var(--hy-h) * 1.08); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  --hy-c: var(--hy-w-ok); }
+.hy-row .hy-name { flex: 1; min-width: 0; font: inherit; color: inherit; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hy-disc { --d: calc(var(--hy-h) * .85); --c0: var(--hy-off); position: absolute; right: calc(var(--hy-h) * .075); top: 50%; width: var(--d); height: var(--d); margin-top: calc(var(--d) / -2);
+  border-radius: 50%; background: var(--c0); box-shadow: inset 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); }
+.hy-disc i { position: absolute; left: 50%; top: 50%; width: calc(var(--d) * .167); height: calc(var(--d) * .917); margin: calc(var(--d) * -.4585) 0 0 calc(var(--d) * -.0835); border-radius: 999px; background: #fff;
+  box-shadow: 0 calc(var(--d) * .083) calc(var(--d) * .167) rgba(0, 0, 0, .25); transform: rotate(90deg); transition: transform 180ms cubic-bezier(.2, .8, .2, 1); }
+/* the same disc on a lone on/off key (.hy-tog, a <button aria-pressed>: the header lock key, Karaoke) */
+:is(.hy-row[aria-checked="true"], .hy-tog[aria-pressed="true"]) .hy-disc { background: var(--hy-ok); }
+:is(.hy-row[aria-checked="true"], .hy-tog[aria-pressed="true"]) .hy-disc i { transform: rotate(180deg); }
+.hy-row.neg .hy-disc { --c0: var(--hy-err); }
+@media (prefers-reduced-motion: reduce) { .hy-disc i { transition: none; } }
+:root:is([data-motion="reduce"], [data-reduce-motion="reduce"]) .hy-disc i { transition: none; }
+.hy-row:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+
+/* the info key and its note: explanatory copy lives here, not on the surface */
+.hy-swrap { position: relative; }
+.hy-swrap.has-tip .hy-row { padding-right: calc(var(--hy-h) * 1.1 + 40px); }
+/* in a switch row the key's own box is the 44 px target (the drawing stays 18 px in its middle); it ends where the name's text box ends
+ * and 5 px short of the disc */
+.hy-swrap > .hy-info { position: absolute; right: calc(var(--hy-h) * 1.1 - 4px); top: calc(var(--hy-h) / 2); width: 44px; height: 44px; margin: -22px 0 0; }
+.hy-swrap > .hy-info::after { inset: 0; }
+.hy-info { position: relative; flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: -8px -6px -8px 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink3);
+  cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
+/* the hit area reaches 4 px past the drawn key on every side: 44 x 44 for the finger, the same 36 px footprint in the layout (as Hyle's
+ * page.css .i::after does), so no row that holds a key grows or shifts */
+.hy-info::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
+/* beside a row's label the key's own box is the 44 px target and takes 26 px of the line (the same 32 px across as before), so it stops at
+ * the control below (the row's 10 px gap) instead of lying over that control's top edge */
+.st-label > .hy-info { width: 44px; height: 44px; margin: -9px -10px -9px -2px; }
+.st-label > .hy-info::after { inset: 0; }
+.hy-info::before { content: 'i'; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: italic 600 11px/1 Georgia, 'Times New Roman', serif; }
+.hy-info[aria-expanded="true"] { color: var(--hy-accent-ink); }
+.hy-info:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: -2px; }
+.hy-note { margin: 8px 0 0; padding: 0 calc(var(--hy-h) * .3); font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.hy-note[hidden] { display: none; }
+
+/* ── the Hyle choice capsule (24 Dec 2026; ported from src/hyle/cells.ts and membrane.ts) ──
+ * The outside is one capsule with a rim; the inside is tiles split by seams that lean and kink a little, each seam its own shape but always
+ * the same for that place in the row. Between tiles a 2 px strip of ground shows. The chosen tile is FILLED with the accent ink and its
+ * name is set in the contrast colour at a heavier weight: no underline, no hue-only state. Markup: .hy-cells > button.hy-cell
+ * [aria-checked|aria-pressed] > .hy-cell-l (+ optional <small>). Names wrap onto two lines rather than being cut. */
+.hy-cells { --cell-h: 48px; position: relative; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: var(--cell-h);
+  border-radius: 999px; background: var(--hy-ground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); isolation: isolate; }   /* the rim: Hyle's .rim, the edge at .8 */
+.hy-cells > .hy-cell { position: relative; flex: 1 1 0; min-width: 0; min-height: var(--cell-h); margin: 0; border: 0; border-radius: 0;
+  background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; cursor: pointer; padding: 6px calc(var(--hy-lean) + 5px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; -webkit-tap-highlight-color: transparent; outline: 0;
+  --pa: 0px; --pb: 0px; --pc: 0px; --py: 50%; --ra: 0px; --rb: 0px; --rc: 0px; --ry: 50%;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%,
+    calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py));
+  transition: color 120ms ease, background-color 120ms ease; }
+.hy-cells > .hy-cell + .hy-cell { margin-left: calc(var(--hy-gap) - var(--hy-lean)); }
+.hy-cells > .hy-cell:first-child { border-radius: 999px 0 0 999px; padding-left: 14px;
+  clip-path: polygon(0 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%, 0 100%); }
+.hy-cells > .hy-cell:last-child { border-radius: 0 999px 999px 0; padding-right: 14px;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, 100% 0, 100% 100%, calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py)); }
+.hy-cells > .hy-cell:only-child { border-radius: 999px; clip-path: none; }
+/* the seams: seam k sits between tiles k and k+1 (a = top, b = the kink, c = bottom, measured in from the left tile's right edge; y = the kink's height) */
+.hy-cells > .hy-cell:nth-child(1) { --ra: 5.5px; --rb: 2px;   --rc: 2.5px; --ry: 42%; }
+.hy-cells > .hy-cell:nth-child(2) { --pa: 5.5px; --pb: 2px;   --pc: 2.5px; --py: 42%; --ra: 2.5px; --rb: 6px;   --rc: 5.5px; --ry: 60%; }
+.hy-cells > .hy-cell:nth-child(3) { --pa: 2.5px; --pb: 6px;   --pc: 5.5px; --py: 60%; --ra: 4.5px; --rb: 1.5px; --rc: 3.5px; --ry: 55%; }
+.hy-cells > .hy-cell:nth-child(4) { --pa: 4.5px; --pb: 1.5px; --pc: 3.5px; --py: 55%; --ra: 3px;   --rb: 6.5px; --rc: 4.5px; --ry: 38%; }
+.hy-cells > .hy-cell:nth-child(5) { --pa: 3px;   --pb: 6.5px; --pc: 4.5px; --py: 38%; --ra: 6px;   --rb: 3px;   --rc: 2px;   --ry: 50%; }
+.hy-cells > .hy-cell:nth-child(6) { --pa: 6px;   --pb: 3px;   --pc: 2px;   --py: 50%; --ra: 2px;   --rb: 5px;   --rc: 6px;   --ry: 46%; }
+.hy-cells > .hy-cell:nth-child(7) { --pa: 2px;   --pb: 5px;   --pc: 6px;   --py: 46%; --ra: 5px;   --rb: 2.5px; --rc: 4px;   --ry: 58%; }
+.hy-cells > .hy-cell:nth-child(8) { --pa: 5px;   --pb: 2.5px; --pc: 4px;   --py: 58%; --ra: 3.5px; --rb: 6px;   --rc: 3px;   --ry: 44%; }
+.hy-cell .hy-cell-l { display: block; max-width: 100%; white-space: normal; overflow-wrap: normal; text-wrap: balance; hyphens: manual; }
+.hy-cell small { display: block; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--hy-ink-2); white-space: normal; text-wrap: balance; }
+.hy-cells > .hy-cell:active { background: var(--hy-pressed); }
+/* chosen: filled, contrast name, heavier weight (the fill differs from a resting tile by 3:1 or more in luminance in every theme) */
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"], .hy-cells > .hy-cell[aria-selected="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
+.hy-cells > .hy-cell[aria-checked="true"] small, .hy-cells > .hy-cell[aria-pressed="true"] small, .hy-cells > .hy-cell[aria-selected="true"] small { color: inherit; font-weight: 500; }
+/* keyboard focus: a ring drawn inside the tile, clear of its leaning seams (an outline would be cut by the tile's shape). Not a bar under the
+   name: under the 24 Dec choice-capsule ruling an underline reads as "chosen", and the shelf focuses the chosen rung when it opens. */
+.hy-cells > .hy-cell:focus-visible::after { content: ''; position: absolute; inset: 5px calc(var(--hy-lean, 6px) + 4px); border: 2px solid currentColor; border-radius: 12px; pointer-events: none; }
+.hy-cells > .hy-cell:disabled, .hy-cells > .hy-cell[aria-disabled="true"] { color: var(--hy-ink-3); cursor: default; }
+.hy-cells.dense > .hy-cell { font-size: 13px; padding-left: calc(var(--hy-lean) + 2px); padding-right: calc(var(--hy-lean) + 2px); }
+.hy-cells.dense > .hy-cell:first-child { padding-left: 11px; } .hy-cells.dense > .hy-cell:last-child { padding-right: 11px; }
+@media (forced-colors: active) { .hy-cells > .hy-cell { border: 1px solid ButtonText; clip-path: none; } .hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: Highlight; color: HighlightText; } }
+
+/* ── the view switch (src/ui/view-switch.js; review R2-09): ONE rung bar for the pinch ladder, the same choice capsule in the same place on
+ * every rung of every collection (Records, Mixtapes, Radio, Songs), the collection's own view included: straight under the page's header,
+ * full width up to 460 px. Its cells are icons (the rung's name is the accessible name); the chosen one is filled with the accent ink and
+ * its strokes are heavier, so it reads in greyscale too. A shelf that is a direct child of its page starts under it (src/browse/shelf.css). */
+#shell .page { --vswitch-h: 0px; }
+#shell .page:has(> .vswitch-row:not([hidden])) { --vswitch-h: 56px; }
+.vswitch-row[hidden] { display: none !important; }
+#shell #pageAlbums:not([data-browse="1"]) { --vswitch-h: 0px; }
+.vswitch-row { flex: none; position: relative; z-index: 305; box-sizing: border-box; height: 56px; margin: 0;
+  padding: 4px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; justify-content: center; }
+/* Records: the turntable stage is laid over the page, so the bar is pinned under the header while the library is open, and the library's own
+ * box starts under it (library.js fits the carousel to that box); on the player itself there is no bar */
+#shell #pageAlbums > .vswitch-row { position: absolute; left: 0; right: 0; top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); background: #000; }
+#shell #pageAlbums:not([data-browse="1"]) > .vswitch-row { display: none; }
+#shell #pageAlbums:has(> .vswitch-row:not([hidden])) .tt-lib { top: 56px; }
+/* a landscape phone has about 410 px of height: the bar moves up into the header band (between the title or Back and the header's keys) on
+ * every page, so it still stands in one place on every rung and costs no height */
+@media (orientation: landscape) and (max-height: 520px) {
+  #shell .page:has(> .vswitch-row) { --vswitch-h: 0px; }
+  #shell .page > .vswitch-row { position: absolute; z-index: 306; top: var(--safe-top, 0px); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 360px));
+    height: var(--head-h, 56px); padding: 0; background: none; }
+  #shell #pageAlbums > .vswitch-row { top: var(--safe-top, 0px); left: max(60px, env(safe-area-inset-left, 0px)); transform: none; width: min(400px, calc(100% - 420px)); height: var(--albums-head-h, 48px); background: none; }
+  /* R8-04: the band fits the real space in the header: it starts after the page's title (Records: after Back) and stops 8 px short of the
+   * header's first key, wherever the keys are and however many there are, so it can never lie over a key and take its taps. The keys' box
+   * is the anchor (CSS anchor positioning); centred on the screen while there is room on both sides, else shifted into the gap. Engines
+   * without anchor positioning keep the sizes above (Records: 420 px kept clear on the right, more than its five keys take). */
+  @supports (anchor-name: --rt-keys) {
+    #shell .page { anchor-scope: --rt-keys, --rt-lead; }
+    #shell .page > .page-head > .page-actions { anchor-name: --rt-keys; }
+    #shell .page > .page-head > .page-title { anchor-name: --rt-lead; }
+    #shell #pageAlbums[data-browse="1"] > .page-head > .page-actions { flex: 0 1 auto; }   /* the box hugs its keys, so its left edge is the first key's */
+    #shell .page > .vswitch-row { transform: none; width: auto;
+      left: max(calc(anchor(--rt-lead right, 60px) + 12px), calc(50% - 210px));
+      right: max(calc(anchor(--rt-keys left, 360px) + 8px), calc(50% - 210px)); }
+    #shell #pageAlbums > .vswitch-row { width: auto; max-width: 400px; left: max(60px, env(safe-area-inset-left, 0px)); right: calc(anchor(--rt-keys left, 420px) + 8px); }
+  }
+  /* as specific as the portrait rule above (and later), so the band's own rule wins here whatever the bar's hidden state */
+  #shell #pageAlbums:has(> .vswitch-row:not([hidden])) .tt-lib, #shell #pageAlbums:has(> .vswitch-row) .tt-lib { top: 0; }
+  #shell #pageAlbums[data-browse="1"]:has(> .vswitch-row) { --vswitch-h: 8px; }   /* the shelf keeps a strip under the band, so a note fits there */
+}
+.vswitch { --cell-h: 44px; flex: 1 1 auto; width: 100%; max-width: 460px; }
+.hy-cells.vswitch > .hy-cell { padding-top: 0; padding-bottom: 0; }
+.vswitch-ic { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.vswitch-ic svg { display: block; flex: none; }
+.hy-cells.vswitch > .hy-cell[aria-checked="true"] svg { stroke-width: 2.3; }
+
+/* (R6-04) No second outline for one-of choices: Hyle's <hy-cells choice="one"> is a capsule unless a page asks otherwise, and its hard
+ * squares are the ACTION keys (below). Repeat and the sleep timer pick one value each, so they wear the capsule like every other choice;
+ * a caller's old { state } flag changes nothing (src/settings/controls.js). */
+
+/* ── one chosen look, app-wide (R2-10): the chosen option is filled with the accent ink, its name in the contrast colour and heavier. The
+ * choice capsule above sets it for .hy-cells; the chips and keys of other screens take the same fill here (no violet / cream split). ── */
+:root :is(.sort-chip.active, .sort-chip[aria-pressed="true"], .so-chip.on, .so-chip[aria-checked="true"], .sg-chip[aria-pressed="true"]),
+#shell .tl-grp > .tl-chip[aria-pressed="true"] {
+  background: var(--hy-accent-ink); border-color: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; text-decoration: none; }
+/* the deck's speed keys (SVG, src/turntable): the chosen speed in the same fill */
+#shell .tt-top .ctl.on .bg { fill: var(--hy-accent-ink); stroke: var(--hy-accent-ink); }
+#shell .tt-top .ctl.on text { fill: var(--hy-on-accent-ink); }
+
+/* ── action keys: hard squares, with a round part where the key acts (24 Dec 2026, ported from the Hyle repo's src/hyle/acts.ts) ──
+ * "The square is the thing. The round part is what happens to it." Every action key is a hard square outside (corners 5 % of its height,
+ * Hyle's `hard`); its data-hy-act adds the round part that says what the press will do:
+ *   send    the right end is round           it goes out that way (play, sync, export, publish)
+ *   back    the left end is round            it comes back that way (import, the tour again, take me back)
+ *   keep    a disc held inside the square    it is kept (save, add, use)
+ *   copy    a second square steps out, rounded where it leaves (copy, make one from this)
+ *   join    a round end sits in a round hollow   two become one (make a tape from songs)
+ *   reduce  the right end runs down to a small round end   much becomes little (quick mix)
+ *   find    a disc and a bar                 a lens and its handle (find, test)
+ *   remove  a disc bitten out of the square  it is let go (forget, delete, clear)
+ *   share   one round outlet for each way out, down the key's right end   the outlets become the choices (a key that opens choices:
+ *           Sort and filter has two, data-hy-ways="2"); drawn by acts.js, opened wide while the key is open (aria-expanded)
+ *   (data-form="more" without an act) the outlets alone: three round ports set into a plate in the square's right end
+ * Primary is filled with the accent and set in its contrast colour; the rest sit on the surface. The parts are drawn by the key's own
+ * ::before / ::after (no markup), so a key's words can change freely. --hy-ah is the key's height, which every part is measured from. */
+.hy-btn, .st-btn { --hy-ah: 48px; --hy-hard: calc(var(--hy-ah) * .05); --act-fill: var(--surface2); --act-ink: var(--ink); --act-mark: var(--hy-ink-3);
+  position: relative; isolation: isolate; min-height: var(--hy-ah); padding: 0 18px; border: 0; border-radius: var(--hy-hard); background: var(--act-fill); color: var(--act-ink);
+  font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.hy-btn.primary, .st-btn.primary { --act-fill: var(--violet); --act-ink: var(--on-accent); --act-mark: var(--on-accent); font-weight: 600; }
+.hy-btn.text { background: none; color: var(--ink2); padding: 0 8px; }
+.st-btn.danger { --act-ink: var(--hy-signal-ink); }
+.hy-btn:focus-visible, .st-btn:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+.hy-btn:active:not(:disabled), .st-btn:active:not(:disabled) { transform: translateY(1px); }
+/* the same family on the keys of other screens that are not built from .hy-btn / .st-btn (their own sheets keep their sizes) */
+body :is(.lib-scan, .theme-btn, .sg-act, .tl-playalb, .tl-maketape, .tc-pill, .mt-quick, .tt-maketape, .tt-filebtn, .tt-sheet-close) { --hy-hard: 2.4px; border-radius: var(--hy-hard); }
+body :is([data-hy-act="send"], .tl-playalb, .sg-rightnow) { border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); padding-right: 22px; }
+body :is([data-hy-act="back"], .mt-bar #mtImport) { border-radius: 999px var(--hy-hard, 2.4px) var(--hy-hard, 2.4px) 999px; padding-left: 22px; }
+/* the drawn acts (copy, join, reduce, find, share, keep, remove): src/hyle/acts.js puts one <svg class="hy-actsvg"> in each key, sized to it, and
+ * marks the key data-hy-drawn. The parts take the key's colours here. The key's own background is its fill too, but only inside its padding
+ * (content-box), which every act keeps inside its body: so the words always stand on the key's colour (for a screen reader's or an audit's
+ * reading as much as the eye's), and before the drawing arrives the key is still a plain hard square */
+:is([data-hy-act="copy"], [data-hy-act="join"], [data-hy-act="reduce"], [data-hy-act="find"], [data-hy-act="share"], [data-hy-act="keep"], [data-hy-act="remove"]) { position: relative; isolation: isolate; }
+[data-hy-act][data-hy-drawn] { border: 0; border-radius: var(--hy-hard, 2.4px); box-shadow: none; background: var(--act-fill, var(--surface2)) content-box; }
+.hy-actsvg { position: absolute; left: 0; top: 0; z-index: -1; display: block; overflow: visible; pointer-events: none; }
+.hy-actsvg path { fill: var(--act-fill, var(--surface2)); stroke: none; }
+/* copy: the second square behind, on the pane, with its edge */
+.hy-actsvg path.twin { fill: var(--hy-pane); stroke: color-mix(in srgb, var(--hy-edge) 80%, transparent); stroke-width: 1; }
+/* join: the part is the socket of the same key, a step toward its ink, its hollow holding the body's round end across a hairline seam: a plug
+   seated in its socket, one object (R7: in the key's own colour the seam read as a stray curve drawn inside a square) */
+.hy-actsvg path.part { fill: color-mix(in srgb, var(--act-fill, var(--surface2)) 84%, var(--act-ink, var(--ink))); }
+/* find: the glass is lighter than the key (a lens, never a hole), with a glint */
+.hy-actsvg path.glass { fill: color-mix(in srgb, var(--act-fill, var(--surface2)) 62%, var(--act-ink, var(--ink))); stroke: color-mix(in srgb, var(--act-ink, var(--ink)) 35%, transparent); stroke-width: 1; }
+.hy-actsvg path.glint { fill: none; stroke: var(--act-ink, var(--ink)); stroke-opacity: .55; stroke-width: 1.75; stroke-linecap: round; }
+/* keep: a record held in its seat (a ring), with its centre hole: never Hyle's plain toggle disc */
+.hy-actsvg path.seat { fill: none; stroke: var(--act-mark, var(--hy-ink-3)); stroke-width: 1.25; stroke-opacity: .6; }
+.hy-actsvg path.held { fill: var(--act-mark, var(--hy-ink-3)); }
+.hy-actsvg path.hole { fill: var(--act-fill, var(--surface2)); }
+/* remove: the loose disc in the signal ink */
+.hy-actsvg path.loose { fill: none; stroke: var(--hy-signal-ink); stroke-width: 1.5; }
+/* room for each act's round part, so the words never stand on it */
+[data-hy-act="keep"] { padding-right: calc(var(--hy-ah, 48px) * .84); }
+[data-hy-act="copy"] { margin: 0 calc(var(--hy-ah, 48px) * .11) calc(var(--hy-ah, 48px) * .11) 0; }
+[data-hy-act="join"] { padding-right: calc(var(--hy-ah, 48px) * 1.02); }
+[data-hy-act="remove"] { padding-right: calc(var(--hy-ah, 48px) * .84); }
+[data-hy-act="find"] { padding-left: calc(var(--hy-ah, 48px) * 1.08); padding-top: calc(var(--hy-ah, 48px) * .17); padding-bottom: calc(var(--hy-ah, 48px) * .17); }
+[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah, 48px) * .97 + 4px); }   /* the spout (.17 + .8 of the height) stays clear of the words */
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey { background: transparent; }
+/* a key that cannot act now keeps its own shape, drawn as Hyle's dormant form (src/hyle/style.ts path.dormant: no fill, a dashed edge),
+ * so it reads as the same key asleep, never as another kind of button (R7-14); the key's own box draws nothing */
+:disabled > .hy-actsvg path { fill: none !important; stroke: var(--hy-edge) !important; stroke-width: 1.5 !important; stroke-dasharray: 3 4; stroke-opacity: 1 !important; }
+:disabled > .hy-actsvg path:is(.glint, .hole) { display: none; }
+:is(.hy-btn, .st-btn):disabled[data-hy-drawn] { outline: none; background: transparent; }
+/* more: the key opens choices (Hyle's share: one round outlet for each way out, the outlets become the choices). Round 4 fused three half-discs
+ * to the key's right edge (a ragged, scalloped edge); round 5 stood them clear of it as three loose dots (they read as a separate menu or a
+ * stray drawing). Now the key is one hard square, whole, and its outlets are set INTO its right end: a recessed plate, hard-cornered like the
+ * key, with three round ports in a column, as on a power strip. One shape; the ports plainly belong to it, and read at a glance as "this opens
+ * more" (the same vertical three as Android's overflow key). The song rows' More keys draw the same plate alone (songs-view.js, search/ui.js
+ * OUTLET_ICON). --more-w is the plate's width, --more-i its inset from the key's edges; both scale with the key's height. */
+:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey { --act-fill: var(--surface2); }
+body :is(.hy-btn, .st-btn)[data-form="more"], body .sg-toolkey, body .tl-toolkey { --more-w: calc(var(--hy-ah, 48px) * .27); --more-i: calc(var(--hy-ah, 48px) * .12);
+  --more-recess: color-mix(in srgb, var(--act-fill) 62%, #000); --more-port: color-mix(in srgb, currentColor 72%, var(--more-recess));
+  padding-right: calc(var(--more-w) + var(--more-i) + 10px); }
+:root[data-theme="light"] body :is(:is(.hy-btn, .st-btn)[data-form="more"], .sg-toolkey, .tl-toolkey) { --more-recess: color-mix(in srgb, var(--act-fill) 84%, #000); --more-port: color-mix(in srgb, currentColor 80%, var(--more-recess)); }
+body :is(.hy-btn, .st-btn)[data-form="more"]::before, body .sg-toolkey::before, body .tl-toolkey::before { content: ''; position: absolute; inset: 0; z-index: -1;
+  border-radius: var(--hy-hard, 2.4px); background: var(--act-fill); pointer-events: none; }
+body :is(.hy-btn, .st-btn)[data-form="more"]::after, body .sg-toolkey::after, body .tl-toolkey::after { content: ''; position: absolute; top: var(--more-i); bottom: var(--more-i);
+  right: var(--more-i); width: var(--more-w); z-index: -1; pointer-events: none; border-radius: var(--hy-hard, 2.4px);
+  --pr: calc(var(--more-w) * .27);
+  background: radial-gradient(circle at 50% 20%, var(--more-recess) calc(var(--pr) - 1.6px), var(--more-port) calc(var(--pr) - 1.4px), var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 50%, var(--more-recess) calc(var(--pr) - 1.6px), var(--more-port) calc(var(--pr) - 1.4px), var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 80%, var(--more-recess) calc(var(--pr) - 1.6px), var(--more-port) calc(var(--pr) - 1.4px), var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    var(--more-recess);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+/* open: the ports light (filled), so the state reads by shape, not only by the key's fill */
+body :is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"]::after, body .sg-toolkey[aria-expanded="true"]::after, body .tl-toolkey[aria-expanded="true"]::after {
+  background: radial-gradient(circle at 50% 20%, var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 50%, var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)),
+    radial-gradient(circle at 50% 80%, var(--more-port) var(--pr), transparent calc(var(--pr) + .3px)), var(--more-recess); }
+:is(.hy-btn, .st-btn)[data-form="more"][aria-expanded="true"], .sg-toolkey[aria-expanded="true"] { --act-fill: var(--hy-pressed, var(--surface2)); }
+/* R7: a "more" key that carries the share act (Records' and Songs' Sort and filter) is drawn by acts.js: its outlets are the key's own right
+   end, so the plate and its ports above stand down (round 6's plate read as a loose strip of dots beside the key) */
+body :is(.sg-toolkey, .tl-toolkey, [data-form="more"])[data-hy-act="share"]::before, body :is(.sg-toolkey, .tl-toolkey, [data-form="more"])[data-hy-act="share"]::after { content: none; display: none; }
+body :is(.sg-toolkey, .tl-toolkey)[data-hy-act="share"][data-hy-drawn] { background: var(--act-fill) content-box; }
+/* the acts on keys that are not built from .hy-btn / .st-btn: Make a tape joins (the Records sleeve, Tracks and options, Songs' selection),
+   + New keeps (a new tape is added to the shelf), Quick mix reduces, Import comes back. Each sets its height and colours; acts.js draws them */
+body :is(.tl-maketape, .tt-maketape, .sg-act, .mt-bar .lib-scan, .mt-bar .mt-quick, .mt-bar #mtImport)[data-hy-act] { position: relative; isolation: isolate; --hy-hard: 2.4px; border: 0;
+  border-radius: var(--hy-hard); box-shadow: none; }
+body .tl-maketape[data-hy-act] { --hy-ah: 48px; padding-left: 12px; margin-left: 4px; vertical-align: top; --act-fill: color-mix(in srgb, var(--tl-ink, #ece8e4) 14%, var(--tl-face, #16141a));
+  --act-ink: var(--tl-ink, #ece8e4); --act-mark: var(--tl-ink, #ece8e4); }
+body .tt-maketape[data-hy-act] { --hy-ah: 48px; --act-fill: var(--surface2); --act-ink: var(--ink); }
+body .sg-act[data-hy-act] { --hy-ah: 48px; --act-fill: var(--surface); --act-ink: var(--ink); }
+body .sg-act.sg-act-main[data-hy-act] { --act-fill: var(--secondary); --act-ink: var(--on-accent); --act-mark: var(--on-accent); }
+body .mt-bar .lib-scan[data-hy-act] { --hy-ah: 44px; --act-fill: var(--violet); --act-ink: var(--on-accent); --act-mark: var(--on-accent); }
+body .mt-bar .mt-quick[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); --act-ink: var(--ink); color: var(--ink); }
+body .mt-bar #mtImport[data-hy-act] { --hy-ah: 44px; --act-fill: var(--surface2); --act-ink: var(--ink); background: var(--act-fill); color: var(--ink); }
+body :is(.tl-maketape, .tt-maketape, .sg-act)[data-hy-act="join"] { padding-right: calc(var(--hy-ah) * 1.02); }
+/* the bar sets its keys' padding by id (cassette.css #mtBar), so the round parts' room is set by id too */
+body #mtBar .lib-scan[data-hy-act="keep"] { padding-right: calc(var(--hy-ah) * .84 + 2px); }
+body #mtBar .mt-quick[data-hy-act="reduce"] { padding-right: calc(var(--hy-ah) * .97 + 6px); }
+body #mtBar #mtImport[data-hy-act="back"] { padding-left: 22px; border-radius: 999px var(--hy-hard) var(--hy-hard) 999px; margin-left: 6px; }   /* clear of Quick mix's round end, so the two never read as one joined key */
+@media (forced-colors: active) { .hy-btn, .st-btn { border: 1px solid ButtonText; } }
+/* a key that cannot act now is Hyle's dormant form (cells.ts data-form="dormant"): no fill, a dashed edge, its name in ink-3. It stays
+ * readable (4.5:1) and reads as asleep by its outline, not by fading, so a danger key's name loses its carnelian too */
+.hy-btn:disabled, .st-btn:disabled, .theme-btn:disabled, .theme-btn.primary:disabled { opacity: 1; cursor: default; background: transparent; color: var(--hy-ink-3);
+  border-color: transparent; box-shadow: none; outline: 1.5px dashed var(--hy-edge); outline-offset: -1.5px; }
+.hy-btn:disabled:focus-visible, .st-btn:disabled:focus-visible, .theme-btn:disabled:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+.hy-btn:disabled::before, .hy-btn:disabled::after, .st-btn:disabled::before, .st-btn:disabled::after { display: none; }
+.hy-btn:disabled, .st-btn:disabled { border-radius: var(--hy-hard, 2.4px); }
+
+/* the custom-theme and mixtape import/export sheets (their layout is in index.html): words on the accent fill take the accent's own
+ * contrast colour (theme.js onAccent), and the verdict notes use Hyle's ok and signal inks with a mark, not colour alone */
+.theme-btn.primary { background: var(--violet); border-color: var(--violet); color: var(--on-accent); }
+.theme-ok { color: var(--hy-ink); background: color-mix(in srgb, var(--hy-ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--hy-ok) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--hy-ok); line-height: 1.6; }
+.theme-ok::before { content: '\2713  '; font-weight: 700; color: var(--hy-ok-ink); }
+.theme-error { color: var(--hy-ink); background: color-mix(in srgb, var(--hy-signal) 10%, transparent); border: 1px solid color-mix(in srgb, var(--hy-signal) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--hy-signal); }
+.theme-error::before { content: '!  '; font-weight: 800; color: var(--hy-signal-ink); }
+/* R4-19: the custom-theme sheet has ONE way back and its one act. On a phone the header's Back ("← Back", "← Edit") is that way, so the
+ * foot's duplicates step aside (Cancel on the paste step; Back to edit and Cancel on the confirm step); on a tablet or desktop the card has
+ * no header, so its foot keeps "← Back to edit" (Hyle's back key: its round end on the left) and drops the second Cancel. Preview and Apply
+ * are Hyle's send key: hard on the left, round where it goes. The layout itself is index.html's. */
+#themeOverlay :is(#themePreviewBtn, #themeApplyBtn) { min-height: 48px; min-width: 132px; padding: 0 24px 0 18px; border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); font-size: 15px; font-weight: 700; }
+#themeOverlay #themeBack { min-height: 48px; padding: 0 18px 0 22px; border-radius: 999px var(--hy-hard, 2.4px) var(--hy-hard, 2.4px) 999px; border: 0; background: var(--surface2); }
+#themeOverlay #themeCancel2 { display: none; }
+#themeOverlay #themeResetDefault { min-height: 48px; border: 0; background: none; color: var(--hy-accent-ink); padding: 0 8px; }
+@media (max-width: 700px), (max-height: 520px) {
+  #themeOverlay #themeStepPreview .theme-foot-left, #themeOverlay #themeCancel1 { display: none; }
+  #themeOverlay .theme-foot { justify-content: flex-end; }
+  #themeOverlay #themeStepEdit .theme-foot { justify-content: space-between; }
+}
+/* the mixtape import sheet (src/mixtape-ui.js importDialog) the same way: one way back. The preview's "← Back to edit" is Hyle's back key on a
+ * tablet or desktop (no header there); on a phone the header's Back ("← Back", then "← Edit") is the way back, so the foot's Cancel and
+ * Back to edit step aside and the foot holds only the act */
+.mt-dialog .mt-imp-back { min-height: 48px; padding: 0 18px 0 22px; border-radius: 999px var(--hy-hard, 2.4px) var(--hy-hard, 2.4px) 999px; border: 0; background: var(--surface2); }
+@media (max-width: 700px), (max-height: 520px) {
+  .mt-dialog :is(.mt-imp-back, .mt-imp-cancel) { display: none; }
+  .mt-dialog .theme-foot { justify-content: flex-end; }
+}
+
+/* micro-labels: Hyle's uppercase tracked labels */
+.hy-label { font-size: 12px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); }
+
+/* ── Settings on Hyle ── whitespace instead of boxes: groups are micro-labelled sections, rows are capsules and cell buttons */
+.st-page { padding: 4px 16px calc(32px + var(--safe-bottom, 0px)); }
+.st-group { background: none; border: 0; border-radius: 0; margin: 0 0 6px; }
+.st-group > summary { min-height: 52px; padding: 0 4px; font-size: 12.5px; font-weight: 600; letter-spacing: var(--hy-font-tracking-label); text-transform: uppercase; color: var(--ink2); border-radius: 12px; }
+.st-group[open] > summary { color: var(--ink); }
+.st-group > summary::after { width: 7px; height: 7px; border-width: 0 1.75px 1.75px 0; }
+.st-sub { font-size: 12px; letter-spacing: .06em; text-transform: none; color: var(--ink3); font-weight: 500; }
+.st-body { padding: 0 0 24px; gap: 16px; }
+.st-row { gap: 10px; }
+.st-label { display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 500; color: var(--ink); }
+.st-hint { font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.st-text { font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.st-btns { gap: 10px; }
+.st-switch.hy-row { min-height: var(--hy-h); }
+.st-hex { width: 140px; min-height: var(--hy-h); padding: 0 20px; border: 0; border-radius: 999px; background: var(--hy-base); font-family: var(--ui-mono); font-size: 15px; }
+.st-hex[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--hy-err); border-color: transparent; }
+.st-hexrow { gap: 12px; }
+.st-area { border: 0; border-radius: 20px; background: var(--hy-base); padding: 14px 18px; font-size: 14px; }
+.st-input { min-height: var(--hy-h); padding: 0 20px; border: 0; border-radius: 999px; background: var(--hy-base); font-size: 15px; }
+.st-input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--hy-err); }
+.st-note[data-tone="ok"] { box-shadow: inset 3px 0 0 var(--hy-ok); }
+.st-note[data-tone="ok"]::before { content: "\2713  "; font-weight: 700; }
+.st-note[data-tone="err"]::before { content: "!  "; font-weight: 800; color: var(--hy-signal-ink); }
+.st-note[data-tone="err"] { box-shadow: inset 3px 0 0 var(--hy-err); }
+.st-pre { border: 0; border-radius: 16px; background: var(--hy-base); }
+.st-note, .st-numbers { border: 0; border-radius: 16px; background: var(--hy-base); padding: 12px 16px; }
+.st-preview { border: 0; background: var(--hy-base); border-radius: 20px; }
+.st-pv-chip { border-radius: 999px; }
+.st-pv-chip.off { border: 0; }
+.st-sw { border-width: 0; box-shadow: none; }   /* (the accents are Hyle cells, settings.css: no circle, no ring of box-shadow) */
+.st-sw:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+
+/* Hyle hairline slider (the tactile kit's): a recessed 3 px rail, the accent fill, a lifted round thumb */
+.st-range { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; }
+.st-range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--hy-rail); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+.st-range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -11.5px; border-radius: 50%; background: linear-gradient(158deg, var(--hy-deck-pressed), var(--hy-deck-control) 55%, var(--hy-deck-pane));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1.5px 0 var(--hy-deck-rim), 0 3px 8px rgba(0, 0, 0, .88); }
+:root[data-theme="light"] .st-range::-webkit-slider-thumb { background: linear-gradient(158deg, var(--hy-ground), var(--hy-control) 55%, var(--hy-pressed)); box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 3px 8px rgba(0, 0, 0, .18); }
+.st-val { font-family: var(--ui-mono); font-weight: 500; }
+
+/* ── shared chrome on Hyle ──
+ * chips: Hyle's hy-chip (transparent with a hairline; chosen = the one chosen look below: the accent-ink fill, contrast name, heavier)
+ * primary pills (.lib-scan): the accent fill, no glow; round icon keys (.tb-btn): flat on the surface */
+/* the 44 px floor is the touch target (zero specificity, so a screen that asks for a taller chip, like the turntable sheet's 48, keeps it) */
+:where(.sort-chip) { min-height: 44px; }
+.sort-chip { padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--ink2);
+  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease), border-color 120ms var(--ease); }
+.sort-chip:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+.lib-scan { background: var(--violet); color: var(--on-accent); box-shadow: none; font-weight: 600; letter-spacing: .01em; }
+.tb-btn { background: var(--surface2); border: 0; box-shadow: none; }
+.tb-btn.active { background: var(--violet); color: var(--on-accent); box-shadow: none; }
+[data-theme="light"] .tb-btn { box-shadow: none; }
+
+/* ── Radio on Hyle: the tab is one radio set (src/radio/tuner.js, radio.css); only its note and the floating pill need Hyle here ── */
+.dial-sub.hy-note { padding: 0 2px; margin: 0 0 12px; }
+.radio-pill { border: 0; border-radius: 999px; }
+
+/* ── the menu and the mini player on Hyle ── */
+.drawer-search { border: 0; }
+.drawer-name { font-weight: 600; letter-spacing: var(--hy-font-tracking-title); font-size: 13px; text-transform: uppercase; }
+.drawer-item { font-weight: 400; letter-spacing: 0; }
+.drawer-item.active { font-weight: 600; letter-spacing: -.01em; }
+.minibar { border: 0; border-radius: 999px; background: var(--surface2); padding: 4px 6px 4px 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.minibar-main { padding-left: 16px; }
+/* the playing mark is Hyle's on-device mark: a radium disc (the music is the phone's own files) */
+.minibar-sub::before { background: var(--hy-color-provenance-native); box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-native) 60%, transparent); }
+.minibar-stop { background: transparent; }
+/* what comes from off the phone (an internet stream, a show written by a cloud model): Hyle's cloud mark, an alien-cyan diamond; an offline show or an
+   on-phone writer keeps the round radium mark above (src/radio/provenance.js). Stopped or failed: a plain grey dot */
+.minibar[data-provenance="cloud"] .minibar-sub::before { background: var(--hy-color-provenance-cloud); border-radius: 1px; transform: rotate(45deg) scale(.86);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--hy-color-provenance-cloud) 60%, transparent); }
+.minibar[data-playing="false"] .minibar-sub::before { background: var(--ink3); box-shadow: none; }
+
+/* (the cassette deck's keys, the suggestion line and the tape menu are styled in src/cassette/cassette.css, on Hyle tokens) */
+
+/* specificity guards: rules injected at runtime (the You Radio panel) and settings.css's older segment fill must not win over Hyle */
+.hy-cells > .hy-cell[aria-checked], .hy-cells > .hy-cell[aria-pressed] { border: 0; box-shadow: none; }
+.hy-cells > .hy-cell[aria-checked="false"], .hy-cells > .hy-cell[aria-pressed="false"] { background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2); }
+.hy-cells > .hy-cell[aria-checked="false"]:active, .hy-cells > .hy-cell[aria-pressed="false"]:active { background: var(--hy-pressed); }   /* the guard above must not swallow the press */
+.hy-cells > .hy-cell[aria-checked="true"], .hy-cells > .hy-cell[aria-pressed="true"] { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); }
+#paneRadio .ai-panel .ai-card, .radio-pane .ai-card { border: 0; border-radius: 24px; background: var(--hy-base); }
+#paneRadio .ai-panel { border-top: 0; }
+#paneRadio .ai-controls button, .radio-pane .ai-controls button { border: 0; border-radius: 999px; background: var(--surface2); font-weight: 500; }
+
+.st-swatches { gap: 2px; }   /* seven 44 px cells on one row at 360 px (R4-18) */
+
+/* ── Booth: the tactile kit's faceplates (Hyle control tokens), no hairline boxes; the tip is a quiet note with a pill ── */
+#pageBooth .fx-panel { border: 0; border-radius: 24px; background: linear-gradient(158deg, var(--hy-control-surface-raised), var(--hy-control-surface));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft), 0 4px 14px rgba(0, 0, 0, .32); }
+#pageBooth .fx-tip { border: 0; border-radius: 24px; background: var(--hy-base); }
+#pageBooth .fx-tip-ok { border-radius: 2.4px 999px 999px 2.4px; }   /* an action key of the Hyle family (R2-10): "Got it" sends the tip away by its round end */
+#pageBooth .fx-btn { border: 0; border-radius: 2.4px; }   /* hard squares, as every action key (R2-10) */
+
+/* ── Search: the field is a capsule with the focus wash; the scope filters are one choice capsule (.hy-cells, src/search) ── */
+.so-field { height: var(--hy-h); border: 0; border-radius: 999px; background: var(--hy-base); padding: 0 6px 0 18px; }
+.so-field:focus-within { box-shadow: none; background: radial-gradient(circle at calc(var(--hy-h) / 2) 50%, var(--hy-w-focus) 0, transparent calc(var(--hy-h) * 1.8)), var(--hy-base); }
+.minibar { z-index: 400; }   /* above the zoomed-out shelf (z 300), so the mini player stays in reach */
+
+/* (the round search key, the mini player's fit beside it and the pages' clearance under it: src/shell/last.css) */
+
+/* (Songs' chips, search capsule and its own line: src/songs/songs.css) */
+
+/* Lyrics key in every page header: a plain round icon key like the menu key, never a filled tile */
+.page-head .page-actions > button.ly-key { background: transparent; border: 0; box-shadow: none; color: var(--ink); border-radius: 50%; }
+.page-head .page-actions > button.ly-key:active { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+/* the header's lyrics key takes the app's own focus ring like every other header key, for keyboard focus only (R8-20; here, not in
+ * lyrics.css, which only loads with the sheet) */
+.ly-key { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ly-key:focus { outline: none; }
+.ly-key:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 2px; }
+
+/* (the lyrics sheet, its Karaoke key and its vocals choice capsule: src/lyrics/lyrics.css; the capsule itself is .hy-cells above) */
+
+/* On the full turntable the bottom of the screen is the deck (speed keys, Stop, the arm): an action snackbar there would sit on the controls,
+   so it shows under the header instead, over the record. (The toast, #rtToast, places itself: src/ui/toast.js.) */
+body:has(#pageAlbums:not([hidden]):not([data-lib="1"])) .rt-snack { top: calc(env(safe-area-inset-top, 0px) + 64px) !important; bottom: auto !important; }
+
+/* ── the capsule text field (src/settings/controls.js capField; Hyle capsule.ts) ──
+ * full pill on the field colour, the status badge at the left (dot at rest, tick when valid or when a secret is saved, "!" when wrong, the
+ * violet asterisk when needed, a bar when off), the wash spreading from the badge, the reason under the field in words */
+.hy-capf { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.hy-capf > .hy-cap { min-height: var(--hy-h); height: var(--hy-h); --hy-reach: calc(var(--hy-h) * 1.1); }
+.hy-capf > .hy-cap[data-wash] { --hy-t: 1; }
+.hy-capf > .hy-cap[data-wash]::before { opacity: 1; transition: opacity 50ms linear; }
+.hy-capf > .hy-cap[data-wash="focus"] { --hy-c: var(--hy-w-focus); }
+.hy-capf > .hy-cap[data-wash="ok"] { --hy-c: var(--hy-w-ok); }
+.hy-capf > .hy-cap[data-wash="signal"] { --hy-c: var(--hy-w-err); --hy-reach: calc(var(--hy-h) * 1.6); }
+.hy-fbadge { position: absolute; left: 0; top: 0; width: var(--hy-h); height: var(--hy-h); pointer-events: none; z-index: 2; overflow: visible; }
+.hy-fbadge > g { opacity: 0; transform: scale(.75); transition: opacity 240ms, transform 240ms; }
+.hy-cap[data-glyph="dot"] .hy-fbadge .dot, .hy-cap[data-glyph="off"] .hy-fbadge .off, .hy-cap[data-glyph="alert"] .hy-fbadge .alert,
+.hy-cap[data-glyph="check"] .hy-fbadge .check, .hy-cap[data-glyph="star"] .hy-fbadge .star { opacity: 1; transform: none; }
+.hy-fbadge .plain { fill: var(--hy-badge); }
+.hy-fbadge .dot .plain { stroke: var(--hy-edge); stroke-opacity: .55; stroke-width: 5; }
+.hy-fbadge .alert .bg { fill: var(--hy-signal); } .hy-fbadge .check .bg { fill: var(--hy-ok); }
+.hy-fbadge .mk { fill: var(--hy-color-palette-field-near); } .hy-fbadge .tick { fill: none; stroke: var(--hy-color-palette-field-near); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.hy-fbadge .st { fill: var(--hy-accent-ink); }
+.hy-capf-in { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; outline: 0; background: none; color: var(--hy-ink); font: inherit; font-size: 16px;
+  border-radius: 999px; padding: 0 calc(var(--hy-h) * .45) 0 calc(var(--hy-h) * 1.02); -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; min-width: 0; }
+.hy-capf.mono .hy-capf-in { font-family: var(--ui-mono); font-size: 15px; letter-spacing: .02em; }
+.hy-capf-in::placeholder { color: var(--hy-ink-3); opacity: 1; }
+.hy-capf-in:disabled { color: var(--hy-ink-3); -webkit-text-fill-color: var(--hy-ink-3); }
+.hy-capf-hint { padding: 0 calc(var(--hy-h) * .35); font-size: 13.5px; line-height: 1.45; color: var(--hy-ink); }
+.hy-capf-hint::before { content: '! '; font-weight: 800; color: var(--hy-signal-ink); }
+.hy-capf-hint[hidden] { display: none; }
+/* a field with its key beside it (Save, Find): the field takes the room, the key keeps its word */
+.st-hexrow { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.st-hexrow > .hy-capf { flex: 1 1 180px; min-width: min(100%, 180px); }   /* never narrower than its hint: the key wraps under it instead */
+.st-hexrow > .st-btn { flex: none; --hy-ah: var(--hy-h); min-height: var(--hy-h); }
+.st-hexrow > .hy-capf.hex { flex: 0 1 172px; min-width: min(100%, 172px); }
+
+/* ── light, dark and Auto (src/settings/controls.js themeSwitch; Hyle theme.ts): the sun sets as the moon rises; Auto is fused beside ── */
+.hy-theme { position: relative; display: inline-flex; gap: 4px; align-self: flex-start; }
+.hy-theme-neck { position: absolute; left: 90px; top: 22px; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.hy-theme-neck path { fill: var(--hy-field); }
+.hy-theme > button { position: relative; height: 44px; border: 0; margin: 0; padding: 0; background: var(--hy-field); color: var(--hy-ink); font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer; border-radius: 999px; outline: 0; -webkit-tap-highlight-color: transparent; }
+.hy-theme-sky { width: 112px; padding-left: 46px !important; text-align: left; overflow: hidden; isolation: isolate; }
+/* the glyphs' own slot: a 36 px disc at the capsule's left end that clips the wheel, so a glyph turning in or out never crosses the word
+   (the word starts at 46 px; the slot ends at 40) (R3-19) */
+.hy-theme-slot { position: absolute; left: 4px; top: 4px; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.hy-theme-wheel { position: absolute; left: 18px; top: 44px; width: 0; height: 0; transform: rotate(var(--a, 0deg)); transition: transform 900ms cubic-bezier(.45, .05, .3, 1); }
+.hy-theme-wheel i { position: absolute; left: -9px; top: -35px; width: 18px; height: 18px; transform-origin: 9px 35px; }
+.hy-glyph { display: block; width: 18px; height: 18px; overflow: visible; }
+.hy-theme-wheel .sun .core { fill: var(--hy-color-palette-provenance-native); stroke: var(--hy-ink); stroke-width: 1.6; }
+.hy-theme-wheel .sun .rays { fill: none; stroke: var(--hy-ink); stroke-width: 2.2; stroke-linecap: square; }
+.hy-theme-wheel .sun svg { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--hy-color-palette-provenance-native) 75%, transparent)); }
+.hy-theme-wheel .moon { transform: rotate(180deg); }
+.hy-theme-wheel .moon .crescent { fill: #f4f2ee; }
+.hy-theme-wheel .moon svg { filter: drop-shadow(0 0 4px rgba(255, 255, 255, .5)); }
+.hy-theme-auto { width: 44px; color: var(--hy-ink-2) !important; }
+.hy-theme-auto svg { width: 30px; height: 30px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; overflow: visible; }
+.hy-theme-auto .pin { fill: currentColor; stroke: none; }
+.hy-theme-auto .hand-m, .hy-theme-auto .hand-h { transform-origin: 20px 20px; }
+.hy-theme-auto[aria-pressed="true"] { color: var(--hy-ink) !important; }
+.hy-theme-auto[aria-pressed="true"] .face { stroke: var(--hy-accent-ink); stroke-width: 3; }
+.hy-theme-auto[aria-pressed="true"] .hand-m { animation: hy-tick 12s steps(12, end) infinite; }
+.hy-theme-auto[aria-pressed="true"] .hand-h { animation: hy-tick 144s steps(12, end) infinite; }
+@keyframes hy-tick { to { transform: rotate(360deg); } }
+.hy-theme > button:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .hy-theme-wheel { transition: none; } .hy-theme-auto[aria-pressed="true"] :is(.hand-m, .hand-h) { animation: none; } }
+:root[data-motion="reduce"] .hy-theme-auto[aria-pressed="true"] :is(.hand-m, .hand-h) { animation: none; }
+
+/* ── the confirmation pop-up (src/ui/confirm.js; the 8 Dec ruling): one large centred question, the answer filled with the accent and
+ * set in its contrast colour, a plain "Take me back" under it. Full screen on a phone, a card on a wide screen. ── */
+.hy-sheet { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); border: 0; background: var(--hy-ground); color: var(--hy-ink);
+  font-family: var(--ui-font); display: flex; flex-direction: column; align-items: center; }
+.hy-sheet:not([open]) { display: none; }
+.hy-sheet::backdrop { background: rgba(7, 7, 10, .6); }
+.hy-sheet[open] { animation: hy-in 220ms ease; }
+.hy-sheet-q { flex: 1; display: grid; place-items: center; text-align: center; max-width: 420px; margin: 0; font-size: 26px; line-height: 1.32; font-weight: 500; overflow-wrap: anywhere; }
+.hy-sheet button { width: 100%; max-width: 420px; border: 0; font: inherit; font-size: 20px; cursor: pointer; border-radius: 14px; outline: 0; -webkit-tap-highlight-color: transparent; }
+.hy-sheet .hy-sheet-go { min-height: 72px; background: var(--hy-accent); color: var(--hy-on-accent); font-weight: 650; }
+.hy-sheet .hy-sheet-back { min-height: 60px; margin-top: 6px; background: none; color: var(--hy-ink); font-weight: 500; }
+.hy-sheet button:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 3px; }
+@media (min-width: 761px), (orientation: landscape) and (min-width: 600px) {
+  .hy-sheet { inset: 0; margin: auto; width: 400px; height: min(440px, calc(100% - 32px)); padding: 0 22px 18px; border-radius: 32px; background: var(--hy-pane);
+    box-shadow: var(--hy-shadow-lg), 0 0 0 100vmax rgba(7, 7, 10, .6); }
+  .hy-sheet-q { font-size: 23px; }
+}
+@keyframes hy-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .hy-sheet[open] { animation: none; } }
+
+/* Settings > Radio: the models a phone can run (always shown) */
+.st-models { display: flex; flex-direction: column; gap: 8px; }
+.st-bq { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; border: 0; border-radius: 20px; background: var(--hy-field); }
+.st-bq[data-installed="true"] { box-shadow: inset 0 0 0 2px var(--hy-ok); }
+.st-bq .st-label { font-size: 15px; }
+.st-bq-mark { flex: none; font-size: 13px; font-weight: 600; color: var(--hy-ok-ink); }
+
+/* ── R5-13: the records library is a browse screen, so it follows the theme; only the player stays dark ──
+ * chrome.css keeps #pageAlbums dark in every theme (the turntable, the CD view and the playing record are a physical object). While its
+ * library is up over the player (#pageAlbums[data-browse="1"]: the carousel, the record bin, the grids and the list), the parts that are the
+ * library take the page's own theme back: the header band, the view-switch bar, the backdrop behind the zoomed-out stage, the library
+ * itself, the search key and the mini player. The turntable under the backdrop keeps its dark materials, so the zoom back reads as the
+ * player coming forward. --th-* hold the theme's own roles as <html> computes them (a custom theme's inline values too), because inside
+ * #pageAlbums --bg, --ink and the rest are the dark ones. */
+:root { --th-bg: var(--bg); --th-card: var(--card-bg, var(--bg)); --th-surface: var(--surface); --th-surface2: var(--surface2); --th-border: var(--border);
+  --th-ink: var(--ink); --th-ink2: var(--ink2); --th-ink3: var(--ink3); --th-base: var(--hy-base); --th-badge: var(--hy-badge); --th-chev: var(--hy-chev); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] :is(.page-head, .vswitch-row, .tt-libbg, .tt-lib, .tl-lib, .shelf, .page-search),
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] > .vswitch-row,
+:root[data-theme="light"] #shell .card:has(#pageAlbums[data-browse="1"]:not([hidden])) .minibar {
+  --bg: var(--th-bg); --surface: var(--th-surface); --surface2: var(--th-surface2); --border: var(--th-border);
+  --ink: var(--th-ink); --ink2: var(--th-ink2); --ink3: var(--th-ink3); --ink-bg: var(--th-ink); --card-bg: var(--th-card);
+  --hy-base: var(--th-base); --hy-badge: var(--th-badge); --hy-chev: var(--th-chev);
+  --hy-ground: var(--bg); --hy-pane: var(--surface); --hy-control: var(--surface2); --hy-field: var(--hy-base); --hy-line: var(--border);
+  --hy-pressed: #dcdce2; --hy-edge: #7c7c87;
+  --hy-ink: var(--ink); --hy-ink-2: var(--ink2); --hy-ink-3: var(--ink3);
+  --hy-accent-ink: var(--accent-ink-light); --hy-on-accent-ink: #ffffff;
+  --hy-signal-ink: #b23400; --hy-ok-ink: #1a6e43; --hy-local-ink: #4a5f00; --hy-cloud-ink: #00617d; --hy-rail: #dcdce2;
+  --tt-ground: var(--th-card); --tt-ink: var(--th-ink); --tt-ink-2: var(--th-ink2); --tt-ink-3: var(--th-ink3);
+  --tt-key: var(--th-surface2); --tt-key-press: #dcdce2; --tt-key-edge: #7c7c87;
+  --tt-glass: color-mix(in srgb, var(--th-card) 80%, transparent); --tt-hair: color-mix(in srgb, var(--th-ink) 22%, transparent);
+  --tl-ink: var(--th-ink); --tl-ink-2: var(--th-ink2); --tl-ink-3: var(--th-ink3); --tl-hair: color-mix(in srgb, var(--th-ink) 16%, transparent);
+  --tl-face: var(--th-surface2); --tl-tray-hi: var(--th-surface); --tl-tray-lo: color-mix(in srgb, var(--th-ink) 13%, var(--th-bg));
+  color: var(--ink);
+}
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head,
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] > .vswitch-row { background: var(--th-card); }
+@media (orientation: landscape) and (max-height: 520px) { :root[data-theme="light"] #shell #pageAlbums[data-browse="1"] > .vswitch-row { background: none; } }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head :is(.page-title, button:not(.tt-lib-btn)) { color: var(--th-ink); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head .tt-lib-btn:not([data-open="true"]) { color: var(--th-ink); background: var(--th-surface2); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .dm-key { --dm-face: #e4e5ea; --dm-mark: #44444c; --dm-edge: var(--th-border); --dm-on: var(--accent-ink-light); --dm-on-mark: #ffffff; }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .tl-tools { box-shadow: 0 10px 28px rgba(30, 32, 40, .18); }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-search { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 8px 24px rgba(30, 32, 40, .16); }
+/* the covers, the sleeve's printed back and the bin's index tabs are objects (sleeves, jewel cases, card tabs), drawn in their own dark
+ * materials whatever the theme */
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] :is(.tl-cv, .rbin-tab, .tl-sleeve) {
+  --tl-ink: var(--hy-color-palette-ink-pure); --tl-ink-2: color-mix(in srgb, var(--hy-color-palette-ink-pure) 70%, transparent);
+  --tl-face: var(--hy-control-surface); --ink: #ece8e4; }
+:root[data-theme="light"] #shell #pageAlbums[data-browse="1"] .page-head .tt-lib-btn[data-open="true"] { background: var(--th-ink); border-color: var(--th-ink); color: var(--th-card); }
+
+/* ── R5-10: one toolbar key on every browse screen ──
+ * Records (Rescan folder, Sort and filter), Songs (Sort and filter, Right now, Select) and Mixtapes (+ New, Quick mix, Import) draw their
+ * bar's keys alike: Hyle's action key (a hard square on the surface fill, its round part saying what the press does), its name in sentence
+ * case, 13 px at weight 600, never spaced capitals and never an outline. Only the screen's one primary key (+ New) takes the accent fill,
+ * and a state key that is on (Select) the accent ink. */
+body .tl-lib:not(.tl-empty) .tl-scan .tl-pill,
+body .tl-lib:not(.tl-empty).tl-tight .tl-scan .tl-pill { height: 44px; line-height: 44px; padding: 0 14px; border: 0; border-radius: var(--hy-hard, 2.4px);
+  background: color-mix(in srgb, var(--tl-ink) 12%, var(--tl-face)); color: var(--tl-ink); font: 600 13px/44px var(--ui-font); letter-spacing: .01em; text-transform: none; }
+@media (hover: hover) { body .tl-lib:not(.tl-empty) .tl-scan:hover .tl-pill { background: color-mix(in srgb, var(--tl-ink) 20%, var(--tl-face)); } }
+body .tl-toolkey { font: 600 13px/1 var(--ui-font); letter-spacing: .01em; text-transform: none; }
+body .sg-chip { font-weight: 600; }
+body .sg-chip:not(.sg-toolkey):not(.active):not([aria-pressed="true"]) { border-color: transparent; background: var(--surface2); color: var(--ink); }
+body .sg-chip:not(.sg-toolkey):is(.active, [aria-pressed="true"]) { border-color: transparent; }
+body #mtBar :is(.lib-scan, .mt-quick, #mtImport) { font-weight: 600; letter-spacing: .01em; text-transform: none; }
+
+/* ── R5-16: the snackbar's keys follow the chosen accent. The bar is dark in every theme (chrome.css), so its keys take the accent as words
+ * on a dark surface: Hyle's deck accent-ink, which theme.js recomputes for every accent and custom theme. ── */
+body .rt-snack .rt-snack-btn { color: var(--hy-deck-accent-ink, var(--accent-ink-dark)); }
+body .rt-snack .rt-snack-btn:focus-visible { outline-color: var(--hy-deck-accent-ink, var(--accent-ink-dark)); }
+
+/* ── R5-20: a key that cannot act now is the dormant form (no drawing), so the room its round part kept is given back: the name stands
+ * centred in the dashed box (Sources' Test sat right of centre, the lens's room empty on its left) ── */
+:is(.hy-btn, .st-btn):disabled[data-hy-act]:not([data-hy-drawn]) { padding: 0 18px; margin: 0; }   /* (a drawn act keeps its drawing, dashed, and the room it needs: R7-14) */
+
+/* ── R5-19's light sweep found three words below 4.5:1 (3:1 large) in the light theme ──
+ * Songs' add key and the playing title wore the accent fill (2.9:1 on a light tile): as words they take the accent ink. The tuner's
+ * "Offline show" took .hy-label's page ink (light-theme grey on the dark station display): it is the display's own quiet ink. Search's
+ * scope counts were faded to .8 (3.9:1 on a light chip): full strength. */
+:root[data-theme="light"] :is(.sg-add, .sg-item.on .sg-title) { color: var(--hy-accent-ink); }
+.tuner .tuner-kind.hy-label, .tuner-kind.hy-label { color: var(--screen-dim, var(--ink2)); }
+:root[data-theme="light"] .so-n { opacity: 1; }
+/* The Songs dial is a dark object in every theme (its face is drawn dark): its chosen spoke takes the deck's accent roles, as every player
+ * surface does, and an unchosen spoke is set lighter (500), so the chosen one's weight (800) tells it too, not only its fill (R5-19's
+ * landscape light sweep: the light theme's darker accent ink sat 2.5:1 on the dark face). */
+.sa-dial { --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }
+.sa-dial .sa-spoke:not(.on) { font-weight: 500; }
+
+/* ── R6-04: ONE look for every one-of choice, the 24 Dec choice capsule (above). Markup that other modules draw with their own classes takes
+ * the capsule here, unchanged in behaviour: Records' Sort and filter (src/turntable/library.js: .tl-grp > button.tl-chip[aria-pressed]),
+ * the mixtape editor's side choice on Add and Tracks (.pk-seg > button.pk-sidebtn.on) and its tape length (.ed-lens > button.ed-len.on).
+ * The recessed bar with a floating pill and the loose outline pills are gone (the 8 Dec ruling ruled the bar out; 24 Dec: "a better
+ * defined capsule with internals ... fill colour with contrast text"). Tiles are counted by type (a label may stand first in a group). ── */
+#shell .tl-grp, .ed .pk-seg, .ed .ed-lens {
+  --cell-h: 44px; position: relative; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0; min-height: var(--cell-h); padding: 0;
+  border-radius: 999px; background: var(--hy-ground); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hy-edge) 80%, transparent); isolation: isolate; }
+.ed .ed-lens { --cell-h: 58px; grid-template-columns: none; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) {
+  position: relative; flex: 1 1 0; min-width: 0; height: auto; min-height: var(--cell-h); margin: 0; border: 0; border-radius: 0;
+  background: linear-gradient(170deg, var(--hy-pressed) 0, var(--hy-control) 55%, var(--hy-field) 100%); color: var(--hy-ink-2);
+  font: inherit; font-size: 14px; font-weight: 500; line-height: 1.15; text-align: center; cursor: pointer; padding: 5px calc(var(--hy-lean) + 4px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; -webkit-tap-highlight-color: transparent; outline: 0;
+  --pa: 0px; --pb: 0px; --pc: 0px; --py: 50%; --ra: 0px; --rb: 0px; --rc: 0px; --ry: 50%;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%,
+    calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py));
+  transition: color 120ms ease, background-color 120ms ease; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) + :is(.tl-chip, .pk-sidebtn, .ed-len) { margin-left: calc(var(--hy-gap) - var(--hy-lean)); }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):first-of-type { border-radius: 999px 0 0 999px; padding-left: 14px;
+  clip-path: polygon(0 0, calc(100% - var(--ra)) 0, calc(100% - var(--rb)) var(--ry), calc(100% - var(--rc)) 100%, 0 100%); }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):last-of-type { border-radius: 0 999px 999px 0; padding-right: 14px;
+  clip-path: polygon(calc(var(--hy-lean) - var(--pa)) 0, 100% 0, 100% 100%, calc(var(--hy-lean) - var(--pc)) 100%, calc(var(--hy-lean) - var(--pb)) var(--py)); }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(1) { --ra: 5.5px; --rb: 2px;   --rc: 2.5px; --ry: 42%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(2) { --pa: 5.5px; --pb: 2px;   --pc: 2.5px; --py: 42%; --ra: 2.5px; --rb: 6px;   --rc: 5.5px; --ry: 60%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(3) { --pa: 2.5px; --pb: 6px;   --pc: 5.5px; --py: 60%; --ra: 4.5px; --rb: 1.5px; --rc: 3.5px; --ry: 55%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(4) { --pa: 4.5px; --pb: 1.5px; --pc: 3.5px; --py: 55%; --ra: 3px;   --rb: 6.5px; --rc: 4.5px; --ry: 38%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):nth-of-type(5) { --pa: 3px;   --pb: 6.5px; --pc: 4.5px; --py: 38%; --ra: 6px;   --rb: 3px;   --rc: 2px;   --ry: 50%; }
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):active { background: var(--hy-pressed); }
+/* chosen: the accent-ink fill, the name in the contrast ink and heavier */
+:is(#shell .tl-grp > .tl-chip[aria-pressed="true"], .ed .pk-seg > .pk-sidebtn.on, .ed .ed-lens > .ed-len.on) { background: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
+:is(.ed .pk-seg > .pk-sidebtn.on, .ed .ed-lens > .ed-len.on) :is(b, small) { color: inherit; opacity: 1; }
+:is(.ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) b { font-size: 14px; font-weight: inherit; }
+:is(.ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) small { font-size: 12px; font-weight: 400; line-height: 1.2; color: var(--hy-ink-2); white-space: normal; text-wrap: balance; }
+:is(.ed .pk-seg > .pk-sidebtn.on, .ed .ed-lens > .ed-len.on) small { color: inherit; font-weight: 500; }
+.ed .ed-lens > .ed-len { padding-left: calc(var(--hy-lean) + 1px); padding-right: calc(var(--hy-lean) + 1px); }
+.ed .ed-lens > .ed-len:first-of-type { padding-left: 12px; } .ed .ed-lens > .ed-len:last-of-type { padding-right: 12px; }
+.ed .ed-lens > .ed-len b { white-space: normal; text-wrap: balance; }
+/* keyboard focus: the ring inside the tile, as .hy-cell */
+:is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len):focus-visible::after { content: ''; position: absolute; inset: 5px calc(var(--hy-lean) + 4px);
+  border: 2px solid currentColor; border-radius: 12px; pointer-events: none; }
+@media (forced-colors: active) { :is(#shell .tl-grp > .tl-chip, .ed .pk-seg > .pk-sidebtn, .ed .ed-lens > .ed-len) { border: 1px solid ButtonText; clip-path: none; } }
+/* the chip's inner pill is now only its name */
+#shell .tl-grp > .tl-chip .tl-pill, #shell .tl-lib.tl-tight .tl-grp > .tl-chip .tl-pill { display: block; padding: 0; border: 0; border-radius: 0; background: none; color: inherit;
+  font: inherit; letter-spacing: .01em; text-transform: none; line-height: 1.15; outline: 0; }
+@media (hover: hover) { #shell .tl-grp > .tl-chip:hover .tl-pill { color: inherit; border-color: transparent; } }
+
+/* R6-17: the Sort and filter pop-over is a solid Hyle surface (nothing shows through it), as wide as the capsules want, a heading over each */
+#shell .tl-lib .tl-tools { align-self: center; width: min(100%, 440px); margin-top: 6px; padding: 8px 12px 12px; border-radius: 20px;
+  background: var(--tl-face); box-shadow: 0 0 0 1px var(--tl-hair), 0 12px 28px rgba(0, 0, 0, .5); }
+#shell .tl-lib .tl-tools .tl-row { flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; overflow: visible; padding: 0; touch-action: auto; }
+#shell .tl-lib .tl-tools .tl-row + .tl-row { margin-top: 10px; }
+#shell .tl-lib .tl-tools .tl-row::before { content: 'Show' / ''; padding: 0 4px; font: 600 12px/1.2 var(--ui-font); letter-spacing: .12em; text-transform: uppercase; color: var(--tl-ink-2); }
+#shell .tl-lib .tl-tools .tl-row3::before { content: 'Sort by' / ''; }
+#shell .tl-lib .tl-tools .tl-grp { margin: 0; flex: none; }
+#shell .tl-lib .tl-tools .tl-lbl { display: none; }   /* the heading over the capsule says it */
+/* the mixtape editor's tabs are a .hy-cells capsule (src/cassette/editor.js): none of the old bar's well around them */
+.ed .ed-tabs.hy-cells { --cell-h: 46px; padding: 0; gap: 0; background: var(--hy-ground); }
+.ed .ed-tabs.hy-cells > .hy-cell { font-size: 15px; white-space: nowrap; }
+
+/* R6-23: "Rescan folder" is upkeep, not music, so it no longer stands over the carousel. In a library with records it lives in the Sort and
+ * filter pop-over (at its foot, under a hairline), the place for "how this shelf is kept"; the empty library keeps its one primary Scan key
+ * (src/browse/empty-records.js) and Settings > Library keeps its Rescan. The Sort and filter key stands alone, centred. */
+#shell .tl-lib:not(.tl-empty) .tl-row1 > .tl-toolkey { margin-left: auto; margin-right: auto; }
+#shell .tl-lib:not(.tl-empty) .tl-bar:not(:has(> .tl-tools:not([hidden]))) .tl-row1 > .tl-scan { display: none; }
+#shell .tl-lib:not(.tl-empty) .tl-bar:has(> .tl-tools:not([hidden])) .tl-row1 > .tl-scan { position: absolute; z-index: 1; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; }
+#shell .tl-lib:not(.tl-empty) .tl-tools { position: relative; padding-bottom: 72px; }
+#shell .tl-lib:not(.tl-empty) .tl-tools::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 64px; height: 1px; background: var(--tl-hair); }
+/* the mixtape editor is a dark object in every theme (tokens.css: the deck), so the capsules drawn in it take the deck's roles */
+:root[data-theme="light"] .ed { --hy-ground: var(--hy-deck-ground); --hy-control: var(--hy-deck-control); --hy-field: #1e1e1e; --hy-pressed: var(--hy-deck-pressed);
+  --hy-edge: #74747f; --hy-ink: var(--hy-deck-ink); --hy-ink-2: var(--hy-deck-ink-2); --hy-ink-3: var(--hy-deck-ink-3);
+  --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }
+/* a landscape phone has little height and the pop-over little width: the two capsules stand alone (their options say what they are; each
+ * group keeps its name for TalkBack), and the foot is tighter, so the pop-over stays clear of the round search key in the corner */
+#shell .tl-lib.tl-landscape .tl-tools { padding: 10px 12px 62px; }
+#shell .tl-lib.tl-landscape .tl-tools .tl-row::before { display: none; }
+#shell .tl-lib.tl-landscape .tl-tools .tl-row + .tl-row { margin-top: 8px; }
+#shell .tl-lib.tl-landscape:not(.tl-empty) .tl-tools::after { bottom: 56px; }
+#shell .tl-lib.tl-landscape:not(.tl-empty) .tl-bar:has(> .tl-tools:not([hidden])) .tl-row1 > .tl-scan { bottom: 7px; }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBytesTags, parseNumberPair } from '../src/tags.js';
-import { makeMp3, makeFlac, makeOgg, makeM4a, JPEG, cat } from './support/tagfix.mjs';
+import { makeMp3, makeFlac, makeOgg, makeOggFlac, makeAdts, makeM4a, JPEG, cat } from './support/tagfix.mjs';
 
 const T = { title: 'Song', artist: 'Band', albumArtist: 'Various', album: 'Hits', track: '3/12', disc: '2/2', genre: 'Rock' };
 
@@ -105,7 +105,7 @@ test('mp3Duration: Xing frame count is exact, CBR is estimated from the audio by
 
 test('readBytesTags: an ID3v2 MP3 without TLEN gets a duration from its first frame; duration:false skips it; the flag is set', async () => {
   const hdr = [0xff, 0xfb, 0x90, 0x00];                                   // MPEG1 L3 128 kbps 44.1 kHz stereo
-  const audio = new Uint8Array(16000 * 12); audio.set(hdr);                // 12 s of 128 kbps
+  const audio = new Uint8Array(16000 * 12); for (let o = 0; o + 4 <= audio.length; o += 417) audio.set(hdr, o);   // 12 s of 128 kbps: back-to-back 417-byte frames, as a real file has
   const tag = new Uint8Array(10 + 40); tag.set([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 40]);                 // ID3v2.3, size 40
   const f = (id, text) => { const t = new TextEncoder().encode('\0' + text); const o = new Uint8Array(10 + t.length); o.set(new TextEncoder().encode(id)); o[7] = t.length; o.set(t, 10); return o; };
   const fr = f('TIT2', 'Hi'); tag.set(fr, 10);
@@ -129,4 +129,22 @@ test('m4a codec: mp4a is aac, alac is flagged (the WebView cannot decode ALAC), 
   assert.equal((await readBytesTags(makeM4a({ title: 'A' }, { durationSec: 5, codec: 'mp4a' }))).codec, 'aac');
   assert.equal((await readBytesTags(makeM4a({ title: 'L' }, { durationSec: 5, codec: 'alac' }))).codec, 'alac');
   assert.equal((await readBytesTags(makeM4a({ title: 'N' }, { durationSec: 5 }))).codec, undefined);
+});
+
+// ── R7: Ogg FLAC tags and length; a raw .aac (ADTS) length, with and without an ID3 tag in front ──
+test('R7: Ogg FLAC: the comments and the STREAMINFO length are read (the granule when STREAMINFO gives no total)', async () => {
+  const r = await readBytesTags(makeOggFlac([['TITLE', 'Ogg Flac'], ['ARTIST', 'Tester'], ['ALBUM', 'OF'], ['TRACKNUMBER', '3/9']], { seconds: 750.5 }));
+  assert.equal(r.title, 'Ogg Flac'); assert.equal(r.artist, 'Tester'); assert.equal(r.album, 'OF'); assert.equal(r.trackNo, 3); assert.equal(r.trackTotal, 9);
+  assert.ok(Math.abs(r.durationSec - 750.5) < 0.01, 'streaminfo ' + r.durationSec);
+  const g = await readBytesTags(makeOggFlac([['TITLE', 'G']], { seconds: 61.25, streamTotal: false }));
+  assert.equal(g.title, 'G'); assert.ok(Math.abs(g.durationSec - 61.25) < 0.01, 'granule ' + g.durationSec);
+});
+test('R7: a raw .aac (ADTS) gets its real length, with or without an ID3 tag in front (an ID3 tag once sent it down the MP3 path: 1536 s for 750 s)', async () => {
+  const secs = (frames) => frames * 1024 / 44100;
+  const plain = await readBytesTags(makeAdts({ frames: 4000 }));
+  assert.ok(Math.abs(plain.durationSec - secs(4000)) < 0.05, 'plain ' + plain.durationSec); assert.equal(plain.durationFromFrames, true);
+  const tagged = await readBytesTags(cat(makeMp3({ title: 'Raw AAC', artist: 'Tester' }, { audioBytes: 0 }), makeAdts({ frames: 4000, vary: true })));
+  assert.equal(tagged.title, 'Raw AAC');
+  assert.ok(Math.abs(tagged.durationSec - secs(4000)) / secs(4000) < 0.02, 'tagged ' + tagged.durationSec);
+  assert.equal((await readBytesTags(makeAdts({ frames: 4000 }), { duration: false })).durationSec, undefined, 'duration:false skips the read');
 });

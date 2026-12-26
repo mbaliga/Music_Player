@@ -3,7 +3,7 @@
 // M = 14000 points along the spiral u in [0,1] (u = 0 outer groove ... 1 inner). Point i sits at radius rU[i] = rOf(u) and
 // angle thU[i] = thG(u) on the DISC; the disc is rotated by phi(s) = thS(s) - thG(s) so the groove point under the stylus is always
 // the one at the stylus (playhead stays put, even while scratching). Each point carries a peak pair envHi/envLo (-1..1); the drawn
-// ribbon is r + envHi*amp .. r + envLo*amp, amp = b + (G - b) * exp(-((u - s)/w)^2) * wv   (b .9, G 25, w .17/TURNS):
+// ribbon is r + envHi*amp .. r + envLo*amp, amp = b + (G - b) * exp(-((u - s)/w)^2) * wv   (b 2.4, G 25, w .17/TURNS; b was .9, which left the far turns as even hairlines):
 // the part near the playhead is magnified, the rest tiny.
 //
 // PEAKS (docs/TURNTABLE.md "Peaks vs the app envelope"): computePeaks needs min/max per bin of the REAL decoded samples. The app's
@@ -14,7 +14,7 @@ import { C, R_START, TURNS, rOf, thG } from './geometry.js';
 
 export const M = 14000;
 export { TURNS };
-export const AMP = Object.freeze({ base: 0.9, peak: 25, width: 0.17 / TURNS, widthHi: 2.6 });
+export const AMP = Object.freeze({ base: 2.4, peak: 25, width: 0.17 / TURNS, widthHi: 2.6 });
 export const BUMP_STEP = 48;
 export const MAX_PER_BIN = 512;       // highlight ribbon chunk (points)
 
@@ -84,6 +84,34 @@ export function fillRibbon(pts, T, env, s, wv, th0) {
     const k = 4 * i;
     pts[k] = C.x + ro * c; pts[k + 1] = C.y + ro * sn;
     pts[k + 2] = C.x + ri * c; pts[k + 3] = C.y + ri * sn;
+  }
+}
+/** fillRibbon over [i0, i1] only, from any peak pair (hi, lo: arrays indexed like env.hi / env.lo); `k` scales the amplitude (the
+ *  loupe's core layer). Same geometry as fillRibbon, so a range drawn this way lies exactly on the spiral. No allocation. */
+export function fillRibbonRange(pts, T, hi, lo, s, wv, th0, i0, i1, k = 1) {
+  const { n, rU, cU, sU } = T;
+  const c0 = Math.cos(th0), s0 = Math.sin(th0);
+  const { base, peak, width } = AMP;
+  const gm = peak - base;
+  for (let i = Math.max(0, i0); i <= Math.min(n - 1, i1); i++) {
+    const d = (i / (n - 1) - s) / width;
+    const amp = (base + gm * Math.exp(-d * d) * wv) * k;
+    const c = cU[i] * c0 - sU[i] * s0, sn = sU[i] * c0 + cU[i] * s0, r = rU[i];
+    const ro = r + hi[i] * amp + 0.4, ri = r + lo[i] * amp - 0.4, q = 4 * i;
+    pts[q] = C.x + ro * c; pts[q + 1] = C.y + ro * sn;
+    pts[q + 2] = C.x + ri * c; pts[q + 3] = C.y + ri * sn;
+  }
+}
+/** The loupe's two envelopes over [i0, i1]: the peaks smoothed a little (1-2-1, so a single noisy bin never spikes the magnified edge)
+ *  into hiS / loS, and the body: the mean level over +-r bins (an RMS-like inner band, as a waveform view draws it) into core. */
+export function loupeEnvelopes(env, i0, i1, hiS, loS, core, r = 5) {
+  const n = env.n, H = env.hi, L = env.lo;
+  for (let i = Math.max(0, i0); i <= Math.min(n - 1, i1); i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    hiS[i] = (H[a] + 2 * H[i] + H[b]) / 4; loS[i] = (L[a] + 2 * L[i] + L[b]) / 4;
+    let sum = 0, cnt = 0;
+    for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { sum += (H[j] - L[j]) * 0.5; cnt++; }
+    core[i] = cnt ? sum / cnt : 0;
   }
 }
 /** playhead index and the highlight window */

@@ -86,6 +86,14 @@ const global = typeof window !== 'undefined' ? window : globalThis;
   function mix(a, b, t) { var A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map(function (v, i) { return v + (B[i] - v) * t; })); }
   function shade(c, t) { return t < 0 ? mix(c, '#000000', -t) : mix(c, '#ffffff', t); }
   function lum(c) { var a = hex2rgb(c); return (0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]) / 255; }
+  /* WCAG contrast of two hex colours; the colour of `cands` that reads best on `bg` (R8-19: the side letter on its badge) */
+  function relLum(c) { var a = hex2rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; }
+  function contrast(a, b) { var x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function bestOn(bg, cands) { var best = cands[0], k = -1; cands.forEach(function (c) { var r = contrast(c, bg); if (r > k + 0.01) { k = r; best = c; } }); return best; }
+  /* the side letter on its badge: the paper's colour while that reads (3:1 or more), else whichever of the ink, white or near-black reads best */
+  function sideInk(badge, paper, ink) { return contrast(paper, badge) >= 3 ? paper : bestOn(badge, [ink, '#FFFFFF', '#1B1B1B']); }
+  /* a badge as pale (or dark) as the paper under it gets an ink rim, so the disc itself still shows */
+  function badgeRim(badge, paper, ink) { return contrast(badge, paper) < 1.5 ? ' stroke="' + ink + '" stroke-opacity=".45" stroke-width="2"' : ''; }
   function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -100,7 +108,7 @@ const global = typeof window !== 'undefined' ? window : globalThis;
   }
   function strokeAttrs(o) { return o.stroke ? ' stroke="' + o.stroke + '" stroke-width="' + (o.sw || 1) + '"' + (o.sop != null ? ' stroke-opacity="' + o.sop + '"' : '') : ''; }
   var h = {
-    PRINT: PRINT, esc: esc, mix: mix, shade: shade, lum: lum, text: txt,
+    PRINT: PRINT, esc: esc, mix: mix, shade: shade, lum: lum, text: txt, contrast: contrast, sideInk: sideInk, badgeRim: badgeRim,
     rect: function (x, y, w, hh, fill, o) { o = o || {}; return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="' + (o.rx || 0) + '" fill="' + fill + '"' + (o.op != null ? ' fill-opacity="' + o.op + '"' : '') + strokeAttrs(o) + (o.rot ? ' transform="rotate(' + o.rot + ' ' + (x + w / 2) + ' ' + (y + hh / 2) + ')"' : '') + '/>'; },
     circle: function (x, y, r, fill, o) { o = o || {}; return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '"' + (o.op != null ? ' fill-opacity="' + o.op + '"' : '') + strokeAttrs(o) + '/>'; },
     ellipse: function (x, y, rx, ry, fill, o) { o = o || {}; return '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="' + fill + '"' + (o.op != null ? ' fill-opacity="' + o.op + '"' : '') + strokeAttrs(o) + (o.rot ? ' transform="rotate(' + o.rot + ' ' + x + ' ' + y + ')"' : '') + '/>'; },
@@ -314,7 +322,10 @@ const global = typeof window !== 'undefined' ? window : globalThis;
       out += '<text x="141" y="107" text-anchor="middle" font-family="' + pen.family + '" font-size="' + (50 * Math.min(pen.k, 1.1)).toFixed(0) + '" fill="' + ink + '" fill-opacity=".9">' + esc(side) + '</text><path d="M170 54V130" stroke="' + rule + '" stroke-opacity=".35"/>';
       x0 = 184;
     } else if (F.badge === 'dot') {
-      out += '<circle cx="146" cy="92" r="24" fill="' + S.accent + '"/><text x="146" y="101" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + S.paper + '">' + esc(side) + '</text>';
+      // R8-19: the letter takes the paper's colour while that reads on the badge (3:1 or more), else whichever of the ink, white or near-black
+      // reads best, so it never vanishes into a pale accent; a badge as pale as the paper gets an ink rim, so the disc itself still shows
+      var dotInk = sideInk(S.accent, S.paper, ink), rim = badgeRim(S.accent, tone, ink);
+      out += '<circle cx="146" cy="92" r="24" fill="' + S.accent + '"' + rim + '/><text x="146" y="101" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + dotInk + '" data-part="side-letter">' + esc(side) + '</text>';
       x0 = 188;
     } else if (F.badge === 'ring') {
       out += '<circle cx="146" cy="92" r="24" fill="none" stroke="' + ink + '" stroke-opacity=".7" stroke-width="2.2"/><text x="146" y="101" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + ink + '">' + esc(side) + '</text>';
@@ -326,13 +337,16 @@ const global = typeof window !== 'undefined' ? window : globalThis;
       var s = pen.upper ? String(str).toUpperCase() : String(str);
       return '<text x="' + x0 + '" y="' + y + '" font-family="' + pen.family + '" font-size="' + size.toFixed(1) + '" fill="' + ink + '" fill-opacity="' + op + '" letter-spacing="' + pen.ls + '" data-fit="' + maxW + '" data-size="' + size.toFixed(1) + '" transform="rotate(' + pen.tilt + ' ' + x0 + ' ' + y + ')">' + esc(s) + '</text>';
     }
-    out += line(105, T.title, 36 * pen.k, 0.95) + line(67, T.subtitle, 19 * pen.k, 0.8) + line(131, T.note, 14.5 * pen.k, 0.72);
+    // R6-20: the automatic second line ("Side A · 12 songs", src/mixtape.js autoNote) is not drawn: at a phone's size it came out about 5 px
+    // high, and the big side letter on the label and the editor's gauges already say both. A note the owner of the tape wrote is drawn.
+    var note = /^side [ab] · \d+ songs?$/i.test(String(T.note || '').trim()) ? '' : T.note;
+    out += line(105, T.title, 36 * pen.k, 0.95) + line(67, T.subtitle, 19 * pen.k, 0.8) + line(131, note, 14.5 * pen.k, 0.72);
     return out + '</g></g>';
   }
 
   /* developer overlay: reel mounts, clip regions, writing rows */
   function guidesLayer(c) {
-    var mk = '#FF2BD6', cy = '#00B7FF', s = '<g data-layer="guides" pointer-events="none" font-family="ui-monospace,Menlo,monospace" font-size="11">';
+    var mk = '#FF2BD6', cy = '#00B7FF', s = '<g data-layer="guides" pointer-events="none" font-family="JetBrains Mono, ui-monospace,Menlo,monospace" font-size="11">';
     var P = GEO.pill;
     if (c.F.reelsIn === 'pill') s += '<rect x="' + P.x + '" y="' + P.y + '" width="' + P.w + '" height="' + P.h + '" rx="' + P.r + '" fill="none" stroke="' + mk + '" stroke-dasharray="5 4"/>';
     else s += '<path d="' + GEO.panel + '" fill="none" stroke="' + mk + '" stroke-dasharray="5 4"/>';
@@ -350,20 +364,38 @@ const global = typeof window !== 'undefined' ? window : globalThis;
   }
 
   /* ---- DOM: mount, fit text, light ---------------------------------------------- */
+  // -> true when every label line could be measured (the svg is in the page and laid out). A line measured as 0 wide (the svg not in the
+  // page yet, or in a part that is not laid out, as a jacket built before its stack is shown) keeps its full size, so it would run past
+  // the label and be cut mid-word ("VARIOUS VOICES / VARIOUS ARTIST"): such an svg is watched and fitted once it is laid out (watchFit).
   function fit(svg) {
-    var els = svg.querySelectorAll('text[data-fit]');
+    var els = svg.querySelectorAll('text[data-fit]'), ok = true;
     for (var i = 0; i < els.length; i++) {
       var t = els[i], max = +t.getAttribute('data-fit'), size = +t.getAttribute('data-size'), w = 0;
       t.setAttribute('font-size', size); t.removeAttribute('textLength'); t.removeAttribute('lengthAdjust');
       try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
+      if (!(w > 0) && /\S/.test(t.textContent || '')) { ok = false; continue; }
       if (w > max) {
         t.setAttribute('font-size', Math.max(size * 0.62, size * max / w).toFixed(2));
         try { w = t.getComputedTextLength(); } catch (e) { w = 0; }
         if (w > max + 0.5) { t.setAttribute('textLength', max); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
       }
     }
+    return ok;
   }
-  function refitAll() { var all = document.querySelectorAll('svg[data-cassette]'); for (var i = 0; i < all.length; i++) fit(all[i]); }
+  // an svg whose labels could not be measured yet is fitted when it gets a size (ResizeObserver fires on its first layout), else on
+  // the next frames; a few tries at most, so a tape that is never shown costs nothing
+  var fitRO = null;
+  function watchFit(svg) {
+    var RO = global.ResizeObserver;
+    if (RO) {
+      if (!fitRO) fitRO = new RO(function (list) { for (var i = 0; i < list.length; i++) { var e = list[i]; if (e.contentRect.width > 0 && fit(e.target)) fitRO.unobserve(e.target); } });
+      fitRO.observe(svg);
+      return;
+    }
+    var tries = 0, raf = global.requestAnimationFrame || function (f) { return setTimeout(f, 32); };
+    (function again() { raf(function () { if (!fit(svg) && ++tries < 30) again(); }); })();
+  }
+  function refitAll() { var all = document.querySelectorAll('svg[data-cassette]'); for (var i = 0; i < all.length; i++) if (!fit(all[i])) watchFit(all[i]); }
   if (global.document && document.fonts) {
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', refitAll);
     document.fonts.ready && document.fonts.ready.then(refitAll);
@@ -373,9 +405,10 @@ const global = typeof window !== 'undefined' ? window : globalThis;
     opts = opts || {};
     var handle = { el: el, cfg: Object.assign({}, cfg), svg: null, reels: {}, light: null };
     function draw() {
+      if (handle.svg && fitRO) fitRO.unobserve(handle.svg);   // the old drawing is gone: stop watching it
       el.innerHTML = render(handle.cfg);
       var svg = handle.svg = el.firstChild;
-      fit(svg);
+      if (!fit(svg)) watchFit(svg);
       handle.reels = { left: svg.querySelector('[data-reel="left"]'), right: svg.querySelector('[data-reel="right"]') };
       if (handle.light) handle.setLight(handle.light.x, handle.light.y);
       if (opts.onRender) opts.onRender(handle);

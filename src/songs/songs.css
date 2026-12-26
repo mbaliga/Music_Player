@@ -1,19 +1,33 @@
-/* songs.css — the Songs section (src/songs/songs-view.js). Colours come from the app tokens so every theme works. */
+/* songs.css — the Songs section (src/songs/songs-view.js, songs-arc.js). Every colour is a Hyle token (src/hyle/tokens.css) or one of the
+   app's theme roles hyle.css maps onto Hyle (--ink, --ink2, --surface, --surface2, --border, --violet, --on-accent), so every theme and the
+   chosen accent apply; shades are those mixed with transparency. */
 .sg-host { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .sg { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .sg-bar { flex: none; padding: 0 12px 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.sg-row1 { display: flex; gap: 8px; align-items: center; }
-.sg-search { flex: 1; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); font: 16px/1.2 system-ui, sans-serif; outline: none; -webkit-appearance: none; appearance: none; }
+.sg-row1 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* sort and filter: one key (R2-09), the filter capsule and the sort choice open under it on their own lines, so nothing is cut */
+.sg-tools { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
+.sg-tools[hidden] { display: none; }
+.sg-tools > .sg-search { flex: none; }   /* its own 48 px line (a column: a 100 % basis would be a height) */
+.sg-chip.sg-toolkey { display: inline-flex; align-items: center; gap: 8px; position: relative; isolation: isolate; border: 0; color: var(--ink); --hy-ah: 48px; }
+.sg-toolic { display: inline-flex; line-height: 0; }
+.sg-toolkey[aria-expanded="true"] .sg-toolic svg { transform: rotate(180deg); }
+/* a filter is on while the panel is shut: a filled mark on the key (a shape, not a colour alone) */
+.sg-toolkey[data-active="true"][aria-expanded="false"] .sg-toollbl::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 2px; background: currentColor; vertical-align: 1px; }
+.sg-search { flex: 1 1 100%; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--ink); font: 16px/1.2 var(--ui-font); outline: none; -webkit-appearance: none; appearance: none; }
 .sg-search::placeholder { color: var(--ink2); }
-.sg-search:focus-visible { border-color: var(--secondary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--secondary) 40%, transparent); }
+.sg-search:focus-visible { border-color: var(--hy-accent-ink); box-shadow: 0 0 0 2px var(--hy-accent-wash); }
 .sg-search::-webkit-search-cancel-button { height: 20px; width: 20px; }
-.sg-chip { flex: none; min-height: 48px; min-width: 48px; padding: 0 12px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface2); color: var(--ink); font: 600 13px/1 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
-.sg-chip.active { background: var(--secondary); border-color: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); }
+/* the keys of the bar (src/hyle/hyle.css draws them in the Hyle key family: hard, square outsides with a round part where the key acts:
+   Right now leaves by its round end, Sort and filter opens by its outlets); Select is a state key, chosen = the one filled look. 48 px targets. */
+.sg-chip { flex: none; min-height: 48px; min-width: 48px; padding: 0 14px; border-radius: var(--hy-hard, 2.4px); border: 1px solid var(--border); background: transparent; color: var(--ink2); font: 500 13px/1 var(--ui-font); cursor: pointer; white-space: nowrap; }
+.sg-chip.active, .sg-chip[aria-pressed="true"] { background: var(--hy-accent-ink); border-color: var(--hy-accent-ink); color: var(--hy-on-accent-ink); font-weight: 650; }
 .sg-chip:active { transform: scale(.96); }
-.sg-chip:focus-visible, .sg-act:focus-visible, .sg-main:focus-visible, .sg-add:focus-visible, .sg-scroll:focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
-.sg-count { font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 20px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sg-sorts { min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; touch-action: pan-x; }
-.sg-sorts::-webkit-scrollbar { display: none; }
+.sg-chip:focus-visible, .sg-act:focus-visible, .sg-main:focus-visible, .sg-add:focus-visible, .sg-scroll:focus-visible { outline: 2px solid var(--hy-accent-ink); outline-offset: 2px; }
+.sg-row2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sg-count { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 20px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-sorts { --cell-h: 48px; min-width: 0; }
+.sg-sorts > .hy-cell { padding-left: 6px; padding-right: 6px; }
 .sg-list { flex: 1; min-height: 0; position: relative; }
 .sg-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; outline: none; scrollbar-width: none; }
 .sg-scroll::-webkit-scrollbar { display: none; }
@@ -24,7 +38,8 @@
 .sg-title { font-size: 16px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-sub { font-size: 12px; line-height: 1.25; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-dur { flex: none; font-size: 12px; color: var(--ink2); min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-.sg-add { flex: none; width: 48px; height: 48px; border-radius: 24px; border: 0; background: none; color: var(--secondary); font: 400 26px/1 system-ui, sans-serif; cursor: pointer; }
+.sg-add { flex: none; width: 48px; height: 48px; border-radius: 24px; border: 0; background: none; color: var(--secondary); font: 400 26px/1 var(--ui-font); cursor: pointer; }
+.sg-add[data-form="more"] { display: grid; place-items: center; color: var(--ink2); }
 .sg-add:active { background: color-mix(in srgb, var(--secondary) 22%, transparent); }
 .sg-chk { display: none; flex: none; width: 24px; height: 24px; margin: 0 6px 0 12px; border-radius: 50%; border: 2px solid var(--ink2); box-sizing: border-box; }
 .sg-selecting .sg-chk { display: block; }
@@ -36,6 +51,67 @@
 .sg-item.cur:focus-within, .sg-scroll:focus-visible .sg-item.cur { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .sg-item.unsup .sg-title { color: var(--ink2); font-weight: 500; }
 .sg-item.unsup .sg-sub { font-style: italic; }
+/* the grid rung: each song a tile, a small record with the title's initial on its label, the title and artist under it. The tiles are placed
+   by songs-view.js (translate + width); the A-Z rail keeps its column on the right. */
+.sg-art { display: none; }
+.sg-grid .sg-item { height: 184px; padding: 0; border: 0; border-radius: 16px; background: var(--surface2); flex-direction: column; align-items: stretch; }
+.sg-grid .sg-main { height: 100%; align-items: center; justify-content: flex-start; gap: 3px; padding: 12px 8px 8px; text-align: center; border-radius: 16px; }
+.sg-grid .sg-art { display: grid; place-items: center; flex: none; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 50%;
+  background: radial-gradient(circle, var(--violet) 0 22px, var(--hy-control-groove) 22.5px 23.5px, transparent 24px),
+              repeating-radial-gradient(circle, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px);
+  box-shadow: 0 0 0 1px var(--hy-control-rim-soft), 0 3px 8px color-mix(in srgb, var(--hy-color-palette-field-void) 40%, transparent);
+  font: 700 18px/1 var(--ui-font); }
+/* a song with no album: the accent disc with the title's initial in the accent's contrast ink */
+.sg-grid .sg-art-l { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--violet); color: var(--on-accent); }
+.sg-cover { display: none; }
+/* R3-10 (round 3's own fix painted each tile's label in its album's two hues, and they came out nearly alike): a song on an album wears that album's sleeve, the same cover the Records carousel shows (songs-view.js paints it, or sets the
+   embedded artwork as its background), with the record peeking out of its open side, so the grid reads as records and each album as itself */
+.sg-grid .sg-art[data-art="cover"] { position: relative; width: 104px; height: 88px; border-radius: 0; background: none; box-shadow: none;
+  align-self: flex-start; margin-left: max(0px, min(calc((100% - 104px) / 2), calc(100% - 148px))); }   /* centred, but clear of the tile's More key (top right, 48 px): R6-18 */
+.sg-grid .sg-art[data-art="cover"] .sg-art-l { display: none; }
+.sg-grid .sg-art[data-art="cover"]::before { content: ''; position: absolute; right: 0; top: 4px; width: 80px; height: 80px; border-radius: 50%;
+  background: radial-gradient(circle, var(--hy-control-surface) 0 3px, color-mix(in srgb, var(--hy-color-palette-field-void) 60%, transparent) 3.5px 15px, transparent 15.5px),
+              repeating-radial-gradient(circle, var(--hy-control-surface) 0 1.5px, var(--hy-control-groove) 1.5px 3px);
+  box-shadow: 0 0 0 1px var(--hy-control-rim-soft); }
+/* R8-09: a song from a CD album shows a CD peeking out (the carousel's and the CD player's disc: the same silver sweep as fx.css's CD), with its
+   clear hub and the hole through it, never a black record */
+.sg-grid .sg-art[data-art="cover"][data-kind="cd"]::before {
+  --sg-cd: color-mix(in srgb, var(--hy-color-palette-ink-pure) 80%, var(--hy-color-palette-provenance-cloud));
+  background: radial-gradient(circle closest-side, var(--surface2) 0 12%, color-mix(in srgb, var(--hy-color-palette-ink-pure) 35%, transparent) calc(12% + .5px) 36%, var(--hy-color-palette-material-stone) calc(36% + .5px) calc(38% + .5px), transparent calc(38% + 1px)),
+              conic-gradient(from 20deg, var(--sg-cd), var(--hy-color-palette-material-stone), var(--hy-color-palette-ink-pure), var(--hy-color-palette-material-stone), var(--sg-cd));
+  box-shadow: 0 0 0 1px var(--hy-control-rim-soft), inset 0 0 0 1px color-mix(in srgb, var(--hy-color-palette-field-void) 25%, transparent); }
+.sg-grid .sg-art[data-art="cover"] .sg-cover { display: block; position: absolute; left: 0; top: 0; width: 88px; height: 88px; border-radius: 4px; overflow: hidden;
+  background: var(--hy-control-surface) center / cover no-repeat;
+  box-shadow: 0 0 0 1px var(--hy-control-rim-soft), 3px 0 8px color-mix(in srgb, var(--hy-color-palette-field-void) 45%, transparent); }
+.sg-cover canvas { display: block; width: 100%; height: 100%; }
+.sg-cover canvas[hidden] { display: none; }
+/* R6-18: the More key never stands on the art. A narrow tile (a 360 px phone, a small landscape phone's five columns) draws the sleeve and
+   its record smaller, so both fit left of the key with a gap; each tile is its own size container. */
+.sg-grid .sg-item { container: sgtile / inline-size; }
+.sg-grid .sg-art:not([data-art="cover"]) { align-self: flex-start; margin-left: max(0px, min(calc((100% - 84px) / 2), calc(100% - 128px))); }
+@container sgtile (max-width: 151.98px) { .sg-grid .sg-art:not([data-art="cover"]) { width: 70px; height: 70px; margin-left: max(0px, min(calc((100% - 70px) / 2), calc(100% - 114px))); } }
+@container sgtile (max-width: 167.98px) {
+  .sg-grid .sg-art[data-art="cover"] { width: 86px; height: 72px; margin-left: max(0px, min(calc((100% - 86px) / 2), calc(100% - 130px))); }
+  .sg-grid .sg-art[data-art="cover"]::before { top: 3px; width: 66px; height: 66px; }
+  .sg-grid .sg-art[data-art="cover"] .sg-cover { width: 72px; height: 72px; }
+}
+@container sgtile (max-width: 151.98px) {
+  .sg-grid .sg-art[data-art="cover"] { width: 74px; height: 62px; margin-left: max(0px, min(calc((100% - 74px) / 2), calc(100% - 118px))); }
+  .sg-grid .sg-art[data-art="cover"]::before { top: 3px; width: 56px; height: 56px; }
+  .sg-grid .sg-art[data-art="cover"] .sg-cover { width: 62px; height: 62px; }
+}
+/* title and artist wrap (two lines each at most, whole words) instead of being cut with an ellipsis; the tile is tall enough for both */
+.sg-grid .sg-title, .sg-grid .sg-sub { max-width: 100%; white-space: normal; overflow-wrap: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.sg-grid .sg-title { font-size: 14px; line-height: 1.25; }
+.sg-grid .sg-sub { line-height: 1.25; }
+.sg-grid .sg-dur { display: none; }
+.sg-grid .sg-add { position: absolute; top: 2px; right: 2px; }
+.sg-grid .sg-chk { position: absolute; top: 10px; left: 0; z-index: 1; background: var(--surface2); }
+.sg-grid .sg-item.on::before { left: 12px; right: 12px; top: auto; bottom: 0; width: auto; height: 3px; }
+/* the playing tile: its title in the accent and a bar under it (a cue that survives greyscale) */
+.sg-grid .sg-item.on .sg-title { font-weight: 700; }
+.sg-grid .sg-item.sel { background: color-mix(in srgb, var(--secondary) 16%, var(--surface2)); }
+
 /* fast scroller */
 .sg-rail { position: absolute; top: 0; right: 0; bottom: 0; width: 40px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 0; box-sizing: border-box; touch-action: none; cursor: pointer; z-index: 2; user-select: none; -webkit-user-select: none; }
 .sg-rl { font-size: 12px; line-height: 17px; font-weight: 700; color: var(--ink2); pointer-events: none; }
@@ -43,11 +119,12 @@
 .sg-thumb { position: absolute; right: 2px; top: 4px; width: 6px; height: 56px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); pointer-events: none; }
 .sg-rail:not(.sg-nolet) .sg-thumb { opacity: .0; }
 .sg-rail.sg-nolet { background: linear-gradient(to left, color-mix(in srgb, var(--ink) 6%, transparent), transparent); }
-.sg-bubble { position: absolute; right: 52px; top: 50%; transform: translateY(-50%); z-index: 3; min-width: 64px; height: 64px; padding: 0 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); font: 700 30px/1 system-ui, sans-serif; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.sg-bubble { position: absolute; right: 52px; top: 50%; transform: translateY(-50%); z-index: 3; min-width: 64px; height: 64px; padding: 0 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--secondary); color: var(--on-accent); font: 700 30px/1 var(--ui-font); pointer-events: none; box-shadow: 0 6px 20px color-mix(in srgb, var(--hy-color-palette-field-void) 40%, transparent); }
 .sg-bubble[hidden] { display: none; }
 .sg-bubble-wide { font-size: 20px; }
 .sg-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.6; }
 .sg-empty[hidden] { display: none; }
+.sg-empty .sg-act { flex: none; min-width: 180px; }   /* one key under the words, not a column-tall block */
 .sg-empty b { color: var(--ink); font-size: 17px; }
 /* selection bar */
 .sg-selbar { flex: none; display: grid; gap: 4px; padding: 8px 12px calc(10px + var(--safe-bottom, 0px)); background: var(--surface2); border-top: 1px solid var(--border); position: relative; z-index: 5; }
@@ -55,14 +132,131 @@
 .sg-seltop { display: flex; align-items: center; gap: 8px; }
 .sg-selinfo { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sg-selacts { display: flex; flex-wrap: wrap; gap: 8px; }
-.sg-act { flex: 1 1 150px; min-height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: 700 14px/1.2 system-ui, sans-serif; cursor: pointer; }
-.sg-act-main { background: var(--secondary); border-color: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); }
+.sg-act { flex: 1 1 150px; min-height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font: 700 14px/1.2 var(--ui-font); cursor: pointer; }
+.sg-act-main { flex: 1 0 auto; white-space: nowrap; background: var(--secondary); border-color: var(--secondary); color: var(--on-accent); }   /* "Make tape from 3 songs" stays one line beside its round end: where it and Add to tape do not fit side by side, each takes its own row (R7) */
 .sg-act:disabled { opacity: .45; cursor: default; }
 .sg-act:active:not(:disabled) { transform: scale(.98); }
 @media (max-height: 520px) {
-  .sg-bar { grid-template-columns: minmax(160px, 1fr) auto minmax(0, 1.5fr); align-items: center; gap: 8px; padding-bottom: 2px; }
-  .sg-row1 { order: 1; } .sg-count { order: 2; } .sg-sorts { order: 3; }
+  .sg-bar { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 12px; padding-bottom: 2px; }
+  .sg-row1 { order: 1; } .sg-row2 { order: 2; } .sg-tools { order: 3; grid-column: 1 / -1; flex-direction: row; } .sg-tools > .sg-search { flex: 1 1 200px; } .sg-tools > .sg-sorts { flex: 2 1 340px; }
   /* landscape: the selection bar is ONE row (count + Select all + Done | Make tape + Add to tape) so the list keeps its height */
   .sg-selbar { padding-top: 4px; padding-bottom: calc(4px + var(--safe-bottom, 0px)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 12px; } .sg-selacts { flex-wrap: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .sg-chip:active, .sg-act:active { transform: none; } }
-@media (max-width: 400px) { .sg-sorts { gap: 4px; } .sg-sorts .sg-chip { padding: 0 9px; min-width: 0; } }
+@media (max-width: 400px) { .sg-sorts > .hy-cell { font-size: 12.5px; padding-left: calc(var(--hy-lean) + 1px); padding-right: calc(var(--hy-lean) + 1px); } }
+
+/* ── the arc (src/songs/songs-arc.js): the bespoke rung. A dark machined dial whatever the theme (like the radio tuner's glass): ticks in
+   ink, the pointer and the chosen spoke in the accent. Portrait: the dial hugs the bottom edge; landscape: the left edge. ─────────────── */
+.sg[hidden], .sa[hidden] { display: none; }
+/* the dial's own inks (it is dark in every theme): --sa-ink the lit ticks, --sa-dim the quiet tick marks (graphics, 3:1 is enough),
+   --sa-label any TEXT on the dial (the scale and the spoke names: ink at 72 %, about 8:1 on the face), --sa-faint the spoke lines */
+.sa { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
+  --sa-ink: var(--hy-color-palette-ink-full); --sa-dim: var(--hy-color-palette-ink-dim); --sa-faint: var(--hy-color-palette-ink-faint);
+  --sa-label: color-mix(in srgb, var(--hy-color-palette-ink-pure) 72%, transparent); }
+.sa-spk { --hy-accent-ink: var(--hy-deck-accent-ink); --hy-on-accent-ink: var(--hy-deck-on-accent-ink); }   /* the dial is dark in every theme: its accent ink is the dark one */
+.sa-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 0 12px; }
+.sa-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.sa-title { display: inline-flex; align-items: center; }
+.sa-note.hy-note { flex: none; padding: 0 2px; margin: 0 0 8px; }
+.sa-title .hy-info { width: 44px; height: 44px; margin: -12px -10px -12px -2px; }   /* a 44 px key around the printed "i"; the row keeps its height */
+.sa-read { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 6px 2px 10px; }
+.sa-readtop { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sa-cat { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* R9-14: lengths and counts in the UI face with tabular figures, as in the list, grid and tracklists (mono is the deck counter's and the dot display's) */
+.sa-meta { flex: none; font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sa-val { min-width: 0; font-family: var(--ui-font); font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+/* the value under the pointer with its own count beside it (R4-16): "A  12 songs"; the heading above carries the whole count */
+.sa-valrow { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.sa-valrow > .sa-val { flex: 0 1 auto; }
+.sa-valn { flex: none; font-size: 12.5px; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sa-readtop .hy-info { flex: none; width: 44px; height: 44px; margin: -12px -6px -12px -10px; }
+.sa-play { flex: none; min-width: 112px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent); font: 600 15px/1 var(--ui-font); cursor: pointer; white-space: nowrap; }
+.sa-play[hidden] { display: none; }
+.sa-play:focus-visible, .sa-row:focus-visible, .sa-morebtn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sa-list { flex: 1; min-height: 0; margin: 0; padding: 0 0 8px; list-style: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, var(--hy-color-palette-field-void) 0, var(--hy-color-palette-field-void) calc(100% - 28px), transparent);
+  mask-image: linear-gradient(180deg, var(--hy-color-palette-field-void) 0, var(--hy-color-palette-field-void) calc(100% - 28px), transparent); }
+.sa-list::-webkit-scrollbar { display: none; }
+.sa-list[hidden] { display: none; }
+.sa-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 6px; margin: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sa-row:active { background: var(--surface2); }
+.sa-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sa-t { font-size: 15.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-s { font-size: 12.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sa-d { flex: none; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sa-row.on .sa-t, .sa-row.on .sa-d { color: var(--hy-accent-ink); }
+.sa-row.unsup { opacity: .55; }
+/* the values after the one under the pointer: a heading each (a tap turns the dial to it), their songs as plain rows */
+.sa-sec { margin: 6px 0 0; }
+.sa-secbtn { width: 100%; min-height: 44px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px; margin: 0; border: 0;
+  border-top: 1px solid var(--border); border-radius: 0; background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.sa-sect { min-width: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 12px; }
+.sa-secn { flex: none; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sa-secbtn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.sa-morebtn { min-height: 48px; margin: 4px 0; padding: 0 6px; border: 0; background: none; color: var(--ink2); font: 500 13.5px/1.2 var(--ui-font); cursor: pointer; }
+.sa-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.6; }
+.sa-empty[hidden] { display: none; }
+.sa-empty b { color: var(--ink); font-size: 17px; }
+.sa.sa-none .sa-play, .sa.sa-none .sa-val { display: none; }
+
+.sa-dial { flex: none; position: relative; height: clamp(184px, 32vh, 248px); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab;
+  /* the open edge of the dial (where the disc would go on past the page) fades out over --sa-fade instead of being cut by whatever sits
+     below the page (the mini player's band); the spoke names are kept clear of it (songs-arc-model.js spokeLabelRadius, DIAL_FADE_PX / DIAL_FADE_LAND_PX) */
+  --sa-fade: 32px;
+  -webkit-mask-image: linear-gradient(180deg, var(--hy-color-palette-field-void) calc(100% - var(--sa-fade)), transparent);
+  mask-image: linear-gradient(180deg, var(--hy-color-palette-field-void) calc(100% - var(--sa-fade)), transparent); }
+.sa-dial.dragging { cursor: grabbing; }
+.sa[data-orient="landscape"] { flex-direction: row; }
+.sa[data-orient="landscape"] .sa-dial { order: -1; height: auto; width: clamp(192px, 30vw, 248px); --sa-fade: 24px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, var(--hy-color-palette-field-void) var(--sa-fade), var(--hy-color-palette-field-void) calc(100% - var(--sa-fade)), transparent);
+  mask-image: linear-gradient(180deg, transparent, var(--hy-color-palette-field-void) var(--sa-fade), var(--hy-color-palette-field-void) calc(100% - var(--sa-fade)), transparent); }
+/* landscape (R4-07): the list gets the height. The "Songs" heading row goes (the page header names it; its "i" moves into the readout's
+   top line), the readout is ONE band (the heading and the value on the left, Play all on the right), the rows are 48 px, and the list
+   stops short of the round search key's column on the right, so with the page's bottom band given back (last.css) no row ever passes under
+   the key. At 780 x 360 that is five rows. */
+.sa[data-orient="landscape"] .sa-main { padding-left: 4px; }
+.sa[data-orient="landscape"] .sa-head { display: none; }
+.sa[data-orient="landscape"] .sa-note.hy-note { margin: 4px 0; }
+.sa[data-orient="landscape"] .sa-read { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 0 12px; padding: 6px 2px 6px; }
+.sa[data-orient="landscape"] .sa-readtop { grid-column: 1; grid-row: 1; justify-content: flex-start; gap: 8px; align-items: center; min-height: 20px; }
+.sa[data-orient="landscape"] .sa-readtop .sa-meta { margin-left: auto; }
+.sa[data-orient="landscape"] .sa-valrow { grid-column: 1; grid-row: 2; }
+.sa[data-orient="landscape"] .sa-play { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.sa[data-orient="landscape"] .sa-val { font-size: 22px; }
+.sa[data-orient="landscape"] .sa-list { margin-right: calc(var(--rt-key-zone, 76px) - 12px); }
+.sa[data-orient="landscape"] .sa-row { min-height: 48px; }
+.sa[data-orient="landscape"] .sa-secbtn { min-height: 44px; }
+.sa[data-orient="landscape"] .sa-sect { padding-top: 6px; }
+.sa-svg { position: absolute; left: 0; top: 0; display: block; overflow: hidden; pointer-events: none; }
+.sa-knob { position: absolute; inset: 0; z-index: 1; outline: none; }
+.sa-knob:focus-visible { box-shadow: inset 0 0 0 2px var(--violet); border-radius: 16px; }
+.sa-spk { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; }
+.sa-spoke { position: absolute; left: 0; top: 0; min-width: 64px; min-height: 48px; padding: 0 4px; margin: 0; border: 0; border-radius: 10px; background: none; color: var(--sa-label);
+  font: 600 12px/1 var(--ui-mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: color 160ms ease; }
+/* the chosen spoke: the one chosen look of the app (R2-10): a filled tab behind the name, in the accent ink, the name in its contrast colour
+   and heavier. No underline (the 24 Dec ruling). The fill is a shape, so it reads without colour too. */
+.sa-spoke.on { color: var(--hy-on-accent-ink); font-weight: 800; padding-top: 9px; padding-bottom: 9px; border-radius: 24px; background-color: var(--hy-accent-ink); background-clip: content-box; }
+.sa-spoke:focus-visible { outline: 2px solid var(--violet); outline-offset: -4px; }
+
+/* the disc: a machined face (dark, a lit bevel at the rim), the spoke field a step lower than the value ring */
+.sa-g0 { stop-color: var(--hy-control-groove); }
+.sa-g1 { stop-color: var(--hy-control-surface); }
+.sa-g2 { stop-color: var(--hy-control-surface-high); }
+.sa-face { stroke: none; }
+.sa-hub { fill: color-mix(in srgb, var(--hy-color-palette-field-void) 34%, transparent); }
+.sa-tk line { stroke: var(--sa-dim); stroke-width: 1; }
+.sa-tk.lab line { stroke: var(--sa-ink); stroke-width: 1.4; }
+.sa-tk text { font-family: var(--ui-mono); font-size: 12px; fill: var(--sa-label); }
+.sa-tk.on line { stroke: var(--violet); stroke-width: 2; }
+.sa-tk.on text { fill: var(--hy-color-palette-ink-pure); font-weight: 700; }
+.sa-pointer { fill: var(--violet); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--violet) 70%, transparent)); }
+.sa-sp { stroke: var(--sa-faint); stroke-width: 1.2; stroke-linecap: round; }
+.sa-sp.on { stroke: var(--violet); stroke-width: 1.6; }
+.sa-sp.on.in { stroke: color-mix(in srgb, var(--violet) 45%, transparent); }
+.sa-sp-dot { fill: var(--violet); }
+.sa.sa-swap .sa-scale { animation: sa-swap 240ms cubic-bezier(.2, .7, .2, 1); }
+@keyframes sa-swap { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sa.sa-swap .sa-scale { animation: none; } .sa-spoke { transition: none; } .sa-pointer { filter: none; } }
+:root[data-motion="reduce"] .sa.sa-swap .sa-scale { animation: none; }
+:root[data-motion="reduce"] .sa-spoke { transition: none; }
+:root[data-motion="reduce"] .sa-pointer { filter: none; }
+@media (max-width: 400px) { .sa-val { font-size: 24px; } .sa-play { min-width: 96px; padding: 0 16px; } }

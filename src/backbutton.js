@@ -9,6 +9,7 @@
 //
 //   order  layer
 //    100   Device mode lock: Back never unlocks. It shows the unlock hint and is swallowed.
+//     95   a confirmation pop-up                (.hy-sheet, src/ui/confirm.js: Back answers "Take me back")
 //     90   Device mode settings sheet           (.dm-sheet)
 //     85   tape menu / mixtape dialogs          (.mt-dialog, includes .mt-menu-ov)
 //     80   back-of-the-case card                (.bk-ov)
@@ -19,8 +20,9 @@
 //     55   turntable settings sheet             (#deckSheet)
 //     50   drawer                               (explicit: shell.close)
 //     45   mixtape / cassette player            (.tp)
+//     42   a zoomed-out shelf (grid / list)      (.shelf; Back zooms back in to the page's own view)
 //     40   album library zoom-out               (explicit: closeLibrary)
-//     30   any section but Albums               (explicit: shell.go('albums'))
+//     30   any section but the Library home      (explicit: shell.go('library'): Back always returns to the stacks)
 //   else the app minimises (a music player keeps playing; it never exits on Back).
 //
 // The DOM layers are found by selector, so a new overlay of an existing kind is covered without touching this file, and a page that builds
@@ -48,10 +50,12 @@ export function domLayers(doc) {
   });
   const click = (el, sel) => { const b = el && el.querySelector(sel); if (b && b.click) { b.click(); return true; } return false; };
   return [
+    byEscape('confirm', 95, '.hy-sheet', (el) => click(el, '.hy-sheet-back')),
     byEscape('device-sheet', 90, '.dm-sheet', (el) => click(el, '.dm-done')),
     byEscape('mixtape-dialog', 85, '.mt-dialog'),
     byEscape('case-back', 80, '.bk-ov', (el) => click(el, '.chip.ghost')),
     byEscape('cassette-editor', 75, '.ed-ov'),
+    byEscape('shelf', 42, '.shelf'),
     {
       id: 'theme-card', order: 70, isOpen: () => visible(doc.getElementById('themeOverlay')),
       close: () => {
@@ -127,8 +131,8 @@ export function installBackButton(deps = {}) {
   if (deps.library) registry.register('library', { order: 40, isOpen: () => !!deps.library.isOpen(), close: () => deps.library.close() });
   registry.register('section', {
     order: 30,
-    isOpen: () => { const s = shell(); return !!(s && s.current && s.current !== 'albums'); },
-    close: () => shell().go('albums', { close: true }),
+    isOpen: () => { const s = shell(); return !!(s && s.current && s.current !== (deps.home || 'albums')); },
+    close: () => shell().go(deps.home || 'albums', { close: true }),
   });
 
   const back = () => registry.closeTopmost() !== null;

@@ -6,11 +6,12 @@ Usage:  python3 scripts/verify-shell.py [outdir]     Exits non-zero when an asse
 
 Real touch input is sent through CDP (Input.dispatchTouchEvent), so the page sees genuine pointer events.
 Checks: every section closed; drawer open; mid-drag; light theme; mixtape stack with 6 seeded tapes; Albums with a scanned generated
-library; Radio dial; Booth; drag from the 24 px strip opens / flings / cancels; a drag that starts on the platter, the tonearm zone or a
+library; the Radio tuner; Booth; drag from the 24 px strip opens / flings / cancels; a drag that starts on the platter, the tonearm zone or a
 cassette never moves the drawer; vinyl scrub still changes the rate; tap on the card / Esc / menu item close; aria + inert + focus trap;
 last section is remembered; a playing radio station and a playing mixtape survive section changes and show the mini bar.
 """
 import json, math, os, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(ROOT, 'scripts/verify-canned-radio.py')).read()
 src = src[:src.index('def run():')]
@@ -75,7 +76,7 @@ def boot(b, w, h, tag, seed_mix=True, speech=False, light=False):
     if speech: ctx.add_init_script(FAKE_SPEECH)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/index.json' not in m.text and '404' not in m.text else None)
+    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/index.json' not in m.text and '404' not in m.text else None)
     page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)')
     page.wait_for_timeout(600)
@@ -85,10 +86,14 @@ def scan_albums(page, folder, n=1):
     """the library is the stage's zoomed-out view: scan through its toolbar button"""
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(800)
     with page.expect_file_chooser() as fc:
-        page.click('.tl-scan')
+        vc.click_scan(page)
     fc.value.set_files(folder)
     page.wait_for_function('n => window.__rt.app().albums.filter(a => !a.builtin).length >= n', arg=n, timeout=30000)
     page.wait_for_timeout(900)
+    # a first scan with nothing playing lands on the Library home (the stacks, R1-08): the Records stack brings the carousel back
+    if cur(page) == 'library':
+        page.click('#pageLibrary .stk[data-section="albums"]')
+        page.wait_for_function("window.__rt.app().shell().current === 'albums'", timeout=5000); page.wait_for_timeout(700)
     page.evaluate('window.__rt.setZ(0)'); page.wait_for_timeout(700)
 
 def scan(page):
@@ -98,7 +103,7 @@ def pick(page, kind):
     """zoom out, focus the first album of `kind`, tap its first track (the library is the stage's zoomed-out view)"""
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(700)
     page.evaluate("k => { const a = window.__rt.app(); a.tlib.focus(a.albums.findIndex(x => x.kind === k && !x.builtin), {animate: false}); }", kind); page.wait_for_timeout(500)
-    page.locator('.tl-trk').first.click(); page.wait_for_timeout(2500)
+    vc.open_sleeve(page).first.click(); page.wait_for_timeout(2500)   # the tracklist is printed on the sleeve's back: turn it over first
 
 with sync_playwright() as p:
     b = launch(p)
@@ -119,13 +124,14 @@ with sync_playwright() as p:
         shot('albums-closed')
         # the Vinyl player fills the card (src/turntable/); the library is its zoomed-out view
         m = page.evaluate('(() => { const s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(), c = document.getElementById("card").getBoundingClientRect(); return { sw: s.width, sh: s.height, cw: c.width, ch: c.height }; })()')
-        hd = page.evaluate('(() => { const h = document.querySelector("#pageAlbums .page-head").getBoundingClientRect(), s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(); return { h: h.height, bottom: h.bottom, stageTop: s.top, title: (document.querySelector("#pageAlbums .page-title").innerText || "").trim(), titleShown: getComputedStyle(document.querySelector("#pageAlbums .page-title")).display !== "none" }; })()')
+        hd = page.evaluate('(() => { const h = document.querySelector("#pageAlbums .page-head").getBoundingClientRect(), s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(); return { h: h.height, bottom: h.bottom, stageTop: s.top, title: (document.querySelector("#pageAlbums .page-title").innerText || "").trim(), want: (document.querySelector(".drawer-item[data-section=albums]").firstChild.textContent || "").trim(), titleShown: getComputedStyle(document.querySelector("#pageAlbums .page-title")).display !== "none" }; })()')
         check(abs(m['sw'] - m['cw']) < 2 and abs(m['sh'] + hd['h'] - m['ch']) < 2, f'{tag}: the stage fills the Albums card below its header ({m["sw"]:.0f}x{m["sh"]:.0f} + {hd["h"]:.0f} header in {m["cw"]:.0f}x{m["ch"]:.0f})')
-        check(hd['title'] == 'Albums' and hd['titleShown'] and hd['bottom'] <= hd['stageTop'] + 1, f'{tag}: Albums has its own header (title "{hd["title"]}") and the menu button covers no part of the stage')
+        check(hd['title'] and hd['title'] == hd['want'] and hd['titleShown'] and hd['bottom'] <= hd['stageTop'] + 1, f'{tag}: the player has its own header, titled as the menu names it (title "{hd["title"]}", menu "{hd["want"]}") and the menu button covers no part of the stage')
         small = page.evaluate('[...document.querySelectorAll(".page .page-head button, .page .tt-details-btn")].filter(b => b.offsetParent && (b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44)).map(b => b.className + " " + b.getBoundingClientRect().width + "x" + b.getBoundingClientRect().height)')
         check(not small, f'{tag}: every header control on Albums is at least 44x44 ({small})')
+        # the edge tab is drawn only while the edge is in use or hinted (R1-30): at rest it is gone, never left over the record or the lists
         hh = page.evaluate('(() => { const e = document.getElementById("edgeStrip").getBoundingClientRect(), h = document.querySelector(".card-handle").getBoundingClientRect(); return { sw: e.width, hw: h.width, hh: h.height, op: getComputedStyle(document.querySelector(".card-handle")).opacity }; })()')
-        check(abs(hh['sw'] - 24) < 1 and hh['hw'] >= 5 and hh['hh'] >= 40 and float(hh['op']) > 0.9, f'{tag}: the 24 px gesture strip is kept and the edge shows a deliberate grab tab ({hh})')
+        check(abs(hh['sw'] - 24) < 1 and hh['hw'] >= 5 and hh['hh'] >= 40 and float(hh['op']) < 0.05, f'{tag}: the 24 px gesture strip is kept, and its grab tab is hidden at rest ({hh})')
         check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{tag}: no horizontal page scroll on Albums')
         pick(page, 'vinyl')
         check(page.evaluate('window.__rt.app().stage.zoom') == 0 and page.evaluate('window.__rt.app().state.queue.kind') == 'vinyl', f'{tag}: picking a library track zooms in and loads the record')
@@ -183,24 +189,29 @@ with sync_playwright() as p:
         # arrow keys + Enter move through the menu
         page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown')
         foc = page.evaluate('document.activeElement.dataset.section')
-        check(foc == 'mixtapes', f'{tag}: arrows move (menu is Albums, Songs, Mixtapes, Radio ...) through the menu (focus on {foc})')
+        check(foc == 'mixtapes', f'{tag}: arrows move (menu is Library, Albums, Songs, Mixtapes, Radio ...) through the menu (focus on {foc})')
         # focus trap: tab many times, focus stays in the drawer
         for _ in range(12): page.keyboard.press('Tab')
         check(page.evaluate('document.getElementById("drawer").contains(document.activeElement)'), f'{tag}: Tab is trapped inside the open drawer')
-        page.keyboard.press('Home'); page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown'); page.keyboard.press('Enter'); settle(page, 900)
+        page.keyboard.press('Home'); page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown'); page.keyboard.press('ArrowDown'); page.keyboard.press('Enter'); settle(page, 900)
         check(cur(page) == 'mixtapes' and not is_open(page), f'{tag}: Enter on a menu item switches section and closes ({cur(page)})')
         check(page.evaluate('localStorage.getItem("runout.section")') == 'mixtapes', f'{tag}: the last section is remembered')
 
         # ---- Mixtapes
         page.wait_for_timeout(600)
         shot('mixtapes')
-        n = page.locator('.cs-card').count()
-        check(n == 6, f'{tag}: six seeded mixtapes in the stack ({n})')
-        top = page.evaluate('[...document.querySelectorAll(".cs-card")].sort((a, b) => b.style.zIndex - a.style.zIndex)[0].getAttribute("aria-label")')
-        # tapping a lower tape brings it up (does not open the player)
-        page.locator('.cs-card').nth(2).tap(position={'x': 150, 'y': 14}); page.wait_for_timeout(700)
-        top2 = page.evaluate('[...document.querySelectorAll(".cs-card")].sort((a, b) => b.style.zIndex - a.style.zIndex)[0].getAttribute("aria-label")')
-        check(top != top2 and page.locator('.tp:not(.hidden)').count() == 0, f'{tag}: tapping another tape brings it to the top ({top} -> {top2}), no player yet')
+        # the crate: the focused tape is popped out of its jacket row; only the cases near it are in the document
+        n = len(json.loads(page.evaluate('localStorage.getItem("runout.mixtapes")'))['mixtapes'])
+        nc = page.locator('#pageMixtapes .tc-case').count()
+        check(n == 6 and nc >= 3 and page.locator('#pageMixtapes .tc-case.popped').count() == 1, f'{tag}: six seeded mixtapes, the crate shows {nc} cases with one popped out')
+        top = page.get_attribute('#pageMixtapes .tc-case.popped', 'aria-label')
+        # tapping another case brings it up (does not open the player): tap a point of it that no other case covers
+        xy = page.evaluate('''() => { for (const c of document.querySelectorAll('#pageMixtapes .tc-case:not(.popped)')) { const r = c.getBoundingClientRect();
+            for (let y = r.top + 4; y < r.bottom; y += 6) for (let x = r.left + 4; x < r.right; x += 6) { const e = document.elementFromPoint(x, y); if (e && c.contains(e)) return [x, y]; } } return null; }''')
+        if xy: page.touchscreen.tap(xy[0], xy[1])
+        page.wait_for_timeout(700)
+        top2 = page.get_attribute('#pageMixtapes .tc-case.popped', 'aria-label')
+        check(bool(xy) and top != top2 and page.locator('.tp:not(.hidden)').count() == 0, f'{tag}: tapping another tape brings it up ({top} -> {top2}), no player yet')
         shot('mixtapes-brought-up')
         # a drag that starts on a cassette (not on the strip) does not move the drawer
         T.drag(T.line(80, 300, 260, 300, 8)); settle(page, 400)
@@ -210,7 +221,7 @@ with sync_playwright() as p:
         # ---- Radio (lazy) + Booth
         boot_reqs_radio = page.evaluate('performance.getEntriesByType("resource").map(r => r.name).filter(n => /radio-player|radio\\/canned/.test(n)).length')
         check(boot_reqs_radio == 0, f'{tag}: no radio code was fetched before the first visit to Radio')
-        to_section(page, 'radio'); page.wait_for_selector('.dial-card', timeout=10000); page.wait_for_timeout(500)
+        to_section(page, 'radio'); page.wait_for_function(OFFLINE_READY, timeout=10000); page.wait_for_timeout(500)
         shot('radio')
         check(page.evaluate('performance.getEntriesByType("resource").map(r => r.name).filter(n => /radio-player/.test(n)).length') >= 1, f'{tag}: radio code is fetched when Radio opens')
         to_section(page, 'booth'); page.wait_for_timeout(500)
@@ -246,21 +257,20 @@ with sync_playwright() as p:
         shot('albums-after-gestures')
 
         # ---- light theme (the reference is light)
-        page.click('#btnTheme') if False else None
         T.drag(T.line(10, 420, 150, 420, 8)); settle(page)
-        for _ in range(3):   # the Theme pill cycles Light -> Dark -> OLED: step until Light
-            page.click('#btnTheme'); page.wait_for_timeout(400)
-            if page.evaluate('document.documentElement.dataset.theme') == 'light': break
+        SKY = '#drawerTheme [data-part="theme-sky"]'   # the drawer's sun/moon capsule (R6-15): a press is Light <-> dark
+        if page.evaluate('document.documentElement.dataset.theme') != 'light': page.click(SKY); page.wait_for_timeout(400)
         shot('drawer-open-light')
         lt = page.evaluate('''(() => { const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); };
-          const t = document.querySelector('#pageAlbums .page-title'), hs = document.querySelector('#pageAlbums .page-search'), hz = document.querySelector('#pageAlbums .dm-housing');
-          return { theme: document.documentElement.dataset.theme, title: lum(getComputedStyle(t).color), search: lum(getComputedStyle(hs).color), housing: lum(getComputedStyle(hz).backgroundColor), page: lum(getComputedStyle(document.getElementById('pageAlbums')).backgroundColor) }; })()''')
-        check(lt['theme'] == 'light' and lt['title'] > 0.6 and lt['search'] > 0.6 and lt['housing'] < 0.1 and lt['page'] < 0.05, f'{tag}: light theme: the player surface stays dark and the chrome on it is light-on-dark ({lt})')
-        page.click('#btnTheme'); page.wait_for_timeout(300)   # Light -> Dark
+          const t = document.querySelector('#pageAlbums .page-title'), lb = document.getElementById('btnLibrary'), hz = document.querySelector('#pageAlbums .dm-thumb'), k = document.querySelector('#pageAlbums .page-search');
+          const ks = getComputedStyle(k), kr = (Math.max(lum(ks.color), lum(ks.backgroundColor)) + .05) / (Math.min(lum(ks.color), lum(ks.backgroundColor)) + .05);
+          return { theme: document.documentElement.dataset.theme, title: lum(getComputedStyle(t).color), records: lum(getComputedStyle(lb).color), housing: lum(getComputedStyle(hz).backgroundColor), page: lum(getComputedStyle(document.getElementById('pageAlbums')).backgroundColor), keyContrast: Math.round(kr * 100) / 100 }; })()''')
+        # the header's chrome sits on the dark player surface; the round search key (bottom-right, R1-07) is a key with its own face, so its
+        # glyph is judged against that face
+        check(lt['theme'] == 'light' and lt['title'] > 0.6 and lt['records'] > 0.6 and lt['housing'] < 0.1 and lt['page'] < 0.05 and lt['keyContrast'] >= 3, f'{tag}: light theme: the player surface stays dark, the chrome on it is light-on-dark, and the search key reads on its own face ({lt})')
+        page.click(SKY); page.wait_for_timeout(300)   # Light -> Dark
         th = lambda: page.evaluate('document.documentElement.dataset.theme + "/" + (document.documentElement.dataset.tone || "")')
-        check(th() == 'dark/soft', f'{tag}: the drawer Theme pill goes Light -> Dark ({th()})')
-        page.click('#btnTheme'); page.wait_for_timeout(300)
-        check(th() == 'dark/' and 'OLED' in page.get_attribute('#btnTheme', 'aria-label'), f'{tag}: ... -> OLED, and the pill says so ({th()})')
+        check(th().startswith('dark/'), f'{tag}: the drawer theme capsule goes Light -> Dark ({th()})')
         page.keyboard.press('Escape'); settle(page)
 
         # ---- walkthrough does not cover the hamburger
@@ -289,45 +299,44 @@ with sync_playwright() as p:
     ctx, page, errs = boot(b, 360, 780, 'p', speech=True)
     T = Touch(page)
     check(cur(page) == 'albums', 'fresh profile opens Albums')
-    to_section(page, 'radio'); page.wait_for_selector('.dial-card')
+    to_section(page, 'radio'); page.wait_for_function(OFFLINE_READY, timeout=10000)
     page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)'); page.wait_for_timeout(800)
     check(cur(page) == 'radio', f'reload reopens the last section ({cur(page)})')
-    page.wait_for_selector('.dial-card')
-    to_section(page, 'albums'); scan(page); to_section(page, 'radio'); page.wait_for_selector('.dial-card')
-    # start a canned station, change sections: it keeps playing, the mini bar shows, tap returns
-    page.click('.dial-card[data-station] .dial-play'); page.wait_for_timeout(2500)
-    name = page.evaluate('document.querySelector(".radio-now .alb-name, .ai-card .ai-title, .dial-card.on .dial-name")?.textContent || ""')
+    page.wait_for_function(OFFLINE_READY, timeout=10000)
+    to_section(page, 'albums'); scan(page); to_section(page, 'radio'); page.wait_for_function(OFFLINE_READY, timeout=10000)
+    # start a pre-written show from the tuner, change sections: it keeps playing, the mini bar shows, tap returns
+    tune(page, 'canned|meridian-91-5'); page.wait_for_timeout(300); page.click('.tuner-play'); page.wait_for_timeout(2500)
     to_section(page, 'albums'); page.wait_for_timeout(900)
     mini = page.evaluate('(() => { const m = document.querySelector(".minibar"); return { hidden: m.hidden, text: m.innerText }; })()')
     check(not mini['hidden'] and 'Radio' in mini['text'], f'a playing radio station shows the mini bar on Albums: {mini["text"]!r}')
     page.screenshot(path=f'{SHOTS}/360x780-minibar-radio.png')
-    mb = page.evaluate('(() => { const m = document.querySelector(".minibar").getBoundingClientRect(), s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(); const bs = [...document.querySelectorAll(".minibar button")].filter(b => !b.hidden).map(b => ({ c: b.className, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })); return { top: m.top, stageBottom: s.bottom, bs, chev: !!document.querySelector(".minibar-chev") }; })()')
+    # the buttons that are drawn (on a phone-width bar Previous and the chevron step aside so the title has room, R1-03)
+    mb = page.evaluate('(() => { const m = document.querySelector(".minibar").getBoundingClientRect(), s = document.querySelector("#pageAlbums .tt-wrap").getBoundingClientRect(); const bs = [...document.querySelectorAll(".minibar button")].filter(b => !b.hidden && b.getClientRects().length).map(b => ({ c: b.className, w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height })); const ch = document.querySelector(".minibar-chev"); return { top: m.top, stageBottom: s.bottom, bs, chev: !!ch && ch.getClientRects().length > 0 }; })()')
     check(mb['stageBottom'] <= mb['top'] + 1, f'the mini bar does not cover the bottom of the Albums stage (stage ends {mb["stageBottom"]:.0f}, bar starts {mb["top"]:.0f})')
-    check(all(b['w'] >= 44 and b['h'] >= 44 for b in mb['bs']) and mb['chev'] and any('stop' in b['c'] for b in mb['bs']), f'the radio mini bar has a Stop control (>= 44 px) and a chevron that says tap to open ({mb["bs"]})')
+    check(all(b['w'] >= 44 and b['h'] >= 44 for b in mb['bs']) and any('stop' in b['c'] for b in mb['bs']) and not mb['chev'], f'the radio mini bar has a Stop control (>= 44 px); at 360 px the chevron steps aside for the title ({mb["bs"]})')
     to_section(page, 'mixtapes'); page.wait_for_timeout(700)
     check(not page.evaluate('document.querySelector(".minibar").hidden'), 'the mini bar stays on Mixtapes while the radio plays')
     cover = page.evaluate('(() => { const m = document.querySelector(".minibar").getBoundingClientRect(), b = document.querySelector(".mt-body").getBoundingClientRect(); return { top: m.top, bodyBottom: b.bottom }; })()')
     check(cover['bodyBottom'] <= cover['top'] + 1, f'the mini bar does not cover the bottom of the Mixtapes list (list ends {cover["bodyBottom"]:.0f}, bar starts {cover["top"]:.0f})')
-    check(page.evaluate('!!document.querySelector(".ai-panel:not(.hidden)")') or page.evaluate('document.querySelector(".radio-now") && !document.querySelector(".radio-now").classList.contains("hidden")'), 'the radio session is still alive after changing sections')
+    check(page.evaluate('!!document.querySelector(".ai-panel:not(.hidden)")') and page.evaluate('!!window.__rt.app().radio().station'), 'the radio session is still alive after changing sections')
     page.tap('.minibar-main'); page.wait_for_timeout(900)
     check(cur(page) == 'radio', f'tapping the mini bar returns to Radio ({cur(page)})')
     check(page.evaluate('document.querySelector(".minibar").hidden'), 'the mini bar hides on the source\'s own section')
     page.screenshot(path=f'{SHOTS}/360x780-radio-playing.png')
-    page.click('.ai-controls button:last-child') if page.locator('.ai-controls button').count() else None
-    # stop it via the panel / now-bar
-    for sel in ['.radio-now .theme-btn', '.ai-panel .ai-controls button:has-text("Stop")']:
-        if page.locator(sel).count() and page.locator(sel).first.is_visible():
-            page.locator(sel).first.click(); break
-    page.wait_for_timeout(1500)
+    # stop it with the set's Stop key (a pre-written show signs off at the first press, stops at the second)
+    for _ in range(2):
+        if page.locator('.radio-stop:visible').count(): page.click('.radio-stop'); page.wait_for_timeout(700)
+    check(page.evaluate('!window.__rt.app().radio().station'), 'the set\'s Stop key stops the show')
+    page.wait_for_timeout(800)
     # mixtape: scan the generated library, play the top tape, leave the section, mini bar shows, music continues
     to_section(page, 'mixtapes'); page.wait_for_timeout(800)
-    page.locator('.cs-card').nth(5).tap(position={'x': 150, 'y': 60}); page.wait_for_selector('.tp:not(.hidden)', timeout=8000); page.wait_for_timeout(2500)
+    page.locator('#pageMixtapes .tc-case.popped').tap(); page.wait_for_selector('.tp:not(.hidden)', timeout=8000); page.wait_for_timeout(2500)   # a tap on the popped tape plays it
     page.screenshot(path=f'{SHOTS}/360x780-mixtape-player.png')
     page.click('.tp .btn-close'); page.wait_for_timeout(500)
     to_section(page, 'radio'); page.wait_for_timeout(900)
     mini = page.evaluate('(() => { const m = document.querySelector(".minibar"); return { hidden: m.hidden, text: m.innerText }; })()')
     check(not mini['hidden'] and 'Mixtape' in mini['text'], f'a playing mixtape shows the mini bar on Radio: {mini["text"]!r}')
-    mt = page.evaluate('[...document.querySelectorAll(".minibar button")].filter(b => !b.hidden).map(b => ({ c: b.className, l: b.getAttribute("aria-label"), w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height }))')
+    mt = page.evaluate('[...document.querySelectorAll(".minibar button")].filter(b => !b.hidden && b.getClientRects().length).map(b => ({ c: b.className, l: b.getAttribute("aria-label"), w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height }))')
     check(any('toggle' in b['c'] and b['l'] == 'Pause' for b in mt) and any('next' in b['c'] for b in mt) and all(b['w'] >= 44 and b['h'] >= 44 for b in mt), f'the mixtape mini bar has Pause and Next, both >= 44 px ({mt})')
     sub0 = page.evaluate('document.querySelector(".minibar-sub").innerText')
     page.tap('.minibar-next'); page.wait_for_timeout(1500)
@@ -350,9 +359,13 @@ with sync_playwright() as p:
     nm = page.evaluate("""() => { const own = (n) => n.nodeType === 3 ? n.textContent : (n.nodeType === 1 && n.getAttribute('aria-hidden') !== 'true' ? [...n.childNodes].map(own).join('') : '');
       const ok = (s) => { const e = document.querySelector(s); if (!e) return 'missing ' + s; const vis = (e.textContent || '').replace(/[\u2190-\u21ff]/g, '').trim().toLowerCase(); const name = (e.getAttribute('aria-label') || own(e)).trim().toLowerCase(); return name.startsWith(vis) && vis ? 'ok' : `${s}: name "${name}" vs visible "${vis}"`; };
       const lb = document.getElementById('btnLibrary');
-      return { x1: ok('#themeX1'), x2: ok('#themeX2'), lib: lb ? { pressed: lb.hasAttribute('aria-pressed'), label: lb.getAttribute('aria-label'), text: lb.textContent.trim() } : null }; }""")
+      return { x1: ok('#themeX1'), x2: ok('#themeX2'), lib: lb ? { pressed: lb.getAttribute('aria-pressed'), label: lb.getAttribute('aria-label'), text: lb.textContent.trim() } : null }; }""")
     check(nm['x1'] == 'ok' and nm['x2'] == 'ok', f'the theme overlay Back buttons: accessible name starts with the visible text ({nm["x1"]}; {nm["x2"]})')
-    check(nm['lib'] and not nm['lib']['pressed'] and nm['lib']['label'] is None and nm['lib']['text'] == 'Library', f'the Library button uses ONE naming pattern: its visible label is its name, no aria-pressed / aria-label ({nm["lib"]})')
+    # R2-11: the Records key keeps ONE name (its visible label, no aria-label) and states open / closed with aria-pressed, never by renaming
+    check(nm['lib'] and nm['lib']['pressed'] == 'false' and nm['lib']['label'] is None and nm['lib']['text'] == 'Records', f'the Records button uses ONE naming pattern: its visible label is its name, no aria-label, not pressed while the records are down ({nm["lib"]})')
+    page.click('#pageAlbums #btnLibrary'); page.wait_for_timeout(900)
+    lb2 = page.evaluate("(() => { const lb = document.getElementById('btnLibrary'); return { pressed: lb.getAttribute('aria-pressed'), label: lb.getAttribute('aria-label'), text: lb.textContent.trim(), z: window.__rt.app().shell && document.querySelector('#pageAlbums .tl-lib') ? !document.querySelector('#pageAlbums .tl-lib').hasAttribute('inert') : null }; })()")
+    check(lb2['pressed'] == 'true' and lb2['label'] is None and lb2['text'] == 'Records' and lb2['z'], f'pressed, it opens the records and says so with aria-pressed, keeping its one name ({lb2})')
     ctx.close()
 
     # ---- landscape + small phone: usable, no horizontal scroll
@@ -364,8 +377,9 @@ with sync_playwright() as p:
             to_section(page, sec)
             check(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{name}: no horizontal page scroll on {sec}')
             if sec != 'albums': page.screenshot(path=f'{SHOTS}/{name}-{sec}.png')
-            small = page.evaluate('[...document.querySelectorAll(".page:not([hidden]) .page-head button, .page:not([hidden]) .mt-bar button")].filter(b => b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44).length')
-            check(small == 0, f'{name}: every header control on {sec} is at least 44x44')
+            # only the controls that are drawn: a browse screen hides its menu key (Back to the stacks takes the spot) and Albums hides Back
+            small = page.evaluate('[...document.querySelectorAll(".page:not([hidden]) .page-head button, .page:not([hidden]) .mt-bar button")].filter(b => b.getClientRects().length && (b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44)).map(b => b.className + " " + Math.round(b.getBoundingClientRect().width) + "x" + Math.round(b.getBoundingClientRect().height))')
+            check(not small, f'{name}: every header control on {sec} is at least 44x44 ({small})')
         if w > h:
             # Booth in landscape: the six mode chips are >= 44 px wide, and the last pads scroll clear of the mini bar (forced visible here)
             to_section(page, 'booth'); page.wait_for_selector('.fx-row', timeout=10000); page.wait_for_timeout(800)
@@ -376,7 +390,7 @@ with sync_playwright() as p:
               return { pad: Math.max(...pads), mini: m.getBoundingClientRect().top }; }""")
             check(r['pad'] <= r['mini'] + 1, f'{name}: scrolled to the end, the Booth pads end above the mini bar ({r["pad"]:.0f} <= {r["mini"]:.0f})')
             to_section(page, 'albums')
-        page.click('.page:not([hidden]) .hamburger'); settle(page)
+        open_menu(page); settle(page)
         page.screenshot(path=f'{SHOTS}/{name}-drawer-open.png')
         check(is_open(page), f'{name}: drawer opens')
         ctx.close()

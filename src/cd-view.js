@@ -7,9 +7,26 @@
 // drawn procedurally: a static two-lobe diffraction field (light does not
 // rotate with the disc) under a thin rotating layer (data rings, dust, printed
 // ring text) so the spin is visible without the colours swimming.
+//
+// The CD player speaks the turntable's language (R1-27): its centre is the turntable's own dot-matrix display (track number + track pips,
+// drawn by the same painter), the rings are drawn in the display's ink instead of a violet accent, and its keys are the turntable's keys
+// (rounded-rect, dark key / light glyph, Play the one accent key with its icon and a Play / Pause label; turntable.css). The time is shown once,
+// in the readout under the disc.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { CD_KNOBS, segmentArcs, hitTest, formatTime } from './cd.js';
+import { DiscPainter } from './turntable/disc-draw.js';
+import { DISP } from './turntable/geometry.js';
+import { HY, rgba } from './turntable/palette.js';
+
+// the turntable keys' glyphs (stage-svg.js): previous / next bars + triangles, Play triangle, a Pause pair
+const KEY_SVG = (d) => `<svg class="cd-key-ico" viewBox="-20 -20 40 40" width="22" height="22" aria-hidden="true" focusable="false"><path d="${d}" fill="currentColor"/></svg>`;
+export const CD_ICONS = Object.freeze({
+  prev: 'M-16 -14H-11V14H-16ZM14 -14V14L-10 0Z',
+  next: 'M16 -14H11V14H16ZM-14 -14V14L10 0Z',
+  play: 'M-9 -12 L13 0 L-9 12 Z',
+  pause: 'M-11 -12H-3V12H-11ZM3 -12H11V12H3Z',
+});
 
 const TAU = Math.PI * 2;
 const SPIN_RAD_PER_SEC = 4.2;   // ~40 rpm look; purely visual (audio is always 1x)
@@ -43,9 +60,9 @@ export function bakeDiffraction(size) {
       const k = Math.pow(lobe, 1.6);
       // Hue sweeps with radius and angle: the "oil slick" diffraction bands.
       const hue = 300 * (r * 1.35) + 80 * Math.sin(a * 2 - lobe0) + 20;
-      const [R, G, B] = hslToRgb(hue, 0.8, 0.6);
+      const [R, G, B] = hslToRgb(hue, 0.5, 0.58);                  // a quieter sheen: the disc is a material, not a colour scheme
       const silver = 150 + 60 * Math.cos(a - lobe0 + 0.4) ** 2;
-      const m = 0.08 + 0.62 * k;                                   // rainbow strength
+      const m = 0.06 + 0.4 * k;                                    // rainbow strength
       img.data[i] = silver * (1 - m) + R * m;
       img.data[i + 1] = silver * (1 - m) + G * m;
       img.data[i + 2] = silver * (1 - m) + B * m;
@@ -79,7 +96,7 @@ export function bakeSpinLayer(size) {
   // printed ring text (rotates with the disc so you can see it turning)
   const txt = 'RUNOUT · DIGITAL AUDIO · ';
   g.fillStyle = 'rgba(30,30,40,0.55)';
-  g.font = `600 ${Math.round(R * 0.05)}px system-ui, sans-serif`;
+  g.font = `600 ${Math.round(R * 0.05)}px Archivo, system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const rr = R * 0.205;
   const step = TAU / txt.length;
@@ -118,6 +135,9 @@ export class CdView {
     this._lastKey = '';
     this._rect = null;
 
+    this._live = null;
+    this.painter = new DiscPainter();   // the turntable's dot display, reused for the CD's centre
+    dressKeys(els);
     els.prev.addEventListener('click', () => cb.onPrev());
     els.next.addEventListener('click', () => cb.onNext());
     els.play.addEventListener('click', () => cb.onToggle());
@@ -173,8 +193,7 @@ export class CdView {
     const x = ev.clientX - r.left, y = ev.clientY - r.top;
     const hit = hitTest(x, y, this.geo.cx, this.geo.cy, this.geo.R, this.arcs);
     if (!hit) return;
-    if (hit.ring === 'segments') this.cb.onTrack(hit.index);
-    else this.cb.onSeekFrac(hit.frac);
+    if (hit.ring === 'segments') this.cb.onTrack(hit.index);   // a tap on the inner band no longer seeks: nothing is drawn there now (the seek bar does it)
   }
 
   /** frame = { t, T, playing, dt, loading } */
@@ -199,52 +218,66 @@ export class CdView {
     g.restore();
 
     const K = CD_KNOBS;
-    const frac = frame.T > 0 ? Math.max(0, Math.min(1, frame.t / frame.T)) : 0;
 
-    // Segment ring: one arc per track; played dim, current bright, upcoming faint.
+    // Segment ring: one arc per track; played dim, current bright, upcoming faint (the display's ink, never a hue: the current track is also wider)
     g.lineCap = 'butt';
     const segMid = R * (K.segInner + K.ringOuter) / 2, segW = R * (K.ringOuter - K.segInner);
     for (const s of this.arcs) {
       const cur = s.index === this.index;
       g.lineWidth = segW * (cur ? 1 : 0.6);
-      g.strokeStyle = cur ? 'rgba(24,18,60,0.88)' : s.index < this.index ? 'rgba(24,18,60,0.55)' : 'rgba(24,18,60,0.32)';
+      g.strokeStyle = cur ? 'rgba(8,8,10,0.86)' : s.index < this.index ? 'rgba(8,8,10,0.55)' : 'rgba(8,8,10,0.3)';
       g.beginPath(); g.arc(cx, cy, segMid, s.a0 - Math.PI / 2, s.a1 - Math.PI / 2); g.stroke();
       if (cur) {
-        g.lineWidth = 2; g.strokeStyle = '#c9bfff';
+        g.lineWidth = 2.5; g.strokeStyle = INK;
         g.beginPath(); g.arc(cx, cy, R * K.ringOuter, s.a0 - Math.PI / 2, s.a1 - Math.PI / 2); g.stroke();
       }
     }
 
-    // Progress ring (current track unrolled).
-    const pMid = R * (K.progInner + K.progOuter) / 2, pW = R * (K.progOuter - K.progInner);
-    g.lineWidth = pW; g.strokeStyle = 'rgba(14,12,30,0.55)';
-    g.beginPath(); g.arc(cx, cy, pMid, 0, TAU); g.stroke();
-    g.lineWidth = pW * 0.5; g.strokeStyle = '#a99cff'; g.lineCap = 'round';
-    if (frac > 0.002) { g.beginPath(); g.arc(cx, cy, pMid, -Math.PI / 2, -Math.PI / 2 + frac * TAU); g.stroke(); }
-    const ta = -Math.PI / 2 + frac * TAU;
-    g.fillStyle = '#fff';
-    g.beginPath(); g.arc(cx + Math.cos(ta) * pMid, cy + Math.sin(ta) * pMid, pW * 0.34, 0, TAU); g.fill();
+    // No progress ring round the display (R6 minor, the Nov ruling: the display shows the track with its dots, "no progress line round its edge"):
+    // the seek bar under the disc is the one progress control.
 
-    // Centre plate with the track number + time readout.
-    const pr = R * K.progInner * 0.92;
-    g.fillStyle = 'rgba(12,10,26,0.82)';
-    g.beginPath(); g.arc(cx, cy, pr, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.stroke();
-    g.fillStyle = '#f2f0ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `700 ${Math.round(R * 0.30)}px ui-monospace, Menlo, monospace`;
-    g.fillText(String(this.index + 1).padStart(2, '0'), cx, cy - R * 0.10);
-    g.fillStyle = 'rgba(230,226,255,0.78)';
-    g.font = `500 ${Math.round(R * 0.095)}px ui-monospace, Menlo, monospace`;
-    g.fillText(frame.loading ? 'reading…' : `${formatTime(frame.t)} / ${formatTime(frame.T)}`, cx, cy + R * 0.14);
-    g.font = `500 ${Math.round(R * 0.065)}px system-ui, sans-serif`;
-    g.fillStyle = 'rgba(230,226,255,0.5)';
-    g.fillText(`of ${this.arcs.length}`, cx, cy + R * 0.27);
+    // Centre: the turntable's dot-matrix display (the track number, one pip per track), scaled into the hub plate. The time is not repeated here.
+    const pr = R * K.progInner * 0.92, k = pr / DISP.bezel;
+    g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (cx - k * DISP.x), dpr * (cy - k * DISP.y));
+    this.painter.drawDisplay(g, {
+      portrait: false, active: true, mode: 0, now: 0, vals: null,
+      name: frame.loading ? '...' : String(this.index + 1).padStart(2, '0'), trackCount: this.arcs.length, trackIndex: this.index,
+    });
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // DOM readouts (for a11y / tests)
     this.e.num.textContent = `Track ${this.index + 1} of ${this.arcs.length}`;
     this.e.time.textContent = `${formatTime(frame.t)} / ${formatTime(frame.T)}`;
     if (this.e.seek) this.e.seek.set(frame.t, frame.T);   // the same visible seek bar as the vinyl stage
     this.e.title.textContent = this.titles[this.index] || '';
-    this.e.play.textContent = frame.playing ? '❚❚' : '▶';
+    this._setLive(!!frame.playing);
+  }
+
+  /** Play / Pause key: icon, label and accessible name follow the state (set on change only) */
+  _setLive(on) {
+    if (on === this._live) return;
+    this._live = on;
+    const b = this.e.play;
+    const ico = b.querySelector && b.querySelector('.cd-key-ico path'), lbl = b.querySelector && b.querySelector('.cd-key-lbl');
+    if (ico) ico.setAttribute('d', on ? CD_ICONS.pause : CD_ICONS.play);
+    if (lbl) lbl.textContent = on ? 'Pause' : 'Play';
+    else b.textContent = on ? 'Pause' : 'Play';
+    b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    b.classList.toggle('live', on);
+  }
+}
+
+const INK = HY.ink;                     // Hyle ink.pure: the display's lit dots, the rings' marks
+const INK_DIM = rgba(HY.ink, 0.78);
+
+/** The CD's buttons become the turntable's keys: the same glyphs, Play with a label (styled in turntable.css under .cd-view). */
+export function dressKeys(els) {
+  const set = (b, d) => { if (!b || b.dataset.key) return; b.dataset.key = '1'; b.classList.add('cd-key'); b.innerHTML = KEY_SVG(d); };
+  set(els.prev, CD_ICONS.prev); set(els.next, CD_ICONS.next);
+  const p = els.play;
+  if (p && !p.dataset.key) {
+    p.dataset.key = '1'; p.classList.add('cd-key', 'cd-key-play');
+    p.innerHTML = KEY_SVG(CD_ICONS.play) + '<span class="cd-key-lbl">Play</span>';
+    p.setAttribute('aria-label', 'Play');
   }
 }

@@ -95,7 +95,7 @@ import * as Reels from './reels-art.js';
       '<rect x="58" y="50" width="560" height="76" rx="6" fill="' + url('paperLight') + '"/><g clip-path="' + url('paperClip') + '">' +
       (wear > 0.01 ? '<rect x="58" y="50" width="560" height="76" fill="#6b5a35" filter="' + url('grain') + '" opacity="' + (wear * 0.45).toFixed(2) + '"/>' : '') +
       '<path d="M58 77.5H618M58 108.5H618" stroke="' + rule + '" stroke-opacity=".7" fill="none"/>' +
-      '<circle cx="92" cy="88" r="22" fill="' + S.accent + '"/><text x="92" y="97" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + S.paper + '">' + esc(side) + '</text>' +
+      '<circle cx="92" cy="88" r="22" fill="' + S.accent + '"' + h.badgeRim(S.accent, S.paper, ink) + '/><text x="92" y="97" text-anchor="middle" font-family="' + pen.family + '" font-size="26" fill="' + h.sideInk(S.accent, S.paper, ink) + '" data-part="side-letter">' + esc(side) + '</text>' +   // R8-19: the letter reads on its badge
       ln(70, T.subtitle, 15 * Math.min(pen.k, 1.2), 0.75) + ln(105, T.title, 32 * pen.k, 0.92) + ln(122, T.note, 12, 0.7) + '</g></g>';
 
     var wearG = '';

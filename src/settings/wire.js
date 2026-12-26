@@ -2,7 +2,20 @@
 // Everything app-specific (what "haptics" or "default speed" do) is subscribed by main.js; this file owns appearance only.
 import { createSettingsStore } from './settings.js';
 import { planAppearance, applyPlan, installMotionOverride } from './apply.js';
+
+const lightQuery = (win) => { try { return win.matchMedia ? win.matchMedia('(prefers-color-scheme: light)') : null; } catch { return null; } };
 import { loadStoredTheme, setThemeVars, clearThemeVars } from '../theme.js';
+import { themeSwitch } from './controls.js';
+
+/** What Light changes, in one true sentence (R6-13): the Settings help, the first-Light note and the drawer's switch all say this. */
+export const LIGHT_NOTE = 'Light changes the screens you browse. The players (turntable, CD, tape deck, radio set and Booth) stay dark.';
+
+// The first time Light is picked, its note is shown beside the switch that was pressed (R6-22): the Settings page claims it while it is on
+// screen (src/settings/page.js), and the drawer's own switch while the drawer is open. Only when neither shows it does it go to the app's
+// listeners (main.js: a toast). A claimer returns true when it showed the note.
+const lightClaimers = new Set();
+/** Register a place that can show the first-Light note itself; returns the unregister function. */
+export function claimFirstLight(fn) { lightClaimers.add(fn); return () => lightClaimers.delete(fn); }
 
 const safeStorage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -12,27 +25,43 @@ export function initSettings({ win = window, doc = document, storage = safeStora
   const listeners = new Set();
   const lightListeners = new Set();
   const LIGHT_SEEN = 'runout.lightNote';
-  let lastDark = store.get('appearance.theme') === 'light' ? 'oled' : store.get('appearance.theme');
+  const mq = lightQuery(win);
+  const systemLight = () => !!(mq && mq.matches);
+  /** What is on screen now: 'light' | 'dark' | 'oled' (Auto resolved). */
+  const shown = () => planAppearance(store.get(), { systemLight: systemLight() }).theme;
 
+  // R6-15: the drawer's theme control is the same Hyle sun/moon capsule with Auto fused beside it that Settings shows (one theme model; the
+  // dark ground, Soft or OLED black, is chosen in Settings), mounted into #drawerTheme. Its note (the first time Light is picked) sits under it.
+  let drawerTheme = null, drawerNote = null;
+  const isAuto = () => !!store.get('appearance.auto');
+  const setLight = (on) => { store.set('appearance.auto', false); store.set('appearance.theme', on ? 'light' : store.get('appearance.darkTone')); };
+  const setAuto = (on) => { const now = shown(); store.set('appearance.auto', !!on); if (!on) store.set('appearance.theme', now); };
+  try {
+    const host = doc.getElementById && doc.getElementById('drawerTheme');
+    if (host && doc.createElement) {
+      drawerTheme = themeSwitch({ isLight: () => shown() === 'light', isAuto, setLight, setAuto, part: 'drawer-theme' });
+      drawerNote = doc.createElement('p'); drawerNote.className = 'drawer-note'; drawerNote.setAttribute('role', 'status'); drawerNote.hidden = true; drawerNote.textContent = LIGHT_NOTE;
+      host.replaceChildren(drawerTheme.el, drawerNote);
+    }
+  } catch { drawerTheme = null; }
   function apply() {
     const c = custom();
-    applyPlan(planAppearance(store.get(), { customTheme: c }), { root: doc.documentElement, customTheme: c, setThemeVars, clearThemeVars });
-    const b = doc.getElementById('btnTheme');
-    if (b) {
-      const t = store.get('appearance.theme'); const ic = b.querySelector('.ic') || b;
-      ic.textContent = t === 'light' ? '☀' : t === 'oled' ? '●' : '☾';
-      const name = t === 'light' ? 'Light' : t === 'oled' ? 'OLED' : 'Dark';
-      const note = 'Light changes menus only; players stay dark.';   // the players (turntable, tape, library) are dark objects in every theme
-      b.setAttribute('aria-label', `Theme: ${name}. Tap to change. ${note}`); b.title = `Theme: ${name}. Tap to change (Light, Dark, OLED). ${note}`;
-    }
+    applyPlan(planAppearance(store.get(), { customTheme: c, systemLight: systemLight() }), { root: doc.documentElement, customTheme: c, setThemeVars, clearThemeVars });
+    if (drawerTheme) { try { drawerTheme.paint(); } catch { /* */ } if (drawerNote && shown() !== 'light') drawerNote.hidden = true; }
   }
   installMotionOverride(win);
   apply();
+  // Auto: the phone's own light / dark setting changes while the app is open
+  try { if (mq) { const on = () => { if (store.get('appearance.auto')) apply(); }; if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on); } } catch { /* no listener */ }
   store.subscribe((_, path) => {
-    if (store.get('appearance.theme') !== 'light') lastDark = store.get('appearance.theme');
-    else if (path === 'appearance.theme') {   // Light was just picked: once, say what it does and does not change
+    if (path === 'appearance.theme' && store.get('appearance.theme') === 'light') {   // Light was just picked: once, say what it does and does not change
       let seen = true; try { seen = !!storage && storage.getItem(LIGHT_SEEN) === '1'; if (!seen && storage) storage.setItem(LIGHT_SEEN, '1'); } catch { /* private window: no note */ }
-      if (!seen) for (const f of [...lightListeners]) { try { f(); } catch { /* */ } }
+      if (!seen) {
+        let shownHere = false;
+        for (const f of [...lightClaimers]) { try { if (f()) { shownHere = true; break; } } catch { /* */ } }
+        if (!shownHere && drawerNote) { const sh = doc.getElementById && doc.getElementById('shell'); if (sh && sh.dataset && sh.dataset.open === 'true') { drawerNote.hidden = false; shownHere = true; } }
+        if (!shownHere) for (const f of [...lightListeners]) { try { f(); } catch { /* */ } }
+      }
     }
     if (path === '*' || String(path).startsWith('appearance.')) apply();
   });
@@ -41,11 +70,20 @@ export function initSettings({ win = window, doc = document, storage = safeStora
     /** A custom theme was applied / reset (main.js): re-apply and tell the Settings page. */
     customThemeChanged() { apply(); for (const f of [...listeners]) { try { f(); } catch { /* */ } } },
     onCustomTheme(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    /** Light was picked for the first time on this device (the note 'Light changes menus only; players stay dark'). */
+    /** Light was picked for the first time on this device, and neither Settings nor the drawer showed LIGHT_NOTE beside the switch. */
     onFirstLight(fn) { lightListeners.add(fn); return () => lightListeners.delete(fn); },
-    /** The drawer's moon / sun button: Light <-> the dark tone you last used. */
-    toggleLightDark() { store.set('appearance.theme', store.get('appearance.theme') === 'light' ? lastDark : 'light'); },
-    /** The drawer's Theme pill: Light -> Dark -> OLED -> Light (the three Settings offers; the Settings chips follow the store live). */
-    cycleTheme() { const order = ['light', 'dark', 'oled']; store.set('appearance.theme', order[(order.indexOf(store.get('appearance.theme')) + 1) % order.length]); },
+    /** Is Light on screen now (Auto resolved)? The Settings sun/moon switch reads this. */
+    isLight() { return shown() === 'light'; },
+    /** The sun/moon switch: Light or the dark tone; a hand on it ends Auto. */
+    setLight,
+    /** Auto on: the phone decides. Auto off: what shows now stays. */
+    setAuto,
+    /** Light <-> the dark tone (the sun/moon capsule's press). */
+    toggleLightDark() { setLight(shown() !== 'light'); },
+    /** Kept for old callers: the same press as the sun/moon capsule (Light <-> the dark tone). There is no Light -> Dark -> OLED cycle any
+     *  more (R6-15: one theme model; the dark ground is its own choice in Settings). */
+    cycleTheme() { setLight(shown() !== 'light'); },
+    /** The drawer's sun/moon capsule, when the page has a #drawerTheme. */
+    drawerTheme: () => drawerTheme,
   };
 }

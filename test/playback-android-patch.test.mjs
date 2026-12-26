@@ -111,4 +111,5 @@ test('the CI workflow runs the patch scripts before cap sync, the app plugin is 
   assert.match(pkg.dependencies['@capacitor/app'], /^\^6/);
   const cfg = JSON.parse(await readFile(new URL('../capacitor.config.json', import.meta.url), 'utf8'));
   assert.equal(cfg.backgroundColor, '#14141a');
+  assert.equal(cfg.loggingBehavior, 'none', 'Capacitor logs no plugin calls (they carry Authorization headers) in any build');
 });

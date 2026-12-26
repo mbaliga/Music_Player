@@ -3,7 +3,7 @@
 // Order of precedence for colour (documented in docs/SETTINGS.md):
 //   1. a custom JSON theme (src/theme.js; its own light + dark sets) — when one is stored it supplies every colour, accent included
 //   2. the accent colour (Settings -> Appearance) — replaces the violet and its glow
-//   3. the built-in palette for the chosen theme: Dark (soft), OLED black (the original), Light
+//   3. the built-in palette for the chosen theme: Dark (soft), OLED black (the original), Light; with Auto on, the phone picks Light or the dark tone
 import { accentVars, ACCENT_CSS_VARS, THEME_CSS_VARS } from '../theme.js';
 
 export const THEME_COLOR = Object.freeze({ oled: '#000000', dark: '#14141a', light: '#ebebf2' });
@@ -16,9 +16,11 @@ const MODE_OF = { oled: 'dark', dark: 'dark', light: 'light' };
  *   accent  { vars } to set when no custom theme is active, else null (clear)
  *   metaColor  value for <meta name="theme-color">
  */
-export function planAppearance(settings, { customTheme = null } = {}) {
+export function planAppearance(settings, { customTheme = null, systemLight = false } = {}) {
   const a = (settings && settings.appearance) || {};
-  const theme = MODE_OF[a.theme] ? a.theme : 'dark';
+  const tone = a.darkTone === 'oled' ? 'oled' : 'dark';
+  // Auto: the phone says light or dark; dark uses the chosen tone
+  const theme = a.auto === true ? (systemLight ? 'light' : tone) : MODE_OF[a.theme] ? a.theme : 'dark';
   const mode = MODE_OF[theme];
   const custom = !!customTheme;
   const vars = !custom && a.accent && a.accent !== 'violet' ? accentVars(a.accent, mode) : null;
@@ -68,3 +70,6 @@ export function installMotionOverride(win = window, isForced = () => win.documen
 
 export const modeOfTheme = (t) => MODE_OF[t] || 'dark';
 export { THEME_CSS_VARS };
+
+/** settings -> 'light' | 'dark': the mode the sun/moon switch shows (what is on screen, Auto included). Pure. */
+export function effectiveMode(settings, systemLight = false) { return planAppearance(settings, { systemLight }).mode; }

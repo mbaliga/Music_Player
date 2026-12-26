@@ -74,7 +74,7 @@ test('the review runs on all six real packs, reports without failing (exit 0), a
   assert.match(doc, /Owner decisions \(renames now applied\)/);
   assert.match(doc, /Carrier Wave/); assert.match(doc, /Slow Current/); assert.match(doc, /Kilohertz/);
   // the six original, non-infringing names (docs/RADIO_STATIONS.md); ids are unchanged
-  assert.deepEqual(STATION_IDS.map((id) => raw(id).station.name), ['Small Hours', 'Rattletrap Radio', 'Lamplight', 'Nine Watts', 'Gold Pin Radio', 'Salt & Static']);
+  assert.deepEqual(STATION_IDS.map((id) => raw(id).station.name), ['Small Hours', 'Rattletrap', 'Lamplight', 'Nine Watts', 'Gold Pin', 'Salt & Static']);
   // --strict exists for people, never for CI: it exits 1 because there ARE findings
   assert.equal(spawnSync(process.execPath, ['scripts/review-content.mjs', '--strict'], { cwd: root, encoding: 'utf8' }).status, 1);
 });

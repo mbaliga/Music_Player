@@ -14,15 +14,24 @@
 .so-input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--ink); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
 .so-input::-webkit-search-cancel-button { display: none; }
 .so-input::placeholder { color: var(--ink2); }
-.so-clear { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--ink2); font-size: 22px; line-height: 1; cursor: pointer; }
+.so-clear { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
 .so-clear[hidden], .so-more[hidden] { display: none; }
 .so-back:focus-visible, .so-clear:focus-visible, .so-chip:focus-visible, .so-more:focus-visible, .so-act:focus-visible, .so-dirbtn:focus-visible, .so-rec-go:focus-visible, .so-rec-x:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 
-.so-chips { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 8px; }
+/* the filters: ONE Hyle choice capsule (.hy-cells, hyle.css) with its seams, on one row. Where six tiles do not fit (360 px), the row
+   scrolls inside the capsule, whose rounded ends clip it; no tile is ever squeezed below its name (review R3-14) */
+.so-chips.hy-cells { flex: none; margin: 4px 12px 8px; padding: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch; scroll-behavior: smooth; --cell-h: 48px; }
+.so-chips.hy-cells::-webkit-scrollbar { display: none; }
 .so-chips[hidden] { display: none; }
-.so-chip { flex: none; min-height: 48px; min-width: 48px; justify-content: center; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink2); background: var(--surface2); border: 1px solid var(--border); border-radius: 22px; cursor: pointer; }
-.so-chip.on { color: var(--on-accent, #111); background: var(--violet); border-color: var(--violet); }
-.so-n { font-size: 12px; font-weight: 700; opacity: .8; font-variant-numeric: tabular-nums; }
+/* R4-12: each tile's count sits UNDER its name (a short second line), so all six fit a 360 px phone with four-figure counts ("999+") */
+.so-chips.hy-cells > .so-chip.hy-cell { flex: 1 0 auto; min-width: 48px; flex-direction: column; justify-content: center; gap: 1px; white-space: nowrap; font-size: 13px; line-height: 1.1; }
+/* should they still not fit (a large text size), the end with more fades out: the row reads as scrolling, never as a name cut by the edge */
+.so-chips.hy-cells.so-over { -webkit-mask-image: linear-gradient(90deg, var(--hy-color-palette-field-void) 0, var(--hy-color-palette-field-void) calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, var(--hy-color-palette-field-void) 0, var(--hy-color-palette-field-void) calc(100% - 36px), transparent); }
+.so-chips.hy-cells.so-over.so-at-end { -webkit-mask-image: linear-gradient(90deg, transparent, var(--hy-color-palette-field-void) 36px); mask-image: linear-gradient(90deg, transparent, var(--hy-color-palette-field-void) 36px); }
+.so-chips.hy-cells > .so-chip.hy-cell .hy-cell-l { white-space: nowrap; }
+.so-n { font-size: 11px; line-height: 1.1; font-weight: 700; opacity: .8; font-variant-numeric: tabular-nums; }
 .so-n:empty { display: none; }
 .so-status { flex: none; padding: 0 16px 6px; font-size: 12px; color: var(--ink2); }
 .so-status[hidden] { display: none; }
@@ -31,12 +40,14 @@
 .so-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 8px calc(24px + env(safe-area-inset-bottom, 0px)); }
 .so-sec { display: flex; align-items: center; gap: 8px; padding: 14px 10px 6px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
 .so-sec-n { font-variant-numeric: tabular-nums; opacity: .8; }
-.so-more { margin-left: auto; min-height: 44px; padding: 0 10px; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--violet); cursor: pointer; }
+.so-more { margin-left: auto; min-height: 44px; padding: 0 10px; background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--hy-accent-ink); cursor: pointer; }
 .so-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; border-radius: 14px; cursor: pointer; color: var(--ink); }
 .so-row.on { background: var(--surface2); box-shadow: inset 0 0 0 1px var(--border); }
 .so-row:active { background: var(--surface2); }
 .so-row.off { opacity: .55; cursor: default; }
-.so-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--violet); border: 1px solid var(--border); }
+.so-more-key { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px -4px -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink2); cursor: pointer; }
+.so-more-key:active { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.so-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--hy-accent-ink); border: 1px solid var(--border); }
 .so-row[data-type="artist"] .so-ico { border-radius: 50%; }
 .so-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .so-t { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -45,18 +56,19 @@
 .so-t mark, .so-s mark, .so-d mark { background: var(--violet-glow); color: inherit; border-radius: 3px; padding: 0 1px; font-weight: 800; text-decoration: underline; text-decoration-color: var(--violet); text-underline-offset: 2px; }
 .so-tags { display: flex; gap: 4px; flex: none; }
 .so-tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--border); color: var(--ink2); }
-.so-tag.fav { color: var(--violet); }
+.so-tag.fav { color: var(--hy-accent-ink); }
 .so-empty { padding: 44px 24px; text-align: center; color: var(--ink2); font-size: 14px; line-height: 1.7; }
 .so-empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 6px; }
 .so-tip { padding: 12px 12px 0; font-size: 12px; color: var(--ink2); line-height: 1.6; }
 .so-tip code { font-size: 12px; color: var(--ink); background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
 .so-note { padding: 10px 12px; margin: 4px 2px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--border); font-size: 13px; line-height: 1.55; color: var(--ink2); }
-.so-toast { position: sticky; top: 0; z-index: 2; margin: 6px 4px; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: var(--card-bg, var(--surface)); font-size: 13px; line-height: 1.5; }
 
 .so-dir { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
 .so-dirbtn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; text-align: left; background: none; border: 0; border-radius: 14px; font: inherit; color: var(--ink); cursor: pointer; }
 .so-dirbtn:active { background: var(--surface2); }
 .so-dirbtn .so-t { white-space: normal; }
+/* a station found in the directory is a name to choose by: it wraps whole (a long name takes a second line) instead of being cut with an ellipsis */
+.so-dir .so-row .so-t { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
 
 .so-recents { display: flex; flex-direction: column; }
 .so-rec { display: flex; align-items: center; }
@@ -74,8 +86,7 @@
 .so-act.primary { color: var(--on-accent, #111); background: var(--violet); border-color: var(--violet); }
 .so-act:disabled { opacity: .45; cursor: default; }
 
-/* the search buttons: drawer header + every page header */
-.page-search svg { display: block; }
+/* (the round search key in every page's bottom-right corner: src/shell/last.css) */
 
 /* a phone: the search is a page, not a sheet under a sliver of the previous screen */
 @media (max-width: 700px), (max-height: 520px) {

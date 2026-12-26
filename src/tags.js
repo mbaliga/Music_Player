@@ -6,7 +6,7 @@
 // it away cheaply, from:
 //   ID3v2.2/2.3/2.4 (mp3 and anything starting with "ID3"),
 //   FLAC Vorbis comments + PICTURE + STREAMINFO duration,
-//   Ogg Vorbis / Ogg Opus comments (cover art in ogg is ignored),
+//   Ogg Vorbis / Ogg Opus / Ogg FLAC comments (cover art in ogg is ignored), and the length of a raw .aac (ADTS),
 //   MP4/M4A "ilst" atoms (+ mvhd duration), moov before OR after mdat.
 //
 // Input is a `reader` = { size, read(offset, length) -> Promise<Uint8Array> },
@@ -125,6 +125,37 @@ function id3Text(fd) {
   return parts.map((b) => clean(enc === 3 ? utf8(b) : latin1(b))).filter((s) => s !== '');
 }
 
+// USLT (unsynchronised lyrics): enc(1) lang(3) descriptor(term) text. SYLT (synchronised): enc(1) lang(3) stampFormat(1) contentType(1)
+// descriptor(term) then [text(term) stamp(u32be)]*; stampFormat 2 = milliseconds (1 = MPEG frames: not usable without the frame rate).
+function id3TermEnd(fd, at, enc) {
+  if (enc === 1 || enc === 2) { for (let i = at; i + 1 < fd.length; i += 2) if (fd[i] === 0 && fd[i + 1] === 0) return [i, i + 2]; return [fd.length, fd.length]; }
+  for (let i = at; i < fd.length; i++) if (fd[i] === 0) return [i, i + 1];
+  return [fd.length, fd.length];
+}
+function id3Decode(bytes, enc) { return enc === 1 || enc === 2 ? utf16(bytes, false) : enc === 3 ? utf8(bytes) : latin1(bytes); }
+function id3Lyrics(fd) {
+  if (fd.length < 5) return '';
+  const enc = fd[0];
+  const [, textAt] = id3TermEnd(fd, 4, enc);
+  return clean(id3Decode(fd.subarray(textAt), enc).replace(/\r\n?/g, '\n'));
+}
+function id3Sylt(fd) {
+  if (fd.length < 6) return null;
+  const enc = fd[0], fmt = fd[4];
+  if (fmt !== 2) return null;
+  let [, p] = id3TermEnd(fd, 6, enc);
+  const lines = [];
+  for (let guard = 0; guard < 20000 && p < fd.length; guard++) {
+    const [e, next] = id3TermEnd(fd, p, enc);
+    if (next + 4 > fd.length) break;
+    const text = id3Decode(fd.subarray(p, e), enc).replace(/^\n/, '');
+    const ms = u32be(fd, next);
+    lines.push({ t: ms / 1000, text: clean(text) });
+    p = next + 4;
+  }
+  return lines.length ? lines : null;
+}
+
 function id3Picture(fd, short) {
   try {
     const enc = fd[0];
@@ -181,6 +212,9 @@ export function mp3Duration(buf, audioBytes) {
     const table = BR[key]; if (!table) continue;
     const kbps = table[bi], rate = SR[vb === 3 ? 1 : vb][si];
     const spf = layer === 1 && !mpeg1 ? 576 : 1152;
+    // a real frame is followed by another: a lone FF Ex in other data (an AAC stream behind an ID3 tag, say) is not an MP3 frame
+    const flen = Math.floor((spf / 8) * kbps * 1000 / rate) + ((buf[i + 2] >> 1) & 1);
+    if (flen < 24 || (i + flen + 2 <= buf.length && !(buf[i + flen] === 0xff && (buf[i + flen + 1] & 0xe0) === 0xe0))) continue;
     const mono = (buf[i + 3] >> 6) === 3;
     const side = mpeg1 ? (mono ? 17 : 32) : (mono ? 9 : 17);
     const x = i + 4 + side, tag = latin1(buf.subarray(x, x + 4));
@@ -190,6 +224,32 @@ export function mp3Duration(buf, audioBytes) {
     return kbps > 0 && audioBytes > 0 ? (audioBytes * 8) / (kbps * 1000) : 0;
   }
   return 0;
+}
+
+// ── raw AAC (ADTS) length: ADTS has no index or frame count, so the length is the audio's bytes over the mean frame size, sampled at the
+// start, middle and end of the stream (an exact count would read the whole file; the windowed source does that when the song plays) ──
+const ADTS_SR = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+function adtsAt(b, i) {
+  if (i + 7 > b.length || b[i] !== 0xff || (b[i + 1] & 0xf6) !== 0xf0) return null;   // sync, layer 0
+  const sf = (b[i + 2] >> 2) & 15; if (sf >= ADTS_SR.length) return null;
+  const len = ((b[i + 3] & 3) << 11) | (b[i + 4] << 3) | (b[i + 5] >> 5);
+  if (len < ((b[i + 1] & 1) ? 7 : 9)) return null;
+  return { len, samples: 1024 * ((b[i + 6] & 3) + 1), rate: ADTS_SR[sf] };
+}
+/** The length in seconds of an ADTS stream that starts at `start` (0 when it is not one). */
+export async function adtsDuration(reader, start, end = reader.size) {
+  const bytes = end - start; if (bytes < 64) return 0;
+  const W = 32768, at = [start, start + Math.floor(bytes / 2), Math.max(start, end - W)];
+  let frames = 0, len = 0, samples = 0, rate = 0;
+  for (const a of bytes > 3 * W ? at : [start]) {
+    const b = await reader.read(a, Math.min(W, end - a));
+    let i = 0;
+    if (a !== start) { for (; i + 7 < b.length; i++) { const f = adtsAt(b, i); if (f && adtsAt(b, i + f.len)) break; } }   // a window mid-stream: find a frame boundary
+    else if (!adtsAt(b, 0) || !adtsAt(b, adtsAt(b, 0).len)) return 0;                                                   // the stream itself must start with two frames
+    for (let f = adtsAt(b, i); f && i + f.len <= b.length; i += f.len, f = adtsAt(b, i)) { frames++; len += f.len; samples += f.samples; rate = rate || f.rate; }
+  }
+  if (!frames || !rate) return 0;
+  return (bytes / (len / frames)) * (samples / frames) / rate;
 }
 
 async function parseId3(reader, opts = {}) {
@@ -246,6 +306,8 @@ async function parseId3(reader, opts = {}) {
         if (g) out.genre ??= genreFromId3(g).trim();
         break;
       }
+      case 'USLT': case 'ULT': { const l = id3Lyrics(fd); if (l) out.lyrics ??= l; break; }
+      case 'SYLT': case 'SLT': { const l = id3Sylt(fd); if (l) out.syncedLyrics ??= l; break; }
       case 'APIC': case 'PIC':
         if (!out.cover) { const c = id3Picture(fd, short); if (c) out.cover = c; }
         break;
@@ -258,7 +320,7 @@ async function parseId3(reader, opts = {}) {
       if (start < reader.size) {
         const buf = await reader.read(start, Math.min(4200, reader.size - start));
         let tail = reader.size; try { const t = await reader.read(reader.size - 128, 3); if (t.length === 3 && t[0] === 0x54 && t[1] === 0x41 && t[2] === 0x47) tail -= 128; } catch { /* */ }
-        const dur = mp3Duration(buf, tail - start);
+        const dur = adtsAt(buf, 0) ? await adtsDuration(reader, start, tail) : mp3Duration(buf, tail - start);   // an ID3 tag on a raw .aac (ADTS), else MP3
         if (dur > 0.2 && dur < 36000) { out.durationSec = Math.round(dur * 1000) / 1000; out.durationFromFrames = true; }   // flag: library.js keeps it OUT of the stable track id (ids of existing libraries must not change)
       }
     } catch { /* a missing duration is fine: the mixtape gauges estimate */ }
@@ -294,6 +356,8 @@ function parseVorbisComment(d, start, end) {
         case 'DISCNUMBER': case 'DISC': setPair(out, 'discNo', 'discTotal', val); break;
         case 'DISCTOTAL': case 'TOTALDISCS': { const t = parseNumberPair(val); if (t) out.discTotal ??= t.n; break; }
         case 'DATE': case 'YEAR': { const y = /(\d{4})/.exec(val); if (y) out.year ??= parseInt(y[1], 10); break; }
+        case 'LYRICS': case 'UNSYNCEDLYRICS': case 'UNSYNCEDLYRIC': out.lyrics ??= val.replace(/\r\n?/g, '\n'); break;
+        case 'SYNCEDLYRICS': out.lrc ??= val.replace(/\r\n?/g, '\n'); break;
         default: break;
       }
     }
@@ -361,13 +425,20 @@ async function parseOgg(reader) {
   if (packets.length < 2) return {};
   const [idp, cm] = packets;
   let out = {};
+  const oggFlac = idp.length >= 51 && idp[0] === 0x7f && latin1(idp.subarray(1, 5)) === 'FLAC' && latin1(idp.subarray(9, 13)) === 'fLaC';   // Ogg FLAC: the id packet holds STREAMINFO
   if (cm[0] === 3 && latin1(cm.subarray(1, 7)) === 'vorbis') out = parseVorbisComment(cm, 7, cm.length);
   else if (latin1(cm.subarray(0, 8)) === 'OpusTags') out = parseVorbisComment(cm, 8, cm.length);
+  else if (oggFlac && (cm[0] & 0x7f) === 4) out = parseVorbisComment(cm, 4, cm.length);   // its second packet is the FLAC VORBIS_COMMENT block (4-byte block header)
+  if (oggFlac) {   // STREAMINFO (at 17, after its 4-byte block header): 20-bit rate, 36-bit total samples; with no total, the last granule below
+    const b = idp.subarray(17), rate = (b[10] << 12) | (b[11] << 4) | (b[12] >> 4), samples = (b[13] & 0x0f) * 0x100000000 + u32be(b, 14);
+    if (rate > 0 && samples > 0) { out.durationSec = Math.round((samples / rate) * 1000) / 1000; return out; }
+  }
   // Duration: the last page's granule position (Vorbis: samples at the id packet's rate; Opus: 48 kHz minus the pre-skip). Read the tail only.
   try {
     let rate = 0, skip = 0;
     if (idp[0] === 1 && latin1(idp.subarray(1, 7)) === 'vorbis' && idp.length >= 16) rate = u32le(idp, 12);
     else if (latin1(idp.subarray(0, 8)) === 'OpusHead' && idp.length >= 12) { rate = 48000; skip = idp[10] | (idp[11] << 8); }
+    else if (oggFlac) { const b = idp.subarray(17); rate = (b[10] << 12) | (b[11] << 4) | (b[12] >> 4); }   // Ogg FLAC granules count samples at the stream's rate
     if (rate > 0 && reader.size > 27) {
       const tailLen = Math.min(reader.size, 65536 + 27);
       const t = await reader.read(reader.size - tailLen, tailLen);
@@ -441,6 +512,7 @@ function parseIlst(d, s, e, out) {
         if (tot >= 1) out[tk] ??= tot;
         break;
       }
+      case '©lyr': out.lyrics ??= text().replace(/\r\n?/g, '\n'); break;
       case 'covr':
         if (!out.cover && da.bytes.length) out.cover = { mime: da.type === 14 ? 'image/png' : 'image/jpeg', data: da.bytes.slice() };
         break;
@@ -507,13 +579,23 @@ async function parseMp4(reader) {
 // ── entry points ─────────────────────────────────────────────────────────────
 
 /** Read tags from `reader`, picking the parser by magic bytes. Never throws. */
+/** A raw .aac (ADTS) with no ID3 tag: no names, only its length. */
+async function parseAdts(reader, opts = {}) {
+  const head = await reader.read(0, 16);
+  if (!adtsAt(head, 0)) return null;
+  if (opts.duration === false) return {};
+  const dur = await adtsDuration(reader, 0);
+  return dur > 0.2 && dur < 36000 ? { durationSec: Math.round(dur * 1000) / 1000, durationFromFrames: true } : {};
+}
+
 export async function readTags(reader, opts = {}) {
-  const attempts = [parseId3, parseFlac, parseOgg, parseMp4];
+  const attempts = [parseId3, parseFlac, parseOgg, parseMp4, parseAdts];
   for (const fn of attempts) {
     try {
       const r = await fn(reader, opts);
       if (r) {
         for (const k of Object.keys(r)) if (r[k] === undefined) delete r[k];
+        if (!opts.lyrics) { delete r.lyrics; delete r.syncedLyrics; delete r.lrc; }   // lyrics are read on demand (src/lyrics), never kept in the library index
         return r;
       }
     } catch { /* try the next format */ }
@@ -523,4 +605,9 @@ export async function readTags(reader, opts = {}) {
 
 /** opts.duration === false skips the MP3 frame read (the device source gets exact durations from MediaStore and keeps native reads to a minimum) */
 export const readFileTags = (file, opts) => readTags(fileReader(file), opts);
-export const readBytesTags = (u8) => readTags(bytesReader(u8));
+export const readBytesTags = (u8, opts) => readTags(bytesReader(u8), opts);
+/** Only the lyrics of a file: { lyrics?, syncedLyrics?: [{ t, text }], lrc? } */
+export async function readFileLyrics(file) {
+  const r = await readTags(fileReader(file), { lyrics: true, duration: false });
+  return { lyrics: r.lyrics, syncedLyrics: r.syncedLyrics, lrc: r.lrc };
+}

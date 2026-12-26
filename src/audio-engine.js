@@ -18,7 +18,10 @@
 //
 // Uses a SharedArrayBuffer control channel + planar PCM SAB when the page is
 // cross-origin isolated; otherwise falls back to postMessage + a transferred
-// buffer (degraded — the §3 gate must be measured on the SAB path).
+// buffer (degraded — the §3 gate must be measured on the SAB path). init() says
+// which one, once, in the console and (in the Android app) in logcat; see
+// audio-engine-path.js. In the APK the isolation comes from the RunoutIsolation
+// plugin (scripts/apply-android-isolation.mjs).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
@@ -26,6 +29,7 @@ import {
   C_FX_MODE, C_FX_ENGAGE, C_FX_LEN, C_FX_RATE, C_FX_GATE, C_FX_AMOUNT, C_FX_RESUME,
 } from './control-layout.js';
 import { plan as planWindow, seekPlan, FIRST_SEC } from './windowed/plan.js';
+import { reportAudioPath } from './audio-engine-path.js';
 
 export class AudioEngine {
   constructor() {
@@ -43,7 +47,7 @@ export class AudioEngine {
 
   get isSharedMemory() {
     // Require confirmed cross-origin isolation. A defined-but-false value (the
-    // APK WebView / file:// case) must fall back to postMessage; treating an
+    // WebView without the isolation allowlist / file:// case) must fall back to postMessage; treating an
     // *undefined* value as "capable" risks handing the worklet a SAB it can't
     // actually share — which presents as silence, not a clean degrade.
     return typeof SharedArrayBuffer !== 'undefined' && self.crossOriginIsolated === true;
@@ -62,6 +66,19 @@ export class AudioEngine {
     return this._bus;
   }
 
+  /**
+   * The deck bus: every deck feeds this unity GainNode, which feeds musicBus. It exists so a whole-mix process that must sit BEFORE the
+   * ducking / FX / analyser taps (the karaoke vocal cut, src/lyrics/vocal-cut.js) can re-route deckBus -> musicBus without touching them.
+   * At unity it changes nothing audible.
+   */
+  get deckBus() {
+    if (!this._deckBus) {
+      this._deckBus = this.ctx.createGain();
+      this._deckBus.connect(this.musicBus);
+    }
+    return this._deckBus;
+  }
+
   async init() {
     this.ctx = new (window.AudioContext || window.webkitAudioContext)({
       latencyHint: 'interactive', // lowest output latency the device offers (§3)
@@ -69,6 +86,8 @@ export class AudioEngine {
     // Resolve the worklet URL relative to this module so it works under any path.
     const workletUrl = new URL('./worklet.js', import.meta.url);
     await this.ctx.audioWorklet.addModule(workletUrl);
+    // One line naming the path (never on screen; Settings reads the same report). Not awaited: the native status must not delay sound.
+    this.pathReport = reportAudioPath().catch(() => null);
   }
 
   /**
@@ -113,7 +132,7 @@ export class AudioEngine {
     });
     const gain = this.ctx.createGain();
     node.connect(gain);
-    gain.connect(this.musicBus);
+    gain.connect(this.deckBus);
 
     const deck = { node, gain, control, usingSAB, frames: win ? win.total : frames, channels: nch, fallbackPos: 0, win: null };
     // The worklet tells the main thread when it is about to run out / has run out ('near' / 'ended'), so a hidden page whose timers are
@@ -285,10 +304,11 @@ export class AudioEngine {
     // Equal-power curves (sin/cos) via value curves: smooth and sample-accurate.
     const N = 64, up = new Float32Array(N), down = new Float32Array(N);
     for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * Math.PI / 2; up[i] = Math.sin(x); down[i] = Math.cos(x); }
-    nx.gain.gain.setValueAtTime(0, now);
+    // A value curve may not share its start time with another event (Chrome throws "overlaps"), so clear both decks' schedules and let
+    // each curve's own first value (0 up, 1 down) set the level at `now`.
+    nx.gain.gain.cancelScheduledValues(now);
     nx.gain.gain.setValueCurveAtTime(up, now, fade);
     prev.gain.gain.cancelScheduledValues(now);
-    prev.gain.gain.setValueAtTime(1, now);
     prev.gain.gain.setValueCurveAtTime(down, now, fade);
     // Start the new deck at the current rate; the old one keeps its own until freed.
     const rate = this._rate || 0;

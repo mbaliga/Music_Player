@@ -13,6 +13,7 @@ gap drop = next track 0:00, flick = next / previous, an album plays on across th
 swipe), CD routing, pinch zoom, display modes, reduced motion, the drawer arbitration with the stage.
 """
 import json, math, os, re, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(ROOT, 'scripts/verify-canned-radio.py')).read()
 src = src[:src.index('def run():')]
@@ -79,8 +80,8 @@ def rect(page, sel):
     return page.evaluate(f'(() => {{ const r = document.querySelector("{sel}").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }})()')
 def rgb_of(page, sel, prop):
     v = page.evaluate(f'getComputedStyle(document.querySelector("{sel}")).{prop}')
-    m = re.findall(r'[\d.]+', v or '')
-    return tuple(float(x) for x in m[:3]) if len(m) >= 3 else (0.0, 0.0, 0.0)
+    c = vc.css_rgb(v)                          # rgb(), color(srgb 0-1 ...) from Hyle's color-mix tokens, oklch(): read as 0-255
+    return c if c is not None else (0.0, 0.0, 0.0)
 def _lin(c):
     c = c / 255
     return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
@@ -94,9 +95,21 @@ def rects_meet(a, b, pad=0):
 def ux_idle(page, tag, w, h):
     """first run, nothing scanned: the demo record + a visible way to get your music; always-visible Library button; readable, >= 44 px controls"""
     lb = rect(page, '#btnLibrary')
-    check(lb[2] >= 44 and lb[3] >= 44 and page.text_content('#btnLibrary').strip() == 'Library' and 0 <= lb[0] and lb[0] + lb[2] <= w, f'{tag}: a visible, labelled Library button on the stage header, >= 44 px ({lb[2]:.0f}x{lb[3]:.0f})')
+    check(lb[2] >= 44 and lb[3] >= 44 and page.text_content('#btnLibrary').strip() == 'Records' and 0 <= lb[0] and lb[0] + lb[2] <= w, f'{tag}: a visible, labelled Records button on the stage header, >= 44 px ({lb[2]:.0f}x{lb[3]:.0f})')
     check(page.evaluate('getComputedStyle(document.querySelector("#btnLibrary")).visibility') == 'visible' and page.evaluate('getComputedStyle(document.querySelector("#btnLibrary")).opacity') == '1', f'{tag}: the Library button is not hidden (visibility / opacity)')
     check(page.evaluate('window.__rt.app().stage.zoom') == 0, f'{tag}: idle at the player')
+    # one round search key, bottom-right (R1-07), and no magnifier in the header; the deck keeps that corner clear of its own controls
+    # (60 x 60 px in portrait, the key zone --rt-key-zone in landscape) so the key never sits on a turntable control
+    sk = page.evaluate('''() => { const vis = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
+        const keys = [...document.querySelectorAll('#pageAlbums button, #pageAlbums [role=button]')].filter((e) => vis(e) && /search/i.test(e.getAttribute('aria-label') || e.title || ''));
+        const head = keys.filter((e) => e.closest('.page-head')).length, k = keys[0], r = k ? k.getBoundingClientRect() : null;
+        const zone = innerWidth > innerHeight ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rt-key-zone')) || 76) : 60;
+        const box = { l: innerWidth - zone, t: innerHeight - zone, r: innerWidth, b: innerHeight };
+        const inZone = [...document.querySelectorAll('#pageAlbums [id^="tt-"] .hit-area, #tt-grabHit, #pageAlbums .tt-now')].filter(vis).filter((e) => { const q = e.getBoundingClientRect();
+          return Math.min(q.right, box.r) - Math.max(q.left, box.l) > 1 && Math.min(q.bottom, box.b) - Math.max(q.top, box.t) > 1; }).map((e) => (e.closest('[id]') || e).id || e.className);
+        return { n: keys.length, head, round: !!r && Math.abs(r.width - r.height) < 2 && r.width >= 44, corner: !!r && innerWidth - r.right < 20 && innerHeight - r.bottom < 20, zone, inZone }; }''')
+    check(sk['n'] == 1 and sk['head'] == 0 and sk['round'] and sk['corner'], f'{tag}: exactly one round search key, bottom-right, and none in the header ({sk})')
+    check(not sk['inZone'], f'{tag}: the turntable keeps the bottom-right {sk["zone"]:.0f} px corner clear for the search key ({sk["inZone"]})')
     for sel in ['#tt-playBtn', '#tt-b78', '#tt-b33', '#tt-b45', '#tt-bm', '#tt-bp']:
         r = rect(page, sel + ' .hit-area')
         check(r[2] >= 44 and r[3] >= 44, f'{tag}: {sel} hit area >= 44 css px ({r[2]:.0f}x{r[3]:.0f})')
@@ -114,8 +127,8 @@ def ux_idle(page, tag, w, h):
     check(not re.search(r'test pressing', txt, re.I), f'{tag}: no "test pressing" wording with the demo on the platter')
     ec = page.evaluate('(() => { const e = document.querySelector(".tt-empty"); return e && !e.hidden ? e.innerText : null; })()')
     check(ec is not None and 'Demo record' in ec and 'play your own music' in ec, f'{tag}: the empty state says "Demo record" and how to get your own music ({ec!r})')
-    eb = rect(page, '.tt-empty-btn')
-    check(eb[2] >= 44 and eb[3] >= 44 and page.text_content('.tt-empty-btn').strip() != '', f'{tag}: a visible Scan button in the empty state ({eb[2]:.0f}x{eb[3]:.0f}, "{page.text_content(".tt-empty-btn").strip()}")')
+    eb = rect(page, '.tt-empty-btn'); ehit = vc.hit_extent(page, '.tt-empty-btn')    # a short band draws it 40 px tall with a 48 px hit area (::after)
+    check(eb[2] > 0 and eb[3] > 0 and ehit[0] >= 44 and ehit[1] >= 44 and page.text_content('.tt-empty-btn').strip() != '', f'{tag}: a visible Scan button in the empty state, a >= 44 px target ({eb[2]:.0f}x{eb[3]:.0f} drawn, {ehit[0]}x{ehit[1]} tappable, "{page.text_content(".tt-empty-btn").strip()}")')
     nw = page.evaluate('(() => { const n = document.querySelector(".tt-now"); return n && !n.hidden ? n.innerText : null; })()')
     check(nw is not None and 'Demo record' in nw, f'{tag}: the readable now-playing line names the demo record ({nw!r})')
     with page.expect_file_chooser(): tap(page, '.tt-empty-btn')        # the button opens the folder picker (left unanswered)
@@ -124,9 +137,10 @@ def ux_idle(page, tag, w, h):
 
 def ux_library_button(page, tag):
     tap(page, '#btnLibrary'); page.wait_for_timeout(1300)
-    check(st(page)['z'] == 1 and page.text_content('#btnLibrary').strip() == 'Player' and page.get_attribute('#btnLibrary', 'data-open') == 'true', f'{tag}: the Library button opens the library and turns into "Player"')
+    # R2-11: one name per place: the key keeps its name "Records" and says it is open with aria-pressed (it no longer renames itself "Player")
+    check(st(page)['z'] == 1 and page.text_content('#btnLibrary').strip() == 'Records' and page.get_attribute('#btnLibrary', 'aria-pressed') == 'true' and page.get_attribute('#btnLibrary', 'data-open') == 'true', f'{tag}: the Records button opens the records carousel, keeps its name and reads as pressed')
     tap(page, '#btnLibrary'); page.wait_for_timeout(1300)
-    check(st(page)['z'] == 0 and page.text_content('#btnLibrary').strip() == 'Library', f'{tag}: and brings the player back')
+    check(st(page)['z'] == 0 and page.text_content('#btnLibrary').strip() == 'Records' and page.get_attribute('#btnLibrary', 'aria-pressed') == 'false', f'{tag}: and a second press brings the player back (not pressed)')
 
 def ux_now_playing(page, tag, w, h, title, artist, album):
     now = page.evaluate("""(() => { const g = (s) => document.querySelector(s); const n = g('.tt-now'); return { hidden: n.hidden, title: g('.tt-now-title').textContent, sub: g('.tt-now-sub').textContent, time: g('.tt-now-time').textContent }; })()""")
@@ -148,7 +162,7 @@ def boot(b, w, h, tag, dsf=1, reduced=False):
     ctx.add_init_script(BUS_HOOK)
     page = ctx.new_page(); errs = []
     page.on('pageerror', lambda e: errs.append(str(e)))
-    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/index.json' not in m.text and '404' not in m.text else None)
+    page.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/index.json' not in m.text and '404' not in m.text else None)
     page.goto(URL)
     page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent) && window.__rt')
     time.sleep(0.5)
@@ -159,10 +173,14 @@ def tap(page, sel):
 
 def scan_library(page):
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(600)
-    with page.expect_file_chooser() as fc: page.click('.tl-scan')
+    with page.expect_file_chooser() as fc: vc.click_scan(page)
     fc.value.set_files(TT_LIB)
     page.wait_for_function(f'{APP}.albums.length >= 4 && {APP}.albums.every(a => !a.builtin)', timeout=30000)
     page.wait_for_timeout(1500)
+    # a first scan with nothing playing lands on the Library stacks (R1-08): the Records stack opens the carousel again
+    if page.evaluate(f'{APP}.shell().current') == 'library':
+        page.click('#pageLibrary .stk[data-section="albums"]')
+        page.wait_for_function(f"{APP}.shell().current === 'albums' && {APP}.stage.zoom > 0.5", timeout=5000); page.wait_for_timeout(900)
 
 def run_orientation(b, w, h, tag):
     shot = lambda page, n: page.screenshot(path=f'{SHOTS}/tt-{tag}-{n}.png')
@@ -224,10 +242,14 @@ def run_orientation(b, w, h, tag):
         n = 60; ang = [lo + (hi - lo) * i / n for i in range(n + 1)]
         if sign < 0: ang.reverse()
         pts = [(c[0] + R * math.cos(a), c[1] + R * math.sin(a)) for a in ang]
-        T.down(pts[0]); samples = []
+        # every animation frame is logged in the page (a rAF logger registered after the app's loop runs after it in the same frame), so the
+        # check sees EVERY frame the finger moved in, not a few sampled ones (a frame with no new touch event has finger omega 0 by design)
+        page.evaluate(f'''() => {{ window.__scr = []; window.__scrOn = true; const a = {APP}; const f = () => {{ if (!window.__scrOn) return;
+          window.__scr.push([a.state.fingerOmega, a.state.engine._rate, a.state.platter.omega]); requestAnimationFrame(f); }}; requestAnimationFrame(f); }}''')
+        T.down(pts[0])
         for p_ in pts[1:]:
             T.move(p_); time.sleep(0.016)
-            s = page.evaluate(f'(() => {{ const a = {APP}; return [a.state.fingerOmega, a.state.engine._rate, a.state.platter.omega]; }})()'); samples.append(s)
+        page.evaluate('window.__scrOn = false'); samples = page.evaluate('window.__scr')
         T.up()
         good = [s for s in samples[6:] if abs(s[0]) > 0.3]
         ratios = [s[1] / (s[2] / REF_OMEGA) for s in good if abs(s[2]) > 0.1]
@@ -310,8 +332,8 @@ def run_library(b, w, h, tag):
     # tap a track of the focused vinyl album -> zoom back in and play that track
     vin = page.evaluate(f'{APP}.albums.findIndex(a => a.title === "Side One")')
     page.evaluate(f'{APP}.tlib.focus({vin}, {{animate: false}})'); page.wait_for_timeout(500)
-    rows = page.locator('.tl-trk'); n_rows = rows.count()
-    check(n_rows >= 2, f'{tag}: the track list shows the focused album ({n_rows} rows)')
+    rows = vc.open_sleeve(page); n_rows = rows.count()      # the tracklist is printed on the sleeve's back: turn it over with its key
+    check(n_rows >= 2, f'{tag}: the sleeve\'s back lists the focused album ({n_rows} rows)')
     rows.nth(1).click(); page.wait_for_timeout(3500)
     S = st(page)
     check(S['z'] == 0 and S['playing'] and S['idx'] == 1 and S['n'] >= 2 and S['view'] == 'vinyl', f'{tag}: tapping track 2 zooms in and plays it (z {S["z"]}, playing {S["playing"]}, track {S["idx"] + 1}/{S["n"]})')
@@ -392,20 +414,20 @@ def run_library(b, w, h, tag):
     page.evaluate('window.__rt.setZ(1)'); page.wait_for_timeout(700)
     cdi = page.evaluate(f'{APP}.albums.findIndex(a => a.kind === "cd")')
     page.evaluate(f'{APP}.tlib.focus({cdi}, {{animate: false}})'); page.wait_for_timeout(500)
-    page.locator('.tl-trk').first.click(); page.wait_for_timeout(3500)
+    vc.open_sleeve(page).first.click(); page.wait_for_timeout(3500)   # turn the sleeve over, then tap its first track
     check(not page.evaluate('document.getElementById("cdView").classList.contains("hidden")') and st(page)['view'] == 'cd', f'{tag}: a CD track opens the CD view')
     shot(page, 'cd-view')
     ct = page.inner_text('#cdTitle').strip(); cs_ = page.inner_text('#cdSub').strip()
     check(ct and '[' not in ct and 'CD1' not in ct, f'{tag}: the CD view title is the track without the [CD1] noise ("{ct}")')
     check('Glass Hours' in cs_, f'{tag}: the CD view says whose album it is ("{cs_}")')
     cl = rect(page, '#cdLibBtn')
-    check(cl[3] >= 44 and cl[2] >= 60 and page.text_content('#cdLibBtn').strip() == 'Library', f'{tag}: the CD view Library button sits with the transport, >= 44 px ({cl[2]:.0f}x{cl[3]:.0f})')
-    check(page.evaluate('document.querySelector("#cdView").contains(document.querySelector("#cdLibBtn"))') and rect(page, '#btnLibrary')[3] >= 44, f'{tag}: the header Library button is there in the CD view too')
+    check(cl[3] >= 44 and cl[2] >= 60 and page.text_content('#cdLibBtn').strip() == 'Records', f'{tag}: the CD view Records button sits with the transport, >= 44 px ({cl[2]:.0f}x{cl[3]:.0f})')
+    check(page.evaluate('document.querySelector("#cdView").contains(document.querySelector("#cdLibBtn"))') and rect(page, '#btnLibrary')[3] >= 44, f'{tag}: the header Records button is there in the CD view too')
     page.click('#cdLibBtn'); page.wait_for_timeout(800)
     check(st(page)['z'] == 1 and page.evaluate('document.getElementById("pageAlbums").dataset.lib') == '1', f'{tag}: from the CD view the library is one tap away')
     vin2 = page.evaluate(f'{APP}.albums.findIndex(a => a.title === "Side Two")')
     page.evaluate(f'{APP}.tlib.focus({vin2}, {{animate: false}})'); page.wait_for_timeout(500)
-    page.locator('.tl-trk').first.click(); page.wait_for_timeout(3500)
+    vc.open_sleeve(page).first.click(); page.wait_for_timeout(3500)   # turn the sleeve over, then tap its first track
     S = st(page); check(S['view'] == 'vinyl' and page.evaluate('document.getElementById("cdView").classList.contains("hidden")') and S['playing'], f'{tag}: a vinyl album brings the player back and plays')
     check(not errs, f'{tag}: no page errors {errs}')
     ctx.close()

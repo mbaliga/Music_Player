@@ -1,28 +1,30 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// flag.js — the `radio.ai` feature flag (docs/RADIO_ARCHITECTURE.md 3.1, 11 P0).
+// flag.js — the `radio.ai` switch, kept only as a developer kill switch.
 //
-// AI radio ("You" / "You City") is OFF by default and, when off, changes nothing: no
-// station type is registered, no radio/core module is fetched, no network is touched.
-// This file is the only part of src/radio/ the app boot path imports, so it has no imports.
+// You Radio and You City are part of the Radio tab: they are always on the tuner, whether or not a writer (Claude, a server, ASOM)
+// is set up. Without a writer, You Radio plays the offline templated show and You City offers "Set up a writer". Nothing here hides
+// them from the listener any more (review R1-02).
 //
-// There is deliberately no UI for the flag in P0. A developer turns it on from the
-// console:  localStorage.setItem('runout.flag.radio.ai', '1')  (reload to apply).
-// Storage is injected (anything with getItem/setItem/removeItem) and every access is
-// try/caught, so blocked storage means "off", never an error.
+// A developer can still turn both station types off for a test, from the console:
+//   localStorage.setItem('runout.flag.radio.ai', '0')   (reload to apply; remove the key to turn them back on)
+// Any other value, no value at all, and storage that is blocked or throws all mean ON. Turning the types off registers nothing; with
+// them on, nothing under src/radio/core or src/radio/offline loads until a You station actually starts.
+// The search bridge and the Radio tab import this file, so it has no imports.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const RADIO_AI_FLAG = 'radio.ai';
 export const RADIO_AI_STORAGE_KEY = 'runout.flag.radio.ai';
+export const RADIO_AI_OFF = '0';
 
-/** true only when the flag was explicitly set to '1'. Default and every failure: false. */
+/** false only when a developer explicitly wrote '0'. Default, every other value and every failure: true. */
 export function isRadioAiEnabled(storage) {
-  try { return !!storage && storage.getItem(RADIO_AI_STORAGE_KEY) === '1'; } catch { return false; }
+  try { return !(storage && storage.getItem(RADIO_AI_STORAGE_KEY) === RADIO_AI_OFF); } catch { return true; }
 }
 
-/** Dev helper. true when written. */
+/** Dev helper: on removes the key (the default), off writes the kill switch. true when written. */
 export function setRadioAiEnabled(storage, on) {
   try {
-    if (on) storage.setItem(RADIO_AI_STORAGE_KEY, '1'); else storage.removeItem(RADIO_AI_STORAGE_KEY);
+    if (on) storage.removeItem(RADIO_AI_STORAGE_KEY); else storage.setItem(RADIO_AI_STORAGE_KEY, RADIO_AI_OFF);
     return true;
   } catch { return false; }
 }

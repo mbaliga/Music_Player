@@ -50,7 +50,7 @@ function splitIndex(secs, cap, maxSongs = MAX_SONGS_PER_SIDE) {
   }
   return best;
 }
-/** Smallest tape that holds the list in some A|B split: C30, C60, C90, C120, else Long play (no minutes limit, 99 songs a side), so a long song or a long list is never refused. */
+/** Smallest tape that holds the list in some A|B split: C30, C60, C90, C120, else Long play (no minutes limit, 2,500 songs a side), so a long song or a long list is never refused. */
 function pickTape(secs) {
   for (const l of ['C30', 'C60', 'C90', 'C120']) if (splitIndex(secs, TAPES[l].sideSec, TAPES[l].maxSongs) >= 0) return l;
   return 'LP';

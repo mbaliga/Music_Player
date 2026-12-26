@@ -27,6 +27,18 @@
 // called outside a browser.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { mountActs } from './hyle/acts.js';
+
+// Hyle's action keys are drawn, not just boxed (src/hyle/acts.js, review R3-05). Every screen loads this module through main.js, so the
+// drawing starts here, once the page has its body; under plain Node (the tests) there is no document and nothing happens.
+if (typeof document !== 'undefined' && document.documentElement && typeof window !== 'undefined' && !window.__hyActs) {
+  window.__hyActs = true;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountActs(document), { once: true });
+  else mountActs(document);
+  // the custom theme's confirm step shows the theme's colours, not its text (R5-17): src/theme-preview.js keeps #themeSample in step
+  import('./theme-preview.js').catch(() => { /* the step still shows the pasted text */ });
+}
+
 export const SCHEMA_VERSION = 1;
 
 /** The 8 required color keys, per mode, in schema order. */
@@ -203,8 +215,9 @@ const INK2_ALPHA = { dark: 0.64, light: 0.68 };
 /** Every CSS custom property a custom theme may set — used to clear them all cleanly. */
 export const THEME_CSS_VARS = [
   ...Object.values(CSS_VAR_MAP),
-  '--violet-glow', '--ink2', '--on-accent', '--on-secondary',
+  '--violet-glow', '--ink2', '--ink3', '--on-accent', '--on-secondary', '--accent-ink-dark', '--accent-ink-light',
 ];
+const INK3_ALPHA = { dark: 0.56, light: 0.66 };
 
 export const STORAGE_KEY = 'runout.customTheme';
 
@@ -217,8 +230,12 @@ export function setThemeVars(theme, mode) {
   }
   style.setProperty('--violet-glow', withAlpha(c.primary, GLOW_ALPHA[mode]));
   style.setProperty('--ink2', withAlpha(c.onSurface, INK2_ALPHA[mode]));
+  style.setProperty('--ink3', withAlpha(c.onSurface, INK3_ALPHA[mode]));
   style.setProperty('--on-accent', onAccent(c.primary));
   style.setProperty('--on-secondary', onAccent(c.secondary));
+  // the accent as words, readable on each theme's own surfaces (Hyle's accent-ink role)
+  style.setProperty('--accent-ink-dark', accentInk('#' + theme.colors.dark.primary.slice(-6), 'dark', '#' + theme.colors.dark.surfaceVariant.slice(-6)));
+  style.setProperty('--accent-ink-light', accentInk('#' + theme.colors.light.primary.slice(-6), 'light', '#' + theme.colors.light.surfaceVariant.slice(-6)));
 }
 
 /** Remove every inline var a custom theme set, reverting to the built-in stylesheet defaults. */
@@ -288,13 +305,44 @@ export function contrastRatio(a, b) {
 /** Text colour ('#FFFFFF' or '#111111') that reads best on an accent-coloured button. */
 export function onAccent(hex) { return contrastRatio(hex, '#FFFFFF') >= contrastRatio(hex, '#111111') ? '#FFFFFF' : '#111111'; }
 
-export const ACCENT_CSS_VARS = ['--violet', '--violet-glow', '--on-accent'];
+// ── the accent as words (Hyle's accent-ink) ──────────────────────────────────────────────────────────────────────────────
+// Any accent can be a fill, but not every accent can be read as text: violet on white is under 3:1. accentInk() moves the accent's
+// lightness (OKLab, hue and chroma kept) until it reads at 4.5:1 on the theme's control surface, the darkest surface text sits on in
+// light and the lightest in dark. The same figures as Hyle's src/hyle/colour.ts accentRamp().
+const lin8 = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const delin8 = (c) => { const v = Math.max(0, Math.min(1, c)); return v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055; };
+function oklab(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  const [R, G, B] = [r, g, b].map((v) => lin8(v / 255));
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function unlab(L, a, b) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const c = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  return '#' + c.map((v) => Math.round(delin8(v) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+/** The surfaces accent words must read on: Hyle's control surface in each theme. */
+export const INK_SURFACE = Object.freeze({ dark: '#212128', light: '#E9E9ED' });
+/** "#rrggbb" accent + 'dark'|'light' -> "#RRGGBB" that reads at 4.5:1 or better on `surface`. Pure. */
+export function accentInk(hex, mode = 'dark', surface = INK_SURFACE[mode === 'light' ? 'light' : 'dark']) {
+  const dir = mode === 'light' ? -0.02 : 0.02;
+  const [L, a, b] = oklab(hex);
+  let ink = hex.toUpperCase();
+  // each step is measured from the accent itself, so rounding never sticks; chroma eases off near white or black so the hue stays in gamut
+  for (let i = 1; i <= 50 && contrastRatio(ink, surface) < 4.5; i++) { const k = Math.max(0.35, 1 - i * 0.015); ink = unlab(Math.max(0, Math.min(1, L + dir * i)), a * k, b * k); }
+  return ink;
+}
 
-/** The custom properties an accent sets, for a mode ('light'|'dark'). Pure. null for an invalid accent. */
+export const ACCENT_CSS_VARS = ['--violet', '--violet-glow', '--on-accent', '--accent-ink-dark', '--accent-ink-light'];
+
+/** The custom properties an accent sets, for a mode ('light'|'dark'). Pure. null for an invalid accent. Both accent-ink values are set,
+ *  because the players stay dark in the light theme and read the dark one (--hy-deck-accent-ink). */
 export function accentVars(value, mode = 'dark') {
   const a = resolveAccent(value);
   if (!a) return null;
-  return { '--violet': a.hex, '--violet-glow': withAlpha(a.hex, GLOW_ALPHA[mode === 'light' ? 'light' : 'dark']), '--on-accent': onAccent(a.hex) };
+  return { '--violet': a.hex, '--violet-glow': withAlpha(a.hex, GLOW_ALPHA[mode === 'light' ? 'light' : 'dark']), '--on-accent': onAccent(a.hex),
+    '--accent-ink-dark': accentInk(a.hex, 'dark'), '--accent-ink-light': accentInk(a.hex, 'light') };
 }
 export function setAccentVars(value, mode) {
   const v = accentVars(value, mode);

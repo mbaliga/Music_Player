@@ -19,7 +19,7 @@ test('an album becomes ONE tape: side A first, B takes the rest, every cap respe
 });
 
 test('too many songs for one tape: several tapes, "Name 1/2", still nothing dropped; caps come from the constants', () => {
-  const perTape = 2 * MAX_SONGS_PER_SIDE_LP;   // a list that no C-tape holds becomes a Long play tape (99 a side); only 198+ songs need a second tape
+  const perTape = 2 * MAX_SONGS_PER_SIDE_LP;   // a list that no C-tape holds becomes a Long play tape (2,500 a side); only 5,000+ songs need a second tape
   const r = tapesFromTracks(album(perTape * 2 + 3, { durationSec: 30 }), { name: 'Big', ids });
   assert.ok(r.tapes.length >= 2);
   assert.equal(r.used + r.leftOff, perTape * 2 + 3);
@@ -86,4 +86,12 @@ test('quick mix: the queue first, then recent plays, then 20 random playable son
   assert.notDeepEqual(z.tracks.map((t) => t.id), lib2.slice(0, 20).map((t) => t.id), 'shuffled');
   assert.equal(quickMixPick({ library: [] }).tracks.length, 0);
   assert.match(quickMixName(new Date(2026, 5, 4)), /^Quick mix · 4 Jun/);
+});
+
+test('album tape name: a long album or artist is shortened by whole words, never cut inside a word (R7-09)', () => {
+  const n = albumTapeName('Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition)', 'Godspeed You! Black Emperor');
+  assert.ok(n.length <= MAX_NAME, n);
+  const words = 'Lift Your Skinny Fists Like Antennas to Heaven! (Deluxe Remastered Edition) Godspeed You! Black Emperor'.split(' ');
+  for (const w of n.split(/ \/ | /)) assert.ok(words.includes(w), `"${w}" is a whole word of the names (${n})`);
+  assert.equal(n, 'Lift Your Skinny Fists / Godspeed You!', 'R8-18: whole words, no ellipsis');
 });

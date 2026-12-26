@@ -67,6 +67,40 @@ spiral has 12 turns (`TURNS`); the disc rotation that keeps groove point *s* und
 * Palm brake: hold the platter **label** (r < 217), or the space bar (unless a control has focus). The old BRAKE pad is gone.
 * FX: `src/fx/**` untouched; the platter pointer angle / rate are exposed (`stage.scratchAngle()`, `state.fingerOmega`, `engine._rate`) so Booth's Blend scratch can be wired later.
 
+## Disc sizes
+
+Settings > Appearance > **Disc size** (`turntable.discSize`): **12″** LP (default), **10″**, **7″** single, **4″** pocket. The record is always drawn
+in its reference frame (`C`, `RDISC`, grooves 612..268, label 217); a size is that frame scaled by `k` about its own stage centre
+(`geometry.js DISC_SIZES`, `discLayout`, `DISC.frame`): 12″ (278, 457) k 1 as before; 10″ (320, 436); 7″ (420, 392); 4″ (560, 330), fully on the
+stage ("centred further in"). The mat is scaled with it (flush), the platter's hit-test and palm brake use disc-frame distances (`discDist`). The arm's
+kinematics are unchanged; only its stop moves: `QS` (stylus at the outer groove) and `TRAVEL` (to the inner groove) are live bindings set by
+`setDiscSize` (12″ 934..1326, 10″ 933..1267, 7″ 981..1220, 4″ 1090..1220 on the 920..1340 rail). `rOf(s)` is the groove radius in the disc frame
+(612..268 for every size), so the spiral tables are rebuilt on a change and the audio mapping (`s`) is untouched. `test/turntable-disc-size.test.mjs`
+proves for each size: lead-in / lead-out reach, the carriage on the rail and clear of the disc, the disc clear of the display, keys, slot and
+now-playing band, and every arm pose (park .. lead-out) on screen in portrait and landscape at three phone sizes.
+
+## Record change (placing a record)
+
+The owner's rule: *the disc is placed onto the mat, it does not dissolve in / out; the arm moves away, the disc is placed, then the arm moves across
+to play.* Every path that puts a **different** album on the platter ends in `loadAlbum` (carousel settle, cover tap, grid / list pick, search, a track
+row of another album), which calls `stage.changeRecord()` before decoding and `stage.recordReady(id)` when the load ends (also on a failure: the old
+record, untouched by a failed load, is put back). The timeline is pure state (`state.js`: `swap`, `SWAP`, `recordLook`; tests in
+`test/turntable-record-change.test.mjs`):
+
+| phase | what moves | time |
+|---|---|---|
+| `park` (only if the arm is out) | the arm lifts and folds home into its slot (`dep` 1 -> 0; the carriage carries it) | `PARK_S` .3 s; the next phase starts at `dep <= .3` (~.21 s) |
+| `off` | the old record lifts (scale +7 %, a growing offset shadow) then slides away from the arm (off the left edge; the top in portrait); zoomed out it rises toward the carousel slot | `OFF_S` .36 s |
+| `wait` | the bare mat, until the newest load is ready (a slow decode) | - |
+| `on` | the new record is lowered onto the mat from a little way off, with a small settle | `ON_S` .46 s |
+| then | only if Play was asked for meanwhile: the arm swings across to the lead-in (fast deploy) and play starts | `DEPLOY_S` .38 s |
+
+Total: ~1.4 s from a playing record to the next one playing, ~.8 s for a silent adopt. The arm cannot be grabbed, the record cannot be scratched and
+no audio begins during a change. A newer change mid-sequence jumps to the newest (an older `recordReady` id is stale and ignored; a change while a
+record is being lowered lifts it off again). Reduced motion, a hidden stage or the always-on outline skip it all (instant). The outgoing record is drawn
+from a snapshot of its grooves and label (`DiscPainter.snapshot`), so the new album's decode can repaint the live ones underneath. Test hook:
+`stage.swap` (the phase); `scripts/verify-tour.py` takes a `record-change` shot mid-sequence.
+
 ## Albums page
 
 The stage fills the card (`.tt-wrap`, black always — a physical object). The drawer hamburger, Library, search, Turntable settings and lock keys sit over the top as dark chips
@@ -117,7 +151,7 @@ The stage's gesture entry points ask `allowsGesture` (`platter-scrub`, `platter-
 * **One intent token** (`intent` in `main.js`): every user-initiated play action (a library pick, Play all, a track jump, a loose file, a tape song, a station) takes a fresh one, and every async path re-checks it after each await *before* it commits a decoded track. A stale decode drops its result. Jumps are last-tap-wins (`jumpTo`: a newer jump supersedes the one still decoding; the arm follows the newest target).
 * **`loadTrack` is transactional**: the engine takes the audio first, only then does the app state (track, queue, album id / meta, envelope, view) switch, so a failed load leaves the old record exactly as it was. The brake from a paused tape is lifted when an album track takes the engine.
 * **A track that cannot be decoded** is marked (`queue.items[i].bad`) and skipped: a natural end or Next goes to the next playable index; with none left a natural end finishes the record (frozen at the runout, nothing claims to play) and a manual jump stays on the loaded track. Formats the WebView cannot decode (`src/formats.js`: wma, amr, midi, ape, dsd, ALAC `.m4a` by its sample entry) are greyed in the library and say "unsupported format".
-* **Album gapless**: while a vinyl album track plays, `queue.js` decides when to decode the next playable track into the engine's parked second deck (`prepareNext`); at the end `joinNext` swaps decks at the current platter rate (scratch / brake / speed keep acting on the active deck). Over the memory budget (current + next deck <= 240 MB estimated) or after a failed decode-ahead the boundary is the old cold load. A joined track's spiral is drawn from the RMS envelope (the engine owns the PCM). Measured silence at a boundary: ~0 - 20 ms (the 50 ms equal-power join), was 130 - 440 ms.
+* **Album gapless**: while a vinyl album track plays, `queue.js` decides when to decode the next playable track into the engine's parked second deck (`prepareNext`); at the end `joinNext` swaps decks at the current platter rate (scratch / brake / speed keep acting on the active deck). Over the memory budget (current + next deck <= 240 MB estimated) or after a failed decode-ahead the boundary is the old cold load. A joined track keeps its real min/max peaks: the decode-ahead stores a peak profile of it (`peaks-cache.js`). Measured silence at a boundary: ~0 - 20 ms (the 50 ms equal-power join), was 130 - 440 ms.
 * **Memory**: `track.channels` is dropped after `engine.load` (peaks, envelope and a 60 s mono tempo excerpt for the Booth are kept; a mono file stays one channel, the worklet plays it on both ears); decodes use `copy: false` everywhere; the encoded bytes are released right after `decodeAudioData`; `DECODE_LIMITS` (`track.js`) refuses a file whose decoded size (duration x rate x channels x 4) is over 250 MB with "too long to load" (checked before decoding when the duration is known) and skips decode-ahead above the smaller preload cap. The envelope reads at most 512 samples per window, so a 60-minute file no longer stalls the main thread; the worklet outputs silence at the runout instead of holding the last sample as DC.
 * **Demo record**: only for an empty library. The decision (`platterIsDemo`, the empty-library card) uses the *whole* library, never the filtered shelf, and waits for the persisted library to restore. A CD adopts the platter too (paused). Tapping the centre cover or settling the carousel never replaces a tape / station that is playing.
 
@@ -151,3 +185,13 @@ disc rotation.
 
 Blend scratch (Booth) wiring on the platter events; optional finger-following disc
 (visual offset that decays on release).
+
+## Every track's real waveform (peaks-cache.js, 2026-12)
+
+Owner brief: the lines on the disc are the music itself, thicker where it is loud. Every album band now shows its own track's min/max peaks,
+not only the playing one. `src/turntable/peaks-cache.js` keeps a 2,048-bin min/max profile per track id (16 KB, LRU of 240, in memory for the
+session). Profiles are made from PCM the app decodes anyway (the current load, the gapless decode-ahead) and by an idle back-fill that decodes
+the album's other tracks one at a time (sequential, 250 ms gaps, tracks over 7 minutes skipped, paused while a station plays, in AOD or while
+the page is hidden) and drops the PCM at once. `stage.setRecord` picks per band: decoded PCM, then the cached profile, then the RMS envelope
+(windowed long tracks), then the old placeholder. `stage.stats.realBands` counts bands drawn from real audio. Phone check: battery and jank
+while the back-fill decodes a FLAC album during playback.

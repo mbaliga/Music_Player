@@ -11,7 +11,7 @@ test('sections registered in the shell are covered by a lock face; a future sect
   for (const s of SECTIONS) {
     const f = getLockFace(s.id);
     if (!f) { missing.push(s.id); assert.ok(liveSelectors(s.id).includes('button'), 'generic fallback for ' + s.id); continue; }
-    assert.ok(f.buttons.length > 0 || s.id === 'songs', s.id + ' has no live selectors'); assert.ok(f.notes.length > 0, s.id + ' has no hint');
+    assert.ok(f.buttons.length > 0 || s.id === 'songs' || s.id === 'library', s.id + ' has no live selectors'); assert.ok(f.notes.length > 0, s.id + ' has no hint');
   }
   assert.ok(!missing.includes('songs'), 'All Songs has its own (empty) lock face');
   if (missing.length) console.warn('device mode: sections without a lock face (generic fallback in use): ' + missing.join(', '));
@@ -55,19 +55,23 @@ test('the mini bar Pause / Next keys are live in every section while locked and 
   const nav = rd('src/shell/nav.js'); assert.match(nav, /minibar-toggle/); assert.match(nav, /minibar-next/);
 });
 
-test('the labelled Flip / Auto-flip buttons are on the Mixtapes live list; Look, Click sounds and Vibration stay frozen', () => {
+test('the deck keys (AUTO and FLIP among them) are on the Mixtapes live list; the Look chip, Back and Songs stay frozen', () => {
+  // R1-11: the four chips above the deck are gone; AUTO and FLIP are the player's own keys ([data-key], role=button), click sounds and
+  // vibration are Settings rows. The live list reaches the keys of every skin through '.tp [data-key]' / '.tp [role=button]'.
   const live = DEFAULT_FACES.mixtapes.buttons.join(' ');
-  assert.ok(live.includes('.tp-flip') && live.includes('.tp-auto'));
+  assert.ok(live.includes('.tp [data-key]') && live.includes('.tp [role=button]'));
   for (const bad of ['.tp-look', '.tp-click', '.tp-vib', '.tp-back', '.tp-songs-btn', '.tp-chip']) assert.ok(!live.includes(bad), bad);
   const ui = rd('src/mixtape-ui.js');
-  for (const c of ['tp-flip', 'tp-auto', 'tp-look', 'tp-click', 'tp-vib']) assert.ok(ui.includes(`'tp-chip ${c}'`), c);
-  assert.match(rd('docs/DEVICE_MODE.md'), /tp-flip/);
+  assert.ok(ui.includes("'tp-chip tp-look'"), 'the Look chip is still there');
+  for (const gone of ['tp-flip', 'tp-auto', 'tp-click', 'tp-vib']) assert.ok(!ui.includes(`'tp-chip ${gone}'`), `${gone} chip is gone`);
+  const wm = rd('src/cassette/walkman.js');
+  for (const k of ['auto', 'flip']) assert.ok(wm.includes(`id: '${k}'`), `the Pocket player has its own ${k} key`);
 });
 
 test('devicemode.css has no at-rule nested inside a selector (invalid CSS)', () => {
   const css = rd('src/devicemode/devicemode.css');
   assert.ok(!/\]\s*@media/.test(css) && !/[a-z\]\)]\s+@media/i.test(css.replace(/\}\s*@media/g, '}')), 'an @media must start a rule, not follow a selector');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ body\[data-devicemode~="locked"\] \.dm-thumb/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.dm-key \.hy-disc i \{ transition: none; \} \}/);
 });
 
 test('the timeout notice is guarded like the hint card: not shown in AOD, cleared on entering it', () => {

@@ -1,0 +1,206 @@
+/* last.css — the shell's chrome that must win over every other sheet (loaded after src/hyle/hyle.css): the round search key, the Back key of
+   the browse screens, the mini player's fit, the edge tab and the one toast. Colours are Hyle tokens (src/hyle/tokens.css). Review R1. */
+
+:root {
+  --rt-key: 56px;                                                     /* the round search key */
+  --rt-key-inset: 12px;                                               /* its gap to the right and bottom edges */
+  --rt-key-zone: calc(var(--rt-key) + var(--rt-key-inset) + 8px);     /* what a screen keeps clear in its bottom-right corner (76 px) */
+  --rt-toast-bg: var(--hy-control-surface-raised, #212128);
+  --rt-toast-ink: var(--hy-color-text-primary, rgba(236, 232, 228, .92));
+}
+
+/* ── the search key: one round key, bottom-right, on every page (R1-07). Pages: .page-search (last child of each section); the cassette
+   deck and the lyrics sheet sit above the shell, so they get the same key at body level (#searchKeyFloat), shown while they are open. ── */
+#shell .page .page-search, .rt-search-float {
+  position: fixed; right: max(var(--rt-key-inset), env(safe-area-inset-right, 0px)); bottom: calc(10px + var(--safe-bottom, 0px)); left: auto; top: auto;
+  z-index: 410; box-sizing: border-box; width: var(--rt-key); height: var(--rt-key); min-width: 0; min-height: 0; margin: 0; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  background: var(--surface2); color: var(--ink); border: 1px solid var(--hy-color-border-strong, var(--border));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 8px 24px rgba(0, 0, 0, .45);
+}
+#shell .page .page-search svg, .rt-search-float svg { display: block; width: 22px; height: 22px; }
+#shell .page .page-search:active, .rt-search-float:active { transform: scale(.94); }
+#shell .page .page-search:focus-visible, .rt-search-float:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+.rt-search-float { display: none; z-index: 130; background: var(--hy-control-surface-raised, #212128); color: var(--hy-color-text-primary, #ece8e4); }   /* above the deck (z 120) and the lyrics (60), under search (150) and every dialog */
+body[data-search-float="1"] .rt-search-float { display: grid; }
+body[data-search-float="1"] #shell .page .page-search { visibility: hidden; }   /* one key on screen: under the deck or the lyrics the page's own key steps aside */
+/* the full turntable in portrait: the deck's own keys fill the bottom; the key is a size smaller and tucked into the corner, clear of the arm's slot */
+@media (orientation: portrait) {
+  #shell #pageAlbums:not([data-browse="1"]) .page-search { --rt-key: 48px; right: max(6px, env(safe-area-inset-right, 0px)); bottom: calc(8px + var(--safe-bottom, 0px)); }
+}
+/* every page's last row scrolls clear of the key (with the mini player up, shell.css pads for the bar, which sits on the key's row) */
+#shell #card:not([data-mini="true"]) .page:not(#pageAlbums) { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, 0px)); }
+/* except the Songs arc in landscape (R4-07): the dial on the left takes the full height and the list stops short of the key's column
+   (songs.css), so nothing passes under the key and a short landscape phone keeps its height for the songs */
+#shell #card:not([data-mini="true"]) #pageSongs:has(> #songsHost > .sa[data-orient="landscape"]:not([hidden])) { padding-bottom: var(--safe-bottom, 0px); }
+/* the mini player stops short of the key, wherever it shows */
+#shell #card[data-mini="true"] .minibar { right: var(--rt-key-zone); }
+body[data-devicemode~="aod"] .rt-search-key { visibility: hidden !important; }
+
+/* ── browse screens: Back to the stacks in the menu key's top-left spot (R1-08) ── */
+#shell .page-back {
+  display: none; flex: none; width: 48px; height: 48px; align-items: center; justify-content: center; padding: 0;
+  background: none; border: 0; border-radius: 12px; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#shell .page[data-browse="1"] > .page-head > .hamburger { display: none; }
+#shell .page[data-browse="1"] > .page-head > .page-back { display: flex; }
+#shell .page-back:active { transform: scale(.92); }
+#shell .page-back:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+#shell #pageAlbums .page-head .page-back { color: #e8e8f0; }   /* the player surface stays dark in every theme (chrome.css) */
+/* a page's zoomed-out shelf starts under its header, so Back stays in reach (Albums sets its own, shelf.css) */
+#shell .page:not(#pageAlbums) > .shelf { --shelf-top: calc(var(--head-h, 56px) + var(--safe-top, 0px)); }
+
+/* ── the Records / Player key on the turntable header: whole words, never an ellipsis (R1-03). Room: menu 48, the key, lyrics 48,
+   options 48, lock 44 → at 360 px the key has 136 px and "Records" needs about 115. Under 340 px the word steps aside (screen readers keep it). ── */
+#shell #pageAlbums .page-head .tt-lib-btn { flex: none; overflow: visible; }
+#shell #pageAlbums .page-head .tt-lib-lbl { overflow: visible; text-overflow: clip; white-space: nowrap; }
+
+/* ── the mini player: the title wraps whole words over two lines instead of "Tide T…"; on a phone-width bar Previous and the chevron step
+   aside (Previous stays on the player itself) so the words have the room (R1-03) ── */
+#shell .minibar-title, #shell .minibar-sub {
+  white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; text-overflow: clip;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+/* R8-14: the title stays on one line (a second line pushed the queue line out at 360 px): nav.js fitTitle steps its size down a little, then
+   shortens it by whole words, so it always fits and is never cut; the whole title is in the bar's name for TalkBack */
+#shell .minibar-title { line-height: 1.2; display: block; white-space: nowrap; -webkit-line-clamp: unset; font-size: var(--mb-title-size, 14px); }
+#shell .minibar-sub { -webkit-line-clamp: 1; line-height: 1.3; }
+@media (max-width: 440px) {
+  #shell .minibar .minibar-prev, #shell .minibar .minibar-chev { display: none; }
+  #shell .minibar-main { padding: 0 8px 0 12px; }
+}
+
+/* ── the edge tab: drawn only while the edge strip is in use or hinted (nav.js sets its opacity), never left over content (R1-30) ── */
+#shell .card-handle { transition: opacity .25s var(--hy-easing-standard, ease); }
+@media (prefers-reduced-motion: reduce) { #shell .card-handle { transition: none; } }
+
+/* ── the toast (src/ui/toast.js): one Hyle note, placed by the script in the clear zone under the header or above the bottom bar (R1-06) ── */
+.rt-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 2147483000; box-sizing: border-box;
+  width: max-content; max-width: min(calc(100vw - 32px), 420px);
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 16px;
+  background: var(--rt-toast-bg); color: var(--rt-toast-ink); border: 1px solid var(--hy-color-border-strong, rgba(255, 255, 255, .14));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 10px 28px rgba(0, 0, 0, .5);
+  font: 500 14px/1.4 var(--hy-font-family-sans, Archivo, system-ui, sans-serif); text-align: left; overflow-wrap: break-word;
+  pointer-events: none; animation: rtToastIn var(--hy-duration-instant, 120ms) var(--hy-easing-standard, ease) both;
+}
+.rt-toast[hidden] { display: none; }
+.rt-toast-msg { min-width: 0; }
+.rt-toast-badge { flex: none; display: none; width: 20px; height: 20px; align-items: center; justify-content: center;
+  font: 800 13px/1 var(--hy-font-family-sans, Archivo, system-ui, sans-serif); color: var(--hy-color-text-inverse, #0a0809); }
+/* the tone is told by the badge's SHAPE as well as its colour: a round badge for a warning, a square one for an error */
+.rt-toast[data-tone="warn"] .rt-toast-badge { display: inline-flex; border-radius: 50%; background: var(--hy-color-feedback-warning, #e0941a); }
+.rt-toast[data-tone="error"] .rt-toast-badge { display: inline-flex; border-radius: 4px; background: var(--hy-color-feedback-danger, #e5564b); }
+@keyframes rtToastIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rt-toast { animation: none; } }
+
+/* ── the empty Records library (R2-14, src/browse/empty-records.js): one line on what Runout does, one primary Scan key, the demo record as
+   the second choice. While it shows, the full library's scan chip row, its underlined hint and the cover's keys step aside, so there is one
+   way to scan and nothing to clip; it flows in the library's scrolling column, which scrolls in landscape. ── */
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-bar,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-hint,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-flip,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-playalb,
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-maketape { display: none !important; }
+#pageAlbums .tl-lib[data-empty-card="1"] .tl-meta { min-height: 0; padding-bottom: 4px; }
+#pageAlbums .er-box { box-sizing: border-box; max-width: 380px; margin: 4px auto 0; padding: 0 20px calc(var(--rt-key-zone) + env(safe-area-inset-bottom, 0px)); text-align: center;
+  color: var(--tl-ink, #ece8e4); font-family: var(--hy-font-family-sans, Archivo, system-ui, sans-serif); }
+#pageAlbums .er-box[hidden] { display: none; }
+#pageAlbums .tl-lib.tl-portrait.tl-empty .er-box { order: 3; align-self: stretch; width: 100%; }   /* under the demo's cover and its title, in the empty column's flex order */
+#pageAlbums .er-title { margin: 6px 0 6px; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: 0; text-transform: none; }
+#pageAlbums .er-body { margin: 0 0 14px; font-size: 15px; line-height: 1.4; color: var(--tl-ink-2, rgba(236, 232, 228, .68)); text-wrap: pretty; }
+#pageAlbums .er-box .hy-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; margin: 0 0 10px; }
+/* landscape: the card stands beside the cover (right of the tray's centre, clear of the round search key), so the Scan key is on the first
+   screen instead of below the fold */
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; text-align: left;
+  left: calc(50% + var(--cs, 160px) / 2 + 28px); right: max(calc(var(--rt-key-zone) + 12px), env(safe-area-inset-right, 0px)); max-width: 360px;
+}
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-body { margin-bottom: 12px; font-size: 14px; }
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .tl-meta { display: none; }   /* its column is the card's: the cover names the demo, and the card's second key offers it */
+#pageAlbums .tl-lib.tl-landscape[data-empty-card="1"] .er-box .hy-btn { min-height: 44px; margin-bottom: 8px; }
+
+/* ── Tracks and options (R2-18): the sheet's last rows scroll clear of the round search key, and every heading in it is the same micro-label
+   ("Repeat" was set as a sentence-case row label between PLAY ORDER and SLEEP TIMER) ── */
+/* Tracks and options opens over whatever the Albums page shows, the records library included: above its covers (z <= 100), its toolbar and
+   shelf (300) and the view switch (305); under the mini bar (400) and the round search key (410), as every page is */
+#pageAlbums #deckSheet { z-index: 350; }
+#shell:has(#pageAlbums:not([hidden]) #deckSheet:not([hidden])) .minibar { visibility: hidden; }   /* the sheet is the playing record's own page: the bar would only cover its last rows */
+#deckSheet > .panel { padding-bottom: calc(var(--rt-key-zone) + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+/* R4-14: on a phone the sheet is a full page with the round search key in its corner. Its bottom band is the key's: the rows scroll
+   under a band in the sheet's own colour (its top edge a short fade), so no cell, row or line ever sits under the key, at any scroll */
+@media (max-width: 700px), (max-height: 520px) {
+  #deckSheet:not([hidden])::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; pointer-events: auto;
+    height: calc(var(--rt-key-zone) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 0%, transparent), var(--surface) 14px); }
+}
+#deckSheet #ttPlayModeHost > .st-row > .st-label { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
+
+/* ── R5-04: a song's menu (src/shell/song-menu.js) and the Up next sheet (src/shell/upnext.js). Both are Hyle sheets in the top layer: a pane
+   that rises from the foot on a phone (a centred card on a wide screen), the dimmed screen behind it closes it. The menu's actions are Hyle
+   action keys (a hard, square end where the glyph sits, a round end that says the press goes somewhere); Up next's rows hold a square grip
+   (drag, or the arrow keys), the song (a tap plays it now) and a round x that takes it out. ── */
+:is(.sm-sheet, .un-sheet) { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; box-sizing: border-box; border: 0;
+  border-radius: 28px 28px 0 0; background: var(--hy-pane, var(--surface)); color: var(--hy-ink, var(--ink)); font-family: var(--ui-font, var(--hy-font-family-sans, Archivo, system-ui, sans-serif));
+  box-shadow: var(--hy-shadow-lg, 0 -10px 30px rgba(0, 0, 0, .5)); padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+:is(.sm-sheet, .un-sheet):not([open]) { display: none; }
+:is(.sm-sheet, .un-sheet)::backdrop { background: rgba(7, 7, 10, .6); }
+:is(.sm-sheet, .un-sheet)[open] { animation: hy-in var(--hy-duration-pane, 220ms) var(--hy-easing-pane, ease); }
+@media (min-width: 761px), (orientation: landscape) and (min-width: 600px) {
+  :is(.sm-sheet, .un-sheet) { inset: 0; margin: auto; width: 440px; border-radius: 28px; height: fit-content; }
+}
+@media (prefers-reduced-motion: reduce) { :is(.sm-sheet, .un-sheet)[open] { animation: none; } }
+:is(.sm-sheet, .un-sheet) button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:is(.sm-sheet, .un-sheet) button:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 2px; }
+
+.sm-head { padding: 8px 6px 12px; min-width: 0; }
+.sm-title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.sm-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.35; color: var(--hy-ink-2, var(--ink2)); overflow-wrap: anywhere; }
+.sm-acts { display: flex; flex-direction: column; gap: 8px; }
+.sm-act { display: flex; align-items: center; gap: 14px; min-height: 52px; width: 100%; padding: 0 22px 0 14px; box-sizing: border-box; text-align: left;
+  border: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .1)); background: var(--hy-field, var(--surface2));
+  border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); font-size: 16px; font-weight: 600; }
+.sm-act svg { flex: none; }
+.sm-act:active { background: var(--hy-pressed, var(--surface2)); }
+.sm-act-l { min-width: 0; overflow-wrap: anywhere; }
+.sm-close, .un-close { min-height: 48px; padding: 0 18px; border: 0; background: none; font-size: 16px; font-weight: 500; }
+.sm-close { display: block; width: 100%; margin-top: 8px; }
+
+.un-sheet { max-height: 86vh; max-height: 86dvh; display: none; padding-top: 6px; }
+.un-sheet[open] { display: flex; flex-direction: column; }
+@media (min-width: 761px), (orientation: landscape) and (min-width: 600px) { .un-sheet { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); } }
+.un-head { display: flex; align-items: center; gap: 8px; padding: 6px 0 8px 6px; flex: none; }
+.un-htx { flex: 1; min-width: 0; }
+.un-h { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--hy-ink-2, var(--ink2)); }
+.un-sum { margin: 2px 0 0; font-size: 14px; color: var(--hy-ink, var(--ink)); }
+.un-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 4px; }
+.un-now { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px; border-radius: 16px; background: var(--hy-field, var(--surface2)); }
+.un-now-l { flex: none; padding: 3px 8px; border-radius: var(--hy-hard, 2.4px) 999px 999px var(--hy-hard, 2.4px); background: var(--hy-accent, var(--violet)); color: var(--hy-on-accent, #0a0809);
+  font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.un-now-tx, .un-main { display: flex; flex-direction: column; min-width: 0; }
+.un-now-t, .un-t { font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.un-now-s, .un-s { font-size: 12px; line-height: 1.3; color: var(--hy-ink-2, var(--ink2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.un-note { margin: 10px 6px 0; font-size: 13px; color: var(--hy-ink-2, var(--ink2)); }
+.un-note[hidden], .un-empty[hidden], .un-then-h[hidden], .un-then[hidden] { display: none; }
+.un-then-h { margin: 18px 6px 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--hy-ink-2, var(--ink2)); }
+.un-row-then { padding-left: 48px; }   /* lines up with the rows above (their grip is 44 px + the gap); no grip or remove key: not in the queue yet */
+.un-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.un-row { position: relative; display: flex; align-items: center; gap: 4px; min-height: 56px; border-bottom: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .08));
+  background: var(--hy-pane, var(--surface)); transition: transform 120ms var(--hy-easing-standard, ease); touch-action: pan-y; }
+.un-row.lift { z-index: 2; transition: none; box-shadow: var(--hy-shadow-md, 0 6px 18px rgba(0, 0, 0, .45)); border-radius: 12px; }
+.un-row.bad .un-main { opacity: .55; }
+.un-grip { flex: none; width: 44px; height: 48px; display: grid; place-items: center; border: 0; border-radius: var(--hy-hard, 2.4px); background: none; color: var(--hy-ink-2, var(--ink2)); touch-action: none; cursor: grab; }
+.un-main { flex: 1; align-items: stretch; justify-content: center; min-height: 52px; padding: 4px 6px; border: 0; background: none; text-align: left; }
+.un-rm { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--hy-color-border-hairline, rgba(255, 255, 255, .12)); border-radius: 50%; background: var(--hy-field, var(--surface2)); }
+.un-empty { margin: 14px 6px 6px; font-size: 14px; line-height: 1.45; color: var(--hy-ink-2, var(--ink2)); }
+/* R9-16: the round search key at the sheet's bottom right, as on every screen; the list scrolls clear of it */
+.un-search { position: absolute; right: max(var(--rt-key-inset, 14px), env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 2; box-sizing: border-box;
+  width: var(--rt-key, 56px); height: var(--rt-key, 56px); padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--surface2); color: var(--ink);
+  border: 1px solid var(--hy-color-border-strong, var(--border)); box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 8px 24px rgba(0, 0, 0, .45); }
+.un-search svg { display: block; width: 22px; height: 22px; }
+.un-sheet.has-search .un-body { padding-bottom: calc(var(--rt-key, 56px) + 14px); }
+@media (prefers-reduced-motion: reduce) { .un-row { transition: none; } }
+
+/* the mini bar's Up next key: the bar's own round key look (src/shell/nav.js adds it while an album, CD or song queue is the bar's) */
+.minibar .minibar-queue[hidden] { display: none; }
+#shell .minibar-sub .mb-first > .mb-sep { display: none; }   /* a part that stepped aside (nav.js fitSub) leaves no separator in front */

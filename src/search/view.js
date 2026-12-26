@@ -82,3 +82,18 @@ export function isSearchShortcut(e, target) {
   }
   return false;
 }
+
+/**
+ * What the results say when nothing on the phone matched (R2-16). The "nothing matches" line speaks only for what is on this phone, and
+ * says so; once the internet radio directory has answered with stations for the same words, it steps aside (those stations ARE matches).
+ *   text: the typed query   chip: the active chip id   dir: { willShow, stations: [] | null } for this query
+ * -> null (say nothing) | { title, body }
+ */
+export function localEmptyNote(text, chip, dir = {}) {
+  const q = String(text || '').trim().slice(0, 60);
+  if (dir && dir.willShow && Array.isArray(dir.stations) && dir.stations.length) return null;
+  const one = { songs: 'song', albums: 'album', artists: 'artist', mixtapes: 'mixtape', stations: 'station' }[chip];
+  const title = `${one ? `No ${one}` : 'Nothing'} on this phone matches “${q}”`;
+  const body = dir && dir.willShow ? 'The internet radio directory below can look further.' : (chip === 'all' ? 'Check the spelling.' : 'Check the spelling, or pick All above.');
+  return { title, body };
+}

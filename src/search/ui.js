@@ -13,9 +13,10 @@
 import { createIndexBuilder, buildIndex, replaceType, indexSize, query, TYPES, SINGULAR } from './index.js';
 import { adaptLibrary, adaptStations, adaptMixtapes } from './adapters.js';
 import { loadRecents, saveRecents, addRecent, removeRecent, clearRecents } from './recents.js';
-import { stepActive, debounceMs, librarySignature, segments, CHIPS, limitsFor } from './view.js';
+import { stepActive, debounceMs, librarySignature, segments, CHIPS, limitsFor, localEmptyNote } from './view.js';
 import { OFFLINE_NOTE, clean } from './directory.js';
 import { trapFocus } from '../ui/focus-trap.js';
+import { toast, toastScreenChanged } from '../ui/toast.js';
 import { shortCountry } from '../radio.js';
 
 const ICONS = {   // static markup only
@@ -28,6 +29,7 @@ const ICONS = {   // static markup only
   back: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   globe: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
 };
+const MORE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><g transform="translate(2.6 4.5)"><path d="M2 0H12.5V15H2A2 2 0 0 1 0 13V2A2 2 0 0 1 2 0Z" fill="currentColor" fill-opacity=".16" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="15.3" cy="2.6" r="2.1" fill="currentColor"/><circle cx="15.3" cy="7.5" r="2.1" fill="currentColor"/><circle cx="15.3" cy="12.4" r="2.1" fill="currentColor"/></g></svg>';   // Hyle's more (share, acts.js): the thing (a hard square) with one round outlet for each way out set on its right edge, as on the Sort and filter key; a wide square and its column of outlets, never a tall plate of ports (read as a battery or a traffic light, R7-13)
 const GROUP_LABEL = { songs: 'Songs', albums: 'Albums', artists: 'Artists', mixtapes: 'Mixtapes', stations: 'Radio' };
 const CHUNK_AT = 1500;     // above this many songs the index is built in idle-time chunks instead of on the spot
 
@@ -68,8 +70,12 @@ export function createSearchOverlay(deps) {
     backBtn = h('button', { type: 'button', class: 'so-back', 'aria-label': 'Close search', onclick: () => back() });
     backBtn.innerHTML = ICONS.back;
     headTitle = h('div', { class: 'so-drill-title', hidden: true });
-    chipsEl = h('div', { class: 'so-chips', role: 'radiogroup', 'aria-label': 'Search in' });
-    for (const c of CHIPS) chipsEl.append(h('button', { type: 'button', class: 'so-chip', role: 'radio', 'data-chip': c.id, onclick: () => setChip(c.id) }, c.label, h('span', { class: 'so-n' })));
+    // the filters are one Hyle choice capsule (24 Dec ruling, review R3-14): tiles with seams on one row, scrolling inside the capsule when
+    // the phone is too narrow for all six; the chosen tile is filled with the accent ink and its name set heavier in the contrast colour
+    chipsEl = h('div', { class: 'so-chips hy-cells dense', role: 'radiogroup', 'aria-label': 'Search in' });
+    for (const c of CHIPS) chipsEl.append(h('button', { type: 'button', class: 'so-chip hy-cell', role: 'radio', 'data-chip': c.id, onclick: () => setChip(c.id) }, h('span', { class: 'hy-cell-l' }, c.label), h('span', { class: 'so-n' })));
+    chipsEl.addEventListener('scroll', () => chipsOver(), { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => chipsOver()).observe(chipsEl);
     chipsEl.addEventListener('keydown', (e) => {
       const bs = [...chipsEl.children]; const i = bs.indexOf(doc.activeElement);
       const st = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -108,7 +114,7 @@ export function createSearchOverlay(deps) {
       } else { builder = null; index = buildIndex({ tracks: data.tracks, albums: data.albums, artists: data.artists }); }
     }
     replaceType(index, 'mixtapes', adaptMixtapes(src.mixtapes));
-    replaceType(index, 'stations', adaptStations({ radioModel: src.radioModel, cannedIndex: cannedIndex || [], aiOn: !!src.aiOn }));
+    replaceType(index, 'stations', adaptStations({ radioModel: src.radioModel, cannedIndex: cannedIndex || [], aiOn: src.aiOn !== false }));
   }
   function loadCanned() {
     if (cannedIndex || !deps.getCannedIndex) return;
@@ -125,14 +131,27 @@ export function createSearchOverlay(deps) {
     paintChips(); render();
   }
   function setChip(id) { chip = CHIPS.some((c) => c.id === id) ? id : 'all'; run(); input.focus(); }
+  let shownChip = null;
   function paintChips() {
     for (const b of chipsEl.children) {
       const id = b.dataset.chip, on = id === chip;
       b.setAttribute('aria-checked', String(on)); b.classList.toggle('on', on); b.tabIndex = on ? 0 : -1;
+      // a newly chosen tile the capsule has scrolled past comes into view (only the row scrolls, never the page)
+      if (on && shownChip !== id) { shownChip = id; const r = chipsEl; if (r.scrollWidth > r.clientWidth + 1) { const x = b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; r.scrollLeft = Math.max(0, x); } }
       const n = b.querySelector('.so-n'); const c = CHIPS.find((x) => x.id === id);
       const cnt = result && !result.empty ? (id === 'all' ? result.counts.total : result.counts[c.types[0]]) : 0;
       n.textContent = cnt ? String(cnt > 999 ? '999+' : cnt) : '';
     }
+    chipsOver();
+  }
+  // R4-12: the six filters fit a 360 px phone (each count sits under its name, search.css). Should they still not fit (a larger text size),
+  // the capsule fades out at the end that has more, so the row reads as one that scrolls, never as a name cut by the edge
+  function chipsOver() {
+    const r = chipsEl; if (!r || !r.isConnected) return;
+    const over = r.scrollWidth > r.clientWidth + 1;
+    r.classList.toggle('so-over', over);
+    r.classList.toggle('so-at-end', over && r.scrollLeft + r.clientWidth >= r.scrollWidth - 2);
+    r.classList.toggle('so-at-start', over && r.scrollLeft <= 1);
   }
   function paintStatus() {
     let s = '';
@@ -152,8 +171,15 @@ export function createSearchOverlay(deps) {
     if (res.type === 'station' && res.fav) tags.push(h('span', { class: 'so-tag fav', 'aria-label': 'Favourite' }, '★'));
     if (res.type === 'song' && res.relink) tags.push(h('span', { class: 'so-tag' }, 'Re-link'));
     if (res.type === 'album' && res.kind === 'cd') tags.push(h('span', { class: 'so-tag' }, 'CD'));
+    // R5-04: a song's More key opens its menu (Play next, Add to queue, Add to a tape); the row itself still plays it
+    let more = null;
+    if (res.type === 'song' && !res.relink && act.has('songMenu')) {
+      more = h('button', { type: 'button', class: 'so-more-key', 'aria-label': `More for ${res.title || 'this song'}: play next, add to queue, add to a tape`, tabindex: '-1' });
+      more.innerHTML = MORE_ICON;
+      more.addEventListener('click', (e) => { e.stopPropagation(); act.songMenu(res.id); });
+    }
     const r = h('div', { class: 'so-row' + (res.disabled ? ' off' : ''), role: 'option', id, 'aria-selected': 'false', 'aria-disabled': res.disabled ? 'true' : null, 'data-type': res.type, tabindex: '-1' },
-      icon(res.type), h('span', { class: 'so-txt' }, ...kids), tags.length ? h('span', { class: 'so-tags' }, ...tags) : null);
+      icon(res.type), h('span', { class: 'so-txt' }, ...kids), tags.length ? h('span', { class: 'so-tags' }, ...tags) : null, more);
     r._res = res;
     r.addEventListener('click', () => { const all = [...bodyEl.querySelectorAll('.so-row')]; setActive(Math.max(0, all.indexOf(r)), false); activate(res); });
     return r;
@@ -164,6 +190,18 @@ export function createSearchOverlay(deps) {
     return hd;
   }
 
+  // Re-rendering replaces the rows: a focused row or the directory button would be dropped from the page and focus would fall to <body>,
+  // outside the overlay, where Escape and Tab no longer reach it. Keep focus in the overlay: on the new directory button, else the field.
+  function swapBody(frag) {
+    const a = doc.activeElement;
+    const had = !!a && bodyEl.contains(a);
+    const wasDir = had && !!a.classList && a.classList.contains('so-dirbtn');
+    bodyEl.replaceChildren(frag);
+    if (had && isOpen && !root.contains(doc.activeElement)) {
+      const t = (wasDir && bodyEl.querySelector('.so-dirbtn')) || input;
+      try { t.focus({ preventScroll: true }); } catch { /* */ }
+    }
+  }
   function render() {
     rows = []; active = -1;
     input.removeAttribute('aria-activedescendant');
@@ -191,7 +229,7 @@ export function createSearchOverlay(deps) {
       const total = indexSize(index);
       if (!any && !recents.length) {
         frag.append(h('div', { class: 'so-empty' }, h('b', {}, 'Search your music and radio'),
-          total ? 'Songs, albums, artists, mixtapes and stations, all on this phone. Try a name, or filter with the chips.' : 'Your library is empty. Scan a folder in Albums, then search it here. The pre-written radio shows are searchable already.'));
+          total ? 'Songs, albums, artists, mixtapes and stations, all on this phone. Try a name, or filter with the chips.' : 'Your library is empty. Scan your music from Records, then search it here. The pre-written radio shows are searchable already.'));
       }
       frag.append(h('div', { class: 'so-tip' }, 'Try an artist, album or song. The chips above narrow it to one kind.'));
       liveEl.textContent = '';
@@ -201,18 +239,23 @@ export function createSearchOverlay(deps) {
         frag.append(header(type, r.counts[type], items.length));
         for (const it of items) { const n = rows.length; const el = rowEl(it, n); rows.push({ el, res: it }); frag.append(el); }
       }
-      if (!any) frag.append(h('div', { class: 'so-empty' }, h('b', {}, `Nothing matches “${r.text.trim().slice(0, 60)}”`), 'Check the spelling, or pick All above.'));
+      // R2-16: "nothing matches" speaks for this phone only, and steps aside once the directory has found stations for these words
+      const dir = { willShow: dirWillShow(r, any), stations: dirState && dirState.q === clean(r.text) && !dirState.busy ? dirState.stations || null : null };
+      const note = any ? null : localEmptyNote(r.text, chip, dir);
+      if (note) frag.append(h('div', { class: 'so-empty' }, h('b', {}, note.title), note.body));
       if (r.fuzzy && any) frag.append(h('div', { class: 'so-tip' }, 'Showing close matches.'));
-      liveEl.textContent = any ? `${r.counts.total} result${r.counts.total === 1 ? '' : 's'}` : 'No results';
+      const found = any ? r.counts.total : (dir.stations ? dir.stations.length : 0);
+      liveEl.textContent = found ? `${found} result${found === 1 ? '' : 's'}` : 'No results';
     }
     // the explicit, user-started network search: only for a typed query, never automatic
-    if (!r.empty && r.tokens.length && (chip === 'all' || chip === 'stations') && (chip === 'stations' || !any || RADIO_LIKE.test(r.text))) frag.append(directoryBlock(r.text));   // not under every query: only for a radio-like query, the Radio chip, or when nothing local matched
-    bodyEl.replaceChildren(frag);
+    if (dirWillShow(r, any)) frag.append(directoryBlock(r.text));   // not under every query: only for a radio-like query, the Radio chip, or when nothing local matched
+    swapBody(frag);
     clearBtn.hidden = !input.value;
     paintStatus();
     if (!r.empty && bodyEl.querySelector('.so-row')) setActive(0, false);
   }
 
+  const dirWillShow = (r, any) => !r.empty && r.tokens.length > 0 && (chip === 'all' || chip === 'stations') && (chip === 'stations' || !any || RADIO_LIKE.test(r.text));
   const RADIO_LIKE = /\b(fm|am|radio|station|stations|bbc|npr|kexp|live|stream|\d{2,3}[.,]\d)\b/i;
 
 function directoryBlock(text) {
@@ -258,7 +301,7 @@ function directoryBlock(text) {
       const a = lookup && lookup.album(view.id); const tr = lookup ? lookup.albumTracks(view.id) : [];
       title = a ? a.name : 'Album'; sub = a ? [a.artist, a.kind === 'cd' ? 'CD' : 'Vinyl', `${tr.length} song${tr.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') : '';
       ids = tr.map((t) => t.id);
-      frag.append(actionsBar(ids, [{ label: 'Play album', primary: true, run: () => ids.length && act.playTrack(ids[0]).then(done) }, { label: 'Open in Albums', run: () => act.openAlbum(view.id).then((ok) => (ok ? close() : note('Albums could not show this one.'))), show: () => act.has('openAlbum') }]));
+      frag.append(actionsBar(ids, [{ label: 'Play album', primary: true, run: () => ids.length && act.playTrack(ids[0]).then(done) }, { label: 'Open in Records', run: () => act.openAlbum(view.id).then((ok) => (ok ? close() : note('Records could not show this one.'))), show: () => act.has('openAlbum') }]));
       tr.forEach((t, i) => { const n = rows.length; const el = rowEl(recSong(t, { subtitle: `${i + 1}. ${[t.artist].filter(Boolean).join('')}` }), n); rows.push({ el, res: recSong(t) }); frag.append(el); });
       if (!tr.length) frag.append(h('div', { class: 'so-empty' }, 'No songs found for this album.'));
     } else if (view.kind === 'artist') {
@@ -271,7 +314,7 @@ function directoryBlock(text) {
       if (!al.length && !tr.length) frag.append(h('div', { class: 'so-empty' }, 'Nothing found for this artist.'));
     }
     headTitle.replaceChildren(h('b', {}, title), h('span', {}, sub));
-    bodyEl.replaceChildren(frag);
+    swapBody(frag);
     bodyEl.scrollTop = 0;
     bodyEl.prepend(headTitle);
     if (bodyEl.querySelector('.so-row')) setActive(0, false);
@@ -285,8 +328,9 @@ function directoryBlock(text) {
 
   // ── activation ──
   function rememberQuery() { try { if (remember()) { recents = addRecent(recents, input.value); saveRecents(storage(), recents); } } catch { /* */ } }
-  function note(text) { noteText = text; liveEl.textContent = text; const n = h('div', { class: 'so-toast', role: 'status' }, text); bodyEl.prepend(n); setTimeout(() => n.remove(), 3500); }
-  function done(ok) { if (ok) close(); else note('That could not be played here. If the song needs re-linking, open Albums and choose Re-link.'); }
+  // a passing note ("That station could not be started"): the app's one toast (src/ui/toast.js), placed clear of the chips and rows; it reads itself out
+  function note(text) { noteText = text; toast(text, { tone: 'warn' }); }
+  function done(ok) { if (ok) close(); else note('That could not be played here. If the song needs re-linking, open Records and choose Re-link.'); }
   async function activate(res) {
     if (!res || res.disabled) { if (res && res.disabled) note(`${res.title}: ${res.note || 'coming soon'}.`); return; }
     rememberQuery();
@@ -328,6 +372,10 @@ function directoryBlock(text) {
       if (!n) return;
       e.preventDefault(); setActive(stepActive(active, e.key, n)); return;
     }
+    if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && act.has('songMenu')) {   // the keyboard's menu key: the active song's menu (R5-04)
+      const el = [...bodyEl.querySelectorAll('.so-row')][active], res = el && resOf(el);
+      if (res && res.type === 'song' && !res.relink) { e.preventDefault(); act.songMenu(res.id); return; }
+    }
     if (e.key === 'Enter' && doc.activeElement === input) {
       e.preventDefault();
       const all = [...bodyEl.querySelectorAll('.so-row')];
@@ -363,6 +411,7 @@ function directoryBlock(text) {
     if (builder && builder.progress() < 1) { /* keep building in the background: the next open is instant */ }
     if (deps.directory && deps.directory.cancel) deps.directory.cancel();
     root.classList.add('hidden');
+    toastScreenChanged();   // a note from the search screen does not follow the user back to the page
     if (historyPushed && !fromPop) { historyPushed = false; try { history.back(); } catch { /* */ } }
     historyPushed = false;
     try { deps.onClose && deps.onClose(); } catch { /* */ }

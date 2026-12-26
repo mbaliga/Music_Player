@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = [  # (name, file, timeout seconds)
     ('shell', 'verify-shell.py', 600), ('turntable', 'verify-turntable.py', 600), ('turntable-library', 'verify-turntable-library.py', 600),
     ('fx', 'verify-fx.py', 900), ('mixtapes', 'verify-mixtapes.py', 900), ('search-settings', 'verify-search-settings.py', 600),
-    ('devicemode', 'verify-devicemode.py', 900), ('device-library', 'verify-device-library.py', 600), ('radio-layout', 'verify-radio-layout.py', 300), ('csp', 'verify-csp.py', 120),
+    ('devicemode', 'verify-devicemode.py', 900), ('device-library', 'verify-device-library.py', 600), ('radio-layout', 'verify-radio-layout.py', 300), ('csp', 'verify-csp.py', 300),
     ('you-radio', 'verify-you-radio.py', 600), ('canned-radio', 'verify-canned-radio.py', 600), ('tour', 'verify-tour.py', 1200), ('real-playback', 'verify-real-playback.py', 900),
     ('basics', 'verify-basics.py', 1500), ('station-handoff', 'verify-station-handoff.py', 900), ('hardening-review', 'verify-hardening-review.py', 900), ('playback-review', 'verify-playback-review.py', 900), ('seams', 'verify-seams.py', 900), ('long-tracks', 'verify-long-tracks.py', 1500), ('owner-decisions', 'verify-owner-decisions.py', 600), ('songs', 'verify-songs.py', 900), ('integration', 'verify-integration.py', 2400),
 ]

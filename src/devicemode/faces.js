@@ -18,7 +18,7 @@ export const GLOBAL_AOD = Object.freeze(['[data-lock-ok]', '.minibar-stop', '.mi
 export const GLOBAL_AOD_TEXT = Object.freeze(['.dm-key', '.dm-notice', '.minibar-title']);
 
 /** Always frozen, even if a face selector is generous enough to match them: the shell chrome of a fixed device face. */
-export const ALWAYS_FROZEN = Object.freeze(['.hamburger', '.drawer', '#edgeStrip', '.card-handle', '#cardCover']);
+export const ALWAYS_FROZEN = Object.freeze(['.hamburger', '.page-back', '.drawer', '#edgeStrip', '.card-handle', '#cardCover']);
 
 const faces = new Map();
 const clean = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x.trim()) : []);

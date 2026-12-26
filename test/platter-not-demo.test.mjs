@@ -24,7 +24,8 @@ test('a rebuilt shelf replaces the demo on the platter', () => {
 });
 
 test('load failures are loud (toast), never silent', () => {
-  assert.match(src, /function toast\(text(, ms = \d+)?\)/);
+  assert.match(src, /function toast\(text(, ms( = \d+)?)?(, o = \{\})?\)/);
+  assert.match(src, /import \{ toast as showToast \} from '\.\/ui\/toast\.js'/);   // one toast for the whole app (src/ui/toast.js)
   assert.match(body('async function loadAlbum('), /failToast\(/);
   assert.match(body('async function jumpTo('), /failToast\(/);
 });

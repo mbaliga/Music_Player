@@ -12,6 +12,7 @@ next / previous. Asserts: dominant frequency == that track's tone, the display /
 Usage: python3 scripts/verify-real-playback.py [outdir]     CHROME=/path/to/chrome overrides the browser.
 """
 import json, os, re, socket, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 from playwright.sync_api import sync_playwright
 import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
@@ -130,10 +131,16 @@ def open_app(b, source, sab=True, fail=False):
     pg.wait_for_timeout(1200)
     return ctx, pg, errs
 
+def albums_home(pg):
+    """A first scan with nothing playing lands on the Library stacks (main.js announceLibrary, R1-08); these checks work on the Albums page."""
+    if pg.evaluate("window.__rt.app().shell().current") != 'albums':
+        pg.evaluate("window.__rt.app().shell().go('albums')"); pg.wait_for_timeout(700)
+
 def wait_library(pg, n_albums):
     pg.wait_for_timeout(4000); print('     shelf:', pg.evaluate("window.__rt.app().shelf.map(a=>[a.album,a.artist,a.tracks.length])"), pg.evaluate("window.__rt.app().albums.length"))
     pg.wait_for_function(f'window.__rt.app().shelf.length >= {n_albums}', timeout=30000)
     pg.wait_for_timeout(800)
+    albums_home(pg)
 
 def state(pg):
     return pg.evaluate("""() => { const a = window.__rt.app(), s = a.state; return { name: s.track && s.track.name, albumId: s.albumId, T: s.T, qi: s.queue ? s.queue.index : null,
@@ -168,7 +175,7 @@ def run_source(b, source, sab=True):
         pg.evaluate("""async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }""")
     else:
         pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-        with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+        with pg.expect_file_chooser() as fc: vc.click_scan(pg)
         fc.value.set_files(TMP)
     wait_library(pg, 2)
     st = state(pg)
@@ -217,9 +224,10 @@ def run_fast_play(b, source):
         pg.evaluate("""async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }""")
     else:
         pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-        with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+        with pg.expect_file_chooser() as fc: vc.click_scan(pg)
         fc.value.set_files(TMP)
     pg.wait_for_function('window.__rt.app().shelf.length >= 2', timeout=30000)
+    albums_home(pg)
     pg.evaluate("window.__rt.setZ(0)"); pg.wait_for_timeout(300)
     print('     platter before Play:', pg.evaluate("window.__rt.app().state.albumId"))
     pg.evaluate(PLAY_JS)
@@ -235,7 +243,7 @@ def run_unreadable(b):
     pg.wait_for_function('window.__rt.app().shelf.length >= 2', timeout=30000); pg.wait_for_timeout(1500)
     pg.evaluate("window.__rt.setZ(0)"); pg.wait_for_timeout(600)
     pg.evaluate(PLAY_JS); pg.wait_for_timeout(2500)
-    vis = pg.evaluate("(() => { const t = document.getElementById('rtToast'); return t && t.style.display !== 'none' ? t.textContent : ''; })()")
+    vis = toast_text(pg)
     check(('Cannot play' in vis) or ('lost access' in vis), f'[unreadable] a visible toast says what failed: {vis!r}')
     st = state(pg); dom = pg.evaluate('window.__dom()')
     check(st['albumId'] == 'builtin:test-pressing' and not st['playing'], f"[unreadable] nothing plays (no demo fallback): playing={st['playing']}")
@@ -289,17 +297,19 @@ def make_review_library():
     return RV
 
 def scan_dir(pg, path, n):
+    albums_home(pg)
     pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-    with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+    with pg.expect_file_chooser() as fc: vc.click_scan(pg)
     fc.value.set_files(path)
     pg.wait_for_function(f'window.__rt.app().shelf.length >= {n}', timeout=120000); pg.wait_for_timeout(1200)
+    albums_home(pg)
 
 def snap(pg):
     return pg.evaluate("""() => { const a = window.__rt.app(), s = a.state, q = s.queue; return { id: s.albumId, qi: q ? q.index : null, title: q ? q.items[q.index].title : null, name: s.track && s.track.name,
       playing: !!a.stage.player.playing, braking: !!s.braking, owned: s.vinylOwned, view: s.view, jumping: !!s.jumping, bad: q ? q.items.map(i => !!i.bad) : [] }; }""")
 def silent(pg):
     d = pg.evaluate('window.__dom()'); return d is None or d < 50   # the analyser can read a few Hz of leftover rumble after a brake
-def toast_text(pg): return pg.evaluate("(() => { const t = document.getElementById('rtToast'); return t && t.style.display !== 'none' ? t.textContent : ''; })()")
+def toast_text(pg): return pg.evaluate("(() => { const t = document.getElementById('rtToast'), m = t && !t.hidden && t.querySelector('.rt-toast-msg'); return m ? m.textContent : ''; })()")
 def tone(pg, want, timeout=12000, tag=''): return settle_dom(pg, want, timeout)
 def near(a, w, tol=0.03): return bool(a) and abs(a - w) <= w * tol
 def tap_row(pg, album, row):
@@ -432,7 +442,7 @@ def run_review(b):
     # Booth right after the scan (the first 700 ms) never starts the demo
     ctx, pg, errs = open_app(b, 'folder')
     pg.evaluate("window.__rt.setZ(1)"); pg.wait_for_timeout(900)
-    with pg.expect_file_chooser() as fc: pg.click('.tl-scan')
+    with pg.expect_file_chooser() as fc: vc.click_scan(pg)
     fc.value.set_files(RV)
     pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=60000)
     to_section(pg, 'booth'); pg.wait_for_timeout(5000); s = snap(pg); d = pg.evaluate('window.__dom()')

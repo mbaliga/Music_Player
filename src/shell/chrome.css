@@ -3,7 +3,8 @@
    library on its stage, the CD view, the cassette player). Anything that sits on those surfaces uses the dark tokens below, never the
    light ones, so chips and keys keep their contrast. Docs: docs/SHELL.md "Chrome". */
 
-/* ── dark tokens on the player surfaces, whatever the theme ── */
+/* ── dark tokens on the player surfaces, whatever the theme (.hy-deck: any other dark surface; its role names are in src/hyle/hyle.css) ── */
+.hy-deck,
 :root[data-theme="light"] #pageAlbums,
 :root[data-theme="light"] .tp,
 :root[data-theme="light"] .card:has(#pageAlbums:not([hidden])) .minibar {
@@ -23,7 +24,7 @@
   min-height: calc(var(--albums-head-h) + var(--safe-top)); padding: var(--safe-top) max(12px, env(safe-area-inset-right, 0px)) 0 max(6px, env(safe-area-inset-left, 0px)); background: #000;
 }
 #pageAlbums .page-title { display: block; color: #e8e8f0; }
-/* Phones up to 439 px wide (the Library pill touched the title at 412): menu + title + Library + search + settings + lock do not fit (the lock key was pushed off screen). The title steps aside (still read by screen readers); the page is evident from the stage. */
+/* Phones up to 439 px wide: menu + title + Records + lyrics + options + lock do not fit. The title steps aside (still read by screen readers); the page is evident from the stage. (Search is the round key in the bottom-right corner, src/shell/last.css.) */
 @media (max-width: 439px) {
   #pageAlbums .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #pageAlbums .page-actions { gap: 4px; }
@@ -52,6 +53,15 @@
   background: var(--surface2); color: var(--ink); border: 1px solid var(--border); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .drawer-pill .ic { width: 22px; text-align: center; font-size: 17px; color: var(--ink2); }
+/* R6-15: drawn glyphs (Hyle's equalizer for Audiophile, a ringed question mark for Help), never typed characters */
+.drawer-pill .ig { display: inline-flex; width: 22px; justify-content: center; color: var(--ink2); line-height: 0; }
+.drawer-pill .ig svg { display: block; }
+.drawer-pill[aria-pressed="true"] .ig { color: inherit; }
+/* the theme: the Settings capsule itself (.hy-theme, hyle.css); its first-Light note under it */
+.drawer-theme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.drawer-theme .hy-theme { align-self: flex-start; }
+.drawer-note { max-width: min(30ch, calc(var(--open-w, 56vw) - 40px)); margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink2); }
+.drawer-note[hidden] { display: none; }
 .drawer-pill:active { transform: scale(.96); }
 .drawer-pill[aria-pressed="true"] { background: var(--violet); border-color: var(--violet); color: var(--on-accent, #111); }
 .drawer-pill[aria-pressed="true"] .ic { color: inherit; }
@@ -79,10 +89,7 @@
 .minibar-btn:focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
 
 /* ── the lock key on a player surface: the dark housing in every theme ── */
-:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-housing { background: #050507; border-color: rgba(255,255,255,.1); box-shadow: inset 0 2px 4px rgba(0,0,0,.9), inset 0 -1px 0 rgba(255,255,255,.06), 0 1px 0 rgba(255,255,255,.06); }
-:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-thumb { background: linear-gradient(180deg, #3a3a44, #1c1c22); color: #b9b9c3; }
-:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-key[aria-pressed="true"] .dm-thumb,
-:root[data-theme="light"] .dm-key-float[aria-pressed="true"] .dm-thumb { color: var(--violet, #8E7BFF); }
+:root[data-theme="light"] :is(#pageAlbums, .dm-key-float) .dm-key, :root[data-theme="light"] .dm-key-float { --dm-face: var(--hy-deck-control); --dm-mark: var(--hy-deck-ink-2); --dm-edge: var(--hy-deck-rim); --dm-on: var(--hy-deck-accent-ink); --dm-on-mark: var(--hy-deck-on-accent-ink); }   /* the dark key, its fill the accent in ink for a dark ground */
 :root[data-theme="light"] .dm-key-float { background: rgba(20,20,26,.88); }
 
 /* ── a short viewport (landscape phone, keyboard up, large text): the drawer scrolls instead of running off the bottom ── */
@@ -100,13 +107,13 @@
 /* ── the snackbar (src/ui/snackbar.js): a message with one 48 px action, above the mini bar, never over the system gesture bar ── */
 .rt-snack { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); transform: translateX(-50%); z-index: 2147483001; box-sizing: border-box; width: max-content; max-width: min(94vw, 460px);
   display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 16px; border-radius: 14px; background: #202026; color: #f4f4f8; border: 1px solid rgba(255,255,255,.18);
-  box-shadow: 0 8px 28px rgba(0,0,0,.5); font: 600 14px/1.35 system-ui, sans-serif; }
+  box-shadow: 0 8px 28px rgba(0,0,0,.5); font: 600 14px/1.35 Archivo, system-ui, sans-serif; }
 .rt-snack-multi { flex-wrap: wrap; padding-right: 8px; }
 .rt-snack-multi .rt-snack-msg { flex: 1 1 100%; padding-bottom: 0; }
 .rt-snack-multi .rt-snack-btn { margin-left: auto; }
 .rt-snack-multi .rt-snack-btn ~ .rt-snack-btn { margin-left: 0; }
 .rt-snack-msg { min-width: 0; padding: 10px 0; overflow-wrap: anywhere; }
-.rt-snack-btn { flex: none; min-width: 64px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #b9adff; font: 700 14px system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; }
+.rt-snack-btn { flex: none; min-width: 64px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #b9adff; font: 700 14px Archivo, system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; }
 .rt-snack-btn:active { background: rgba(255,255,255,.12); }
 .rt-snack-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 

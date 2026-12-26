@@ -7,7 +7,7 @@
 //   quickMixPick({ queue, recent, library, rand, n })  -> { tracks, source: 'queue'|'recent'|'random', label }
 //
 // The caps are READ from mixtape.js (TAPES, MAX_SONGS_PER_SIDE, canAdd / addMany): nothing here knows how long a side is, so a change of the
-// caps there is a change here. A selection that does not fit one tape becomes several ("Name 1/2", "Name 2/2") rather than silently losing songs;
+// caps there is a change here. A selection that does not fit one tape (over 5,000 songs) becomes several ("Name 1/2", "Name 2/2") rather than silently losing songs;
 // what could not be placed at all (a song longer than a whole side) is counted in `leftOff` so the UI can say so.
 // ─────────────────────────────────────────────────────────────────────────────
 import { addMany, withTape, makeTrackRef, trackKey, MAX_NAME, MAX_SONGS_PER_SIDE, MAX_SONGS_PER_SIDE_LP, TAPES, sideCapacity, createMixtape, refSeconds, DEFAULT_TAPE } from './mixtape.js';
@@ -15,6 +15,18 @@ import { draftToMixtape } from './mixtape-suggest.js';
 import { unsupportedReason } from './formats.js';
 
 const clip = (s, max = MAX_NAME) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, Math.max(1, max - 1)).trimEnd() + '…' : t; };
+/** Shortened by whole words, never inside a word and with no ellipsis ("Lift Your Skinny Fists", not "Lift Your Skinny Fis…", R7-09; the
+ *  name is a label the person can edit, and the "Tape made" card names it whole: R8-18); a first word longer than `max` alone is cut by
+ *  characters, as a last resort. */
+const clipWords = (s, max = MAX_NAME) => {
+  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const words = t.split(' ');
+  let out = '';
+  for (const w of words) { const next = out ? out + ' ' + w : w; if (next.length > max - 1) break; out = next; }
+  out = out.replace(/[\s,.;:·•\/|–—-]+$/, '');
+  return out || clip(t, max);
+};
 const identOf = (t) => (t && t.id) || trackKey(t || {});
 
 /** "<Album> / <Artist>" (the one-tap album tape's name), with the album shortened first so the artist stays readable. */
@@ -23,17 +35,17 @@ export function albumTapeName(album, artist, max = MAX_NAME) {
   if (al && ar) {
     const full = `${al} / ${ar}`;
     if (full.length <= max) return full;
-    const arClip = clip(ar, Math.min(ar.length, Math.floor(max * 0.4)));
-    return `${clip(al, Math.max(8, max - arClip.length - 3))} / ${arClip}`;
+    const arClip = clipWords(ar, Math.min(ar.length, Math.floor(max * 0.4)));
+    return `${clipWords(al, Math.max(8, max - arClip.length - 3))} / ${arClip}`;
   }
-  return clip(al || ar || 'Mixtape', max);
+  return clipWords(al || ar || 'Mixtape', max);
 }
 
 const fitsAll = (tracks) => draftToMixtape({ id: 'probe', name: 'probe', tagline: '', tracks }).tracks.length === tracks.length;
 
 /** How many tracks from the START of `list` fit one tape (an A|B split, any tape length) — a contiguous prefix, so order is kept. */
 function prefixThatFits(list) {
-  const top = Math.min(list.length, 2 * MAX_SONGS_PER_SIDE_LP);   // a Long play tape holds 99 a side, so only a list of 198+ songs needs a second tape
+  const top = Math.min(list.length, 2 * MAX_SONGS_PER_SIDE_LP);   // a Long play tape holds 2,500 a side: one playlist is one tape (R5-07)
   if (fitsAll(list.slice(0, top))) return top;
   let lo = 0, hi = top;            // fits(lo) holds (0 trivially), fits(hi) does not
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fitsAll(list.slice(0, mid))) lo = mid; else hi = mid; }
@@ -41,9 +53,9 @@ function prefixThatFits(list) {
 }
 
 /**
- * Pour `tracks` (in order) onto as many tapes as it takes. Every tape is LONG PLAY (the decided default: no minutes limit, 99 songs a side), poured in an
- * even A|B split (draftToMixtape), so side A fills first and B takes the rest and no song is refused for its length; only a list of more than 198 songs
- * needs a second tape. leftOff counts what cannot be placed at all (nothing, today: kept for a future finite default).
+ * Pour `tracks` (in order) onto as many tapes as it takes. Every tape is LONG PLAY (the decided default: no minutes limit, 2,500 songs a side), poured in an
+ * even A|B split (draftToMixtape), so side A fills first and B takes the rest and no song is refused for its length; only a list of more than 5,000
+ * songs needs a second tape (R5-07: one playlist is one tape). leftOff counts what cannot be placed at all (nothing, today: kept for a future finite default).
  * opts = { name, ids: () => id, max: number of tapes at most (default 6), autoReverse }
  */
 export function tapesFromTracks(tracks, { name = '', ids, max = 6, autoReverse = true, tagline = '' } = {}) {
@@ -65,7 +77,7 @@ export function tapesFromTracks(tracks, { name = '', ids, max = 6, autoReverse =
   parts.forEach((part, i) => {
     const id = typeof ids === 'function' ? ids() : `mt-q${i}`;
     const title = parts.length > 1 ? `${clip(base, MAX_NAME - 4)} ${i + 1}/${parts.length}` : base;
-    const m = withTape(draftToMixtape({ id, name: title, tagline, tracks: part }, { id }), DEFAULT_TAPE);   // decided: Long play (no minutes limit, 99 a side) for one-tap tapes; the A|B split stays the even one the smallest cassette gave
+    const m = withTape(draftToMixtape({ id, name: title, tagline, tracks: part }, { id }), DEFAULT_TAPE);   // decided: Long play (no minutes limit, 2,500 a side) for one-tap tapes; the A|B split stays the even one the smallest cassette gave
     tapes.push({ ...m, name: title, autoReverse });
   });
   return { tapes, used: parts.reduce((n, p) => n + p.length, 0), leftOff };

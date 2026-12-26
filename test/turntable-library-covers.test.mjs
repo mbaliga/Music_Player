@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  hashSeed, coverSpec, specForAlbum, paintCover, drawImageCover, coverPixelSize, fitSize, sniffImageMime,
+  hashSeed, coverSpec, specForAlbum, paintCover, wrapTitle, titleUnits, drawImageCover, coverPixelSize, fitSize, sniffImageMime,
   coverBlobUrl, revokeCoverUrl, revokeAllCoverUrls, isTrackedCoverUrl, trackedCoverUrlCount, createCoverCache, COVER_STYLE_COUNT,
 } from '../src/turntable/covers.js';
 
@@ -63,7 +63,7 @@ test('paintCover: each style paints, deterministically, without throwing', () =>
     assert.ok(g1.__log.length > 10);
     assert.equal(g1.__log[0][0], 'createLinearGradient');
     const texts = g1.__log.filter((e) => e[0] === 'fillText').map((e) => e[1]);
-    assert.deepEqual(texts, ['SLOW', 'TIDE', 'RUNOUT']);
+    assert.deepEqual(texts, ['SLOW TIDE', 'RUNOUT']);   // a short title stays on one line (R1-29: balanced lines, not a word per line)
     logs.push(JSON.stringify(g1.__log));
   }
   assert.equal(new Set(logs).size, COVER_STYLE_COUNT, 'five distinct motifs');
@@ -76,7 +76,7 @@ test('paintCover: huge / odd titles stay bounded; markup is just text', () => {
   const texts = g.__log.filter((e) => e[0] === 'fillText').map((e) => e[1]);
   assert.ok(texts.length <= 8);
   assert.ok(texts.every((t) => t.length <= Math.ceil(360 * .86 / 7) + 2), 'each line was fitted to the cover width');
-  assert.equal(texts[0], '<IMG');
+  assert.ok(texts[0].startsWith('<IMG'), texts[0]);
   const h = recCtx(); paintCover(h, 360, { hue: [1, 2], style: 1, name: '', footer: '' });
   assert.equal(h.__log.filter((e) => e[0] === 'fillText').map((e) => e[1]).pop(), 'BALIGA');
 });
@@ -194,4 +194,37 @@ import { albumsToCoverflow as _a2c } from '../src/turntable/library-layout.js';
 test('albumsToCoverflow flags tracks the WebView cannot decode (wma, ALAC) so the library can grey them', () => {
   const out = _a2c([{ id: 'a', kind: 'vinyl', album: 'X', artist: 'Y', tracks: [{ title: 'ok', path: 'M/x/01 ok.mp3' }, { title: 'w', path: 'M/x/02 w.wma' }, { title: 'l', path: 'M/x/03 l.m4a', codec: 'alac' }] }]);
   assert.deepEqual(out[0].tracks.map((t) => !!t.unsupported), [false, true, true]);
+});
+
+// ── R1-29: procedural covers set the title in balanced lines of whole words ─────────────────────────────
+const mono = (px) => (t) => t.length * px;   // a fixed-pitch stand-in for measureText
+test('titleUnits: marks join the next word, small numbers join the word before ("· CD 1" stays together)', () => {
+  assert.deepEqual(titleUnits('Double Set · CD 1').map((u) => (u.lead ? u.lead + ' ' : '') + u.text), ['Double', 'Set', '· CD 1']);
+  assert.deepEqual(titleUnits('Simon & Garfunkel').map((u) => u.lead + '|' + u.text), ['|Simon', '&|Garfunkel']);
+  assert.deepEqual(titleUnits('Greatest Hits Vol. 2').map((u) => u.text), ['Greatest', 'Hits', 'Vol. 2']);
+  assert.deepEqual(titleUnits('  ').length, 0);
+  assert.deepEqual(titleUnits('— !').map((u) => u.text), ['— !']);
+});
+test('wrapTitle: the fewest lines that fit, evened out; a break at "·" drops the mark; never a mark alone on a line', () => {
+  const w = mono(10);
+  assert.deepEqual([...wrapTitle('DOUBLE SET · CD 1', w, 200)], ['DOUBLE SET · CD 1']);
+  assert.deepEqual([...wrapTitle('DOUBLE SET · CD 1', w, 120)], ['DOUBLE SET', 'CD 1']);
+  assert.deepEqual([...wrapTitle('DOUBLE SET · CD 1', w, 60)], ['DOUBLE', 'SET', 'CD 1']);
+  assert.deepEqual([...wrapTitle('THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG', w, 150)], ['THE QUICK BROWN', 'FOX JUMPS OVER', 'THE LAZY DOG']);
+  for (const t of ['DOUBLE SET · CD 1', 'A - B - C - D', 'ROCK & ROLL & SOUL', 'WHO? WHAT! WHERE: HERE', 'X · Y']) {
+    for (const mw of [40, 60, 90, 140]) {
+      const lines = wrapTitle(t, w, mw, 5);
+      for (const ln of lines) assert.ok(!/^[\p{P}\p{S}\s]+$/u.test(ln), `${t} @${mw}: a line of marks alone (${JSON.stringify([...lines])})`);
+      assert.ok(!lines.some((ln) => /^[·•|/–—-]\s/.test(ln)), `${t} @${mw}: a line opens with a separator`);
+      if (lines.fits) assert.ok(lines.every((ln) => w(ln) <= mw), `${t} @${mw}: fits`);
+    }
+  }
+  const big = wrapTitle('W'.repeat(40), w, 100, 4); assert.equal(big.fits, false); assert.ok(big.length <= 4);
+  assert.equal(wrapTitle('', w, 100).length, 0);
+});
+test('paintCover sets a "· CD 1" title on lines that keep it together', () => {
+  const g = recCtx(); paintCover(g, 360, { hue: [1, 2], style: 0, idx: 0, name: 'Double Set · CD 1', footer: 'Cold Front' });
+  const texts = g.__log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+  assert.ok(texts.includes('DOUBLE SET · CD 1') || texts.includes('CD 1'), JSON.stringify(texts));
+  assert.ok(!texts.includes('·') && !texts.includes('1') && !texts.includes('CD'), JSON.stringify(texts));
 });

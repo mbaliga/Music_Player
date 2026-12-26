@@ -111,7 +111,7 @@ export function adaptMixtapes(list) {
  * Radio channels: the pre-written shows, saved favourites and recents, You Radio and the AI style cards (the last two only when
  * the radio.ai flag is on; the style cards are listed disabled, never startable). No network: the directory is a separate, explicit row.
  */
-export function adaptStations({ radioModel = null, cannedIndex = [], aiOn = false } = {}) {
+export function adaptStations({ radioModel = null, cannedIndex = [], aiOn = true } = {}) {
   const out = [];
   const seen = new Set();
   const saved = new Map();      // key -> { fav, at }
@@ -146,7 +146,7 @@ export function adaptStations({ radioModel = null, cannedIndex = [], aiOn = fals
   }
   if (aiOn) {
     const you = aiYouStation(), key = stationKey(you);
-    if (!seen.has(key)) out.push({ key, id: you.id, type: you.type, name: you.name, source: 'you', station: you, subtitle: 'Hosts talk between your own songs · offline', tags: ['ai'], plays: saved.get(key) ? 3 : 0, lastPlayed: saved.get(key) ? saved.get(key).at : 0 });
+    if (!seen.has(key)) out.push({ key, id: you.id, type: you.type, name: you.name, source: 'you', station: you, subtitle: 'Hosts talk between your own songs · works offline', tags: ['ai'], plays: saved.get(key) ? 3 : 0, lastPlayed: saved.get(key) ? saved.get(key).at : 0 });
     try {
       for (const c of buildCatalog({ index, flagOn: true }).styles) {
         out.push({ key: c.key, id: c.id, type: AI_STYLE_TYPE, name: c.name, source: 'style', disabled: true, note: 'Coming soon', subtitle: `${c.subtitle || 'AI station'} · coming soon`, tags: ['ai'] });
@@ -157,7 +157,7 @@ export function adaptStations({ radioModel = null, cannedIndex = [], aiOn = fals
 }
 
 /** Everything the index and the UI need, from the app's live objects. Each part is optional. */
-export function buildSearchData({ library = null, mixtapes = [], radioModel = null, cannedIndex = [], aiOn = false } = {}) {
+export function buildSearchData({ library = null, mixtapes = [], radioModel = null, cannedIndex = [], aiOn = true } = {}) {
   const lib = adaptLibrary(library);
   return {
     data: { ...lib.data, mixtapes: adaptMixtapes(mixtapes), stations: adaptStations({ radioModel, cannedIndex, aiOn }) },

@@ -5,6 +5,8 @@
 //         at the head end, concave dimple = the drag handle). No pin / cylinder; the stylus is invisible.
 // The canvas (the disc, waveform spiral, label, dot display) sits between the two (stage.js).
 
+import { DISP } from './geometry.js';
+
 export const MAT_URL = './assets/mat.jpg';
 
 /** inner markup of the bottom SVG (viewBox set by the camera) */
@@ -48,16 +50,6 @@ export function topSvgInner() {
     <stop offset="0" stop-color="#cfcfd2"/><stop offset=".55" stop-color="#b3b3b6"/><stop offset=".88" stop-color="#8d8d91"/><stop offset="1" stop-color="#76767a"/>
   </radialGradient>
   <linearGradient id="tt-lipG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".3" stop-color="#000" stop-opacity=".12"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
-  <linearGradient id="tt-recessG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset=".35" stop-color="#34343a"/><stop offset=".75" stop-color="#55555b"/><stop offset="1" stop-color="#6e6e74"/></linearGradient>
-  <linearGradient id="tt-housOuter" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#d9d9da"/><stop offset=".5" stop-color="#bdbdbf"/><stop offset="1" stop-color="#8f8f92"/>
-  </linearGradient>
-  <linearGradient id="tt-housInner" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#7a7a7d"/><stop offset=".25" stop-color="#a8a8aa"/><stop offset=".55" stop-color="#c9c9ca"/><stop offset="1" stop-color="#b8b8ba"/>
-  </linearGradient>
-  <linearGradient id="tt-partWhite" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#f4f4f4"/><stop offset="1" stop-color="#cfcfd1"/>
-  </linearGradient>
 </defs>
 
 <g id="tt-topRot"><g clip-path="url(#tt-vb2)">
@@ -65,16 +57,15 @@ export function topSvgInner() {
 <circle id="tt-platterHit" cx="278" cy="457" r="644" fill="transparent"/>
 
 
-<!-- tonearm-shaped slot: the arm nests flush inside it -->
+<!-- the tonearm rest (R2-21; the Nov spec: "flush and near-seamless, shaped like the tonearm with a very slim border"): a slot cut into the
+     deck, the stage's own black a shade lifted, a 1 px low-contrast hairline round it and a soft lip of shadow along its top edge, so the parked
+     arm reads as sunk flush. No print: the BALIGA mark is on the arm itself. -->
 <g id="tt-housing">
-  <rect x="843" y="44" width="594" height="72" rx="36" fill="url(#tt-housOuter)"/>
-  <rect x="843.6" y="44.6" width="592.8" height="70.8" rx="35.4" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1"/>
-  <rect x="847" y="48" width="586" height="64" rx="32" fill="url(#tt-recessG)"/>
-  <rect x="847.5" y="48.5" width="585" height="63" rx="31.5" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1"/>
+  <rect x="843.5" y="44.5" width="593" height="71" rx="35.5" style="fill: color-mix(in srgb, var(--tt-ink) 5%, var(--tt-stage)); stroke: color-mix(in srgb, var(--tt-ink) 16%, transparent)" stroke-width="1"/>
+  <rect x="844" y="45" width="592" height="70" rx="35" fill="url(#tt-lipG)" opacity=".7"/>
   <!-- carriage track: the arm's pivot rides this line -->
-  <path id="tt-trackHi" d="M920 81.6H1340" stroke="#fff" stroke-opacity=".17" stroke-width="1.2" stroke-linecap="round"/>
-  <path id="tt-trackLo" d="M920 80H1340" stroke="#040405" stroke-width="2.6" stroke-linecap="round"/>
-  <text id="tt-parkLbl" x="1140" y="104" text-anchor="middle" fill="#fff" opacity=".3" style="font:600 14px system-ui,sans-serif;letter-spacing:3px" aria-hidden="true">TONEARM REST</text>
+  <path id="tt-trackHi" d="M920 81.6H1340" stroke="#fff" stroke-opacity=".08" stroke-width="1" stroke-linecap="round"/>
+  <path id="tt-trackLo" d="M920 80H1340" stroke="#040405" stroke-width="2" stroke-linecap="round"/>
 </g>
 
 <!-- controls: a visible button (bg), a larger transparent hit area (hit) and the label; stage.js sizes the rects per orientation (>= 44 px hit areas) -->
@@ -88,16 +79,16 @@ export function topSvgInner() {
     </g>
   </g>
   <g class="ctl" id="tt-b78" role="button" tabindex="0" aria-label="78 rpm" aria-pressed="false"><rect class="hit-area" x="1180" y="262" width="70" height="52" fill="transparent"/><rect class="bg" x="1180" y="262" width="70" height="52" rx="16"/><text x="1215" y="308" text-anchor="middle">78</text></g>
-  <g class="ctl on" id="tt-b33" role="button" tabindex="0" aria-label="33 rpm" aria-pressed="true"><rect class="hit-area" x="1180" y="352" width="70" height="52" fill="transparent"/><rect class="bg" x="1180" y="352" width="70" height="52" rx="16"/><text x="1215" y="388" text-anchor="middle">33</text></g>
-  <g class="ctl" id="tt-b45" role="button" tabindex="0" aria-label="45 rpm" aria-pressed="false"><rect class="hit-area" x="1287" y="352" width="70" height="52" fill="transparent"/><rect class="bg" x="1287" y="352" width="70" height="52" rx="16"/><text x="1322" y="388" text-anchor="middle">45</text></g>
-  <g class="ctl" id="tt-bm" role="button" tabindex="0" aria-label="Slower"><rect class="hit-area" x="1180" y="428" width="70" height="52" fill="transparent"/><rect class="bg" x="1180" y="428" width="70" height="52" rx="16"/><text x="1215" y="465" text-anchor="middle">−</text></g>
+  <g class="ctl on" id="tt-b33" role="button" tabindex="0" aria-label="33 rpm" aria-pressed="true"><rect class="hit-area" x="1180" y="432" width="70" height="52" fill="transparent"/><rect class="bg" x="1180" y="432" width="70" height="52" rx="16"/><text x="1215" y="468" text-anchor="middle">33</text></g>
+  <g class="ctl" id="tt-b45" role="button" tabindex="0" aria-label="45 rpm" aria-pressed="false"><rect class="hit-area" x="1180" y="352" width="70" height="52" fill="transparent"/><rect class="bg" x="1180" y="352" width="70" height="52" rx="16"/><text x="1215" y="388" text-anchor="middle">45</text></g>
+  <g class="ctl" id="tt-bm" role="button" tabindex="0" aria-label="Slower"><rect class="hit-area" x="1287" y="428" width="70" height="52" fill="transparent"/><rect class="bg" x="1287" y="428" width="70" height="52" rx="16"/><text x="1322" y="465" text-anchor="middle">−</text></g>
   <g class="ctl" id="tt-prev" role="button" tabindex="0" aria-label="Previous track"><rect class="hit-area" x="1180" y="192" width="70" height="52" fill="transparent"/><rect class="bg" x="1180" y="192" width="70" height="52" rx="16"/><path class="ico" d="M-16 -14H-11V14H-16ZM14 -14V14L-10 0Z"/></g>
   <g class="ctl" id="tt-next" role="button" tabindex="0" aria-label="Next track"><rect class="hit-area" x="1287" y="192" width="70" height="52" fill="transparent"/><rect class="bg" x="1287" y="192" width="70" height="52" rx="16"/><path class="ico" d="M16 -14H11V14H16ZM-14 -14V14L10 0Z"/></g>
-  <g class="ctl" id="tt-bp" role="button" tabindex="0" aria-label="Faster"><rect class="hit-area" x="1287" y="428" width="70" height="52" fill="transparent"/><rect class="bg" x="1287" y="428" width="70" height="52" rx="16"/><text x="1322" y="465" text-anchor="middle">+</text></g>
+  <g class="ctl" id="tt-bp" role="button" tabindex="0" aria-label="Faster"><rect class="hit-area" x="1287" y="352" width="70" height="52" fill="transparent"/><rect class="bg" x="1287" y="352" width="70" height="52" rx="16"/><text x="1322" y="385" text-anchor="middle">+</text></g>
 </g>
 
 <!-- dot-matrix display tap target (mode toggle) -->
-<circle id="tt-dispHit" class="hit" role="button" tabindex="0" aria-label="Display: track name or equaliser" cx="1050" cy="355" r="108" fill="transparent"/>
+<circle id="tt-dispHit" class="hit" role="button" tabindex="0" aria-label="Display: track name or equaliser" cx="${DISP.x}" cy="${DISP.y}" r="${DISP.bezel}" fill="transparent"/>
 
 
 <!-- tonearm: carriage rides the rail; local x runs from the carriage toward the head -->

@@ -22,15 +22,22 @@ const RPMS = [33.333, 45, 78];
 /** Field table: path -> { type, values?, default, validate(v) -> value|undefined }. Order is the order the Settings page uses. */
 export const FIELDS = Object.freeze({
   'appearance.theme':      { type: 'enum', values: THEMES, default: 'dark' },   // fresh installs: the soft dark palette (OLED black and Light stay one tap away; saved choices are kept)
+  'appearance.auto':       { type: 'bool', default: false },     // Auto: follow the phone's light / dark setting (Light, or the dark tone below)
+  'appearance.darkTone':   { type: 'enum', values: ['dark', 'oled'], default: 'dark' },   // the dark ground Dark and Auto use: soft, or OLED black
   'appearance.accent':     { type: 'accent', default: 'violet' },
   'appearance.reduceMotion': { type: 'enum', values: MOTION, default: 'system' },
   'haptics':               { type: 'bool', default: true },
+  'turntable.discSize':    { type: 'enum', values: ['12', '10', '7', '4'], default: '12' },   // the record on the Albums stage (src/turntable/geometry.js DISC_SIZES)
   'playback.defaultRpm':   { type: 'rpm', values: RPMS, default: 33.333 },
   'playback.audiophile':   { type: 'bool', default: false },
   'playback.coverTap':     { type: 'enum', values: ['play', 'open'], default: 'play' },   // tap on an album cover in the library: play it, or just open it
   'playback.shuffle':      { type: 'bool', default: false },
   'playback.repeat':       { type: 'enum', values: ['off', 'all', 'one'], default: 'off' },
-  'radio.aiStations':      { type: 'bool', default: false },
+  'playback.tapeClicks':   { type: 'bool', default: false },   // a soft click on the cassette deck's keys (mirrored to runout.cassette.clicks, which MixtapeUI reads)
+  'lyrics.online':         { type: 'bool', default: true },    // look lyrics up on LRCLIB when a song carries none (title, artist, album and length are sent)
+  'context.activity':      { type: 'bool', default: false },   // Right now: live walking pace from the step sensor (asks for Physical activity)
+  'context.health':        { type: 'bool', default: false },   // Right now: heart rate + steps from Health Connect (asks Health Connect)
+  'context.learn':         { type: 'bool', default: true },    // Right now: measure songs' tempo / energy while the phone charges
   'privacy.rememberSearches': { type: 'bool', default: true },
 });
 export const PATHS = Object.freeze(Object.keys(FIELDS));
@@ -58,19 +65,20 @@ export function validate(raw) {
   const out = defaults();
   if (!raw || typeof raw !== 'object') return out;
   for (const p of PATHS) { const v = checkField(p, getPath(raw, p)); if (v !== undefined) setPath(out, p, v); }
+  // a blob from before the dark tone was its own setting: the tone is the dark theme it chose
+  if (checkField('appearance.darkTone', getPath(raw, 'appearance.darkTone')) === undefined && out.appearance.theme !== 'light') out.appearance.darkTone = out.appearance.theme;
   return out;
 }
 
 // ── the four keys other modules still read ──────────────────────────────────────────────────────────────────────────────
 // read(raw, current) -> value | undefined (undefined = nothing to import); write(value) -> string | null (null = remove the key)
-// authoritative: the old key is the truth whenever it is present or absent (the radio panel's toggle writes it directly).
 const modeOf = (t) => (t === 'light' ? 'light' : 'dark');
 export const LEGACY = Object.freeze([
   { path: 'appearance.theme', key: 'runout.theme',
     read: (raw, cur, ctx) => (raw === 'light' ? 'light' : raw === 'dark' ? (ctx && ctx.hadBlob && modeOf(cur) === 'dark' ? cur : 'oled') : undefined),   // an old 'dark' was the OLED black palette (kept for people who chose it before the soft Dark default)
     write: (v) => modeOf(v) },
   { path: 'haptics', key: 'runout.cassette.haptics', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
-  { path: 'radio.aiStations', key: 'runout.flag.radio.ai', authoritative: true, read: (raw) => raw === '1', write: (v) => (v ? '1' : null) },
+  { path: 'playback.tapeClicks', key: 'runout.cassette.clicks', read: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined), write: (v) => (v ? '1' : '0') },
 ]);
 
 const safeGet = (st, k) => { try { return st ? st.getItem(k) : null; } catch { return null; } };
@@ -127,6 +135,10 @@ export function createSettingsStore({ storage = null, onWriteError = null } = {}
       if (v === undefined) return false;
       if (getPath(settings, path) === v) return true;
       setPath(settings, path, v);
+      // the theme and the dark tone stay in step: choosing Dark or OLED black is also the tone Auto and the sun/moon switch come back to;
+      // choosing a tone while a dark theme shows changes what shows
+      if (path === 'appearance.theme' && v !== 'light') settings.appearance.darkTone = v;
+      if (path === 'appearance.darkTone' && settings.appearance.theme !== 'light') settings.appearance.theme = v;
       persist(); mirror(path); emit(path);
       return true;
     },

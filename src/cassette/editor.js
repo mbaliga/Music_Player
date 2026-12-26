@@ -7,7 +7,7 @@
 //                 export / delete
 //         Add     search the whole library and add songs to the selected side (editor-songs.js)
 //         Tracks  the selected side's list: reorder, move across, remove, per-row times (editor-songs.js)
-//         Style   cassette type (37), pen, ink, wear, gloss, label note
+//         Style   cassette type (38), pen, ink, wear, gloss, label note
 //       Songs are REAL library refs (matched by stable id); needs-re-link states keep working.
 //       Caps (tape length per side, 20 songs per side) are enforced by the pure model.
 //   openBack(ctx)    the case back: both sides' lists (tap a song to start there), Play, Edit, Close.
@@ -19,10 +19,11 @@
 import { Cassette } from './index.js';
 import { trapFocus } from '../ui/focus-trap.js';
 import { showSnackbar } from '../ui/snackbar.js';
+import { note, noteUndo, noteScreenChanged } from './shared-ui.js';   // the app's one toast and the shared Undo bar: the editor draws no note of its own
 import { h, icon, ICONS, reducedMotion } from './dom.js';
 import {
-  createMixtape, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
-  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur,
+  createMixtape, NEW_TAPE_STYLE_ID, suggestName, withName, withAuthor, withStyle, withPen, withInk, withWear, withGloss, withText, inkHex, withTape, withAutoReverse,
+  canResize, withDurations, resolveTracks, cassetteCfg, newMixtapeId, FONT_COLOURS, cassetteStyles, sideInfo, sideCapacity, sideGaugeSec, sideSongCap, isLongPlay, remaining, fmtDur, tapeMark,
   TAPES, TAPE_IDS, MAX_NAME, MAX_TAGLINE, MAX_NOTE, MAX_AUTHOR,
 } from '../mixtape.js';
 import { createPicker } from '../mixtape-pick.js';
@@ -56,7 +57,7 @@ export function openBack({ mixtape: m, onPlay, onEdit }) {
   let flat = 0;
   for (const side of ['A', 'B']) {
     if (!m.sides[side].length && side === 'B') continue;
-    if (m.sides.B.length || side === 'B') items.push(h('li', { class: 'bk-sidehead' }, `Side ${side} · ${m.tape.length}`));
+    if (m.sides.B.length || side === 'B') items.push(h('li', { class: 'bk-sidehead' }, `Side ${side} · ${tapeMark(m)}`));
     if (!m.sides[side].length) items.push(h('li', { style: { opacity: '.55' } }, 'No songs yet'));
     m.sides[side].forEach((t, i) => {
       const idx = flat++;
@@ -66,7 +67,7 @@ export function openBack({ mixtape: m, onPlay, onEdit }) {
   const card = h('div', { class: 'bk-card' },
     h('div', { class: 'bk-top' }, h('b', {}, m.name), h('span', {}, year + '©'), globe),
     h('ol', { class: 'bk-list' }, ...items),
-    h('div', { class: 'bk-side' }, m.name, ' · ', m.tape.length, h('br'), 'mixtape copy'),
+    h('div', { class: 'bk-side' }, m.name, ' · ', tapeMark(m), h('br'), 'mixtape copy'),
     barcodeSvg(m.id + m.name),
     h('div', { class: 'bk-foot' }, h('span', { class: 'id' }, 'MX—#' + num), h('p', {}, blurb + '. Best played in order, start to finish.'),
       h('small', {}, 'All rights reserved © ' + (m.author || 'You') + '   Since ' + year)));
@@ -90,13 +91,14 @@ let edEl = null, edCloser = null;
  *   mixtape: existing mixtape | null (new),
  *   draft?: true  the mixtape is a NEW unsaved draft (suggested tape, "add to mixtape"): Save adds it
  *   notice?: string  shown as a toast on open
+ *   tab?: 'tape' | 'add' | 'tracks' | 'style'  the tab to open on (default: Tracks when the tape has songs, else Tape)
  *   defaultAuto?: boolean  AUTO default for a new tape
  *   existing: mixtape[] (for collision-free ids),
  *   getLibraryTracks(): track[],
  *   relink?(): Promise,                 user-gesture re-link
  *   scanMusic?(): Promise,              user-gesture scan (the Add tab's empty state: no library yet)
- *   onSave(m): void,                    persist (add or replace by id)
- *   onDelete(id): void,
+ *   onSave(m): boolean|void,            persist (add or replace by id); false when storage refused the write
+ *   onDelete(id): Promise<boolean>     asks first (the shared pop-up); true when the tape was deleted
  *   onPlay(m, flatIndex): void,         save already done
  *   onExport?(m): void,                 show the JSON text
  *   onDuplicate?(m): mixtape            persist a copy
@@ -107,24 +109,23 @@ export function openEditor(ctx) {
   if (edCloser) edCloser(); else if (edEl) edEl.remove();
   const isNewInit = !ctx.mixtape || !!ctx.draft;
   let isNew = isNewInit;
-  let m = ctx.mixtape || createMixtape({ id: newMixtapeId(Date.now(), Math.random(), ctx.existing || []), name: '', autoReverse: ctx.defaultAuto !== false });
+  let m = ctx.mixtape || createMixtape({ id: newMixtapeId(Date.now(), Math.random(), ctx.existing || []), name: '', autoReverse: ctx.defaultAuto !== false, cfg: { style: NEW_TAPE_STYLE_ID } });   // a new tape starts as the Pocket tape (the default player's label)
   if (!ctx.mixtape) m = { ...m, name: '' };
   const lib = () => ctx.getLibraryTracks() || [];
   m = withDurations(m, resolveTracks(m, lib()));          // real durations beat estimates
   let orig = ctx.draft ? '' : JSON.stringify(m);          // a draft is dirty from the start (nothing saved yet)
   const dirty = () => JSON.stringify(m) !== orig;
-  let side = 'A', tab = m.tracks.length ? 'tracks' : 'tape';
+  let side = 'A', tab = ['tape', 'add', 'tracks', 'style'].includes(ctx.tab) ? ctx.tab : (m.tracks.length ? 'tracks' : 'tape');   // ctx.tab: open on that tab ("Edit look" opens Style)
 
   // ── frame
   const live = h('div', { class: 'ed-live', 'aria-live': 'polite', role: 'status' });
-  const toastEl = h('div', { class: 'ed-toast hidden', role: 'status' });
   const title = h('h2', {}, isNew ? 'New mixtape' : 'Edit mixtape');
-  const saveBtn = h('button', { type: 'button', class: 'sv', onclick: () => { commit(); closeEd(); } }, 'Save');
-  const playBtn = h('button', { type: 'button', class: 'pl', 'aria-label': 'Save and play', onclick: () => { if (!m.tracks.length) { goTab('add'); toast('Add songs first'); return; } const saved = commit(); closeEd(); ctx.onPlay(saved, 0); } }, icon(ICONS.play, { size: 14, fill: 'currentColor', stroke: 0 }), ' Play');
-  const backBtn = h('button', { type: 'button', id: 'ed-back', class: 'bk', 'aria-label': 'Back', onclick: () => askLeave() }, icon(ICONS.back, { size: 20, stroke: 2.6 }), h('span', {}, 'Back'));
+  const saveBtn = h('button', { type: 'button', class: 'sv', onclick: () => { commit(); if (saveOk) closeEd(); } }, 'Save');   // a failed save keeps the editor open: nothing is lost and the note stays readable
+  const playBtn = h('button', { type: 'button', class: 'pl', 'aria-label': 'Save and play', onclick: () => { if (!m.tracks.length) { goTab('add'); toast('Add songs first'); return; } const saved = commit(); closeEd({ keepNote: !saveOk }); ctx.onPlay(saved, 0); } }, icon(ICONS.play, { size: 14, fill: 'currentColor', stroke: 0 }), ' Play');
+  const backBtn = h('button', { type: 'button', id: 'ed-back', class: 'bk', 'aria-label': 'Back', onclick: () => askLeave() }, icon(ICONS.back, { size: 22, stroke: 2.6 }));   // the arrow alone, like every page's Back: the tape's name gets the room
   // the tape's name on every tab (it lived only on the Tape tab while the editor opens on Add): tap to rename
   const nameChip = h('button', { type: 'button', class: 'ed-namechip', onclick: () => { goTab('tape'); try { fName.focus(); fName.select(); } catch { /* */ } } });
-  const paintName = () => { const n = (m.name || '').trim(); nameChip.replaceChildren(h('b', {}, n || 'Name it'), h('span', { 'aria-hidden': 'true' }, ' ✎')); nameChip.classList.toggle('unnamed', !n); nameChip.setAttribute('aria-label', n ? `Tape name: ${n}. Tap to rename` : 'Name your mixtape'); };
+  const paintName = () => { const n = (m.name || '').trim(); nameChip.replaceChildren(h('b', {}, n || 'Name it'), h('span', { 'aria-hidden': 'true' }, ' ✎')); nameChip.classList.toggle('unnamed', !n); nameChip.classList.toggle('long', n.length > 22); nameChip.setAttribute('aria-label', n ? `Tape name: ${n}. Tap to rename` : 'Name your mixtape'); };
   const bar = h('div', { class: 'ed-bar' }, backBtn, title, nameChip, playBtn, saveBtn);
 
   const prev = h('button', { type: 'button', class: 'ed-tape', onclick: () => api.setSide(side === 'A' ? 'B' : 'A') });
@@ -134,10 +135,14 @@ export function openEditor(ctx) {
   const top = h('div', { class: 'ed-top' }, prevWrap, h('div', { class: 'ed-gauges', role: 'group', 'aria-label': 'Tape capacity per side' }, gA, gB));
   const TABS = [['tape', 'Tape'], ['add', 'Add'], ['tracks', 'Tracks'], ['style', 'Style']];
   const tabBtns = {};
-  const tabs = h('div', { class: 'ed-tabs', role: 'tablist' }, ...TABS.map(([id, label]) => (tabBtns[id] = h('button', { type: 'button', role: 'tab', id: 'edtab-' + id, onclick: () => api.goTab(id) }, label))));
+  // the four tabs are one Hyle choice capsule (R6-04: the 24 Dec ruling; the recessed bar with a floating pill was ruled out on 8 Dec)
+  const tabs = h('div', { class: 'ed-tabs hy-cells', role: 'tablist', 'aria-label': 'Mixtape editor' }, ...TABS.map(([id, label]) => (tabBtns[id] = h('button', { type: 'button', role: 'tab', class: 'hy-cell', id: 'edtab-' + id, onclick: () => api.goTab(id) }, h('span', { class: 'hy-cell-l' }, label)))));
   const panels = {};
   const panel = h('div', { class: 'ed-panel' });
-  const ed = h('div', { class: 'ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': isNew ? 'New mixtape' : 'Edit mixtape' }, bar, top, tabs, panel, toastEl, live);
+  // the round search key (R4-17), bottom-right as on every page and last in the tab order. In the editor, search means finding songs for the
+  // tape: it opens Add with its search field focused (the app's search would open under this full-screen editor)
+  const searchKey = h('button', { type: 'button', class: 'ed-search rt-search-key', 'aria-label': 'Search your library for songs to add', title: 'Search', onclick: () => { goTab('add'); addTab.focusSearch(); } }, icon(ICONS.search, { size: 22 }));
+  const ed = h('div', { class: 'ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': isNew ? 'New mixtape' : 'Edit mixtape' }, bar, top, tabs, panel, live, searchKey);
   const ov = h('div', { class: 'ed-ov' }, ed);
   document.body.appendChild(ov); edEl = ov;
   // modal: the app shell behind is inert (screen readers + Tab can't reach it) and focus is trapped in the editor until it closes
@@ -147,7 +152,7 @@ export function openEditor(ctx) {
   edCloser = closeEd;
 
   // ── shared state / services for the tabs
-  let picker = null, pickerSig = '', toastT = 0, ut = null, tapeH = null;
+  let picker = null, pickerSig = '', ut = null, tapeH = null;
   const api = {
     get m() { return m; },
     setM(next) { if (next !== m) { m = next; changed(); } },
@@ -168,18 +173,20 @@ export function openEditor(ctx) {
       return picker;
     },
     toast, announce, goTab: (t) => goTab(t), ctx,
-    play(i) { const saved = commit(); closeEd(); ctx.onPlay(saved, i); },
+    play(i) { const saved = commit(); closeEd({ keepNote: !saveOk }); ctx.onPlay(saved, i); },
     libraryChanged() { m = withDurations(m, resolveTracks(m, lib())); picker = null; addTab.libraryChanged(); changed(); },
     goTab,
   };
   const addTab = createAddTab(api), tracksTab = createTracksTab(api);
   function announce(t) { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); }
+  // Notes go to the app's shared toast (its own polite live region, placed clear of the controls); one that can be taken back carries Undo
+  // A note about the songs goes in the open song tab's own status line (in place of its text, never over the side keys); others go to the
+  // shared toast, which takes its reserved zone
   function toast(msg, o = {}) {
-    clearTimeout(toastT);
-    toastEl.replaceChildren(...[h('span', {}, msg), o.undo ? h('button', { type: 'button', onclick: () => { o.undo(); toastEl.classList.add('hidden'); } }, 'Undo') : null].filter(Boolean));
-    toastEl.classList.toggle('bad', !!o.bad); toastEl.classList.remove('hidden');
-    toastT = setTimeout(() => toastEl.classList.add('hidden'), o.undo ? 5200 : (o.bad ? 4600 : 3200));
-    announce(msg);
+    if (o.undo) { noteUndo(msg, o.undo, { ms: 6000 }); return; }
+    const host = tab === 'add' ? addTab : tab === 'tracks' ? tracksTab : null;
+    if (host && typeof host.say === 'function' && host.say(msg, { bad: !!o.bad })) return;
+    note(msg, { tone: o.bad ? 'warn' : 'info', ms: o.bad ? 4600 : 3200 });
   }
 
   // ── live cassette preview (debounced redraw; reels shown at a static mid position)
@@ -205,7 +212,7 @@ export function openEditor(ctx) {
     btn.setAttribute('aria-pressed', String(side === s));
     btn.setAttribute('aria-label', `Side ${s}: ${fmtDur(info.sec, info.est)} of ${fmtDur(cap)}, ${info.count} songs. ${side === s ? 'Selected' : 'Select'}`);
     btn.classList.toggle('on', side === s); btn.classList.toggle('over', over);
-    btn.classList.toggle('full', !over && (r.sec < 30 || r.slots === 0));
+    btn.classList.toggle('full', !over && ((!isLongPlay(m) && r.sec < 30) || r.slots === 0));   // Long play is never full for time: it moves up a cassette
   }
   function paintTop() {
     paintGauge(gA, 'A'); paintGauge(gB, 'B');
@@ -257,7 +264,7 @@ export function openEditor(ctx) {
         m = withTape(m, id); changed(); announce(`${id} tape`);
       } }, h('b', {}, t.name), h('small', {}, t.minutes ? `${t.minutes / 2}+${t.minutes / 2} min` : 'no limit'));
     }));
-    caps.textContent = isLongPlay(m) ? `Long play has no time limit: a side takes up to ${sideSongCap(m)} songs, however long they run. The tape counter just keeps a plausible length.`
+    caps.textContent = isLongPlay(m) ? `Long play has no limits: a side takes as many songs as you like, however long they run. The tape wears the smallest real cassette that holds them (now a ${tapeMark(m)}).`
       : `A ${m.tape.length} side holds ${fmtDur(sideCapacity(m))} and at most ${sideSongCap(m)} songs, like the real tape. A song that does not fit is refused, never squeezed. Songs with an unknown length count as ~4:00 until they have played once. Long play has no limits.`;
     autoSw.setAttribute('aria-checked', String(!!m.autoReverse)); autoSw.classList.toggle('on', !!m.autoReverse);
     manage.replaceChildren(...[
@@ -265,13 +272,17 @@ export function openEditor(ctx) {
       ctx.onExport ? h('button', { type: 'button', class: 'ed-act', onclick: () => { finalizeName(); ctx.onExport(m); } }, 'Export JSON') : null,
       !isNew ? delBtn : null].filter(Boolean));
   }
-  let armed = null;
-  const delBtn = h('button', { type: 'button', class: 'ed-act danger', onclick: () => {
-    if (!armed) { delBtn.textContent = 'Tap again to delete'; armed = setTimeout(() => { armed = null; delBtn.textContent = 'Delete mixtape'; }, 3000); return; }
-    clearTimeout(armed); ctx.onDelete(m.id); closeEd();
-  } }, 'Delete mixtape');
+  // Delete asks first with the shared Hyle pop-up (MixtapeUI.deleteTape owns the question); the editor closes only when the tape went
+  const delBtn = h('button', { type: 'button', class: 'ed-act danger', onclick: async () => {
+    if (delBtn.disabled) return;
+    delBtn.disabled = true;
+    let gone = false;
+    try { gone = !!(await ctx.onDelete(m.id)); } catch { gone = false; }
+    delBtn.disabled = false;
+    if (gone) closeEd();
+  } }, 'Delete tape');
 
-  // ── Style tab (built on first view: 37 thumbnails)
+  // ── Style tab (built on first view: 38 thumbnails)
   const styleP = panels.style = h('div', { class: 'ed-tab ed-style-tab' });
   let styleBuilt = false;
   function buildStyle() {
@@ -301,12 +312,12 @@ export function openEditor(ctx) {
     w.value = m.cfg.wear; g.value = m.cfg.gloss;
     w.addEventListener('input', () => { m = withWear(m, +w.value); retape(); });
     g.addEventListener('input', () => { m = withGloss(m, +g.value); retape(); });
-    const note = h('input', { class: 'fld light', maxlength: MAX_NOTE, autocomplete: 'off', placeholder: 'Side A · 6 songs', 'aria-label': 'Note on the label' });
-    note.value = m.cfg.text.note;
+    const note = h('input', { class: 'fld light', maxlength: MAX_NOTE, autocomplete: 'off', placeholder: 'A few small words under the name', 'aria-label': 'Note on the label' });
+    note.value = m.cfg.text.note;   // a blank note prints nothing (R6-20: the label's side letter and the gauges say the side and the count)
     note.addEventListener('input', () => { m = withText(m, { note: note.value }); retape(); });
     styleP.append(h('div', { class: 'ed-h' }, 'Cassette type'), grid, h('div', { class: 'ed-h' }, 'Handwriting'), pens, h('div', { class: 'ed-h' }, 'Ink'), inks,
       h('label', { class: 'rng' }, 'Wear', w), h('label', { class: 'rng' }, 'Gloss', g),
-      h('label', { class: 'ed-l light' }, 'Note on the label (blank = side and song count)', note));
+      h('label', { class: 'ed-l light' }, 'Note on the label', note));
   }
 
   panels.add = addTab.el; panels.tracks = tracksTab.el;
@@ -315,22 +326,25 @@ export function openEditor(ctx) {
   // ── save, play, leave
   let autoNamed = false;
   function finalizeName() { if (!m.name.trim()) { m = withName(m, suggestName(m.tracks)); fName.value = m.name; autoNamed = true; } else m = withName(m, m.name); }
+  // saveOk: whether the last save reached storage. onSave returns false when the phone's storage refused it (full or blocked): the
+  // change still holds for this session, the app shows the "Could not save" note, and the editor stays open so the note can be read.
+  let saveOk = true;
   function commit() {
     clearTimeout(ut);
     finalizeName();
-    ctx.onSave(m);
+    saveOk = ctx.onSave(m) !== false;
     orig = JSON.stringify(m); isNew = false;
     if (autoNamed) { autoNamed = false; showSnackbar(`Named “${m.name}”. Change it any time: ⋯ menu, Edit tape.`, { ms: 6000 }); }   // never a silent "Untitled": say what it got called
     return m;
   }
-  function closeEd() { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); clearTimeout(toastT); ov.remove(); if (edEl === ov) edEl = null; }
+  function closeEd({ keepNote = false } = {}) { if (edCloser === closeEd) edCloser = null; if (shellEl && !shellWasInert) shellEl.inert = false; releaseTrap(); releaseTrap = () => {}; document.removeEventListener('keydown', edKey); clearTimeout(ut); ov.remove(); if (edEl === ov) edEl = null; if (!keepNote) noteScreenChanged(); }
   function askLeave() {
     if (!dirty()) { closeEd(); return; }
     if (ed.querySelector('.ed-warn')) return;
     const w = h('div', { class: 'ed-warn', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Unsaved changes' },
       h('div', { class: 'ed-warn-card' }, h('b', {}, 'Discard your changes?'), h('p', {}, 'This mixtape has changes that are not saved yet.'),
         h('div', { class: 'ed-warn-acts' },
-          h('button', { type: 'button', class: 'sv2', onclick: () => { commit(); closeEd(); } }, 'Save'),
+          h('button', { type: 'button', class: 'sv2', onclick: () => { commit(); if (saveOk) closeEd(); else w.remove(); } }, 'Save'),
           h('button', { type: 'button', class: 'kp', onclick: () => w.remove() }, 'Keep editing'),
           h('button', { type: 'button', class: 'dc', onclick: closeEd }, 'Discard'))));
     ed.append(w);

@@ -1,12 +1,19 @@
 // reels-art.js — reel / tape drawing as SVG markup strings (the core calls these
 // while it renders). Pure; geometry + physics in reels-physics.js.
-import { famFor, packR, tapeD, markerX, fx, toDeg, TAPE_FILL } from './reels-physics.js';
+import { famFor, packR, tapeD, markerX, fx, toDeg, TAPE_FILL, TAPE_RIM, TAPE_LIT } from './reels-physics.js';
 
 const deg = (a) => ((toDeg(a)) % 360).toFixed(2);
 
 function hubDefs(u) {
   return '<defs><radialGradient id="' + u + '-rhub" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d6d6d2"/></radialGradient>' +
-    '<radialGradient id="' + u + '-rhole" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#6f6d68"/><stop offset="1" stop-color="#aaa8a2"/></radialGradient></defs>';
+    '<radialGradient id="' + u + '-rhole" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#6f6d68"/><stop offset="1" stop-color="#aaa8a2"/></radialGradient>' +
+    // the wound pack: dark near the hub, warming outward, with faint wind bands (scales with the pack)
+    '<radialGradient id="' + u + '-tape" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#2e1a0d"/><stop offset=".55" stop-color="#4c2e18"/>' +
+    '<stop offset=".7" stop-color="#6a4022"/><stop offset=".74" stop-color="#58351c"/><stop offset=".86" stop-color="#7d4c28"/><stop offset=".9" stop-color="#6a4022"/>' +
+    '<stop offset=".97" stop-color="#94592f"/><stop offset="1" stop-color="#5e3a20"/></radialGradient>' +
+    // the lit edge: bright where the light falls (upper left), dim on the far side
+    '<linearGradient id="' + u + '-tlit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + TAPE_LIT + '" stop-opacity=".95"/>' +
+    '<stop offset=".55" stop-color="#e0a46a" stop-opacity=".6"/><stop offset="1" stop-color="#a86b3c" stop-opacity=".45"/></linearGradient></defs>';
 }
 
 function hubArt(u) {
@@ -26,8 +33,8 @@ function hubArt(u) {
 function art(f, side, p, u, ang) {
   const r = packR(f, side, p);
   return (side === 'left' ? hubDefs(u) : '') +
-    '<circle data-pack r="' + fx(r) + '" fill="' + TAPE_FILL + '"/>' +
-    '<circle data-edge r="' + fx(r - 2.5) + '" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1.4"/>' +
+    '<circle data-pack r="' + fx(r) + '" fill="url(#' + u + '-tape)" stroke="' + TAPE_RIM + '" stroke-opacity=".85" stroke-width="1.6"/>' +
+    '<circle data-edge r="' + fx(r - 2.5) + '" fill="none" stroke="url(#' + u + '-tlit)" stroke-width="2.2"/>' +
     '<g transform="scale(' + f.S.toFixed(4) + ')"><g data-spin transform="rotate(' + deg(ang) + ')">' + hubArt(u) + '</g></g>';
 }
 

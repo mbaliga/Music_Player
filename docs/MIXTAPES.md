@@ -1,7 +1,7 @@
 # Mixtapes (workstream D)
 
 A mixtape is a custom playlist drawn as a real cassette: it has a **tape length**, **two sides** with their own
-capacity, an **auto-reverse** latch, and the owner's cassette look (37 styles, 4 pens, inks, wear, gloss).
+capacity, an **auto-reverse** latch, and the owner's cassette look (38 styles: the owner's 37 and the Pocket tape; 4 pens, inks, wear, gloss).
 Songs are always the user's own library tracks. While a tape plays you see the mixtape **name only** (tap the
 cassette, or the **Songs** button, to reveal the current side's song list).
 
@@ -57,7 +57,10 @@ Files
 that cost real use (a heuristics review found songs being refused on a C60). So **Long play** is the default for new
 tapes, "add to mixtape" and one-tap creation, and the C-lengths stay as an opt-in for people who want the real
 constraint. The cassette art still looks like a tape on Long play: `sideGaugeSec(m, side)` gives the gauge / tape counter
-a finite plausible length (45 min, growing in 15-minute steps with the songs on the side).
+a finite plausible length (45 min, growing in 15-minute steps with the songs on the side). What a tape says it is (its jacket spine, the
+shelf's meta line, the back of its case) is `tapeMark(m)`: a C-tape its own length, a Long play tape the length its gauge has reached on its
+longer side, both sides counted (C90 at first, C120 once a side passes 45 minutes…). Never "LP": in Runout that badge marks a vinyl album (R4-13).
+The words stay "Long play" where a tape is described in a sentence.
 One-tap tapes (`tapesFromTracks`) are Long play always, in the even A|B split; a draft no C-tape holds ("add to mixtape" of a long list) becomes C120, else Long play, instead of dropping songs (`pickTape` in `src/mixtape-suggest.js`). A list of more than 198 songs makes several tapes.
 Exported constants (src/mixtape.js): `LONG_PLAY`, `DEFAULT_TAPE` (= `'LP'`), `MAX_SONGS_PER_SIDE_LP` (99),
 `MAX_SONGS_PER_SIDE_C` (40; `MAX_SONGS_PER_SIDE` is the same value, kept for old imports), `TAPES[id].{sideSec, maxSongs}`;
@@ -114,10 +117,12 @@ so the existing gapless queue (`queue.js`) ends the run at the end of side A whe
 * FLIP animates a short 3D `rotateY` of the cassette (edge-on at the half: the new side's label and reel packs are
   drawn there, so the full reel that was on the right comes round to the left). Instant with
   `prefers-reduced-motion`.
-* "Click" chip: a soft key click, **off by default** (`runout.cassette.clicks`). Haptic ticks follow the existing
-  Haptics chip (`runout.cassette.haptics`).
+* Click sounds: a soft key click on AUTO / FLIP, **off by default**, switched in Settings > Playback > Click sounds on tape keys
+  (setting `playback.tapeClicks`, mirrored to `runout.cassette.clicks`). Vibration follows Settings > Appearance > Haptics
+  (`haptics`, mirrored to `runout.cassette.haptics`). The deck itself has no chips for either (round 1).
 * Tap the cassette: the **current side's** songs; a Side A / Side B tab switches the list (tapping a song on the
   other side flips and plays it).
+* **Spin a reel** (the record's scratch affordance on tape): a finger moved round either reel hub (>= ~20 degrees) winds the tape by the angle turned, counter-clockwise = forward, clockwise = back, about 1.4 s of tape per radian (~8.6 s per turn), the rate following the finger's angular velocity and capped at the hold-wind's 64x (`src/cassette/reels-physics.js` `SPIN`, `spinTapeSeconds`; the reels draw the finger's rate; release commits the position like a wind). A still press on a reel is the hold-wind as before (it waits 140 ms for circular motion; a quick tap still winds the minimum). Frozen while the device is locked (`wind-hold`).
 * Wind keys (hold rew/ff) are per side. The deck message `FLIP TAPE` / `END` blinks on the deck's side panel and
   the Player's LCD.
 
@@ -139,7 +144,7 @@ capacity gauge per side (`A 21:40 / 30:00`, `7 songs, 13 left`; tap a gauge to s
   menu (Move up/down, Move to side X, Play from here, Remove); swipe a row left to remove (with Undo); "Fill side X
   with the rest" (the rest of the albums already on the tape). Needs-re-link states and the Re-link button work as
   before.
-* **Style**: 37 cassette types, pen, ink, wear, gloss, label note.
+* **Style**: 38 cassette types (a new tape starts as the Pocket tape), pen, ink, wear, gloss, label note.
 
 Save / discard guard / delete / export / duplicate are kept. 44 px targets, labelled controls, keyboard
 (Esc closes menus, then asks to discard), `aria-live` announcements, `prefers-reduced-motion` honoured.
@@ -237,17 +242,27 @@ sheet (`.dm-sheet`, Done in the header) full-screen. Tablets and desktop keep th
 
 ## UX pass: shelf and player (workstream D, UX review)
 
-* **Player** (`.tp`): top row = **Back** (44 px) and **Look: Deck/Player**; four labelled toggles (`Flip to side B`, `Auto-flip: On/Off`,
-  `Click sounds: On/Off`, `Vibration: On/Off`, icon + words, 44 px). Under the deck an upright **now-playing block** (`.tp-np`): tape name and side,
+* **Player** (`.tp`): top row = **Back** (44 px) and **Look: Pocket / Deck / Player** (`.tp-look`; Pocket, the Walkman-style player, is the
+  default). AUTO and FLIP are the deck's own keys (`.tp [data-key=auto]`, `[data-key=flip]`); the earlier chips (Flip, Auto-flip, Click sounds,
+  Vibration) are gone: click sounds and vibration are in Settings. Under the deck an upright **now-playing block** (`.tp-np`): tape name and side,
   current song and artist, `elapsed / side length · Side A · song 2 of 7`, `Next: ...` (or the end-of-side hint), and a **Songs** button
   (`aria-expanded`) that toggles the same list as tapping the cassette. The deck art's own sideways name and counter remain (they are skin art).
-  The bottom-right is left clear for the floating lock key (`.tp-np-next` pads 64 px; the list opens above the block). Landscape puts the info in a
-  column beside the deck. The old `.tp-hint` is gone. Controls are native buttons (frozen while locked, like the old chips); the deck keys keep
+  The bottom-right is left clear for the round search key over the deck (`#searchKeyFloat`, src/shell/last.css; the list opens above the block). Landscape puts the info in a
+  column beside the deck. The old `.tp-hint` is gone. Controls are native buttons (frozen while locked); the deck keys keep
   `data-key` / `role=button` and stay live.
 * **Shelf**: `+ New`, `Import`, and a **Stack | Spines** view toggle (44 px). Per-tape actions (Play / Songs and details / Edit tape / Export)
   live in a bottom sheet opened by the visible `...` button (`.cs-more`) or a long press on a tape. Spines show a caption line ("C60 tape - Side A 3
-  songs - Side B 1 song") under the spine instead of a badge on the name. At >= 700 px wide the stack becomes a grid (`.cs-grid`) and the spines
-  flow in columns.
+  songs - Side B 1 song") under the spine instead of a badge on the name. At >= 700 px wide the spines flow in columns.
+* **Stack = the crate** (Dec 2026, `src/cassette/crate.js`, maths in `crate-layout.js`, jackets in `jacket.js`): every tape is shown in its jacket
+  (clear Norelco case, J-card in the tape's label colour, the spine strip with the name handwritten in the tape's own pen and ink, the cassette
+  itself drawn by the shared `Cassette.mount`). The jackets stand in a crate dig: the newest at the front, popped out (raised, full size, straight),
+  the rest leaning back up the diagonal (portrait) or to the left (landscape); tapes flipped past bunch at the right edge. Swipe along the row (any
+  direction), the arrow keys or the mouse wheel flip through; tap the popped case to play it, tap another to bring it up; touch and hold or `...`
+  for the tape's menu; **Edit look** opens the editor on its Style tab (also in the menu; `openEditor({ tab: 'style' })`). Only the cases near the
+  focus are in the document. Name and `25 songs · C30` sit under the popped case; the how-to is behind the info key.
+* **Zoom ladder**: pinching the fingers together on the crate (or on the spines; Ctrl + wheel down on a desktop) opens the shared shelf
+  (`src/browse/shelf.js`, the same one as Albums): grid, small grid, list, with the jackets as the art. Picking a tape closes it and focuses that
+  tape; fingers apart, Back or Escape zoom back in.
 * **Suggested tapes**: each suggestion is a card with a static cassette preview of the draft, its blurb, a **Create** button (opens the draft in the
   editor, nothing is saved) and a 44 px dismiss.
 * **Editor**: Add tab "Select" is **Pick several** (with an on-screen explanation); side headers read `30:00 left - 0 of 20 songs`; Tracks shows each

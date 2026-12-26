@@ -1,13 +1,25 @@
-// lockkey.js — the physical-style latching lock key (DOM). A recessed housing with a sliding thumb carrying a padlock glyph and a small LED
-// that lights while locked. Tap = lock. Unlock = press-and-hold (a ring fills), or double-tap, or slide, per setting. 44 px target.
+// lockkey.js — the lock key (DOM). Hyle's round disc toggle at header size (review R8-03), per the owner's control ruling of 6 Dec 2026, "only
+// the round disc toggle as drawn (grey/red off, green on)", and the 7 Dec capsule-toggle ruling: the white pill turns clockwise to switch on
+// and anticlockwise to switch off, and the colour change is instant. Unlocked is a rest state, so the disc is grey; locked is on, so green.
+// The disc is the same .hy-disc the Settings rows draw (src/hyle/hyle.css), switched by aria-pressed through .hy-tog. A small padlock sits on
+// the disc's lower right so the key still reads as the lock: its shackle stands open while unlocked and is shut while locked (a cue by
+// shape as well as the disc's colour and the pill's turn). Tap = lock. Unlock = press-and-hold (a trace runs round the disc), or double-tap,
+// or slide (the same trace follows the finger), per setting. 44 px target.
 // A11y: a real <button>, aria-pressed, label 'Lock controls' / 'Hold to unlock'. Keyboard: Enter toggles; hold Space to unlock.
 // Assistive-technology activation (a click with detail 0) toggles directly: TalkBack must always be able to reach the unlock control.
 export const HOLD_MS = 800;
 export const DOUBLE_MS = 350;
 export const SLIDE_PX = 22;
 
-const LOCK = '<svg class="dm-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-const RING = '<svg class="dm-ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="dm-ring-bg" cx="22" cy="22" r="20"/><circle class="dm-ring-fg" cx="22" cy="22" r="20" pathLength="100"/></svg>';
+// the padlock: its body with the keyhole disc cut out (evenodd), and two shackles, one shut into the body, one lifted and swung open
+const LOCK = '<svg class="dm-glyph" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">'
+  + '<path class="dm-body" fill-rule="evenodd" d="M4.5 9.2h11a1 1 0 0 1 1 1v6.3a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-6.3a1 1 0 0 1 1-1ZM10 11.3a1.55 1.55 0 1 0 0 3.1a1.55 1.55 0 1 0 0-3.1Z" fill="currentColor"/>'
+  + '<path class="dm-shut" d="M6.4 9.2V6.6a3.6 3.6 0 0 1 7.2 0v2.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="butt"/>'
+  + '<path class="dm-open" d="M13.6 9.2V5.2a3.6 3.6 0 0 0-7.2 0v1.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'
+  + '</svg>';
+// the hold / slide trace: a circle round the disc (its centre 20,22), starting at the top centre, clockwise (pathLength 100 = all the way round)
+const RING_D = 'M20 3.6A18.4 18.4 0 1 1 20 40.4A18.4 18.4 0 1 1 20 3.6Z';
+const RING = `<svg class="dm-ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path class="dm-ring-bg" d="${RING_D}"/><path class="dm-ring-fg" d="${RING_D}" pathLength="100"/></svg>`;
 
 /** Pure: is the second tap a deliberate double tap? */
 export const isDoubleTap = (prevMs, ms, gap = DOUBLE_MS) => Number.isFinite(prevMs) && ms - prevMs > 0 && ms - prevMs <= gap;
@@ -20,9 +32,10 @@ export const slideProgress = (dx, span = SLIDE_PX) => Math.max(0, Math.min(1, dx
  */
 export function createLockKey(deps) {
   const el = document.createElement('button');
-  el.type = 'button'; el.className = 'dm-key' + (deps.floating ? ' dm-key-float' : '');
-  el.innerHTML = `${RING}<span class="dm-housing"><span class="dm-thumb">${LOCK}</span></span><span class="dm-led" aria-hidden="true"></span>`;
-  const thumb = el.querySelector('.dm-thumb'), fg = el.querySelector('.dm-ring-fg');
+  el.type = 'button'; el.className = 'dm-key hy-tog' + (deps.floating ? ' dm-key-float' : '');
+  // the disc (Hyle's toggle: a disc and its white pill), then the padlock badge on its lower right
+  el.innerHTML = `${RING}<span class="dm-housing hy-disc" aria-hidden="true"><i></i></span><span class="dm-thumb" aria-hidden="true">${LOCK}</span>`;
+  const fg = el.querySelector('.dm-ring-fg');
   let holdT = 0, lastTap = NaN, slide = null, space = false, fired = false;   // fired: the press that just unlocked must not re-lock on release
 
   const paint = () => {
@@ -31,7 +44,7 @@ export function createLockKey(deps) {
     el.setAttribute('aria-label', l ? 'Hold to unlock' : 'Lock controls');
     el.title = l ? (deps.getMethod() === 'hold' ? 'Hold to unlock' : deps.getMethod() === 'double' ? 'Double-tap to unlock' : 'Slide to unlock') : 'Lock controls';
     el.dataset.locked = String(l);
-    thumb.style.transform = '';
+    if (!holdT && !slide) { el.classList.remove('dm-holding'); fg.style.transition = 'none'; fg.style.strokeDashoffset = '100'; }
   };
   const ring = (on) => {
     el.classList.toggle('dm-holding', on);
@@ -56,8 +69,9 @@ export function createLockKey(deps) {
   });
   el.addEventListener('pointermove', (e) => {
     if (!slide || e.pointerId !== slide.id) return;
-    const p = slideProgress(slide.x0 - e.clientX); thumb.style.transform = `translateX(${12 * (1 - p)}px)`;   // the thumb follows the finger toward the unlocked end
-    if (p >= 1) { slide = null; fired = true; deps.onUnlock(); }
+    const p = slideProgress(slide.x0 - e.clientX);   // the trace runs round the key as far as the finger has slid
+    el.classList.add('dm-holding'); fg.style.transition = 'none'; fg.style.strokeDashoffset = String(Math.round(100 * (1 - p)));
+    if (p >= 1) { slide = null; fired = true; ring(false); deps.onUnlock(); }
   });
   const up = (e) => {
     if (e.type === 'pointercancel') { stopHold(); slide = null; paint(); return; }

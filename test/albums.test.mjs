@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   discNumberFromLabel, stripDiscLabel, classifyAlbum, foldersOf,
-  groupTracks, shelfItems, KIND_CD, KIND_VINYL,
+  groupTracks, shelfItems, KIND_CD, KIND_VINYL, discOfId, siblingDisc,
 } from '../src/albums.js';
 
 test('disc labels: accepted forms', () => {
@@ -148,4 +148,29 @@ test('orderForPlayAll: album by album, disc then track number inside each, untag
   const out = orderForPlayAll([t('B', 2, 'b2'), t('A', 3, 'a3'), t('B', 1, 'b1'), t('A', undefined, 'a-none'), t('A', 1, 'a1', 2), t('A', 1, 'a1', 1), t('', 5, 'x')]);
   assert.deepEqual(out.map((x) => x.title), ['x', 'a1', 'a3', 'a-none', 'a1', 'b1', 'b2']);
   assert.deepEqual(orderForPlayAll(null), []);
+});
+
+test('R9-05: a disc of a CD set finds the next and previous disc, whatever the sort order', () => {
+  const tracks = [
+    { path: 'Music/Set/CD1/01.mp3', album: 'Double Set CD1', artist: 'A', title: 'one' },
+    { path: 'Music/Set/CD2/01.mp3', album: 'Double Set CD2', artist: 'A', title: 'two' },
+    { path: 'Music/Set/CD3/01.mp3', album: 'Double Set CD3', artist: 'A', title: 'three' },
+    { path: 'Music/Single/01.mp3', album: 'Single [CD1]', artist: 'A', title: 'solo' },
+    { path: 'Music/Lp/01.mp3', album: 'Lp', artist: 'A', title: 'lp' },
+  ];
+  const items = shelfItems(groupTracks(tracks));
+  const byLabel = (l) => items.findIndex((it) => it.label === l);
+  assert.deepEqual(discOfId(items[byLabel('Double Set · CD 2')].id).disc, 2);
+  assert.equal(discOfId(items[byLabel('Lp')].id), null);
+  assert.equal(siblingDisc(items, byLabel('Double Set · CD 1'), 1), byLabel('Double Set · CD 2'));
+  assert.equal(siblingDisc(items, byLabel('Double Set · CD 2'), 1), byLabel('Double Set · CD 3'));
+  assert.equal(siblingDisc(items, byLabel('Double Set · CD 3'), 1), -1, 'the last disc of the set: nothing after it');
+  assert.equal(siblingDisc(items, byLabel('Double Set · CD 2'), -1), byLabel('Double Set · CD 1'));
+  assert.equal(siblingDisc(items, byLabel('Double Set · CD 1'), -1), -1);
+  assert.equal(siblingDisc(items, byLabel('Single'), 1), -1, 'a one-disc CD has no next disc');
+  assert.equal(siblingDisc(items, byLabel('Lp'), 1), -1, 'a vinyl is no set');
+  const shuffled = [items[byLabel('Double Set · CD 3')], items[byLabel('Lp')], items[byLabel('Double Set · CD 1')], items[byLabel('Double Set · CD 2')]];
+  assert.equal(siblingDisc(shuffled, 2, 1), 3, 'by disc number, not by place on the shelf');
+  assert.equal(siblingDisc(shuffled, 3, 1), 0);
+  assert.equal(siblingDisc([{ id: items[byLabel('Double Set · CD 1')].id }, { id: items[byLabel('Double Set · CD 2')].id + '#2' }], 0, 1), 1, 'a de-duplicated carousel id still counts');
 });

@@ -14,8 +14,9 @@ Scenarios (each prints ok/FAIL lines; screenshots go to <outdir>/shots at 360x78
 Usage: python3 scripts/verify-integration.py [outdir] [scenario letters]      CHROME=/path/to/chrome   (needs ffmpeg + numpy)
 """
 import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from basics_common import ROOT, CH, TAP, serve, Checker, READY, settle_dom, near
+from basics_common import ROOT, CH, TAP, serve, Checker, READY, settle_dom, near, SONGS_LIST_INIT, SONGS_LIST_GO
 from playwright.sync_api import sync_playwright
 import importlib.util
 spec = importlib.util.spec_from_file_location('mk', os.path.join(ROOT, 'scripts/make-long-fixtures.py')); mk = importlib.util.module_from_spec(spec); spec.loader.exec_module(mk)
@@ -66,6 +67,7 @@ def boot(b, URL, specs, vp=(412, 860), settings=None, init=None, scan=True, touc
     ctx = b.new_context(bypass_csp=bypass, **kw, **(extra_ctx or {}))
     ctx.add_init_script(TAP)
     ctx.add_init_script("try { localStorage.getItem('runout.wtDone') || localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+    ctx.add_init_script(SONGS_LIST_INIT)
     if settings: ctx.add_init_script("try { if (!localStorage.getItem('runout.settings.v1')) localStorage.setItem('runout.settings.v1', %s); } catch (e) {}" % json.dumps(json.dumps(settings)))
     ctx.add_init_script(lib_script(specs))
     for s in (init or []): ctx.add_init_script(s)
@@ -77,7 +79,7 @@ def boot(b, URL, specs, vp=(412, 860), settings=None, init=None, scan=True, touc
     ctx.route('**/__fx/*', fx)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL)
     if bypass: pg.wait_for_function(READY, timeout=30000)
     else:       # without bypass_csp wait_for_function (a string eval) is blocked by the policy: poll with evaluate instead
@@ -90,16 +92,22 @@ def boot(b, URL, specs, vp=(412, 860), settings=None, init=None, scan=True, touc
     if scan:
         pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
         pg.wait_for_function('window.__rt.app().library && window.__rt.app().library.tracks.length >= 1', timeout=60000); pg.wait_for_timeout(1500)
+        # a first scan with nothing playing lands on the Library stacks (main.js announceLibrary, R1-08); these scenarios start on Albums
+        pg.evaluate("(() => { const s = window.__rt.app().shell(); if (s.current === 'library') s.go('albums'); })()"); pg.wait_for_timeout(500)
     return ctx, pg, errs
 
-def go(pg, section): pg.evaluate("s => window.__rt.app().shell().go(s)", section); pg.wait_for_timeout(500)
+def go(pg, section):
+    # Songs opens on the arc; these checks are about the flat list, its LIST rung (SONGS_LIST_GO zooms out to it)
+    if section == 'songs': pg.evaluate(SONGS_LIST_GO)
+    else: pg.evaluate("s => window.__rt.app().shell().go(s)", section)
+    pg.wait_for_timeout(500)
 def dom(pg): return pg.evaluate('window.__dom()')
 def eng(pg, js): return pg.evaluate("() => { const e = window.__rt.app().state.engine; return (" + js + "); }")
 def pos_s(pg): return eng(pg, 'e.position / e.sampleRate')
 def titles(pg): return pg.evaluate("[...document.querySelectorAll('.sg-item .sg-title')].map(e => e.textContent)")
 def tap_song(pg, title):
     go(pg, 'songs'); pg.wait_for_selector('.sg-item', timeout=10000)
-    pg.fill('.sg-search', ''); pg.wait_for_timeout(250)
+    vc.songs_filter(pg, ''); pg.wait_for_timeout(250)    # the filter lives in the Sort and filter panel (R2-09)
     i = titles(pg).index(title); pg.locator('.sg-item .sg-main').nth(i).click()
 def tone(pg, want, timeout=9000, tol=0.03):
     d = settle_dom(pg, want, timeout); return d, bool(d) and abs(d - want) <= want * tol
@@ -311,18 +319,19 @@ EDGE_INIT = fake_src + r"""
 def scenario_C(b, URL):
     print('--- C: scan defaults and counts', flush=True)
     ctx = b.new_context(bypass_csp=True, viewport={'width': 412, 'height': 915})
-    ctx.add_init_script(TAP); ctx.add_init_script("try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}"); ctx.add_init_script(EDGE_INIT)
+    ctx.add_init_script(TAP); ctx.add_init_script("try { localStorage.setItem('runout.wtDone', '1'); } catch (e) {}"); ctx.add_init_script(SONGS_LIST_INIT); ctx.add_init_script(EDGE_INIT)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL); pg.wait_for_function(READY, timeout=30000); pg.wait_for_timeout(1000)
     exp = pg.evaluate('window.__expect'); edge = pg.evaluate('window.__edge')
-    # the user's own scan: the Scan chip on the library
+    # the user's own scan: the Scan chip on the records library (the start-up scan may have landed on the Library stacks: open Records first)
+    vc.to_records(pg)
     pg.evaluate('window.__rt.setZ(1)'); pg.wait_for_timeout(900)
-    pg.click('.tl-scan'); toast = ''
+    vc.click_scan(pg); toast = ''
     t0 = time.time()
     while time.time() - t0 < 60:
-        tx = pg.evaluate("(() => { const t = document.getElementById('rtToast'); return t && t.style.opacity !== '0' ? t.textContent : ''; })()")
+        tx = pg.evaluate("(() => { const t = document.getElementById('rtToast'), m = t && !t.hidden && t.querySelector('.rt-toast-msg'); return m ? m.textContent : ''; })()")   # the app's one toast: its words in .rt-toast-msg while it shows
         if tx and 'song' in tx.lower(): toast = tx
         if pg.evaluate('window.__rt.app().library && window.__rt.app().library.tracks.length') >= exp['listed'] and toast: break
         pg.wait_for_timeout(200)
@@ -388,8 +397,8 @@ def scenario_D(b, URL):
     for name, kw, setting in [('default', {}, None), ('system reduced motion', {'reduced_motion': 'reduce'}, None), ('Settings > Reduce motion', {}, ('appearance.reduceMotion', 'reduce')), ('haptics switched off', {}, ('haptics', False))]:
         ctx, pg, errs = boot(b, URL, SHORT, init=[VIB], extra_ctx=kw)
         if setting: pg.evaluate("(a) => window.__rt.app().settingsStore.set(a[0], a[1])", list(setting)); pg.wait_for_timeout(300)
-        make_tape_from_songs(pg); snack_btn(pg, 'Play'); pg.wait_for_selector('.tp .tp-auto', timeout=8000); pg.wait_for_timeout(800)
-        pg.evaluate('window.__vib.length = 0'); pg.click('.tp-auto'); pg.wait_for_timeout(300); pg.click('.tp-auto'); pg.wait_for_timeout(300)
+        make_tape_from_songs(pg); snack_btn(pg, 'Play'); pg.wait_for_selector('.tp [data-key=auto]', timeout=8000); pg.wait_for_timeout(800)   # the deck's own AUTO key (the Pocket look's [data-key=auto]; the old .tp-auto chip is gone)
+        pg.evaluate('window.__vib.length = 0'); pg.click('.tp [data-key=auto]'); pg.wait_for_timeout(300); pg.click('.tp [data-key=auto]'); pg.wait_for_timeout(300)
         v = pg.evaluate('window.__vib'); flat = [x for p in v for x in (p if isinstance(p, list) else [p])]
         if name == 'default': check(len(v) >= 2 and max(flat) <= 12, f'D: haptics are on by default and light: {v}')
         else: check(len(v) == 0, f'D: haptics are silent under "{name}": {v}')
@@ -402,7 +411,7 @@ def scenario_D(b, URL):
     sel0 = pg.evaluate("document.querySelector('.sg-act-main').textContent")
     pg.evaluate('runoutDeviceMode.machine.lock()'); pg.wait_for_timeout(500)
     pe = lambda sel: pg.evaluate("s => { const e = document.querySelector(s); return e ? getComputedStyle(e).pointerEvents : 'missing'; }", sel)
-    res = {s: pe(s) for s in ['.sg-main', '.sg-add', '.sg-selbtn', '.sg-act-main', '.sg-search', '.sg-chip', '.sg-scroll']}
+    res = {s: pe(s) for s in ['.sg-main', '.sg-add', '.sg-selbtn', '.sg-act-main', '.sg-search', '.sg-chip', '.sg-toolkey', '.sg-sort', '#pageSongs .vswitch-rung', '.sg-scroll']}
     check(all(v == 'none' for v in res.values()), f'D: while locked nothing in All Songs takes touches, select mode and its Make tape bar included ({res})')
     check(pe('.dm-key') == 'auto', 'D: the lock key stays live')
     r = pg.evaluate("(() => { const e = document.querySelectorAll('.sg-item .sg-main')[3].getBoundingClientRect(); return [e.x + e.width / 2, e.y + e.height / 2]; })()")
@@ -436,16 +445,22 @@ def scenario_D(b, URL):
     check(sel == 'false' and cur() == 'songs', f'D: Back 1: leaves select mode, stays in All Songs (select={sel}, section={cur()})')
     # a snackbar on screen does not trap or swallow Back: Back goes on to the section
     pg.click('.sg-selbtn'); pg.locator('.sg-item .sg-main').nth(0).click(); pg.click('.sg-act-main'); snack(pg)
-    back(); check(cur() == 'albums', f'D: Back with the tape-made snackbar still up leaves All Songs (select mode already ended with the tape); the snackbar neither blocks nor swallows it ({cur()})')
+    # Back walks the zoom ladder in a rung at a time (list -> grid -> arc, R2-09), staying on Songs; the snackbar swallows none of the steps
+    walked = []
+    for _ in range(3):
+        back(); walked.append((cur(), pg.evaluate("window.__rt.app().songs().layout")))
+        if walked[-1][1] == 'arc' or walked[-1][0] != 'songs': break
+    check(all(c == 'songs' for c, _ in walked) and walked[-1][1] == 'arc' and [l for _, l in walked] in (['arc'], ['grid', 'arc']), f'D: Back with the tape-made snackbar still up zooms the list back in to the arc, a rung at a time (select mode already ended with the tape); the snackbar neither blocks nor swallows it ({walked})')
+    back(); check(cur() == 'library', f'D: the next Back leaves Songs for the Library stacks ({cur()})')
     # the editor opened from the snackbar's Edit is the top layer
     go(pg, 'songs'); pg.click('.sg-selbtn'); pg.locator('.sg-item .sg-main').nth(1).click(); pg.click('.sg-act-main'); snack(pg); snack_btn(pg, 'Edit'); pg.wait_for_selector('.ed', timeout=8000); pg.wait_for_timeout(500)
     back(); check(pg.locator('.ed').count() == 0 and cur() == 'mixtapes', f'D: Back closes the tape editor first and stays in Mixtapes ({cur()}, editors {pg.locator(".ed").count()})')
-    back(); check(cur() == 'albums', f'D: next Back leaves Mixtapes ({cur()})')
+    back(); check(cur() == 'library', f'D: next Back leaves Mixtapes for the Library stacks ({cur()})')
     # a stage sheet is above the section
     pg.evaluate("() => { const b = document.querySelector('#ttSleepHost [data-v=\"5\"]'); }")
     drawer_open = pg.evaluate("window.__rt.app().shell().isOpen"); pg.evaluate("window.__rt.app().shell().open && window.__rt.app().shell().open()"); pg.wait_for_timeout(500)
     check(pg.evaluate("window.__rt.app().shell().isOpen"), 'D: the drawer opens')
-    back(); check(not pg.evaluate("window.__rt.app().shell().isOpen") and cur() == 'albums', 'D: Back closes the drawer first')
+    back(); check(not pg.evaluate("window.__rt.app().shell().isOpen") and cur() == 'library', 'D: Back closes the drawer first')
     check(not [e for e in errs if 'TooLong' not in e], f'D: no page errors (Back) ({errs[:2]})')
     ctx.close()
 
@@ -502,8 +517,8 @@ def scenario_E(b, URL):
         pg.wait_for_timeout(400)
         pg.evaluate("() => { const d = document.querySelector('.st-group[data-group=\"playback\"]'); d && d.scrollIntoView(); }"); pg.wait_for_timeout(300); shot('settings-playback'); audit(pg, tag + ' settings-playback')
         pg.evaluate("() => { const d = document.querySelector('.st-group[data-group=\"library\"]'); d && d.scrollIntoView(); }"); pg.wait_for_timeout(300); shot('settings-library'); audit(pg, tag + ' settings-library')
-        go(pg, 'radio'); pg.wait_for_timeout(2000); shot('radio-dial'); audit(pg, tag + ' radio-dial')
-        names = pg.evaluate("[...document.querySelectorAll('.dial-card .alb-name, .dial-card [class*=name]')].map(e => e.textContent.trim()).filter(Boolean).slice(0, 12)"); print('     dial:', names)
+        go(pg, 'radio'); pg.wait_for_timeout(2000); shot('radio-tuner'); audit(pg, tag + ' radio-tuner')
+        names = pg.evaluate("(() => { const r = window.__rt.app().radio(); return r && r.tuner ? r.tuner.stations.map(s => s.name).slice(0, 12) : []; })()"); print('     band:', names)
         check(not [e for e in errs if 'TooLong' not in e], f'E: {tag} no page errors ({errs[:2]})')
         ctx.close()
     tiny = {k: v['tiny'] for k, v in AUDITS.items() if v['tiny']}

@@ -16,7 +16,7 @@
 export const COVER_STYLE_COUNT = 5;
 export const COVER_MAX_PX = 512;          // largest side of a cover canvas (memory cap)
 export const COVER_CACHE_MAX = 20;        // canvases alive at once (the flow shows at most 9)
-const FONT = '"Helvetica Neue",Helvetica,Arial,sans-serif';
+const FONT = 'Archivo, system-ui, "Helvetica Neue", Arial, sans-serif';   // Hyle's sans (font.family.sans), as the record labels use
 
 /** FNV-1a (32-bit) over UTF-16 code units: stable across platforms. */
 export function hashSeed(str) {
@@ -64,6 +64,67 @@ export function specForAlbum(album) {
     return { ...base, hue: [+o.hue[0] || 0, +o.hue[1] || 0], style: ((o.style | 0) % COVER_STYLE_COUNT + COVER_STYLE_COUNT) % COVER_STYLE_COUNT, idx: o.idx | 0 };
   }
   return base;
+}
+
+// ── title lines ──────────────────────────────────────────────────────────────
+const MARK_ONLY = /^[\p{P}\p{S}]+$/u;            // a token of punctuation / symbols alone: "·", "-", "&", "/", ":"
+const SEPARATOR = /^[·•|/–—-]+$/u;                  // marks that only separate: dropped where a line break already separates
+const SMALL_NUMBER = /^(\d{1,3}|[IVX]{1,4})$/;       // "CD 1", "Vol. II", "Part 3": the number stays with its word
+/**
+ * Split a title into unbreakable units: a mark-only token joins the word after it ("· CD"), a small number joins the word before it
+ * ("CD 1"), so "Double Set · CD 1" -> [Double] [Set] [· CD 1]. Pure. -> [{ lead, text }] (lead = the joined mark, '' for none)
+ */
+export function titleUnits(title) {
+  const toks = String(title ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 24);
+  const units = []; let pending = '';
+  for (const t of toks) {
+    if (MARK_ONLY.test(t)) { pending = pending ? pending + ' ' + t : t; continue; }
+    const last = units[units.length - 1];
+    if (!pending && last && SMALL_NUMBER.test(t)) { last.text += ' ' + t; continue; }
+    units.push({ lead: pending, text: t }); pending = '';
+  }
+  if (pending) { const last = units[units.length - 1]; if (last) last.text += ' ' + pending; else units.push({ lead: '', text: pending }); }
+  return units;
+}
+const unitAt = (u, first) => (u.lead ? (first && SEPARATOR.test(u.lead) ? u.text : u.lead + ' ' + u.text) : u.text);
+/**
+ * Balanced title lines (R1-29): the fewest lines (up to maxLines) whose widths all fit maxW, and among those the break that evens the lines
+ * out (the longest line as short as it can be). Breaks fall only between units (titleUnits). measure(text) -> width. Pure.
+ * -> string[] with .fits = false when even maxLines cannot hold it (the caller then shrinks the type or cuts the last line).
+ */
+export function wrapTitle(title, measure, maxW, maxLines = 4) {
+  const U = titleUnits(title), n = U.length;
+  const out = [];
+  if (!n) { out.fits = true; return out; }
+  const text = (i, j) => { let s = ''; for (let k = i; k < j; k++) s += (k > i ? ' ' : '') + unitAt(U[k], k === i); return s; };
+  const W = []; for (let i = 0; i < n; i++) { W[i] = []; for (let j = i + 1; j <= n; j++) W[i][j] = measure(text(i, j)); }
+  // a separator left inside a line costs a little: between equally even breaks, the one at the "·" wins ("DOUBLE SET / CD 1")
+  const inner = (i, j) => { let c = 0; for (let k = i + 1; k < j; k++) if (U[k].lead && SEPARATOR.test(U[k].lead)) c++; return c; };
+  const pen = maxW * 0.08;
+  for (let L = 1; L <= Math.min(maxLines, n); L++) {
+    let bestCost = Infinity, bestCuts = null;
+    const cuts = [];
+    const walk = (i, l, mx, p) => {                 // every way to put units i.. on l lines (n <= 24 units, <= 5 lines: a few thousand at most)
+      if (mx + p >= bestCost) return;
+      if (l === 1) {
+        const w = W[i][n]; if (w > maxW) return;
+        const c = Math.max(mx, w) + p + inner(i, n) * pen;
+        if (c < bestCost) { bestCost = c; bestCuts = cuts.slice(); }
+        return;
+      }
+      for (let j = i + 1; j <= n - (l - 1); j++) {
+        const w = W[i][j]; if (w > maxW) break;
+        cuts.push(j); walk(j, l - 1, Math.max(mx, w), p + inner(i, j) * pen); cuts.pop();
+      }
+    };
+    walk(0, L, 0, 0);
+    if (bestCuts) { let i = 0; for (const j of [...bestCuts, n]) { out.push(text(i, j)); i = j; } out.fits = true; return out; }
+  }
+  // does not fit: as few units per line as the lines allow (the caller cuts what still overflows)
+  const per = Math.ceil(n / maxLines);
+  for (let i = 0; i < n; i += per) out.push(text(i, Math.min(n, i + per)));
+  out.fits = false;
+  return out;
 }
 
 function fitText(g, text, maxW) {
@@ -121,15 +182,21 @@ export function paintCover(g, S, spec) {
       g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.moveTo(0, S); g.lineTo(S, S * .35); g.lineTo(S, S); g.fill();
       g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, S); g.lineTo(S, S * .35); g.stroke();
   }
-  // album name, stacked by word (capped so a 5000-char title cannot run off the sleeve)
+  // album name: balanced lines of whole words (wrapTitle), "· CD 1" kept together, never a lone mark on a line; the type steps down a little
+  // before a long title takes a fifth line, and only an absurd one (a 5000-char tag) is cut, with an ellipsis on its last line
   const maxW = S * .86;
   g.fillStyle = 'rgba(255,255,255,.94)'; g.textBaseline = 'top';
-  g.font = '700 ' + (S * .08) + 'px ' + FONT;
-  const words = String(spec.name || '').toUpperCase().split(/\s+/).filter(Boolean).slice(0, 7);
+  const name = String(spec.name || '').toUpperCase().slice(0, 160);
+  let lines = [], px = S * .08;
+  for (const f of [.08, .07, .062]) {
+    px = S * f; g.font = '700 ' + px + 'px ' + FONT;
+    lines = wrapTitle(name, (t) => (g.measureText ? g.measureText(t).width : t.length * px * .6), maxW, f === .062 ? 5 : 4);
+    if (lines.fits) break;
+  }
   let ly = S * .07;
-  for (const w of words) { g.fillText(fitText(g, w, maxW), S * .07, ly); ly += S * .09; }
+  for (const ln of lines) { g.fillText(fitText(g, ln, maxW), S * .07, ly); ly += px * 1.12; }
   g.font = '400 ' + (S * .034) + 'px ' + FONT; g.fillStyle = 'rgba(255,255,255,.7)'; g.textBaseline = 'alphabetic';
-  g.fillText(fitText(g, String(spec.footer || 'BALIGA').toUpperCase(), maxW), S * .07, S * .95);
+  g.fillText(fitText(g, String(spec.footer || 'BALIGA').toUpperCase(), S * .62), S * .07, S * .95);   // short of the LP / CD badge in the bottom corner (library.css)
 }
 
 /** Draw an image centre-cropped to fill the square S x S. */

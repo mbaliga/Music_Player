@@ -14,7 +14,7 @@
 // globalThis.localStorage.
 //
 // Prefs (all validated):
-//   sources            { folder: bool, device: bool }  which sources feed the library
+//   sources            { folder: bool, device: bool, server: bool }  which sources feed the library (server = Settings > Sources)
 //   minDurationSec     number >= 0   tracks shorter than this are hidden; default 0 (show everything)
 //   includeSystemSounds bool         list ringtones / alarms / notification sounds too; default false
 //   excludeFolders     string[]      folder names / path fragments hidden from the DEVICE scan
@@ -35,7 +35,7 @@ export const V1_EXCLUDE_FOLDERS = Object.freeze([
 export const DEFAULT_EXCLUDE_FOLDERS = Object.freeze([]);
 
 export const DEFAULT_PREFS = Object.freeze({
-  sources: Object.freeze({ folder: true, device: true }),
+  sources: Object.freeze({ folder: true, device: true, server: true }),
   minDurationSec: 0,
   includeSystemSounds: false,
   excludeFolders: DEFAULT_EXCLUDE_FOLDERS,
@@ -70,7 +70,7 @@ export function normalizePrefs(raw, base = DEFAULT_PREFS) {
   const bool = (v, d) => (typeof v === 'boolean' ? v : d);
   const min = Number(r.minDurationSec);
   return Object.freeze({
-    sources: Object.freeze({ folder: bool(src.folder, base.sources.folder), device: bool(src.device, base.sources.device) }),
+    sources: Object.freeze({ folder: bool(src.folder, base.sources.folder), device: bool(src.device, base.sources.device), server: bool(src.server, base.sources.server) }),
     minDurationSec: Number.isFinite(min) && min >= 0 && min <= 3600 ? min : base.minDurationSec,
     includeSystemSounds: bool(r.includeSystemSounds, base.includeSystemSounds),
     excludeFolders: 'excludeFolders' in r ? cleanList(r.excludeFolders, base.excludeFolders) : base.excludeFolders,

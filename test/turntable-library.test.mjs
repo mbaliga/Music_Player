@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mountTurntableLibrary, albumsToCoverflow } from '../src/turntable/library.js';
 import { makeDom } from './support/turntable-fake-dom.mjs';
 import { coverBlobUrl, isTrackedCoverUrl } from '../src/turntable/covers.js';
+import { POOL_SIZE } from '../src/turntable/library-layout.js';
 
 const mk = (i, o = {}) => ({ id: 'a' + i, title: 'Album ' + i, artist: 'Art', kind: i % 4 === 1 ? 'cd' : 'vinyl', coverSeed: i,
   tracks: [{ title: 'one', durationSec: 61 }, { title: 'two', durationSec: null }, { title: 'three', durationSec: 5 }], ...o });
@@ -18,7 +19,9 @@ function setup(n = 5) {
   return { d, lib, log, root: lib.el };
 }
 const find = (root, cls) => root.all().filter((e) => e.className.split(' ').includes(cls));
-const rowsOf = (root) => find(root, 'tl-trk');
+const inside = (e, cls) => { for (let n = e.parentNode; n; n = n.parentNode) if (String(n.className || '').split(' ').includes(cls)) return true; return false; };
+const rowsOf = (root) => find(root, 'tl-trk').filter((r) => inside(r, 'tl-tracks'));   // the sleeve's back: the record's whole tracklist
+const peekOf = (root) => find(root, 'tl-trk').filter((r) => inside(r, 'tl-peek'));     // portrait: its first tracks, under the keys (R3-04)
 
 test('empty library shows the built-in test pressing and the scan hint', () => {
   const d = makeDom(); const lib = mountTurntableLibrary(d.container, d.deps); lib.layout({ width: 360, height: 780, portrait: true });
@@ -26,7 +29,11 @@ test('empty library shows the built-in test pressing and the scan hint', () => {
   assert.equal(t.textContent, 'Demo record');
   assert.match(lib.el.className, /tl-empty/);
   assert.equal(rowsOf(lib.el).length, 1);
+  // R2-14: the app's one empty card (src/browse/empty-records.js) offers the demo; the library adds no second demo key, and the demo's sleeve has no flip key
+  assert.equal(find(lib.el, 'tl-demo').length, 0);
+  assert.equal(find(lib.el, 'tl-flip')[0].hidden, true);
   lib.setAlbums([mk(1)]); assert.doesNotMatch(lib.el.className, /tl-empty/);
+  assert.equal(find(lib.el, 'tl-flip')[0].hidden, false);
   lib.destroy();
 });
 
@@ -41,6 +48,39 @@ test('meta, rows, durations (em dash when unknown), now playing', () => {
   assert.deepEqual(rowsOf(root).map((r) => r.className), ['tl-trk', 'tl-trk on', 'tl-trk']);
   lib.setNowPlaying({ albumId: 'other', trackIndex: 1 });
   assert.ok(rowsOf(root).every((r) => r.className === 'tl-trk'));
+});
+
+test('R3-04 portrait: the first tracks stand under the keys (a tap plays one), a long record ends on a line that turns the sleeve over, a short one is followed by more records', () => {
+  const d = makeDom(); const lib = mountTurntableLibrary(d.container, d.deps);
+  const log = []; lib.on('selectTrack', (...a) => log.push(a));
+  lib.layout({ width: 412, height: 803, portrait: true });
+  const many = Array.from({ length: 12 }, (_, i) => ({ title: 'T' + (i + 1), durationSec: 60 + i }));
+  lib.setAlbums([mk(0, { tracks: many }), mk(1, { artist: 'Other' }), mk(2), mk(3, { artist: 'Other' })]);
+  lib.setOpacity(1);
+  const root = lib.el, peek = find(root, 'tl-peek')[0], also = find(root, 'tl-also')[0];
+  let rows = peekOf(root);
+  assert.ok(rows.length >= 4 && rows.length < 12, `as many lines as the height holds (${rows.length})`);
+  const last = rows[rows.length - 1];
+  assert.ok(last.className.split(' ').includes('tl-more') && /All 12 tracks/.test(last.children[1].textContent), 'the last line says how many and turns the sleeve over');
+  assert.equal(rows[0].children[1].textContent, 'T1');
+  rows[1].dispatch('click'); assert.deepEqual(log.splice(0), [['a0', 1]], 'a tap on a track plays it');
+  assert.equal(lib.isSleeveOpen(), false); last.dispatch('click'); assert.equal(lib.isSleeveOpen(), true, 'the last line turns the sleeve over');
+  lib.closeSleeve(false);
+  assert.ok(also.hidden, 'a long record fills the room with its own tracks');
+  lib.setNowPlaying({ albumId: 'a0', trackIndex: 2 });
+  assert.ok(peekOf(root)[2].className.split(' ').includes('on'), 'the playing track is marked');
+  // a short record (three tracks): its tracks, then the artist's other records first, then the shelf's next ones
+  lib.focus(2, { animate: false });
+  rows = peekOf(root);
+  assert.equal(rows.length, 3); assert.ok(!rows.some((r) => r.className.split(' ').includes('tl-more')));
+  assert.ok(!also.hidden);
+  const shown = find(find(root, 'tl-also-l')[0], 'tl-rec-t').map((e) => e.textContent);
+  assert.equal(shown[0], 'Album 0', 'the same artist first'); assert.ok(shown.length >= 2 && !shown.includes('Album 2'));
+  assert.match(find(root, 'tl-also-h')[0].textContent, /^(More by Art|Next on the shelf)$/);
+  // landscape: no lines under the keys (the tray has the height)
+  lib.layout({ width: 915, height: 364, portrait: false });
+  assert.equal(peekOf(root).length, 0); assert.ok(peek.hidden && also.hidden);
+  lib.destroy();
 });
 
 test('hostile titles are text, never elements; long ones are clipped', () => {
@@ -68,6 +108,14 @@ test('selectTrack / tapCover / toolbar events carry the right ids', () => {
   chips.filter((c) => c.className.split(' ').includes('tl-f'))[2].dispatch('click');
   chips.filter((c) => c.className.split(' ').includes('tl-s'))[1].dispatch('click');
   assert.deepEqual(log.splice(0), [['scan'], ['filter', 'cd'], ['sort', 'album']]);
+  // R2-09: the filter and the sort live behind ONE "Sort and filter" key; it opens them under it, and while shut it marks a filter that is on
+  const key = find(root, 'tl-toolkey')[0], tools = find(root, 'tl-tools')[0];
+  assert.equal(tools.hidden, true); assert.equal(key.getAttribute('aria-expanded'), 'false'); assert.equal(key.getAttribute('aria-controls'), tools.attrs.id || tools.id);
+  assert.equal(key.getAttribute('data-active'), 'true');   // CD is on
+  key.dispatch('click'); assert.equal(tools.hidden, false); assert.equal(key.getAttribute('aria-expanded'), 'true');
+  assert.ok(find(tools, 'tl-f').length === 3 && find(tools, 'tl-s').length === 4, 'the filter and sort chips are in the panel');
+  key.dispatch('click'); assert.equal(tools.hidden, true);
+  assert.deepEqual(log.splice(0), [], 'the key itself emits nothing');
 });
 
 test('keyboard: arrows move the focus, one focus event per settle', () => {
@@ -112,10 +160,13 @@ test('2000 albums: DOM and canvases stay bounded however far the focus travels',
   const before = root.all().length;
   for (const k of [0, 500, 1000, 1999, 3, 1500]) { lib.focus(k, { animate: false }); }
   const nodes = root.all();
-  assert.ok(nodes.length < 130, `${nodes.length} nodes`);
+  // a pool of POOL_SIZE covers (three a side, a fading one each side, the centre) + the fixed chrome (R3-15: + the sleeve back's artist line;
+  // R3-04: + the first tracks under the keys and, under a short record, up to four more records with their thumbnails)
+  assert.ok(nodes.length < 220, `${nodes.length} nodes`);
   assert.ok(nodes.length - before < 40, 'no growth with travel');
-  assert.ok(nodes.filter((e) => e.tagName === 'CANVAS').length <= 9);
-  assert.equal(find(root, 'tl-cv').length, 9);
+  assert.ok(nodes.filter((e) => e.tagName === 'CANVAS' && inside(e, 'tl-cv')).length <= POOL_SIZE, 'one cover canvas a pooled cover');
+  assert.ok(nodes.filter((e) => e.tagName === 'CANVAS' && inside(e, 'tl-also')).length <= 4, 'and at most four thumbnails under a short record');
+  assert.equal(find(root, 'tl-cv').length, POOL_SIZE);
   assert.equal(lib.getFocus(), 1500);
 });
 
@@ -157,11 +208,12 @@ test('scan chip wording: web default, scanLabel dep and setScanLabel (native And
   const d = makeDom();
   const web = mountTurntableLibrary(d.container, d.deps);
   assert.equal(find(web.el, 'tl-long')[0].textContent, 'Scan music folder');
-  assert.equal(find(web.el, 'tl-hint')[0].textContent, 'Scan your music folder to play your own music');
+  assert.equal(find(web.el, 'tl-hint-how')[0].textContent, 'Scan your music folder to play your own music.');
+  assert.match(find(web.el, 'tl-hint')[0].textContent, /^Runout turns your albums into records/);   // the empty library says what Runout does (R2-14)
   web.setScanLabel({ long: 'Scan phone', hint: 'Scan your phone to fill the shelf' });
   assert.equal(find(web.el, 'tl-long')[0].textContent, 'Scan phone');
   assert.equal(find(web.el, 'tl-short')[0].textContent, 'Scan');
-  assert.equal(find(web.el, 'tl-hint')[0].textContent, 'Scan your phone to fill the shelf');
+  assert.equal(find(web.el, 'tl-hint-how')[0].textContent, 'Scan your phone to fill the shelf');
   web.destroy();
   const d2 = makeDom();
   const nat = mountTurntableLibrary(d2.container, { ...d2.deps, scanLabel: { long: 'Scan phone', short: 'Scan', hint: 'Scan your phone to fill the shelf' } });

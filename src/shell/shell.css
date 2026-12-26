@@ -11,15 +11,13 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-@supports (background: color-mix(in srgb, red, blue)) {
-  :root { --peek: color-mix(in srgb, var(--violet) 38%, var(--bg)); }
-}
+/* R6-15: the card peeking under the pulled-aside card is another card (the surface's own grey), not a slab of the accent or a green */
 /* Light theme, built-in palette only (a custom theme sets --bg inline and brings its own colours): the reference's soft grey. */
 :root[data-theme="light"]:not([style*="--bg"]) {
   --shell-bg: linear-gradient(165deg, #e9eaed 0%, #d6d8dc 100%);
   --card-bg: #fbfbfc;
   --card-veil: rgba(40,42,50,.07);
-  --peek: #7fa58a;
+  --peek: #c9cbd1;
 }
 
 .shell {
@@ -39,7 +37,10 @@
 .drawer[hidden] { display: none; }
 .drawer-brand { display: flex; align-items: center; gap: 12px; padding: 18px 24px 0; width: var(--open-w, 56%); box-sizing: border-box; }
 .drawer-mark { width: 44px; height: 44px; border-radius: 10px; display: block; flex: none; }
-.drawer-search { margin-left: auto; width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--ink); border: 1px solid var(--border); border-radius: 50%; cursor: pointer; }
+.drawer-mark .rt-logo { display: block; width: 100%; height: 100%; border-radius: inherit; }   /* the launcher icon's mark (logo.js, R8-15) */
+/* the search key: the same round key as every screen's (last.css), at the bottom right of the menu's column, wherever the menu is scrolled (R9-16) */
+.drawer-search { position: absolute; z-index: 2; left: calc(var(--open-w, 56%) - var(--rt-key, 56px) - 12px); bottom: calc(10px + var(--safe-bottom, 0px)); margin: 0; width: var(--rt-key, 56px); height: var(--rt-key, 56px); flex: none; display: grid; place-items: center; padding: 0; background: var(--surface2); color: var(--ink); border: 1px solid var(--hy-color-border-strong, var(--border)); border-radius: 50%; cursor: pointer;
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 8px 24px rgba(0, 0, 0, .45); }
 .drawer-search:active { transform: scale(.92); }
 .drawer-search:focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 3px; }
 .drawer-glyph { display: inline-flex; vertical-align: -2px; margin-left: 10px; opacity: .7; }
@@ -60,7 +61,7 @@
 .drawer-item:focus-visible, .hamburger:focus-visible, .minibar button:focus-visible, .drawer-foot .tb-btn:focus-visible {
   outline: 2px solid var(--shell-accent); outline-offset: 3px; border-radius: 10px;
 }
-.drawer-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0 calc(18px + var(--safe-bottom)) 24px; width: var(--open-w, 56%); }
+.drawer-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px calc(var(--rt-key, 56px) + 18px) calc(18px + var(--safe-bottom)) 24px; width: var(--open-w, 56%); box-sizing: border-box; }   /* its right end keeps clear of the search key */
 
 /* the next card peeking at the bottom while the drawer is open (a hint that there is more, as in the reference) */
 .shell-peek {

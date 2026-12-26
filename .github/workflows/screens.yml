@@ -1,0 +1,64 @@
+name: Screens + smoke (presentation check)
+
+# Every claude/** push and main: run the whole-app tour in headless Chromium (real touch events, real decoded audio, a mocked phone
+# library) at phone size, portrait 360x780 and 412x915 (a RedMagic 11 Pro is about 412 CSS px wide) and landscape 915x412, and fail on
+# any assertion or console / network error. Every screenshot also runs the screen audit (text overflow, toasts over controls, contrast,
+# hue-only selection, 44 px touch targets, the round search key bottom-right), and a screenshot named for a new state must differ from
+# the one before it; any audit failure fails the job (per-check counts in the job summary). The screenshots, tour.log and
+# tour-report.json are pushed to the orphan branch `ci-screens` under <branch>/<sha7>/ so they can be reviewed (against Hyle and the
+# owner's design notes) without downloading artifacts. Nothing here touches main or the releases.
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # only to push the screenshots to the ci-screens branch
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install
+        run: |
+          npm ci
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet playwright numpy pillow
+          python3 -m playwright install --with-deps chromium
+      - name: Unit tests
+        run: npm test
+      - name: Tour at phone size (portrait + landscape), smoke assertions
+        run: |
+          set -o pipefail   # a failed smoke assertion fails the job (tee would hide the exit code); the screenshots still publish (always())
+          python3 serve.py 8123 > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8123/index.html >/dev/null && break; sleep 1; done
+          URL=http://localhost:8123/index.html python3 scripts/verify-tour.py /tmp/tour | tee /tmp/tour.log
+      - name: Publish screenshots to ci-screens
+        if: always()
+        env:
+          REF: ${{ github.ref_name }}
+        run: |
+          set -e
+          SHA7=$(git rev-parse --short=7 HEAD)
+          DEST="$(echo "$REF" | tr '/' '_')/$SHA7"
+          git config user.name "runout-ci"; git config user.email "runout-ci@users.noreply.github.com"
+          git fetch --depth 1 origin ci-screens || true
+          git worktree add -f /tmp/screens origin/ci-screens 2>/dev/null || { git worktree add --detach /tmp/screens && (cd /tmp/screens && git checkout --orphan ci-screens-new && git rm -rfq . || true); }
+          mkdir -p "/tmp/screens/$DEST"
+          find /tmp/tour -maxdepth 2 -name '*.png' -exec cp {} "/tmp/screens/$DEST/" \; || true
+          cp /tmp/tour.log "/tmp/screens/$DEST/tour.log" 2>/dev/null || true
+          cp /tmp/tour/tour-report.json "/tmp/screens/$DEST/tour-report.json" 2>/dev/null || true
+          cd /tmp/screens
+          git add -A
+          git commit -qm "screens: $REF $SHA7" || exit 0
+          git push -q origin HEAD:refs/heads/ci-screens

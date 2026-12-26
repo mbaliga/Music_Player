@@ -6,10 +6,11 @@ Usage:  python3 scripts/verify-search-settings.py [outdir]     Exits non-zero wh
 
 Search: empty state + recents, results in every group (songs, albums, artists, mixtapes, radio), type chips, highlights, hostile titles
 (never become markup), no results, the internet-directory row (no request until tapped; offline note), artist and album drill-downs,
-keyboard (Ctrl+K, '/', arrows, Enter, Esc), back-gesture (history) close. Settings: every group, light/dark/OLED, accent live, text size,
+keyboard (Ctrl+K, '/', arrows, Enter, Esc), back-gesture (history) close. Settings: every group, the light/dark capsule, OLED, Auto, accent live,
 custom theme import with the plain-text preview step, export, persistence across a reload, old keys migrated.
 """
-import json, os, subprocess, sys, tempfile, time
+import json, re, os, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors and CSS colour parsing
 from playwright.sync_api import sync_playwright
 import pwfix  # noqa: F401  (widens a <400 px viewport while a file chooser opens; see scripts/pwfix.py)
 
@@ -61,8 +62,16 @@ def boot(b, w, h, seed=True, extra_init=''):
     page.wait_for_timeout(700)
     return ctx, page, errs, reqs
 
+def open_menu(page):
+    """Open the menu with the real UI. A browse screen (Songs, Mixtapes, Radio, the records carousel) puts Back to the stacks where the
+    menu key was (round 1), so from there Back goes home first and the Library page's menu key opens the drawer."""
+    if not page.locator('.page:not([hidden]) > .page-head > .hamburger').is_visible():
+        page.click('.page:not([hidden]) > .page-head > .page-back')
+        page.wait_for_function('document.querySelector(".page:not([hidden])").dataset.section === "library"'); page.wait_for_timeout(400)
+    page.click('.page:not([hidden]) > .page-head > .hamburger')
+
 def cur(page): return page.evaluate('document.querySelector(".page:not([hidden])").dataset.section')
-def open_drawer(page): page.click('.page:not([hidden]) .hamburger'); page.wait_for_timeout(650)
+def open_drawer(page): open_menu(page); page.wait_for_timeout(650)
 def goto(page, sec):
     if cur(page) == sec: return
     open_drawer(page); page.click(f'.drawer-item[data-section="{sec}"]')
@@ -92,7 +101,7 @@ def run_viewport(b, w, h):
     goto(page, 'albums'); open_drawer(page)
     check(page.locator('#btnSearch').is_visible(), f'{tag}: drawer shows the search button')
     check(page.locator('.drawer-item[data-section="settings"] .drawer-glyph svg').count() == 1, f'{tag}: Settings item has a gear glyph')
-    check(page.evaluate('[...document.querySelectorAll(".drawer-item")].map(b => b.dataset.section).join()') == 'albums,songs,mixtapes,radio,booth,settings', f'{tag}: menu = Albums, Songs, Mixtapes, Radio, Booth, Settings')
+    check(page.evaluate('[...document.querySelectorAll(".drawer-item")].map(b => b.dataset.section).join()') == 'library,albums,songs,mixtapes,radio,booth,settings', f'{tag}: menu = Library, Albums, Songs, Mixtapes, Radio, Booth, Settings')
     check(page.evaluate('document.getElementById("btnSettings") === null'), f'{tag}: the old gear popover button is gone')
     shot('drawer')
     bb = page.evaluate('(() => { const r = document.getElementById("btnSearch").getBoundingClientRect(); return [r.width, r.height, r.right, innerWidth]; })()')
@@ -145,7 +154,8 @@ def run_viewport(b, w, h):
     shot('search-hostile')
     type_q(page, 'hostile'); shot('search-hostile-album')
     # no results
-    type_q(page, 'zzzqqq'); check('Nothing matches' in page.inner_text('.so-body') and page.locator('.so-dirbtn').count() == 1, f'{tag}: empty state + directory row still offered')
+    type_q(page, 'zzzqqq'); et = page.inner_text('.so-body')
+    check(re.search(r'Nothing\b.*\bmatches', et) is not None and page.locator('.so-dirbtn').count() == 1, f'{tag}: empty state + directory row still offered ({et[:60]!r})')
     shot('search-no-results')
     # directory: offline -> plain note and no request
     before = len([u for u in reqs if 'radio-browser' in u])
@@ -192,7 +202,7 @@ def run_viewport(b, w, h):
     check(not ov_open(page), f'{tag}: the browser/Android back closes the overlay')
     # header search button on another section
     goto(page, 'mixtapes'); page.click('.page:not([hidden]) .page-search'); page.wait_for_timeout(400)
-    check(ov_open(page), f'{tag}: every page header has a search button')
+    check(ov_open(page), f'{tag}: every page has the round search key')
     type_q(page, 'night mix'); page.click('.so-row[data-type="mixtape"]'); page.wait_for_timeout(1500)
     check(not ov_open(page), f'{tag}: opening a mixtape closes the overlay')
     shot('mixtape-opened-from-search')
@@ -203,29 +213,36 @@ def run_viewport(b, w, h):
     page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)'); page.wait_for_timeout(700)
     goto(page, 'settings')
     page.wait_for_selector('.st-page'); page.wait_for_timeout(400)
-    check(page.locator('.st-group').count() == 7, f'{tag}: seven groups')
     groups = page.evaluate('[...document.querySelectorAll(".st-group > summary")].map(s => s.firstChild.textContent)')
-    check(groups == ['Appearance', 'Library', 'Playback', 'Radio', 'Booth', 'Device mode', 'Privacy & about'], f'{tag}: groups {groups}')
+    check(groups == ['Appearance', 'Library', 'Sources', 'Playback', 'Right now', 'Radio', 'Booth', 'Device mode', 'Privacy & about'], f'{tag}: groups {groups}')
     shot('settings-appearance')
     # theme
-    page.click('.st-seg[aria-label="Theme"] [data-v="light"]'); page.wait_for_timeout(300)
-    check(page.evaluate('document.documentElement.dataset.theme') == 'light', f'{tag}: Light applies')
+    # theme: the light / dark capsule (its data-v names the theme on show; a press turns to the other), Dark ground (Soft / OLED black), Auto
+    page.click('[data-part="theme-sky"][data-v="dark"]'); page.wait_for_timeout(300)
+    check(page.evaluate('document.documentElement.dataset.theme') == 'light' and page.get_attribute('[data-part="theme-sky"]', 'data-v') == 'light', f'{tag}: Light applies')
     check(page.evaluate('localStorage.getItem("runout.theme")') == 'light', f'{tag}: old key mirrored (runout.theme=light)')
     shot('settings-light')
-    page.click('.st-seg[aria-label="Theme"] [data-v="dark"]'); page.wait_for_timeout(300)
-    check(page.evaluate('document.documentElement.dataset.tone') == 'soft' and page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()') in ('', '#14141a') or page.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(20, 20, 26)', f'{tag}: Dark = soft tone')
+    page.click('[data-part="theme-sky"][data-v="light"]'); page.wait_for_timeout(300)
+    # Dark's default ground is Soft: a near-black from Hyle's tokens (its exact value follows the token sync), never the OLED pure black
+    soft_bg = page.evaluate('getComputedStyle(document.body).backgroundColor')
+    check(page.evaluate('document.documentElement.dataset.theme') == 'dark' and page.evaluate('document.documentElement.dataset.tone') == 'soft' and soft_bg != 'rgb(0, 0, 0)' and sum(vc.css_rgb(soft_bg) or (255, 255, 255)) < 3 * 48, f'{tag}: Dark = soft tone (a dark ground, not pure black: {soft_bg})')
     shot('settings-dark-soft')
-    page.click('.st-seg[aria-label="Theme"] [data-v="oled"]'); page.wait_for_timeout(300)
+    page.click('[aria-label="Dark ground"] [data-v="oled"]'); page.wait_for_timeout(300)
     check(page.evaluate('getComputedStyle(document.body).backgroundColor') == 'rgb(0, 0, 0)', f'{tag}: OLED black = pure black')
+    page.click('[aria-label="Dark ground"] [data-v="dark"]'); page.wait_for_timeout(200)
+    page.click('[data-part="theme-auto"]'); page.wait_for_timeout(300)
+    check(page.get_attribute('[data-part="theme-auto"]', 'aria-pressed') == 'true', f'{tag}: Auto is a pressed key beside the capsule')
+    page.click('[data-part="theme-auto"]'); page.wait_for_timeout(200)
+    check(page.get_attribute('[data-part="theme-auto"]', 'aria-pressed') == 'false', f'{tag}: ...and a second press lets go of it')
     # accent live
     page.click('.st-sw[data-id="orange"]'); page.wait_for_timeout(300)
     check(page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--violet").trim().toUpperCase()') == '#FE5031', f'{tag}: accent orange applied live')
     check(page.evaluate('getComputedStyle(document.querySelector(".st-pv-chip")).backgroundColor') == 'rgb(254, 80, 49)', f'{tag}: preview card follows the accent')
     shot('settings-accent-orange')
-    page.fill('.st-hex', '#12ab9c'); page.wait_for_timeout(200)
+    page.fill('.st-hexrow input[aria-label="Custom accent colour as a hex code"]', '#12ab9c'); page.wait_for_timeout(200)
     check(page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--violet").trim().toLowerCase()') == '#12ab9c', f'{tag}: custom hex accent applies')
-    page.fill('.st-hex', '#12ab'); page.wait_for_timeout(100)
-    check(page.get_attribute('.st-hex', 'aria-invalid') == 'true', f'{tag}: invalid hex flagged, accent unchanged')
+    page.fill('.st-hexrow input[aria-label="Custom accent colour as a hex code"]', '#12ab'); page.wait_for_timeout(100)
+    check(page.get_attribute('.st-hexrow input[aria-label="Custom accent colour as a hex code"]', 'aria-invalid') == 'true', f'{tag}: invalid hex flagged, accent unchanged')
     page.click('.st-sw[data-id="violet"]')
     # text size: removed by owner decision
     check(page.query_selector('.st-seg[aria-label="Text size"]') is None and page.evaluate('document.documentElement.dataset.text') is None, f'{tag}: no Text size setting any more')
@@ -241,33 +258,36 @@ def run_viewport(b, w, h):
     page.click('#themeBack'); page.fill('#themeInput', '{"version": 1, "name": "bad"}'); page.click('#themePreviewBtn')
     check(page.locator('#themeApplyBtn').is_disabled() and 'colors' in page.inner_text('#themeError'), f'{tag}: a malformed theme cannot be applied ({page.inner_text("#themeError")[:50]})')
     page.click('#themeBack'); page.fill('#themeInput', theme); page.click('#themePreviewBtn'); page.click('#themeApplyBtn'); page.wait_for_timeout(400)
-    check(page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()') in ('#101828', 'rgb(16, 24, 40)') and 'Verify Blue' in page.inner_text('.st-group[data-group="appearance"]'), f'{tag}: custom theme applied, status shows its name')
+    # the theme's own background for the mode on show (Auto was let go above, so the mode may follow the system's)
+    want_bg = '#101828' if page.evaluate('document.documentElement.dataset.theme') == 'dark' else '#EEF2FF'
+    want_rgb = 'rgb(16, 24, 40)' if want_bg == '#101828' else 'rgb(238, 242, 255)'
+    check(page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()').upper() in (want_bg.upper(), want_rgb.upper()) and 'Verify Blue' in page.inner_text('.st-group[data-group="appearance"]'), f'{tag}: custom theme applied, status shows its name')
     shot('settings-custom-theme')
     page.click('.st-btn:has-text("Export")'); check(json.loads(page.inner_text('.st-pre'))['name'] == 'Verify Blue', f'{tag}: Export shows the theme JSON')
     page.reload(); page.wait_for_function('document.getElementById("latency") && !/boot error/.test(document.getElementById("latency").textContent)'); page.wait_for_timeout(700)
-    check(page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()') in ('#101828', 'rgb(16, 24, 40)'), f'{tag}: custom theme survives a reload')
+    check(page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()').upper() in (want_bg.upper(), want_rgb.upper()), f'{tag}: custom theme survives a reload ({want_bg})')
     goto(page, 'settings'); page.click('.st-btn:has-text("Reset")'); page.wait_for_timeout(300)
     check(page.evaluate('document.documentElement.style.getPropertyValue("--bg")') == '', f'{tag}: reset returns to the built-in palette')
     # other groups
-    for g in ('library', 'playback', 'radio', 'booth', 'device-mode', 'privacy-about'):
+    for g in ('library', 'sources', 'playback', 'right-now', 'radio', 'booth', 'device-mode', 'privacy-about'):
         sdet('appearance', False); sdet(g); page.wait_for_timeout(250)
         page.evaluate(f'document.querySelector(\'.st-group[data-group="{g}"]\').scrollIntoView()'); page.wait_for_timeout(150); shot('settings-' + g)
     # plain user-facing copy: no file names, no docs-style sentences; Theme explains that the player surfaces stay dark; native controls are gone
-    for g in ('appearance', 'library', 'playback', 'radio', 'booth', 'device-mode', 'privacy-about'): sdet(g)
-    alltxt = page.evaluate('document.querySelector(".st-page").innerText')
+    for g in ('appearance', 'library', 'sources', 'playback', 'right-now', 'radio', 'booth', 'device-mode', 'privacy-about'): sdet(g)
+    alltxt = page.evaluate('document.querySelector(".st-page").innerText') + '\n' + page.evaluate('document.querySelector(".st-page").textContent')   # the notes behind the info keys too
     bad = [w_ for w_ in ['.md', 'docs/', 'AI stations backend', 'folder picker scan', 'stay in Deck details', 'Advanced:', 'JSON;'] if w_.lower() in alltxt.lower()]
     check(not bad, f'{tag}: Settings copy has no file names or docs-style phrases ({bad})')
     check('Player surfaces stay dark' in alltxt, f'{tag}: Settings says that player surfaces stay dark')
     pa = page.evaluate('document.querySelector(".st-group[data-group=\\"privacy-about\\"]").innerText')
-    check('Version' in pa and 'Stays on this phone' in pa and 'internet is used only when you ask' in pa, f'{tag}: Privacy & about says what stays on the phone, what the network is for, and the version')
+    check('Version' in pa and 'Stays on this phone' in pa and re.search(r'internet[^.]*when you ask', pa, re.I) is not None, f'{tag}: Privacy & about says what stays on the phone, what the network is for, and the version')
     check(page.evaluate('document.querySelectorAll(".st-page input[type=checkbox], .st-page select").length') == 0, f'{tag}: no native checkboxes or selects on the Settings page')
     smallc = page.evaluate('[...document.querySelectorAll(".st-page summary, .st-page button, .st-page .st-sw")].filter(b => b.getBoundingClientRect().width > 0 && (b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44)).map(b => b.className + ":" + Math.round(b.getBoundingClientRect().width) + "x" + Math.round(b.getBoundingClientRect().height))')
     check(not smallc, f'{tag}: every Settings control is at least 44x44 ({smallc})')
-    for g in ('library', 'playback', 'radio', 'booth', 'device-mode', 'privacy-about'): sdet(g, False)
-    sdet('radio'); page.click('.st-group[data-group="radio"] .st-switch'); page.wait_for_timeout(300)
-    check(page.evaluate('localStorage.getItem("runout.flag.radio.ai")') == '1', f'{tag}: the You Radio toggle writes the existing radio.ai flag')
-    page.click('.st-group[data-group="radio"] .st-switch')
-    check(page.evaluate('localStorage.getItem("runout.flag.radio.ai")') is None, f'{tag}: ...and removes it again')
+    for g in ('library', 'sources', 'playback', 'right-now', 'radio', 'booth', 'device-mode', 'privacy-about'): sdet(g, False)
+    # You and You City are always on the Radio tab (round 1), so no switch shows or hides them any more
+    sdet('radio'); page.wait_for_timeout(300)
+    check('Show You and You City on the Radio tab' not in page.inner_text('.st-group[data-group="radio"]'), f'{tag}: Settings > Radio has no switch that hides You and You City (they are always on the tuner)')
+    sdet('radio', False)
     sdet('privacy-about'); page.click('.st-group[data-group="privacy-about"] .st-switch'); page.wait_for_timeout(200)
     check(page.evaluate('JSON.parse(localStorage.getItem("runout.settings.v1")).privacy.rememberSearches') is False, f'{tag}: "remember searches" off persists')
     page.click('.st-group[data-group="privacy-about"] .st-switch')
@@ -277,9 +297,8 @@ def run_viewport(b, w, h):
     ctx.close()
 
     # ── migration: old keys only
-    ctx, page, errs, reqs = boot(b, w, h, seed=False, extra_init=' localStorage.setItem("runout.theme","light"); localStorage.setItem("runout.flag.radio.ai","1");')
+    ctx, page, errs, reqs = boot(b, w, h, seed=False, extra_init=' localStorage.setItem("runout.theme","light");')
     check(page.evaluate('document.documentElement.dataset.theme') == 'light', f'{tag}: old runout.theme=light is honoured on first run')
-    check(page.evaluate('JSON.parse(localStorage.getItem("runout.settings.v1")).radio.aiStations') is True, f'{tag}: old radio.ai flag migrated into the settings blob')
     ctx.close()
 
 make_fixtures()

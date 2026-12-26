@@ -5,18 +5,33 @@
 // title, the walkthrough and the now-playing bar all read this constant.
 export const BOOTH_LABEL = 'Booth';
 
-/** Menu order. `home` = the section a now-playing source returns to. */
+// ── ONE NAME PER PLACE (R2-11) ──────────────────────────────────────────────────────────────────────────────────────────────
+// Library = the home, the three stacks. Records = the records stack and everything it opens (carousel, card file, grid, list, the header
+// key that opens them). Turntable = the player that records and CDs play on (the 'albums' section; a CD shows the CD player inside it).
+// Albums / songs / artists stay the words for the THINGS (search results, a stack's counts), never for a place.
+export const PLACE = Object.freeze({ home: 'Library', records: 'Records', player: 'Turntable' });
+
+/** Menu order. `home` = the section a now-playing source returns to. HOME_SECTION is where Back always returns (the owner's stacks).
+ *  `browse`: a browse screen (the crate, the tuner, the songs arc and their grids and lists). Its header's top-left key is Back to the
+ *  stacks instead of the menu (the menu stays one edge-drag away). Albums is a browse screen only while its carousel is open (main.js). */
+export const HOME_SECTION = 'library';
+// R6-15: every entry has a plain-word line under its name (none named a place twice: the drawer's Turntable is the record player, and the
+// records themselves are Records, the stack and the header key that open them)
 export const SECTIONS = Object.freeze([
-  Object.freeze({ id: 'albums', label: 'Albums' }),
-  Object.freeze({ id: 'songs', label: 'Songs', sub: 'Every song' }),   // the flat A-Z list of everything on the phone
-  Object.freeze({ id: 'mixtapes', label: 'Mixtapes' }),
-  Object.freeze({ id: 'radio', label: 'Radio' }),
-  Object.freeze({ id: 'booth', label: BOOTH_LABEL, sub: 'Effects' }),   // `sub`: a small line under the drawer entry (a working name needs a plain-word gloss)
-  Object.freeze({ id: 'settings', label: 'Settings', icon: 'gear' }),   // last, and the only one with a glyph (a simple gear)
+  Object.freeze({ id: 'library', label: PLACE.home, sub: 'Your stacks' }),   // home: Records, Mixtapes and Songs as stacks; Back always returns here
+  Object.freeze({ id: 'albums', label: PLACE.player, sub: 'The record player' }),   // the player: the records library opens over it (main.js)
+  Object.freeze({ id: 'songs', label: 'Songs', sub: 'Every song', browse: true }),   // the flat A-Z list of everything on the phone
+  Object.freeze({ id: 'mixtapes', label: 'Mixtapes', sub: 'Make and play tapes', browse: true }),
+  Object.freeze({ id: 'radio', label: 'Radio', sub: 'Stations and shows', browse: true }),
+  Object.freeze({ id: 'booth', label: BOOTH_LABEL, sub: 'Effects' }),   // `sub`: the small line under the drawer entry (a working name needs a plain-word gloss)
+  Object.freeze({ id: 'settings', label: 'Settings', sub: 'Look, sound, sources', icon: 'gear' }),   // last, and the only one with a glyph (a simple gear)
 ]);
 
 export const DEFAULT_SECTION = 'albums';
 export const STORAGE_KEY = 'runout.section';
+
+/** Is `id` a browse screen by default? */
+export const isBrowse = (id, list = SECTIONS) => !!(list.find((s) => s.id === id) || {}).browse;
 
 export const ids = (list = SECTIONS) => list.map((s) => s.id);
 export const labelOf = (id, list = SECTIONS) => (list.find((s) => s.id === id) || {}).label || '';

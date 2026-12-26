@@ -1,4 +1,4 @@
-// cassette-styles.test.mjs — the 37-style registry: every style renders
+// cassette-styles.test.mjs — the 38-style registry (the owner's 37 + the Pocket tape): every style renders
 // non-empty SVG with the required mounts and layers, with no external URLs or
 // scripts in any generated markup; ids are namespaced per render; the player
 // skins' generic ids are namespaced per instance (nsIds).
@@ -8,14 +8,16 @@ import { Cassette } from '../src/cassette/index.js';
 import { famFor } from '../src/cassette/reels-physics.js';
 import { nsIds } from '../src/cassette/players.js';
 import { DECK_SVG, PLAYER_SVG } from '../src/cassette/player-skins.js';
+import { WALKMAN_SVG } from '../src/cassette/walkman.js';
 
 const styles = Cassette.styles();
 const stripXmlns = (m) => m.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
 const cfg = (id, extra = {}) => ({ style: id, text: { title: 'Late Night Drive', subtitle: 'tag', note: 'Side A · 5 songs', side: 'A' }, ...extra });
 
-test('37 styles: 17 original + 16 flat + 4 glass, unique ids, in the owner order', () => {
-  assert.equal(styles.length, 37);
-  assert.equal(new Set(styles.map((s) => s.id)).size, 37);
+test('38 styles: the owner\'s 17 original + 16 flat + 4 glass in his order, then the Pocket tape; unique ids', () => {
+  assert.equal(styles.length, 38);
+  assert.equal(new Set(styles.map((s) => s.id)).size, 38);
+  assert.equal(styles[37].id, 'pocket');
   assert.equal(styles[0].id, 'brass'); assert.equal(styles[17].id, 'sea'); assert.equal(styles[33].id, 'glass');
   for (const s of styles) { assert.ok(s.name && typeof s.name === 'string'); assert.ok(s.kind); }
   assert.equal(styles.filter((s) => s.kind === 'Glass').length, 4);
@@ -98,11 +100,11 @@ test('no brand wordmarks are printed by any style', () => {
     assert.ok(!brands.test(printed), `${s.id} prints a brand-like word: ${printed}`);
     assert.ok(!brands.test(s.name + ' ' + (s.note || '')), `${s.id} name/note`);
   }
-  assert.ok(!brands.test(DECK_SVG + PLAYER_SVG.replace(/<[^>]+>/g, ' ')), 'player chassis text');
+  assert.ok(!brands.test((DECK_SVG + PLAYER_SVG + WALKMAN_SVG).replace(/<[^>]+>/g, ' ')), 'player chassis text');
 });
 
 test('player skins: nsIds prefixes every id / url(#) / href="#"; no duplicate or dangling ids', () => {
-  for (const [name, svg] of [['deck', DECK_SVG], ['player', PLAYER_SVG]]) {
+  for (const [name, svg] of [['deck', DECK_SVG], ['player', PLAYER_SVG], ['walkman', WALKMAN_SVG]]) {
     const a = nsIds(svg, 'cp1-'), b = nsIds(svg, 'cp2-');
     const ids = (m) => [...m.matchAll(/\sid="([^"]+)"/g)].map((x) => x[1]);
     const ia = ids(a);
@@ -117,4 +119,18 @@ test('player skins: nsIds prefixes every id / url(#) / href="#"; no duplicate or
   }
   assert.equal(nsIds('<g id="a"/><use href="#a" x="1"/><rect fill="url(#a)" data-id="z"/>', 'p-'),
     '<g id="p-a"/><use href="#p-a" x="1"/><rect fill="url(#p-a)" data-id="z"/>');
+});
+
+test('R8-19: the side letter on a dot badge reads on its badge in every style, whatever accent and paper the tape is given', async () => {
+  const inkContrast = (await import('../src/cassette/core.js')).helpers.contrast;
+  const dots = Cassette.styles().filter((s) => (Cassette.style(s.id) || {}).badge === 'dot');
+  assert.ok(dots.length >= 5, 'the dot-badge styles are there');
+  const pick = (svg, re) => { const m = re.exec(svg); return m && m[1]; };
+  for (const s of dots) for (const slots of [{}, { accent: '#FFFFFF' }, { accent: '#EFEEE7', paper: '#F4F2EC' }, { accent: '#111111', ink: '#1B1B1B' }, { accent: '#808080' }, { accent: '#F2C94C', paper: '#FFFFFF' }]) {
+    const m = Cassette.render(cfg(s.id, { reelStandIns: true, slots }));
+    const fill = pick(m, /<text[^>]*fill="(#[0-9A-Fa-f]{3,6})"[^>]*data-part="side-letter"/);
+    const badge = pick(m, /<circle cx="\d+" cy="\d+" r="2[24]" fill="(#[0-9A-Fa-f]{3,6})"[^>]*\/><text[^>]*data-part="side-letter"/);
+    assert.ok(fill && badge, `${s.id}: the side badge is drawn`);
+    assert.ok(inkContrast(fill, badge) >= 3, `${s.id} ${JSON.stringify(slots)}: the side letter ${fill} on its badge ${badge} reads (${inkContrast(fill, badge).toFixed(2)}:1)`);
+  }
 });

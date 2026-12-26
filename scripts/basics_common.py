@@ -1,6 +1,7 @@
 """Shared harness for scripts/verify-basics.py: the dev server, the audio tap (measures what the engine really outputs) and a mocked phone library of
 real tone files, so every claim is the dominant frequency of the output, never app state."""
 import json, os, re, socket, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import verify_common as vc   # shared selectors (scan key, view switch)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CH = os.environ.get('CHROME', '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome')
@@ -8,6 +9,13 @@ CH = os.environ.get('CHROME', '/opt/pw-browsers/chromium-1243/chrome-linux64/chr
 _src = open(os.path.join(ROOT, 'scripts/verify-real-playback.py')).read()
 TAP = re.search(r'TAP = r"""(.*?)"""', _src, re.S).group(1)     # the audio tap lives in one place: verify-real-playback.py
 _fake = open(os.path.join(ROOT, 'test/support/fake-device-native.mjs')).read().replace('export function', 'function')
+
+# Songs opens on the arc (its bespoke view); the scripts that test the flat list (verify-songs / -integration / -csp) open the LIST rung:
+# SONGS_LIST_INIT presets the remembered view before boot, SONGS_LIST_GO goes to Songs and zooms out to the list (also after a Back put the arc back).
+SONGS_LIST_INIT = "try { localStorage.getItem('runout.songs.layout') || localStorage.setItem('runout.songs.layout', 'list'); } catch (e) {}"
+SONGS_LIST_GO = """(async () => { const a = window.__rt.app(); a.shell().go('songs');
+  for (let i = 0; i < 200 && !(a.songs && a.songs()); i++) await new Promise((r) => setTimeout(r, 25));
+  if (a.songs && a.songs()) a.songs().setLayout('list'); })()"""
 
 def device_script(albums, secs=60):
     """albums = [(artist, album, [freq, ...])]: a fake phone library, one WAV tone file per track."""
@@ -37,20 +45,24 @@ class Checker:
         print(('ok   ' if ok else 'FAIL ') + msg, flush=True)
 
 READY = 'window.__rt && window.__rt.app && window.__rt.app().state && window.__rt.app().state.engine'
+# a first scan with nothing playing lands on the Library stacks (main.js announceLibrary, review R1-08): the helpers below start on Albums
+BACK_TO_ALBUMS = "(() => { const s = window.__rt.app().shell(); if (s.current === 'library') s.go('albums'); })()"
 PLAY = "document.getElementById('tt-playBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }))"
 
 def open_app(b, URL, albums, secs=60, viewport=None, scan=True, ctx=None):
     ctx = ctx or b.new_context(bypass_csp=True, viewport=viewport or {'width': 412, 'height': 860}, device_scale_factor=1)
     ctx.add_init_script(TAP)
     ctx.add_init_script("try { localStorage.getItem('runout.wtDone') || localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+    ctx.add_init_script(SONGS_LIST_INIT)
     ctx.add_init_script(device_script(albums, secs))
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL); pg.wait_for_function(READY, timeout=30000); pg.wait_for_timeout(800)
     if scan:
         pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
         pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=30000)
+        pg.evaluate(BACK_TO_ALBUMS)
         pg.evaluate('window.__rt.setZ(0)'); pg.wait_for_timeout(2200)
     return ctx, pg, errs
 
@@ -95,14 +107,16 @@ def open_app_pb(b, URL, albums, secs=60, viewport=None, ctx=None):
     ctx = ctx or b.new_context(bypass_csp=True, viewport=viewport or {'width': 412, 'height': 860}, device_scale_factor=1)
     ctx.add_init_script(TAP)
     ctx.add_init_script("try { localStorage.getItem('runout.wtDone') || localStorage.setItem('runout.wtDone', '1'); } catch (e) {}")
+    ctx.add_init_script(SONGS_LIST_INIT)
     ctx.add_init_script(device_script(albums, secs))
     ctx.add_init_script(PLAYBACK_MOCK)
     pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and 'stations/' not in m.text and '404' not in m.text else None)
+    pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' and not vc.off_origin_load_failure(m) and 'stations/' not in m.text and '404' not in m.text else None)
     pg.goto(URL); pg.wait_for_function(READY, timeout=30000); pg.wait_for_timeout(800)
     pg.evaluate("async () => { const m = await import('/src/device/index.js'); await m.deviceLibrary.scan({ force: true }); }")
     pg.wait_for_function('window.__rt.app().shelf.length >= 1', timeout=30000)
+    pg.evaluate(BACK_TO_ALBUMS)
     pg.evaluate('window.__rt.setZ(0)'); pg.wait_for_timeout(2200)
     return ctx, pg, errs
 

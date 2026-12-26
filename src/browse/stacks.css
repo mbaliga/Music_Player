@@ -1,0 +1,73 @@
+/* stacks.css — the Library home (src/browse/stacks.js): three piles on the ground, their names beside them. No boxes. Each stack is its
+   object even when empty (R1-14); the three share the height evenly, so the home has one rhythm and no dead gaps. Hyle tokens only. */
+#pageLibrary .pane-fill { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.stk-home { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; padding: 8px 20px 16px; }   /* the page itself keeps the bottom clear of the search key and the mini player */
+.stk-list { flex: 1 1 auto; display: grid; grid-template-rows: repeat(3, minmax(160px, 1fr)); align-items: center; }
+.stk-item { display: block; }
+.stk { display: flex; align-items: center; gap: 28px; width: 100%; padding: 12px 4px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 24px; }
+.stk:focus-visible { outline: 2px solid var(--violet); outline-offset: 4px; }
+.stk-pile { position: relative; flex: none; width: 148px; height: 148px; }
+/* the piles' lower cards lean out up to ~20 % past the top card's edge (stacks-layout.js), so each pile keeps that room inside the page:
+   no stack is cut by the screen's edge (R3-11) */
+.stk-home .stk-pile { margin: 0 6px 0 14px; }
+.stk-card { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 24px rgba(0, 0, 0, .45); transition: transform 260ms var(--hy-easing-standard, ease); }
+.stk-card > img, .stk-card > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stk:active .stk-card:last-child { transform: translate(0, -4%) scale(1.03) !important; }
+.stk-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stk-title { font-size: var(--hy-font-size-2xl, 24px); font-weight: 600; letter-spacing: -.01em; }
+.stk-sub { font-size: var(--hy-font-size-sm, 14px); color: var(--ink2); }
+
+/* Records, empty: blank sleeves, the top one with its record sliding out (the object, not a dashed outline) */
+.stk-records.stk-blank .stk-card { overflow: visible; box-shadow: none; background: none; }
+.stk-sleeve { position: absolute; inset: 0; display: block; }
+.stk-face { position: absolute; inset: 0; border-radius: 6px;
+  background: linear-gradient(150deg, var(--hy-control-surface-high, #2c2c34), var(--hy-control-surface, #16161a));
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 10px 22px rgba(0, 0, 0, .45); }
+.stk-disc { position: absolute; top: 6%; right: -24%; width: 88%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--violet) 0 15%, var(--hy-control-groove, #050506) 15.5% 17%, transparent 17.5%),
+    repeating-radial-gradient(circle, var(--hy-control-groove, #050506) 0 1.6px, var(--hy-control-surface, #16161a) 1.6px 2.6px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .5); }
+
+/* Mixtapes: jackets are landscape objects; they lie across the pile's square. Empty: one unwritten jacket ("Make your first tape"). */
+.stk-tapes .stk-card { inset: 17% 0; border-radius: 6px; overflow: visible; background: none; box-shadow: none; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .45)); }
+.stk-tapes .stk-card > * { width: 100%; }
+.stk-tapes.stk-unwritten .stk-card { opacity: .92; }
+.stk-jacket-blank { display: grid; place-items: center; height: 100%; border-radius: 6px; padding: 8px; box-sizing: border-box; text-align: center;
+  background: var(--hy-control-surface-raised, #212128); color: var(--ink2); font-size: 13px; }
+
+/* Songs: a fan of song cards (type on the ground), each wearing its album's art; the top card is the song playing (or played last) and
+   says so. They lie across the pile as large as the tape jackets do, so the three stacks weigh the same (R3-11). Blank cards carry ruled
+   lines where the words go */
+.stk-songs .stk-card { inset: 7% 0; display: flex; background: var(--hy-base, var(--surface2)); padding: 10px 12px; box-sizing: border-box;
+  box-shadow: inset 0 1.5px 0 var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 8px 20px rgba(0, 0, 0, .35); }
+.stk-song { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-width: 0; }
+.stk-song-head { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 8px; }
+.stk-song-art { flex: none; display: block; width: 52px; height: 52px; border-radius: 5px; background: var(--hy-control-surface, #16161a);
+  box-shadow: 0 0 0 1px var(--hy-control-rim-soft, rgba(255, 255, 255, .09)), 0 3px 8px rgba(0, 0, 0, .35); }
+.stk-song-art { overflow: hidden; }
+.stk-song-art > img, .stk-song-art > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.stk-song-head .stk-note { position: relative; width: 14px; height: 14px; border-radius: 50%; background: none; box-shadow: none; }
+.stk-song-when { font-style: normal; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--hy-accent-ink, var(--ink)); padding-top: 2px; }
+.stk-song b { font-size: 14px; font-weight: 600; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.stk-song small { font-size: 12px; color: var(--ink2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stk-note { position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--violet); box-sizing: border-box; }
+.stk-note::after { content: ''; position: absolute; left: 10.5px; bottom: 6px; width: 1.5px; height: 12px; background: var(--violet); }
+.stk-song-blank { gap: 8px; }
+.stk-rule { display: block; height: 7px; width: 78%; border-radius: 4px; background: var(--hy-color-text-faint, rgba(236, 232, 228, .18)); }
+.stk-rule-short { width: 46%; height: 5px; }
+
+/* the one action of an empty Library */
+.stk-cta { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0 4px; }
+.stk-cta[hidden] { display: none; }
+.stk-scan { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--violet); color: var(--on-accent, #0a0809);
+  font: 600 15px/1 var(--ui-font, Archivo, system-ui, sans-serif); cursor: pointer; }
+.stk-scan:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.stk-cta-note { margin: 0; font-size: 13px; color: var(--ink2); text-align: center; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .stk-home { padding: 8px 24px 12px; }
+  .stk-list { grid-template-rows: none; grid-template-columns: repeat(3, 1fr); align-items: center; justify-items: center; }
+  .stk { flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+  .stk-pile { width: 132px; height: 132px; }
+  .stk-cta { flex-direction: row; justify-content: center; }
+}

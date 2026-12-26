@@ -89,12 +89,14 @@ public class MediaPlaybackService extends Service {
     /** Start (or re-promote) the service. Call only from the foreground app, on a play gesture. */
     static void start(Context ctx) {
         playing = true;
+        RhythmFeedHooks.playing(ctx, true);     // listening totals for Ebbflow (rhythm-feed/1; no titles, artists or stations)
         Intent i = new Intent(ctx, MediaPlaybackService.class).setAction(ACTION_START);
         if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i); else ctx.startService(i);
     }
 
     static void stop(Context ctx) {
         playing = false;
+        RhythmFeedHooks.playing(ctx, false);
         ctx.stopService(new Intent(ctx, MediaPlaybackService.class));
     }
 
@@ -118,6 +120,7 @@ public class MediaPlaybackService extends Service {
 
     static void setPlaying(boolean p) {
         playing = p;
+        RhythmFeedHooks.playing(null, p);
         final MediaPlaybackService s = instance;
         if (s != null) s.main.post(new Runnable() { @Override public void run() { s.onJsPlaying(p); } });
     }
@@ -194,6 +197,7 @@ public class MediaPlaybackService extends Service {
     @Override
     public void onDestroy() {
         instance = null;
+        RhythmFeedHooks.playing(this, false);   // ACTION_STOP, swipe from recents and the orphan stop all end here
         emit("stopped", false);
         unregisterNoisy();
         releaseWakeLock();

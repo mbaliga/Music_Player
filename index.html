@@ -6,7 +6,7 @@
      streams, covers); blob:/data: carry decoded art and media; inline <style> + style attributes are used by the shell. No inline script, no eval.
      Caveat: Capacitor's native bridge reaches the page via addDocumentStartJavaScript, which a page CSP does not apply to; only a WebView too old for
      that feature falls back to an inline <script>, which this policy would block. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data: https: http:; connect-src 'self' blob: data: https: http:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' blob: data: https: http:; connect-src 'self' blob: data: https: http:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#14141a" />
 <script src="./src/boot-theme.js"></script>
@@ -109,8 +109,7 @@
   .cd-sub:empty { display: none; }
   .cd-ctl { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
   .cd-ctl-main { display: flex; justify-content: center; gap: 12px; }
-  .cd-ctl-main button { background: var(--surface2); color: var(--ink); border: 1px solid var(--border); border-radius: 50%; width: 48px; height: 48px; font-size: 16px; cursor: pointer; }
-  .cd-ctl-main button.cd-play { background: var(--violet); color: var(--on-accent, #111); border-color: transparent; }
+  /* the CD's keys are the turntable's (src/cd-view.js dressKeys, styled in src/turntable/turntable.css under .cd-view) */
   .cd-list { list-style: none; margin: 0; padding: 0; max-height: 18svh; overflow-y: auto; font-size: 13px; }
   .cd-list li { padding: 7px 10px; border-radius: 6px; color: var(--ink2); cursor: pointer; counter-increment: cdt; }
   .cd-list li::before { content: counter(cdt, decimal-leading-zero) "  "; font-variant-numeric: tabular-nums; opacity: .6; }
@@ -137,7 +136,7 @@
   /* ── Stats ──────────────────────────────────────────────────────────────────── */
   .stat { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
   .stat .lbl { font-size: 12px; color: var(--ink2); }
-  .stat .val { font-size: 12px; color: var(--violet); font-weight: 500; }
+  .stat .val { font-size: 12px; color: var(--hy-accent-ink); font-weight: 500; }
 
   /* ── Feel knobs ─────────────────────────────────────────────────────────────── */
   .knob { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
@@ -147,7 +146,7 @@
   .knob .val { font-variant-numeric: tabular-nums; color: var(--tertiary); font-size: 12px; }
   .knob input { grid-column: 1 / 3; }
 
-  /* ── Audiophile mode gating ─────────────────────────────────────────────────── */
+  /* ── Turntable dials (Settings > Playback, playback.audiophile) gating ─────────────────────────────────────────────────── */
   .audiophile-only { display: none !important; }
   [data-mode="audiophile"] .audiophile-only { display: flex !important; }
 
@@ -161,90 +160,7 @@
   /* ── File input ─────────────────────────────────────────────────────────────── */
   input[type=file] { font-size: 12px; color: var(--ink2); max-width: 100%; }
 
-  /* ══════════════════════════════════════════════════════════════════════════════
-     Walkthrough overlay
-     ══════════════════════════════════════════════════════════════════════════════ */
-  .wt-overlay {
-    position: fixed; inset: 0; z-index: 200;
-    background: rgba(0,0,0,0.82);
-    backdrop-filter: blur(10px);
-    display: flex; align-items: center; justify-content: center;
-    padding: calc(72px + env(safe-area-inset-top, 0px)) 20px 20px;   /* the top 72 px stay clear: the hamburger is never covered by the card */
-  }
-  .wt-overlay.hidden { display: none; }
-  .wt-logo { width: 64px; height: 64px; border-radius: 14px; display: block; margin-bottom: 12px; }
-  .wt-ring { position: fixed; z-index: 201; border-radius: 14px; pointer-events: none; border: 2px solid var(--violet);
-    box-shadow: 0 0 0 4px var(--violet-glow), 0 0 24px var(--violet-glow); animation: wtPulse 1.4s ease-in-out infinite; }
-  .wt-ring.hidden { display: none; }
-  @keyframes wtPulse { 50% { box-shadow: 0 0 0 9px rgba(142,123,255,0), 0 0 24px var(--violet-glow); } }
-  @media (prefers-reduced-motion: reduce) { .wt-ring { animation: none; } }
-
-  .wt-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    padding: 28px 24px 18px;
-    max-width: 400px; width: 100%;
-    height: min(410px, calc(100dvh - 120px)); max-height: calc(100dvh - 120px); overflow-y: auto;   /* fixed height: the footer (Next) stays put from card to card */
-    position: relative;
-    box-shadow:
-      0 40px 90px rgba(0,0,0,0.92),
-      0 0 0 1px rgba(255,255,255,0.045),
-      0 0 60px rgba(142,123,255,0.06);
-  }
-  [data-theme="light"] .wt-card {
-    box-shadow: 0 24px 60px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06);
-  }
-
-  .wt-card { display: flex; flex-direction: column; overflow: hidden; }
-  .wt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-  .wt-foot { flex: none; }
-  .wt-cta { flex: none; margin-top: 14px; }
-  .wt-cta[hidden] { display: none; }
-  .wt-scan { min-height: 48px; padding: 0 24px; border-radius: 24px; border: 0; background: var(--secondary); color: var(--on-secondary, var(--on-accent, #111)); font: 700 15px system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 10px rgba(142,123,255,0.45); }
-  .wt-scan:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  @media (max-height: 520px) {
-    .wt-overlay { padding-top: 12px; padding-bottom: 12px; }
-    .wt-card { height: min(340px, calc(100dvh - 24px)); max-height: calc(100dvh - 24px); padding-top: 18px; }
-    .wt-logo { width: 44px; height: 44px; margin-bottom: 6px; }
-    .wt-card .wt-foot { margin-top: 14px; gap: 10px; }
-  }
-  .wt-x {
-    position: absolute; top: 6px; right: 6px;
-    background: none; border: 0;
-    width: 44px; height: 44px;
-    color: var(--ink2); cursor: pointer; font-size: 15px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .wt-x:hover { color: var(--ink); }
-
-  .wt-icon { margin: 0; }
-  .wt-icon:empty { display: none; }
-  .wt-title { font-size: 22px; font-weight: 700; color: var(--ink); margin: 0 44px 12px 0; line-height: 1.25; }
-  .wt-body { font-size: 16px; line-height: 1.6; color: var(--ink2); }
-  [data-theme="light"] .wt-body { color: rgba(14,14,26,.68); }
-
-  .wt-foot { display: flex; flex-direction: column; align-items: stretch; margin-top: 26px; gap: 16px; }
-  .wt-dots { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; }
-  .wt-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background .2s, width .2s; }
-  [data-theme="light"] .wt-dot { background: rgba(0,0,0,.16); }
-  .wt-dot.on { background: var(--violet); width: 22px; border-radius: 4px; }
-
-  .wt-nav { display: flex; align-items: center; gap: 8px; }
-  .wt-sp { flex: 1; }
-  .wt-nav button {
-    min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; font-weight: 600; white-space: nowrap;
-    cursor: pointer; border: 1px solid var(--border);
-    background: var(--surface2); color: var(--ink);
-    transition: background .15s;
-  }
-  .wt-nav .wt-skip { border-color: transparent; background: none; color: var(--ink2); padding: 0 12px; }
-  .wt-next {
-    background: var(--violet) !important;
-    color: var(--on-accent, #111) !important;
-    border-color: var(--violet) !important;
-    box-shadow: 0 2px 8px rgba(142,123,255,0.4);
-  }
+  /* Walkthrough: src/shell/walkthrough.css (coach marks on the real controls, Hyle colours) */
 
   /* ══════════════════════════════════════════════════════════════════════════════
      Library overlay
@@ -305,7 +221,7 @@
   .mt-textarea {
     width: 100%; min-height: 200px; resize: vertical; padding: 10px 12px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border); color: var(--ink);
-    font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font: 12px/1.5 "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   .mt-dialog { z-index: 230; }
 
@@ -355,7 +271,7 @@
   }
   /* Divider + entry point for the custom-theme flow inside the settings popover. */
   .sp-sep { height: 1px; background: var(--border); margin: 4px 0; }
-  .sp-opt-d.theme-current { color: var(--violet); font-weight: 600; }
+  .sp-opt-d.theme-current { color: var(--hy-accent-ink); font-weight: 600; }
 
   /* ══════════════════════════════════════════════════════════════════════════════
      Custom theme overlay — paste JSON → verbatim plain-text preview → Apply.
@@ -395,7 +311,7 @@
     width: 100%; min-height: 220px; resize: vertical;
     padding: 10px 12px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border); color: var(--ink);
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-size: 12px; line-height: 1.5;
     -webkit-user-select: text; user-select: text;
   }
@@ -406,11 +322,43 @@
     width: 100%; max-height: 300px; overflow: auto;
     padding: 10px 12px; border-radius: 10px;
     background: var(--surface2); border: 1px solid var(--border); color: var(--ink);
-    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     font-size: 12px; line-height: 1.5;
     white-space: pre-wrap; word-break: break-word;
     -webkit-user-select: text; user-select: text;
   }
+
+  /* R5-17: the confirm step leads with the theme itself (src/theme-preview.js): a sample screen per mode and the eight colours, named;
+     the pasted text, verbatim, sits folded under it */
+  .theme-sample[hidden] { display: none; }
+  .theme-sample { display: flex; flex-direction: column; gap: 8px; }
+  .tps-name { font-size: 15px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+  .tps-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tps-mode { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .tps-screen { border-radius: 14px; padding: 8px; box-shadow: inset 0 0 0 1px var(--border); }
+  .tps-head { font-size: 12px; font-weight: 700; letter-spacing: .02em; margin: 0 2px 6px; }
+  .tps-card { border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .tps-title { font-size: 14px; font-weight: 700; line-height: 1.2; }
+  .tps-sub { font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+  .tps-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .tps-play, .tps-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; font-size: 12px; font-weight: 700; }
+  .tps-play { border-radius: 2.4px 999px 999px 2.4px; }
+  .tps-chip { border-radius: 2.4px; font-weight: 600; }
+  .tps-rail { position: relative; height: 4px; border-radius: 2px; margin: 8px 2px 2px; }
+  .tps-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; border-radius: 2px; }
+  .tps-dot { position: absolute; left: 58%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; }
+  .tps-swatches { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .tps-sw { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; align-items: center; font-size: 12px; line-height: 1.25; color: var(--ink); }
+  .tps-chipcol { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--hy-edge, var(--border)); }
+  .tps-swname { min-width: 0; overflow-wrap: anywhere; }
+  .tps-hex { font: 11px/1.2 "JetBrains Mono", ui-monospace, Menlo, monospace; color: var(--ink2); }
+  .theme-raw-key { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 2px; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); text-align: left; -webkit-tap-highlight-color: transparent; }
+  .theme-raw-key::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+  .theme-raw-key[aria-expanded="true"]::before { transform: rotate(45deg); }
+  .theme-raw-key:focus-visible { outline: 2px solid var(--hy-accent-ink, var(--violet)); outline-offset: 2px; border-radius: 6px; }
+  .theme-preview[hidden] { display: none; }
+  .theme-raw .theme-preview { max-height: 240px; }
 
   .theme-error {
     font-size: 12px; line-height: 1.6; color: #ff6b6b;
@@ -456,6 +404,8 @@
     .theme-step:not(.hidden), .theme-card > .theme-step:not(.hidden) { flex: 1 0 auto; min-height: min-content; }
     #themeInput, .mt-textarea { flex: 1 1 auto; min-height: 120px; resize: none; font-size: 14px; }
     .theme-preview { flex: 1; min-height: 120px; max-height: none; font-size: 13px; }
+    .theme-raw .theme-preview { flex: none; min-height: 0; max-height: 260px; }
+    .theme-foot { box-shadow: 0 max(12px, env(safe-area-inset-bottom, 0px)) 0 var(--surface); }   /* the strip under the sticky foot: what scrolls never shows below it */
     .theme-foot { flex: none; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); position: sticky; bottom: 0; z-index: 2; background: var(--surface); padding-bottom: max(4px, env(safe-area-inset-bottom, 0px)); }
     .theme-foot-left, .theme-foot-right { flex-wrap: wrap; }
     .theme-btn { min-height: 48px; padding: 0 18px; font-size: 15px; border-radius: 12px; }
@@ -475,6 +425,13 @@
     font-weight: 500; text-decoration: underline; padding: 9px 4px;
   }
 </style>
+<!-- Hyle: the design system tokens (generated) and the app on Hyle. Last, so they set the look. -->
+<link rel="stylesheet" href="./src/hyle/tokens.css">
+<link rel="stylesheet" href="./src/browse/shelf.css">
+<link rel="stylesheet" href="./src/browse/stacks.css">
+<link rel="stylesheet" href="./src/hyle/hyle.css">
+<link rel="stylesheet" href="./src/shell/last.css">
+<link rel="stylesheet" href="./src/shell/walkthrough.css">
 </head>
 <body>
 
@@ -483,17 +440,20 @@
 
   <nav class="drawer" id="drawer" role="navigation" aria-label="Sections">
     <div class="drawer-brand">
-      <img class="drawer-mark" src="./assets/icon-192.png" alt="" width="44" height="44">
+      <span class="drawer-mark" aria-hidden="true"></span>
       <span class="drawer-name">Runout</span>
-      <button class="drawer-search" id="btnSearch" type="button" title="Search" aria-label="Search songs, albums, artists, mixtapes and radio">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-      </button>
     </div>
     <ul class="drawer-menu" id="drawerMenu"></ul>
     <div class="drawer-foot">
-      <button class="drawer-pill" id="btnWalkthrough" type="button" title="How to use Runout" aria-label="Help: how to use Runout"><span class="ic" aria-hidden="true">?</span><span class="lb">Help</span></button>
-      <button class="drawer-pill" id="btnMode"        type="button" title="Audiophile mode: shows the extra dials" aria-label="Audiophile mode"><span class="ic" aria-hidden="true">◦</span><span class="lb">Audiophile</span></button>
-      <button class="drawer-pill" id="btnTheme"       type="button" title="Switch between light and dark" aria-label="Switch theme"><span class="ic" aria-hidden="true">☾</span><span class="lb">Theme</span></button>
+      <!-- the theme: the same Hyle sun/moon capsule with Auto fused beside it as in Settings (src/settings/wire.js mounts it here, R6-15) -->
+      <div class="drawer-theme" id="drawerTheme"></div>
+      <!-- R9-11: the turntable dials (the old "Audiophile" key) live in Settings > Playback only -->
+      <button class="drawer-pill" id="btnWalkthrough" type="button" title="How to use Runout" aria-label="Help: how to use Runout"><span class="ig" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.3 2.2c-.65.28-1 .8-1 1.5v.55" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.7" r="1.1" fill="currentColor"/></svg></span><span class="lb">Help</span></button>
+      <!-- search: the round key at the menu's bottom right, as on every screen (R9-16) -->
+      <button class="drawer-search rt-search-key" id="btnSearch" type="button" title="Search" aria-label="Search songs, albums, artists, mixtapes and radio">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
+      <!-- kept only for main.js's old listener (it calls settings.cycleTheme, now the same press as the capsule); never shown -->
     </div>
   </nav>
 
@@ -514,11 +474,11 @@
                 <canvas id="cdCanvas"></canvas>
                 <div class="cd-meta"><span id="cdNum">Track 1 of 1</span><span id="cdTime">0:00 / 0:00</span></div>
                 <div class="cd-ctl">
-                  <button class="cd-libbtn" id="cdLibBtn" type="button">Library</button>
+                  <button class="cd-libbtn" id="cdLibBtn" type="button" hidden>Records</button>
                   <div class="cd-ctl-main">
-                    <button id="cdPrev" type="button" aria-label="Previous track">⏮</button>
-                    <button id="cdPlay" class="cd-play" type="button" aria-label="Play / pause">❚❚</button>
-                    <button id="cdNext" type="button" aria-label="Next track">⏭</button>
+                    <button id="cdPrev" type="button" aria-label="Previous track"></button>
+                    <button id="cdPlay" class="cd-play" type="button" aria-label="Play"></button>
+                    <button id="cdNext" type="button" aria-label="Next track"></button>
                   </div>
                   <span class="cd-ctl-gap" aria-hidden="true"></span>
                 </div>
@@ -537,7 +497,7 @@
                   <span class="trk-idx" id="trkIdx"></span>
                   <button id="btnNextTrk" type="button" aria-label="Next track">⏭</button>
                 </div>
-                <button class="sort-chip tt-maketape" id="ttMakeTape" type="button" hidden>Make a tape from these songs</button>
+                <button class="sort-chip tt-maketape" id="ttMakeTape" type="button" data-hy-act="join" hidden>Make a tape from these songs</button>
                 <ol class="tt-album-tracks" id="ttAlbumTracks" aria-label="Tracks"></ol>
               </div>
               <div class="section" id="ttPlayMode">
@@ -545,7 +505,7 @@
                 <div id="ttPlayModeHost"></div>
               </div>
               <div class="section" id="ttSleep">
-                <div class="section-title">Sleep timer</div>
+                <div class="section-title">Sleep timer · minutes</div>
                 <div id="ttSleepHost"></div>
               </div>
               <div class="section vinyl-only">
@@ -588,13 +548,14 @@
         </section>
 
         <!-- Songs: every song on the phone, one flat list, mounted lazily on first visit (src/songs/songs-view.js) -->
+        <section data-section="library" id="pageLibrary"><div class="pane-fill" id="stacksHost"></div></section>
         <section data-section="songs" id="pageSongs"><div class="pane-fill" id="songsHost"></div></section>
 
         <!-- Mixtapes: the stack of cassettes is the page (src/mixtape-ui.js) -->
         <section data-section="mixtapes" id="pageMixtapes">
           <div class="mt-bar" id="mtBar">
-            <button class="lib-scan" id="mtNew" type="button">+ New</button>
-            <button class="sort-chip" id="mtImport" type="button">Import</button>
+            <button class="lib-scan" id="mtNew" type="button" data-hy-act="keep">+ New</button>
+            <button class="sort-chip" id="mtImport" type="button" data-hy-act="back">Import</button>
           </div>
           <div class="mt-body"><div class="mt-shelf" id="mtList"></div></div>
         </section>
@@ -653,8 +614,10 @@
     <div class="theme-step hidden" id="themeStepPreview">
       <div class="theme-head"><button class="theme-x" id="themeX2" type="button"><span aria-hidden="true">&larr;</span> Edit</button><div class="theme-title">Confirm theme</div></div>
       <div class="theme-title theme-title-desk">Confirm theme</div>
-      <p class="theme-hint">This is exactly what you entered, unmodified. Nothing is applied yet.</p>
-      <pre class="theme-preview" id="themePreviewText"></pre>
+      <p class="theme-hint">This is how your theme looks. Nothing is applied yet.</p>
+      <div class="theme-sample" id="themeSample" hidden></div>
+      <div class="theme-raw"><button class="theme-raw-key" id="themeRawKey" type="button" aria-expanded="false" aria-controls="themePreviewText">The text you pasted, exactly as entered</button>
+        <pre class="theme-preview" id="themePreviewText" hidden></pre></div>
       <div class="theme-error hidden" id="themeError"></div>
       <div class="theme-ok hidden" id="themeOk"></div>
       <div class="theme-foot">

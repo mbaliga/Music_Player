@@ -1,0 +1,95 @@
+/* shelf.css — the shared zoomed-out views (src/browse/shelf.js), on Hyle: a grid of art with the name under it, or a list. No boxes: art,
+   type and whitespace. The view switch is not the shelf's own: it is the page's rung bar (src/ui/view-switch.js, styled in src/hyle/hyle.css),
+   standing under the header on every rung, so a shelf that is a direct child of its page starts under that bar (--vswitch-h). */
+.shelf { position: absolute; inset: calc(var(--shelf-top, 0px) + var(--vswitch-h, 0px)) 0 0 0; z-index: 300;   /* the carousel covers use z-index up to 100 in the page context (.tl-lib makes no stacking context) */
+   display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+  animation: shelf-in 260ms var(--hy-easing-pane, ease) both; }
+.shelf[hidden] { display: none; }
+.pane-fill > .shelf { --shelf-top: 0px; --vswitch-h: 0px; }   /* a shelf inside a page's pane (Radio) already stands under the bar */
+@keyframes shelf-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+.shelf-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 8px 16px calc(96px + var(--safe-bottom, 0px)); outline: none; }
+.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--shelf-min, 148px), 1fr)); gap: 20px 14px; }
+.shelf-tile { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shelf-tile .shelf-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--surface2); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+.shelf-art > img, .shelf-art > canvas, .shelf-art > svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shelf-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+/* a name is never cut: it wraps at its spaces to as many lines as it needs (a small tile is 96 px wide: "Double Set · CD 1" ran 2 px past it
+   on one line); only a single word longer than the whole tile breaks, as a last resort */
+.shelf-text { align-self: stretch; }
+.shelf-name { font-size: 14px; font-weight: 600; line-height: 1.25; white-space: normal; overflow-wrap: break-word; hyphens: none; text-wrap: pretty; }
+.shelf-sub { font-size: 12.5px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf[data-rung="grid-small"] .shelf-grid { gap: 14px 10px; }
+.shelf[data-rung="grid-small"] .shelf-name { font-size: 12.5px; }
+.shelf[data-rung="grid-small"] .shelf-sub { display: none; }
+.shelf[data-rung="grid-small"] .shelf-art { border-radius: 10px; }
+/* chosen: the violet ring (Hyle's selected shape) on the art */
+.shelf-tile[data-mark="current"] .shelf-art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.shelf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.shelf-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 6px 4px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.shelf-row .shelf-art { flex: none; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: var(--surface2); }
+.shelf-row[data-mark="current"] .shelf-name { color: var(--hy-accent-ink); }
+.shelf-row[data-mark="current"] .shelf-art { box-shadow: 0 0 0 2px var(--violet); }
+.shelf-tile:focus-visible .shelf-art, .shelf-row:focus-visible { outline: 2px solid var(--violet); outline-offset: 3px; }
+.shelf-empty { color: var(--ink2); padding: 32px 4px; text-align: center; }
+/* Albums: the shelf sits under the page's header band (menu, Library, search stay), above the stage */
+#pageAlbums { --shelf-top: calc(var(--albums-head-h, 56px) + var(--safe-top, 0px)); }
+
+/* ── Albums: the record bin (landscape) and the card file (portrait), the rung next to the carousel (src/browse/record-bin.js) ── */
+.shelf[data-rung="bin"] .shelf-body { padding: 0; overflow: hidden; }
+.rbin { position: relative; height: 100%; min-height: 240px; overflow: hidden; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; }
+.rbin-stage { position: absolute; inset: 0; outline: none; }
+.rbin-bin .rbin-stage { bottom: auto; height: calc(var(--rb-mid, 42%) + var(--rb-size) * .3); overflow-x: visible; overflow-y: clip; }   /* the list is the sleeves down to the crate's lip; the lip and the caption are not controls, so a note can stand there (R5-15) */
+.rbin-sl { position: absolute; left: 0; width: var(--rb-size); height: var(--rb-size); padding: 0; border: 0; border-radius: 4px; background: var(--surface2); cursor: pointer;
+  box-shadow: -6px 0 14px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--hy-color-border-hairline); -webkit-tap-highlight-color: transparent; will-change: transform; }
+.rbin-art { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.rbin-art > img, .rbin-art > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rbin-shade { position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: 0; pointer-events: none; }
+.rbin-sl[data-mark="current"] { box-shadow: -6px 0 14px rgba(0, 0, 0, .45), 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.rbin-stage:focus-visible .rbin-sl[aria-selected="true"] { outline: 2px solid var(--violet); outline-offset: 4px; }
+/* the bin: sleeves stand in the crate, their feet behind its front lip; the one under the finger rises */
+/* record-bin.js measure() sets --rb-mid (the row's middle) and --rb-cap (the caption's top) so the risen sleeve, the lip and the caption all fit the
+   height above the search key's corner, on a 360 px tall landscape phone too (R4-06) */
+.rbin-bin .rbin-sl { top: calc(var(--rb-mid, 42%) - var(--rb-size) * .5); transform-origin: 50% 100%; }
+/* R5-15: a sleeve's key is the part that stands above the crate's lip (its foot behind the lip is neither seen nor touched); its art keeps the
+   whole square, and it still leans about its foot */
+.rbin-bin .rbin-sl { height: calc(var(--rb-size) * .8); transform-origin: 50% 125%; }
+.rbin-bin .rbin-sl > :is(.rbin-art, .rbin-shade) { bottom: auto; height: var(--rb-size); }
+.rbin-bin .rbin-sl { background: none; box-shadow: none; }   /* the art is the sleeve: its ring and its shade are drawn on the art, the whole square */
+.rbin-bin .rbin-art { background: var(--surface2); box-shadow: -6px 0 14px rgba(0, 0, 0, .45); }
+.rbin-bin .rbin-sl[data-mark="current"] { box-shadow: none; }
+.rbin-bin .rbin-sl[data-mark="current"] > .rbin-art { box-shadow: -6px 0 14px rgba(0, 0, 0, .45), 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.rbin-bin .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] { outline: none; }
+.rbin-bin .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] > .rbin-art { outline: 2px solid var(--violet); outline-offset: 4px; }
+.rbin-crate { position: absolute; left: 0; right: 0; top: calc(var(--rb-mid, 42%) + var(--rb-size) * .3); height: calc(var(--rb-size) * .3); z-index: 1500; pointer-events: none;
+  background: linear-gradient(180deg, var(--hy-control-surface-high) 0, var(--hy-control-surface-raised) 6%, var(--hy-color-palette-field-near) 100%);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); box-shadow: 0 -10px 18px rgba(0, 0, 0, .5); }
+/* the card file: sleeves stacked into depth, hinged at their foot, seen from a little above: each one behind shows a band of its own art above
+   the one in front, its paper edge catching the light, darker the deeper it stands (record-bin.js cardPoses); its tab (the title's letter)
+   stands out from its side at the top, right and left in turn, so it never sits on the name printed across the sleeve behind it (R7-03) */
+/* the card's button reaches out to hold its tab (--rb-tabw each side), so the tab is part of the card it names; the art stands inset */
+.rbin-file { --rb-tabw: 30px; }
+.rbin-file .rbin-sl { left: calc(50% - var(--rb-size) / 2 - var(--rb-tabw)); width: calc(var(--rb-size) + 2 * var(--rb-tabw)); bottom: calc(var(--safe-bottom, 0px) + var(--rb-foot, 168px)); height: var(--rb-size); background: none; box-shadow: none; transform-origin: 50% 100%; }
+.rbin-file .rbin-sl > :is(.rbin-art, .rbin-shade) { left: var(--rb-tabw); right: var(--rb-tabw); }
+.rbin-file .rbin-sl[data-mark="current"] { box-shadow: none; }
+.rbin-file .rbin-sl[data-mark="current"] > .rbin-art { box-shadow: 0 -6px 14px rgba(0, 0, 0, .55), 0 0 0 2px var(--bg), 0 0 0 4px var(--violet); }
+.rbin-file .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] { outline: none; }
+.rbin-file .rbin-stage:focus-visible .rbin-sl[aria-selected="true"] > .rbin-art { outline: 2px solid var(--violet); outline-offset: 4px; }
+.rbin-file .rbin-art { border-radius: 3px; box-shadow: 0 -6px 14px rgba(0, 0, 0, .55), 0 -1px 0 color-mix(in srgb, var(--ink) 34%, transparent), inset 0 0 0 1px var(--hy-color-border-hairline); background: var(--surface2); }
+.rbin-tab { position: absolute; top: 0; height: 24px; width: 24px; display: grid; place-items: center; box-sizing: border-box; background: var(--hy-control-surface-high);
+  color: var(--ink); font: 800 12px/1 var(--hy-font-family-sans); letter-spacing: 0; text-align: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+.rbin-tab-r { left: calc(100% - var(--rb-tabw, 0px) + 2px); border-radius: 0 5px 5px 0; }
+.rbin-tab-l { right: calc(100% - var(--rb-tabw, 0px) + 2px); border-radius: 5px 0 0 5px; }
+.rbin-sl.rbin-out { transition: transform 220ms var(--hy-easing-standard, ease-out), opacity 220ms; opacity: 0; }
+.rbin-bin .rbin-sl.rbin-out { transform: translateY(-60%) !important; }
+.rbin-file .rbin-sl.rbin-out { transform: translateY(-30%) scale(1.04) !important; }
+/* what the cursor is on, in words: under the crate (bin) or under the front card (file); whole words, never cut */
+.rbin-cap { position: absolute; left: 16px; right: 16px; z-index: 1600; text-align: center; pointer-events: none; }
+.rbin-bin .rbin-cap { top: var(--rb-cap, calc(42% + var(--rb-size) * .64)); left: 76px; right: 76px; }   /* clear of the round search key, bottom right */
+.rbin-file .rbin-cap { top: calc(100% - var(--safe-bottom, 0px) - var(--rb-foot, 168px) + 10px); }
+/* a long title wraps over two balanced lines, then ends in an ellipsis (the sleeve's name is whole in its accessible name and on the carousel) */
+.rbin-cap-t { font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); white-space: normal; overflow-wrap: break-word; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rbin-cap-s { margin-top: 2px; font-size: 13px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .rbin-sl.rbin-out { transition: none; } }
+.rbin-file .rbin-sl[data-mark="current"] .rbin-tab-r { left: calc(100% - var(--rb-tabw) + 5px); }   /* clear of the ring that marks the record on the player */
+.rbin-file .rbin-sl[data-mark="current"] .rbin-tab-l { right: calc(100% - var(--rb-tabw) + 5px); }

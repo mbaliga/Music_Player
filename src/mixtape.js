@@ -56,6 +56,9 @@ export const hasStyle = (id) => typeof id === 'string' && !!Cassette.style(id);
 export const PEN_IDS = Object.freeze(Object.keys(Cassette.PENS));
 export const hasPen = (id) => PEN_IDS.includes(id);
 export const DEFAULT_STYLE_ID = 'clear';
+/** The look a tape made from scratch starts in: the Pocket tape (tan label, stripe band; src/cassette/styles-pocket.js), the label of the default player. DEFAULT_STYLE_ID stays the
+ *  fallback for unknown or legacy styles, so old data reads exactly as before. */
+export const NEW_TAPE_STYLE_ID = 'pocket';
 export const DEFAULT_PEN = 'marker';
 export const DEFAULT_WEAR = 0.15;
 export const DEFAULT_GLOSS = 0.6;
@@ -63,12 +66,14 @@ export const DEFAULT_GLOSS = 0.6;
 // ── Tape lengths and caps ─────────────────────────────────────────────────────
 // Real cassettes: C30 = 15 min per side, C60 = 30, C90 = 45, C120 = 60. Tolerance is 0 seconds: on a C-tape a song that does not fit is refused.
 // The C-tapes also hold at most 40 songs a side (was 20: the time cap already bounds a real tape, 40 only stops a runaway list of tiny clips).
-// LONG PLAY ('LP') is the DEFAULT for new tapes (editor, "add to mixtape", one-tap creation): NO minutes limit, up to 99 songs a side, so a digital
-// song is never refused because "the tape is full". Its cassette art still looks like a tape: the counter / gauge shows the side against a
-// plausible length (sideGaugeSec), which grows in 15-minute steps with the songs on it.
+// LONG PLAY ('LP') is the DEFAULT for new tapes (editor, "add to mixtape", one-tap creation): NO minutes limit and no song limit in practice
+// (2,500 songs a side, 5,000 a tape, only so a runaway import cannot fill the phone's storage), so one playlist is one tape and a digital song is
+// never refused because "the tape is full" (R5-07). Its cassette art still looks like a tape: it wears the smallest real cassette that holds its
+// music (tapeMark: C30 for a half-hour mix) and its counter / gauge runs against that cassette's side (sideGaugeSec) (R5-11). The C-lengths stay
+// as a style choice for people who want the constraint, with their real limits.
 export const LONG_PLAY = 'LP';
 export const MAX_SONGS_PER_SIDE_C = 40;
-export const MAX_SONGS_PER_SIDE_LP = 99;
+export const MAX_SONGS_PER_SIDE_LP = 2500;
 export const TAPES = Object.freeze({
   C30: Object.freeze({ id: 'C30', name: 'C30', minutes: 30, sideSec: 15 * 60, maxSongs: MAX_SONGS_PER_SIDE_C }),
   C60: Object.freeze({ id: 'C60', name: 'C60', minutes: 60, sideSec: 30 * 60, maxSongs: MAX_SONGS_PER_SIDE_C }),
@@ -81,7 +86,7 @@ export const DEFAULT_TAPE = LONG_PLAY;
 export const MAX_SONGS_PER_SIDE = MAX_SONGS_PER_SIDE_C;   // the C-tape cap (kept name); use sideSongCap(m) for a given tape
 const LEGACY_SONGS_PER_SIDE = 20;   // v1-v3 lists migrate exactly as they always did (the old 20-a-side rule), so saved tapes do not change
 export const LP_GAUGE_STEP_SEC = 15 * 60;
-export const LP_GAUGE_MIN_SEC = 45 * 60;
+export const LP_GAUGE_MIN_SEC = 15 * 60;   // a Long play tape starts as a C30 (15 min a side)
 export const TOLERANCE_SEC = 0;
 export const UNKNOWN_DURATION_SEC = 240;     // conservative estimate, shown with '~'
 export const MAX_DUR_SEC = 24 * 3600;        // hint sanity bound
@@ -239,14 +244,34 @@ function withSides(m, A, B) {
 export const sideCapacity = (m) => TAPES[m.tape.length].sideSec;   // Infinity on Long play: use sideGaugeSec for anything you draw or print
 export const isLongPlay = (m) => m.tape.length === LONG_PLAY;
 export const sideSongCap = (m) => TAPES[m.tape.length].maxSongs;
-/** A finite length to DRAW a side against (gauge, tape counter): the real cap on a C-tape; on Long play 45 min, growing in 15-min steps with the side. */
+/** The real cassette lengths a Long play tape can wear, shortest first. */
+export const LP_MARKS = Object.freeze(['C30', 'C60', 'C90', 'C120']);
+const longestSide = (m) => Math.max(sideInfo(m, 'A').sec, sideInfo(m, 'B').sec);
+/** A finite length to DRAW a side against (gauge, tape counter, reels): the real cap on a C-tape. On Long play the side of the smallest real
+ *  cassette that holds its longer side (C30: 15 min ... C120: 60 min); past an hour a side, the next 15-minute step above it. Both sides of a tape share it. */
 export function sideGaugeSec(m, side) {
   const cap = sideCapacity(m);
   if (isFinite(cap)) return cap;
-  const used = sideInfo(m, side).sec;
+  const used = longestSide(m);
+  const mark = LP_MARKS.find((id) => used <= TAPES[id].sideSec);
+  if (mark) return TAPES[mark].sideSec;
   return Math.max(LP_GAUGE_MIN_SEC, (Math.floor(used / LP_GAUGE_STEP_SEC) + 1) * LP_GAUGE_STEP_SEC);
 }
 export const sideRefs = (m, side) => m.sides[side === 'B' ? 'B' : 'A'];
+/** "2 h 05 min" / "95 min": a plain running time. */
+export function runningTime(sec) {
+  const min = Math.max(1, Math.round(sec / 60));
+  if (min < 120) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+}
+/** What a tape says it is on its spine and its case, as a real cassette does: a C-tape its own length (C60); a Long play tape the smallest real
+ *  cassette that holds its music (a 30-second tape is a C30, never a C90: R5-11), and past a C120 its plain running time ("3 h 05 min").
+ *  Never "LP": in Runout that marks a vinyl album (R4-13). */
+export function tapeMark(m) {
+  if (!isLongPlay(m)) return m.tape.length;
+  const used = longestSide(m);
+  return LP_MARKS.find((id) => used <= TAPES[id].sideSec) || runningTime(tapeSeconds(m));
+}
 
 /** { sec, est, count } — est is true when any song on the side has no real duration yet. */
 export function sideInfo(m, side) {
@@ -316,13 +341,20 @@ export function tryAdd(m, side, t, index) {
  * -> { mixtape, added, skipped: [{ track, reason, code }] }
  */
 export function addMany(m, side, tracks) {
-  let cur = m, added = 0;
-  const skipped = [];
+  // one pass with running totals (a 5,000-song playlist on one Long play tape is linear, not quadratic); the same checks as canAdd / tryAdd
+  if (!isSide(side)) return { mixtape: m, added: 0, skipped: (tracks || []).map((t) => ({ track: t, reason: 'Pick side A or B.', code: 'side' })) };
+  const info = sideInfo(m, side), cap = sideCapacity(m), maxSongs = sideSongCap(m);
+  let sec = info.sec, count = info.count, added = 0;
+  const list = sideRefs(m, side).slice(), skipped = [];
   for (const t of tracks) {
-    const r = tryAdd(cur, side, t);
-    if (r.ok) { cur = r.mixtape; added++; } else skipped.push({ track: t, reason: r.reason, code: r.code });
+    const ref = makeTrackRef(t), d = refSeconds(ref);
+    if (count >= maxSongs) { skipped.push({ track: t, reason: `Side ${side} is full: ${maxSongs} songs is the most a side holds.`, code: 'count' }); continue; }
+    const left = cap - sec;
+    if (d.sec > left) { skipped.push({ track: t, reason: `Side ${side} has ${fmtDur(Math.max(0, left))} left; this song is ${fmtDur(d.sec, d.est)}.`, code: 'time' }); continue; }
+    list.push(ref); sec += d.sec; count++; added++;
   }
-  return { mixtape: cur, added, skipped };
+  if (!added) return { mixtape: m, added, skipped };
+  return { mixtape: side === 'B' ? withSides(m, m.sides.A, list) : withSides(m, list, m.sides.B), added, skipped };
 }
 
 /** Remove the song at `i` of `side`. */
@@ -534,6 +566,7 @@ export function cassetteCfg(m, extra = {}) {
     ...(m.cfg.slots ? { slots: { ...m.cfg.slots } } : {}),
     seed: m.id,
     text: { title: m.name, subtitle: t.subtitle, note: t.note || autoNote(m, side), side },
+    mark: tapeMark(m),   // the length a shell that prints one shows (Memphis's "90"): the tape's own, never a fixed C90 (R5-11)
     ...rest,
   };
 }

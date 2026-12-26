@@ -11,7 +11,7 @@ import {
 } from '../src/fx/gesture.js';
 import { MODES, defaultFx, sanitizeFx, setMode, setParam, derive, W_MODE, holdsPlatter, isPadMode } from '../src/fx/modes.js';
 import { serializeFx, parseFx, loadFx, saveFx, FX_STORAGE_KEY } from '../src/fx/persist.js';
-import { ringStyle, ringSpeed, MODE_HUE } from '../src/fx/ring.js';
+import { ringStyle, ringSpeed, RING_MODES } from '../src/fx/ring.js';
 import { waveColumns, playheadFrac, sliceSpan } from '../src/fx/waveform.js';
 import { makeImpulseResponse, irEnergy } from '../src/fx/dsp.js';
 
@@ -243,17 +243,16 @@ test('persistence never throws: corrupt, hostile, wrong version, oversize, block
 });
 
 // ── light ring ────────────────────────────────────────────────────────────────────────────────────────────────────────
-test('ring colour and intensity follow mode and hand speed; off when disabled; no spectrum under reduced motion', () => {
+test('ring: one accent for every effect (no hue per mode, no spectrum); speed shows as width, light and opacity (R2-12)', () => {
   assert.equal(ringStyle({ enabled: false }).on, false);
   const idle = ringStyle({ mode: 'repeat' }), held = ringStyle({ mode: 'repeat', engaged: true, speed: 0.3 }), fast = ringStyle({ mode: 'repeat', engaged: true, speed: 0.95 });
   assert.ok(idle.alpha < held.alpha && held.alpha < fast.alpha);
-  assert.equal(idle.hue, MODE_HUE.repeat);
-  assert.notEqual(held.hue, idle.hue); assert.notEqual(fast.hue, held.hue);
-  assert.equal(fast.rainbow, true); assert.ok(fast.rotate > 0);
-  const calm = ringStyle({ mode: 'repeat', engaged: true, speed: 0.95, reduced: true });
-  assert.equal(calm.rainbow, false); assert.equal(calm.rotate, 0);
+  assert.ok(idle.width < held.width && held.width < fast.width);
+  assert.equal(idle.lift, 0); assert.ok(held.lift < fast.lift && fast.lift <= 0.45);
+  for (const r of [idle, held, fast]) { assert.ok(!('hue' in r) && !('rainbow' in r) && !('rotate' in r), 'no colour of its own, no spectrum'); }
+  for (const s of [0, 0.5, 1]) { const looks = new Set(RING_MODES.map((m) => JSON.stringify(ringStyle({ mode: m, engaged: true, speed: s })))); assert.equal(looks.size, 1, `every effect looks the same at speed ${s}`); }
   assert.ok(ringStyle({ mode: 'echo', blocked: true }).alpha < ringStyle({ mode: 'echo' }).alpha);
-  for (const m of Object.keys(MODE_HUE)) for (let s = 0; s <= 1; s += 0.1) { const r = ringStyle({ mode: m, engaged: true, speed: s }); assert.ok(r.hue >= 0 && r.hue < 360 && r.alpha >= 0 && r.alpha <= 1 && r.width > 0); }
+  for (const m of RING_MODES) for (let s = 0; s <= 1; s += 0.1) { const r = ringStyle({ mode: m, engaged: true, speed: s }); assert.ok(r.alpha >= 0 && r.alpha <= 1 && r.width > 0 && r.lift >= 0 && r.lift <= 1); }
   assert.equal(ringSpeed(100), 1); assert.equal(ringSpeed(-3), 0.5); assert.equal(ringSpeed(NaN), 0);
 });
 
