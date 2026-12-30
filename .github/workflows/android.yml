@@ -117,6 +117,11 @@ jobs:
       - name: Install Runout secure storage plugin
         run: node scripts/apply-android-securestore.mjs android
 
+      # Home screen widgets (docs/WIDGETS.md): six widgets drawn by Android, their receivers, and the RunoutWidgets plugin that hands them a short
+      # summary. No permission. Runs after the playback service, which they ask whether music is playing. Fails if an anchor moved.
+      - name: Install Runout home screen widgets
+        run: node scripts/apply-android-widgets.mjs android
+
       # Low-latency audio (R3-01): the RunoutIsolation plugin sends Document-Isolation-Policy on the app's own pages and puts that one origin on
       # the WebView profile's cross-origin-isolated allowlist (androidx.webkit 1.18.0, WebView 153+), so the engine can use SharedArrayBuffer.
       # Adds androidx.webkit 1.18.0 to app/build.gradle; "Build debug APK" drops that one line again if Gradle refuses it. No permission.
