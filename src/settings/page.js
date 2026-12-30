@@ -346,6 +346,22 @@ export function mountSettings(host, deps) {
         rn.native() ? h('button', { type: 'button', class: 'st-btn', onclick: () => rn.openHealthSettings() }, 'Open Health Connect') : null));
   }
 
+  // ── Ebbflow (src/context/concentration.js): the phone app only ──
+  const eb = deps.ebbflow || null;
+  let ebbflowGroup = null;
+  if (eb && eb.available) {
+    const line = h('div', { class: 'st-hint', role: 'status', 'data-part': 'ebbflow-now' });
+    const open = h('button', { type: 'button', class: 'st-btn', onclick: async () => { if (!(await eb.openEbbflow())) line.textContent = 'Ebbflow could not be opened.'; } }, 'Open Ebbflow');
+    const lowest = reg(seg('Lowest volume', ['80', '60', '40', '20'].map((v) => ({ value: v, label: v + '%' })), S('ebbflow.lowest'), T('ebbflow.lowest')));
+    const lowRow = labelled('Lowest volume', 'A share of the volume you set. The music never goes above your own volume.', lowest);
+    const way = reg(seg('Volume as you concentrate', [{ value: 'off', label: 'Off' }, { value: 'quieter', label: 'Quieter' }, { value: 'louder', label: 'Louder' }], S('ebbflow.volume'), T('ebbflow.volume')));
+    const paintEbb = () => { const on = store.get('ebbflow.volume') !== 'off'; lowRow.hidden = !on; line.hidden = !on; open.hidden = !on || eb.reading.why === 'missing'; line.textContent = on ? eb.text : ''; };
+    painters.push(paintEbb); eb.subscribe(paintEbb); paintEbb();
+    ebbflowGroup = group('Ebbflow', 'volume that follows you',
+      labelled('Volume as you concentrate', 'Follows the concentration reading from your headset in Ebbflow, slowly. The reading is a guess. When there is none, your own volume comes back.', way),
+      lowRow, line, h('div', { class: 'st-btns' }, open));
+  }
+
   // ── Radio ──
   // You and You City come first and are always there (who writes the talk, the Claude key, the city, the models); the rest follows.
   const rd = deps.radio || {};
@@ -408,7 +424,7 @@ export function mountSettings(host, deps) {
     remember, h('div', { class: 'st-btns' }, h('button', { type: 'button', class: 'st-btn', 'data-hy-act': 'back', onclick: () => deps.about && deps.about.walkthrough && deps.about.walkthrough() }, 'Show the tour again')),
     h('div', { class: 'st-text' }, h('b', {}, 'Licence. '), 'Free for personal, noncommercial use (PolyForm Noncommercial 1.0.0). A commercial licence is available separately.'));
 
-  const page = h('div', { class: 'st-page', role: 'region', 'aria-label': 'Settings' }, appearance, library, sources, playback, rightNowGroup, radio, booth, device, privacy);
+  const page = h('div', { class: 'st-page', role: 'region', 'aria-label': 'Settings' }, appearance, library, sources, playback, ebbflowGroup, rightNowGroup, radio, booth, device, privacy);
   appearance.open = true;
   host.append(page);
 

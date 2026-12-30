@@ -118,6 +118,11 @@ Sources: `native/android-rhythm-feed/` (the library vendored from Shared-Librari
 `MediaPlaybackService` calls when playback starts, pauses or stops) and `scripts/apply-android-rhythm-feed.mjs` (copies them and adds the permission,
 the provider and the dialog strings to the generated project). The web build has none of this.
 
+### Volume that follows Ebbflow
+
+Settings > Ebbflow can turn the music quieter, or louder, as Ebbflow's live reading says you concentrate. Off until you choose; never above your own
+volume; slow; and your volume comes back whenever there is no reading. See [`docs/EBBFLOW.md`](docs/EBBFLOW.md).
+
 ## How the core is built (spec §8: layered so the audio engine is swappable)
 
 ```

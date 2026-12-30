@@ -85,6 +85,11 @@ jobs:
       - name: Install Runout rhythm feed (listening totals for Ebbflow)
         run: node scripts/apply-android-rhythm-feed.mjs android
 
+      # rhythm-now/1 (docs/EBBFLOW.md): the volume can follow Ebbflow's live concentration reading. A reader and its plugin, the permission that
+      # lists Runout in Ebbflow (the person's switch there is what lets it read) and a <queries> entry. No network. Fails if an anchor moved.
+      - name: Install Runout live reading (volume that follows Ebbflow)
+        run: node scripts/apply-android-rhythm-now.mjs android
+
       # Background playback (foreground MediaPlaybackService + DevicePlayback plugin), the hardware-Back fallback, the edge-gesture exclusion,
       # and the app-level manifest / theme settings (black system bars, allowBackup=false, adjustResize). Fails the build if an anchor moved.
       - name: Install Runout playback service, Back / gesture glue and black theme
