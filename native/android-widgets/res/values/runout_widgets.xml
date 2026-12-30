@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every word the home screen widgets show or speak. -->
+<resources>
+    <string name="rw_app">Runout</string>
+    <string name="rw_trouble">Open Runout to refresh</string>
+    <string name="rw_play">Play</string>
+    <string name="rw_pause">Pause</string>
+    <string name="rw_next">Next</string>
+    <string name="rw_prev">Previous</string>
+    <string name="rw_more">+%d more</string>
+    <string name="rw_song_of">Song %1$d of %2$d</string>
+    <plurals name="rw_songs"><item quantity="one">%d song</item><item quantity="other">%d songs</item></plurals>
+    <string name="rw_is_playing">Playing</string>
+    <string name="rw_is_paused">Paused</string>
+
+    <string name="rw_mixtape">Mixtape</string>
+    <string name="rw_mixtape_about">The cassette in the deck, with its keys</string>
+    <string name="rw_says_playing">Mixtape %s, playing</string>
+    <string name="rw_says_tape">Mixtape %s</string>
+    <string name="rw_no_tape">No tapes yet</string>
+    <string name="rw_no_tape_body">Make one from your songs</string>
+    <string name="rw_blank_tape">Your first tape</string>
+
+    <string name="rw_now">Now playing</string>
+    <string name="rw_now_about">The record, tape or station that is on</string>
+    <string name="rw_nothing">Nothing on</string>
+    <string name="rw_nothing_body">Pick a record</string>
+
+    <string name="rw_next_up">Up next</string>
+    <string name="rw_next_up_about">The songs waiting in the queue</string>
+    <string name="rw_queue_empty">Queue is empty</string>
+    <string name="rw_queue_empty_body">Choose some songs</string>
+
+    <string name="rw_tapes">Tapes</string>
+    <string name="rw_tapes_about">Your latest mixtapes. Press one to play it</string>
+
+    <string name="rw_stations">Stations</string>
+    <string name="rw_stations_about">Favourite and recent stations. Press one to tune in</string>
+    <string name="rw_no_station">No stations saved</string>
+    <string name="rw_no_station_body">Find one on the dial</string>
+    <string name="rw_radio">Radio</string>
+
+    <string name="rw_quick">Quick start</string>
+    <string name="rw_quick_about">Right now, search, tapes and radio</string>
+    <string name="rw_right_now">Right now</string>
+    <string name="rw_search">Search</string>
+
+    <!-- Made-up content for the launcher's widget list. -->
+    <string name="rw_sample_tape">Night bus home</string>
+    <string name="rw_sample_song">Harbour lights</string>
+    <string name="rw_sample_artist">The Daryavadi Trio</string>
+    <string-array name="rw_sample_queue"><item>Low tide</item><item>Paper boats</item><item>Ferry at six</item><item>Salt and neon</item><item>Monsoon radio</item></string-array>
+    <string-array name="rw_sample_tapes"><item>Night bus home</item><item>Rain on tin</item><item>Kitchen, Sunday</item><item>Long drive</item></string-array>
+    <string-array name="rw_sample_stations"><item>Harbour FM</item><item>Slow jazz</item><item>Night shift</item></string-array>
+</resources>

@@ -84,6 +84,21 @@ public class MediaPlaybackService extends Service {
     private boolean focusPausePending = false;   // we asked JS to pause because of a transient focus loss; its setPlaying(false) is ours
     private boolean noisyRegistered = false;
 
+    // ── for the home screen widgets (native/android-widgets), any thread ─────────────────────────────────────────────
+
+    /** The player can act on a key: the service is up and the page is there to hear it. */
+    static boolean live() { return instance != null && listener != null; }
+    /** Sound is really coming out, whatever an old summary says. */
+    static boolean sounding() { return playing && live(); }
+    static Bitmap cover() { return artwork; }
+    /** play | pause | next | previous from a widget. False when nothing is there to act on it. */
+    static boolean control(String name) {
+        final MediaPlaybackService s = instance;
+        if (s == null || listener == null || name == null) return false;
+        s.main.post(new Runnable() { @Override public void run() { s.emit(name, false); } });
+        return true;
+    }
+
     // ── entry points used by the plugin (any thread) ────────────────────────────────────────────────────────────────
 
     /** Start (or re-promote) the service. Call only from the foreground app, on a play gesture. */
@@ -207,6 +222,7 @@ public class MediaPlaybackService extends Service {
         // stopForeground(true) does not remove a notification that notify() posted while we were not foreground (the paused one).
         if (nm != null) { try { nm.cancel(NOTIF_ID); } catch (Exception ignored) { } }
         if (session != null) { try { session.setActive(false); session.release(); } catch (Exception ignored) { } session = null; }
+        RunoutWidgets.playingChanged(getApplicationContext());      // a widget must not go on saying "Playing"
         super.onDestroy();
     }
 

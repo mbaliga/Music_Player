@@ -72,6 +72,7 @@ import { initSettings } from './settings/wire.js';
 import { createSearchLauncher } from './search/wire.js';
 import { bindSearchActions } from './search/actions.js';
 import { libraryPrefs, clearLibraryCache } from './library-prefs.js';
+import { createWidgetBridge, getWidgetsPlugin } from './widgets.js';   // Android home screen widgets (docs/WIDGETS.md); a no-op on the web
 import { load as loadResume, save as saveResume, resolve as resolveResume, isMeaningful, createSaver } from './resume.js';   // resume the last record, paused
 import { mountResumeChip } from './resume-ui.js';
 import { loadSession, saveSession, createSessionSaver, resolveQueue, resolveTape, pickRecord, stationSnap } from './resume-session.js';   // R6-07: tapes, queues, stations
@@ -202,6 +203,52 @@ async function boot() {
   bb.registry.register('songs-list', { order: 34, isOpen: () => !!(songsUI && songsUI.layout !== 'arc' && shell && shell.current === 'songs'), close: () => songsUI.zoomIn() });   // then the grid or the list zooms back in, a rung at a time, to the arc
   updateLatencyReadout();
   showBuildId();
+  installWidgets();
+}
+
+// ── Home screen widgets (src/widgets.js, docs/WIDGETS.md) ───────────────────────────────────────────────────────────────────────
+// The page says what is on, and does what a press on a widget asked for. Nothing here runs without the Android plugin.
+let widgets = null, widgetTape = null;
+const WIDGET_TAPE = 'runout.widgets.tape';     // the tape last in the deck: the mixtape widget keeps showing it
+function widgetFacts() {
+  const p = state.mixtapes && state.mixtapes.play, tape = p && !p.ended ? p : null, rec = hasRecordQueue() ? state.queue : null;
+  const at = state.T > 0 ? state.engine.position / state.engine.sampleRate / state.T : 0;
+  let now = null;
+  if (radio && radio.station && radioPhase() !== 'error') now = { source: 'radio', title: radio.station.name, by: (radio.station.tags || []).slice(0, 2).join(', '), at: 0, on: true };
+  else if (tape) { const f = tape.files[tape.idx] || {}; now = { source: 'mixtape', title: f.title || tape.mix.name, by: f.artist || '', album: tape.mix.name, at, on: !tape.paused }; }
+  else if (rec) { const it = rec.items[rec.index] || {}, m = mediaMeta('album'); now = { source: 'album', title: it.title, by: m.artist, album: m.album, at, on: state.view === 'cd' ? !!state.cdPlaying : !!stage.player.playing }; }
+  if (tape && tape.mix.id !== widgetTape) { widgetTape = tape.mix.id; lsSet(WIDGET_TAPE, widgetTape); }
+  const model = radio ? radio.store : radioStoreMod ? radioStoreMod.loadModel(lsOk()) : null;
+  const upcomingTape = tape ? { items: tape.files.map((f) => f || {}), index: tape.idx } : null;
+  return {
+    now, queue: now && now.source === 'radio' ? null : upcomingTape || rec, play: tape, wound: tape ? state.mixtapes._progressNow() : 0, lastTape: widgetTape || lsGet(WIDGET_TAPE),
+    tapes: state.mixtapes ? state.mixtapes.list : [], recent: state.mixtapes ? state.mixtapes._recentIds() : [], stations: model,
+  };
+}
+async function runWidgetPress(verb, arg) {
+  const go = searchActionsImpl(), section = async (id) => { shell.go(id, { close: true }); await shell.ensure(id); };
+  // opened from cold: the phone's songs arrive a moment after the page does
+  const songs = () => waitUntil(() => (library.tracks || []).some((t) => t.file), 15000);
+  if (verb === 'search') openSearch();
+  else if (verb === 'tapes' || verb === 'newtape') await section('mixtapes');
+  else if (verb === 'tape') { await section('mixtapes'); const p = state.mixtapes && state.mixtapes.play; if (p && !p.ended && p.mix.id === arg) { if (p.paused) await miniActions.toggle('mixtape'); } else if (await songs()) await go.openMixtape(arg); }
+  else if (verb === 'radio') await section('radio');
+  else if (verb === 'station') await go.playStation(arg);
+  else if (verb === 'songs') await section('songs');
+  else if (verb === 'player') { if (state.mixtapes && state.mixtapes.play && !state.mixtapes.play.ended) await section('mixtapes'); else await section(radio && radio.station ? 'radio' : 'albums'); }
+  else if (verb === 'queue') { await section('albums'); openUpNext(); }
+  else if (verb === 'rightnow') { if (await songs()) await playRightNow(); else await section('albums'); }
+  else if (verb === 'resume') {
+    const back = await waitUntil(() => (resumeChip && resumeChip.shown) || hasRecordQueue() || (state.mixtapes && state.mixtapes.play), 15000);
+    if (!back) return;
+    if (resumeChip && resumeChip.shown) resumeChip.el.click();
+    else if (!foreignPlaying() && hasRecordQueue() && !(state.view === 'cd' ? state.cdPlaying : stage.player.playing)) await miniActions.toggle('album');
+  }
+}
+function installWidgets() {
+  if (!getWidgetsPlugin()) return;
+  widgets = createWidgetBridge({ getFacts: widgetFacts, run: runWidgetPress });
+  loadRadioStore().then(() => widgets.changed()).catch(() => {});      // the saved stations: radio code stays off the boot path
 }
 
 // The round search key (src/shell/nav.js) says where it was pressed: on the Radio tuner it opens on the Radio filter, everywhere else on All.
@@ -2826,6 +2873,7 @@ function refreshNowPlaying() {
   shell.setNowPlaying(src, miniActions);
   if (songsUI) songsUI.markPlaying(src.album && src.album.playing && state.queue && !state.radioOn ? (state.queue.items[state.queue.index] || {}).id || '' : '');
   bg && bg.sync(src);     // the notification / lock screen / mediaSession follow the same picture
+  widgets && widgets.changed();
   if (deviceMode) { const n = src.radio || (src.mixtape && src.mixtape.playing ? src.mixtape : null) || (src.album && src.album.playing ? src.album : null); deviceMode.setNowPlaying({ title: n ? n.title : '', playing: !!n }); }
 }
 
