@@ -78,7 +78,8 @@ import { loadSession, saveSession, createSessionSaver, resolveQueue, resolveTape
 import { makeOrder, validOrder, stepSlot } from './playorder.js';   // shuffle / repeat: the order slots are visited in
 import { mountPlayMode } from './playmode-ui.js';
 import { createSleep } from './sleep.js';                 // sleep timer: model (src/sleep.js), clock (background.js), volume (sleep-audio.js), controls (sleep-ui.js)
-import { createSleepFader, installMediaRegistry } from './sleep-audio.js';
+import { createSleepFader, createVolumeMix, installMediaRegistry } from './sleep-audio.js';
+import { createFollow } from './context/concentration.js';
 import { mountSleep, mountSleepChip } from './sleep-ui.js';
 import { indexTracksByAlbum, playingRecord } from './shell/playing-album.js';   // a mixed queue's song wears its own album (R2-03)
 import { mountRightNowMark } from './shell/rightnow-mark.js';                    // the persistent Right now mark and its card (R2-25)
@@ -287,6 +288,7 @@ function settingsDeps(devLib) {
       openHealthSettings: async () => { await rightNowMods(); return rightNow.signals.openHealthSettings(); },
       play: () => playRightNow(),
     },
+    ebbflow: follow,
     playback: { openDeckDetails: () => { shell.go('albums'); const s = el('deckSheet'); if (s && s.hidden) el('btnDeck').click(); } },
     radio: {
       favouriteCount: () => model().favs.length, recentCount: () => model().recents.length,
@@ -1096,7 +1098,7 @@ function onVinylTrackEnd() {
 
 // ── sleep timer (src/sleep.js): what is playing, how long the track has left, the fade, and the owner-aware stop ─────────────────────────────────
 installMediaRegistry();   // streamed radio's detached <audio> elements must be findable for the fade
-let sleepFader = null;
+const volumeMix = createVolumeMix(() => createSleepFader(state.engine));   // the sleep fade and Ebbflow's reading, multiplied
 function sleepIsPlaying() {
   if (radio && radio.station) return true;
   const p = state.mixtapes && state.mixtapes.play;
@@ -1118,16 +1120,21 @@ async function sleepStop() {   // the same owner-aware stop as the Stop key: a s
     else if (sleepIsPlaying()) await miniActions.toggle('album');
   } catch (err) { console.warn('sleep stop failed', err); }
   refreshNowPlaying(); syncOwner();
-  setTimeout(() => { try { sleepFader && sleepFader.set(1); } catch { /* */ } }, 400);   // volume back for the next time (the stop above is already silent)
+  setTimeout(() => { try { volumeMix.set('sleep', 1); } catch { /* */ } }, 400);   // volume back for the next time (the stop above is already silent)
   toast('Sleep timer: stopped playback');
 }
 const sleep = createSleep({
   getTrackRemaining: sleepTrackRemaining,
   isPlaying: sleepIsPlaying,
-  applyGain: (g) => { if (g >= 1 && !sleepFader) return; sleepFader = sleepFader || createSleepFader(state.engine); sleepFader.set(g); },
+  applyGain: (g) => volumeMix.set('sleep', g),
   onExpire: () => { sleepStop(); },
 });
 window.__sleep = sleep;   // test hook (scripts/verify-basics.py)
+
+// ── the volume follows Ebbflow's concentration reading (src/context/concentration.js, docs/EBBFLOW.md): off until chosen in Settings ─────────────
+const follow = createFollow({ mode: () => settings.store.get('ebbflow.volume'), lowest: () => settings.store.get('ebbflow.lowest'), apply: (g) => volumeMix.set('follow', g) });
+settings.store.subscribe(() => follow.sync());
+follow.sync();
 
 // ── shuffle / repeat for albums and the Play-all queue (src/playorder.js; Settings > Playback and the stage sheet) ──────────────────────────────
 // The track SLOTS stay put (titles, files, ids, the record's bands); only the order they are visited in changes, so a track id always maps to its own audio.

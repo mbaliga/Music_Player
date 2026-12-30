@@ -110,13 +110,18 @@ of your rhythm. It follows `rhythm-feed/1` (`docs/RHYTHM_FEED.md` in mbaliga/Sha
 - **What is shared:** two totals per clock hour: `runout.listening.minutes` (minutes of actual playback) and `runout.sessions` (listening sessions
   started; a resume within 10 minutes of a pause is the same session). Never a song, artist, album, file or station.
 - **On the phone only.** Runout keeps the totals in its own storage and serves them through a read-only content provider. No server, no account,
-  no network, and Runout reads nothing back.
+  no network, and Runout reads nothing back through it.
 - **Nothing is read until you allow it.** The provider is guarded by Runout's own permission, `com.runout.app.permission.READ_RHYTHM_FEED`. Android
   asks you before another app may hold it, and you can take it back in Settings > Apps at any time. An hour's total is served only once the hour is over.
 
 Sources: `native/android-rhythm-feed/` (the library vendored from Shared-Libraries-asoc rhythm-feed 0.1.0, plus `RhythmFeedHooks.java`, which
 `MediaPlaybackService` calls when playback starts, pauses or stops) and `scripts/apply-android-rhythm-feed.mjs` (copies them and adds the permission,
 the provider and the dialog strings to the generated project). The web build has none of this.
+
+### Volume that follows Ebbflow
+
+Settings > Ebbflow can turn the music quieter, or louder, as Ebbflow's live reading says you concentrate. Off until you choose; never above your own
+volume; slow; and your volume comes back whenever there is no reading. See [`docs/EBBFLOW.md`](docs/EBBFLOW.md).
 
 ## How the core is built (spec §8: layered so the audio engine is swappable)
 

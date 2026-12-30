@@ -38,6 +38,8 @@ export const FIELDS = Object.freeze({
   'context.activity':      { type: 'bool', default: false },   // Right now: live walking pace from the step sensor (asks for Physical activity)
   'context.health':        { type: 'bool', default: false },   // Right now: heart rate + steps from Health Connect (asks Health Connect)
   'context.learn':         { type: 'bool', default: true },    // Right now: measure songs' tempo / energy while the phone charges
+  'ebbflow.volume':        { type: 'enum', values: ['off', 'quieter', 'louder'], default: 'off' },   // the volume follows Ebbflow's concentration reading (docs/EBBFLOW.md): off until chosen
+  'ebbflow.lowest':        { type: 'enum', values: ['80', '60', '40', '20'], default: '60' },         // never quieter than this share of the listener's own volume
   'privacy.rememberSearches': { type: 'bool', default: true },
 });
 export const PATHS = Object.freeze(Object.keys(FIELDS));

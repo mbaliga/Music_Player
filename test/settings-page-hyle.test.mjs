@@ -108,3 +108,19 @@ test('Right now: its group says how it learns (LEARNING_NOTE), so early picks th
     assert.equal(note.textContent, LEARNING_NOTE);
   } finally { uninstall(); }
 });
+
+test('Ebbflow: only where the app can read it; the lowest volume and the reading show once a direction is picked', async () => {
+  const none = mount(); try { assert.equal(none.host.find((e) => e.getAttribute('data-group') === 'ebbflow'), null); } finally { none.uninstall(); }
+  let opened = 0;
+  const eb = { available: true, reading: { why: 'not_allowed' }, text: 'Switch Runout on in Ebbflow.', subscribe: () => () => {}, openEbbflow: async () => { opened++; return true; } };
+  const { host, store, uninstall } = mount({ ebbflow: eb });
+  try {
+    const g = host.find((e) => e.getAttribute('data-group') === 'ebbflow');
+    const way = g.find((e) => e.getAttribute('aria-label') === 'Volume as you concentrate' && e.getAttribute('role') === 'radiogroup');
+    const line = part(host, 'ebbflow-now');
+    assert.equal(store.get('ebbflow.volume'), 'off'); assert.equal(line.hidden, true);
+    way.children.find((c) => c.textContent === 'Quieter').click(); await flush();
+    assert.equal(store.get('ebbflow.volume'), 'quieter'); assert.equal(line.hidden, false); assert.equal(line.textContent, 'Switch Runout on in Ebbflow.');
+    byText(g, 'button', 'Open Ebbflow').click(); await flush(); assert.equal(opened, 1);
+  } finally { uninstall(); }
+});
