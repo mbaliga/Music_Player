@@ -53,7 +53,7 @@ final class CassetteArt implements Art {
         }
 
         // the cassette, kept to its own proportions
-        float m = 12 * dp, cw = w - 2 * m, ch = h - top - 12 * dp;
+        float m = (w < h ? 8 : 12) * dp, cw = w - 2 * m, ch = h - top - 12 * dp;
         if (ch > cw * .62f) { float nh = cw * .62f; top += (ch - nh) / 2; ch = nh; }
         if (cw > ch * 2.9f) { float nw = ch * 2.9f; m += (cw - nw) / 2; cw = nw; }
         RectF shell = new RectF(m, top, m + cw, top + ch);
