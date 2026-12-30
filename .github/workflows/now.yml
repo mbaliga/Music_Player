@@ -111,6 +111,13 @@ jobs:
       - name: Sync web assets into the Android project
         run: npx --no-install cap sync android
 
+      - name: Trial ids
+        run: |
+          grep -rl 'xyz\.mdhv\.ebbflow' android/app/src/main | xargs sed -i 's/xyz\.mdhv\.ebbflow/xyz.mdhv.ebbflow.trial/g'
+          sed -i 's/applicationId "com.runout.app"/applicationId "com.runout.app.trial"/' android/app/build.gradle; grep -n applicationId android/app/build.gradle; grep -q 'com.runout.app.trial"' android/app/build.gradle
+          sed -i 's#<string name="app_name">[^<]*#<string name="app_name">Runout trial#; s#<string name="title_activity_main">[^<]*#<string name="title_activity_main">Runout trial#' android/app/src/main/res/values/strings.xml; cat android/app/src/main/res/values/strings.xml
+          grep -rn 'xyz.mdhv.ebbflow' android/app/src/main | cut -c1-200
+
       # The debug build never depends on secrets (the debug build type ignores the release signing config). It is the sideload APK only
       # when no release key resolves; with the key, the release-signed APK is staged instead (see "Stage artifacts").
       # If the newer androidx.webkit is what breaks the build, build again without it: the APK then keeps the postMessage audio path (the
@@ -136,6 +143,6 @@ jobs:
       - if: always()
         env: { TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p out; cp android/app/build/outputs/apk/debug/app-debug.apk out/runout-debug.apk; ls -l out; cp android/app/src/main/AndroidManifest.xml out/
-          cd out; git init -q -b ci/now-runout-out; git config user.name ci; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add -A; git commit -qm "Run ${{ github.run_number }}"; git push -fq "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" ci/now-runout-out
+          mkdir -p out; cp android/app/build/outputs/apk/debug/app-debug.apk out/runout-trial.apk; ls -l out; cp android/app/src/main/AndroidManifest.xml out/
+          cd out; git init -q -b ci/now-runout-trial; git config user.name ci; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A; git commit -qm "Run ${{ github.run_number }}"; git push -fq "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" ci/now-runout-trial
