@@ -110,7 +110,7 @@ of your rhythm. It follows `rhythm-feed/1` (`docs/RHYTHM_FEED.md` in mbaliga/Sha
 - **What is shared:** two totals per clock hour: `runout.listening.minutes` (minutes of actual playback) and `runout.sessions` (listening sessions
   started; a resume within 10 minutes of a pause is the same session). Never a song, artist, album, file or station.
 - **On the phone only.** Runout keeps the totals in its own storage and serves them through a read-only content provider. No server, no account,
-  no network, and Runout reads nothing back.
+  no network, and Runout reads nothing back through it.
 - **Nothing is read until you allow it.** The provider is guarded by Runout's own permission, `com.runout.app.permission.READ_RHYTHM_FEED`. Android
   asks you before another app may hold it, and you can take it back in Settings > Apps at any time. An hour's total is served only once the hour is over.
 

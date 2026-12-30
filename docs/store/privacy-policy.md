@@ -33,6 +33,12 @@ Your settings are stored in the app's private storage on your device. Uninstalli
 Runout deletes them. Audio files you opened stay where they were; they were never
 the app's to move.
 
+## If you let Ebbflow steer the volume
+
+Off until you switch it on, here and in Ebbflow. Runout then reads one word and one number from Ebbflow on your
+phone: how much you seem to be concentrating. It turns the music down or up with it and keeps nothing. It never
+gets the headset's signal.
+
 ## Permissions, and why each exists
 
 | Permission | Why |
