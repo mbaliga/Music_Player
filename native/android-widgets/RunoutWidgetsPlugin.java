@@ -41,7 +41,7 @@ public class RunoutWidgetsPlugin extends Plugin {
     }
 
     private static String what(Intent i) {
-        String w = i == null || !Intent.ACTION_VIEW.equals(i.getAction()) ? null : i.getStringExtra(WidgetKit.EXTRA_OPEN);
+        String w = WidgetKit.opened(i);
         return w == null || w.length() > 600 ? null : w;
     }
 

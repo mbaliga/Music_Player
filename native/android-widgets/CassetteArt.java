@@ -29,7 +29,7 @@ final class CassetteArt implements Art {
     @Override public void draw(Canvas c, int w, int h, float dp, boolean night) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         // the metal
-        p.setShader(new LinearGradient(0, 0, w * .35f, h, new int[] {0xFFE7ECF4, 0xFFCCD4E4, 0xFFA7B1CB, 0xFFD5DAE8}, new float[] {0, .35f, .6f, 1}, Shader.TileMode.CLAMP));
+        p.setColor(0xFF000000); p.setShader(new LinearGradient(0, 0, w * .35f, h, new int[] {0xFFE7ECF4, 0xFFCCD4E4, 0xFFA7B1CB, 0xFFD5DAE8}, new float[] {0, .35f, .6f, 1}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
         p.setColor(0x14FFFFFF);
@@ -45,6 +45,7 @@ final class CassetteArt implements Art {
             t.setTextAlign(Paint.Align.CENTER);
             t.setLetterSpacing(.04f);
             t.setTextSize(Math.min(30 * dp, h * .16f));
+            while (t.measureText("RUNOUT") > w * .74f) t.setTextSize(t.getTextSize() - dp);      // the launcher crops a little off the sides
             float base = 8 * dp + t.getTextSize();
             t.setColor(0x80FFFFFF); c.drawText("RUNOUT", w / 2f, base + dp, t);
             t.setColor(0xFF2B2B2E); c.drawText("RUNOUT", w / 2f, base, t);
@@ -64,10 +65,10 @@ final class CassetteArt implements Art {
         clip.addRoundRect(shell, r, r, Path.Direction.CW);
         c.clipPath(clip);
         float cap = cw * .21f;
-        p.setShader(new LinearGradient(shell.left, shell.top, shell.left + cap * .4f, shell.bottom, new int[] {0xFF1A1A1A, 0xFF060606, 0xFF000000}, new float[] {0, .4f, 1}, Shader.TileMode.CLAMP));
+        p.setColor(0xFF000000); p.setShader(new LinearGradient(shell.left, shell.top, shell.left + cap * .4f, shell.bottom, new int[] {0xFF1A1A1A, 0xFF060606, 0xFF000000}, new float[] {0, .4f, 1}, Shader.TileMode.CLAMP));
         c.drawRect(shell.left, shell.top, shell.left + cap, shell.bottom, p);
         RectF face = new RectF(shell.left + cap, shell.top, shell.right, shell.bottom);
-        p.setShader(new LinearGradient(face.left, 0, face.right, ch * .2f, new int[] {0xFFF2E4BA, 0xFFECDBA4, 0xFFE6D196, 0xFFCCB175}, new float[] {0, .38f, .55f, 1}, Shader.TileMode.CLAMP));
+        p.setColor(0xFF000000); p.setShader(new LinearGradient(face.left, 0, face.right, ch * .2f, new int[] {0xFFF2E4BA, 0xFFECDBA4, 0xFFE6D196, 0xFFCCB175}, new float[] {0, .38f, .55f, 1}, Shader.TileMode.CLAMP));
         c.drawRect(face, p);
         p.setShader(null);
 
@@ -112,7 +113,7 @@ final class CassetteArt implements Art {
         c.drawText("BALIGA", shell.left + cap / 2, shell.centerY() + b.getTextSize() * .35f, b);
 
         // the light across the plastic
-        p.setShader(new LinearGradient(shell.left, shell.top, shell.left + cw * .5f, shell.bottom, 0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        p.setColor(0xFF000000); p.setShader(new LinearGradient(shell.left, shell.top, shell.left + cw * .5f, shell.bottom, 0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         Path sheen = new Path();
         sheen.moveTo(shell.left + cw * .1f, shell.top); sheen.lineTo(shell.left + cw * .46f, shell.top); sheen.lineTo(shell.left + cw * .3f, shell.bottom); sheen.lineTo(shell.left - cw * .04f, shell.bottom); sheen.close();
         c.drawPath(sheen, p);
@@ -120,7 +121,7 @@ final class CassetteArt implements Art {
     }
 
     private static void reel(Canvas c, Paint p, float x, float y, float pack, float hub, float dp) {
-        p.setShader(new RadialGradient(x - pack * .16f, y - pack * .28f, pack * 1.2f, 0xFF38383E, 0xFF0D0D0F, Shader.TileMode.CLAMP));
+        p.setColor(0xFF000000); p.setShader(new RadialGradient(x - pack * .16f, y - pack * .28f, pack * 1.2f, 0xFF38383E, 0xFF0D0D0F, Shader.TileMode.CLAMP));
         c.drawCircle(x, y, pack, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
@@ -130,7 +131,7 @@ final class CassetteArt implements Art {
         p.setColor(0x12FFFFFF);
         for (float r = hub + 3 * dp; r < pack - 2 * dp; r += 3 * dp) c.drawCircle(x, y, r, p);
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new RadialGradient(x - hub * .24f, y - hub * .36f, hub * 1.3f, 0xFFF4F4F6, 0xFFB7B7BD, Shader.TileMode.CLAMP));
+        p.setColor(0xFF000000); p.setShader(new RadialGradient(x - hub * .24f, y - hub * .36f, hub * 1.3f, 0xFFF4F4F6, 0xFFB7B7BD, Shader.TileMode.CLAMP));
         c.drawCircle(x, y, hub, p);
         p.setShader(null);
         p.setColor(0xFF2A2A2C);
