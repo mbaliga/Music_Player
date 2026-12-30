@@ -1,0 +1,141 @@
+name: Now (throwaway)
+on: { push: { branches: ["ci/now-runout"] } }
+permissions: { contents: write }
+concurrency: { group: now, cancel-in-progress: true }
+jobs:
+  now:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Correctness gate for the pure model layer (radius↔time inversion,
+      # platter physics, envelope DSP). Fast, dependency-free; fails the build
+      # before we bother wrapping an APK around a broken model.
+
+      - name: Stage web app into www/
+        run: npm run build:web
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Add Android platform
+        run: npx --no-install cap add android
+
+      - name: Install the Runout launcher icon
+        run: |
+          pip install --quiet pillow
+          python3 scripts/apply-icon.py
+
+      # Runout's own native plugins (the phone's audio library: MediaStore scan + byte reads).
+      # Copies native/android/*.java into the generated project, adds the narrow audio permissions
+      # to the manifest and registers the plugin in MainActivity. Fails the build if an anchor moved.
+      - name: Install Runout native plugins (device audio library)
+        run: node scripts/apply-android-plugins.mjs android
+
+      # Device mode (docs/DEVICE_MODE.md): the DeviceDisplay plugin (keep-screen-on, AOD brightness, preferred refresh rate).
+      # No permissions needed. Fails the build if the MainActivity anchor moved.
+      - name: Install Runout display plugin (Device mode)
+        run: node scripts/apply-android-display.mjs android
+
+      # rhythm-feed/1 (README, "Sharing with Ebbflow"): the vendored provider + store, the hooks MediaPlaybackService calls, a dangerous read
+      # permission only an app the person allows can hold, and its dialog strings. Listening totals only, no network. Fails if an anchor moved.
+      - name: Install Runout rhythm feed (listening totals for Ebbflow)
+        run: node scripts/apply-android-rhythm-feed.mjs android
+
+      # rhythm-now/1 (docs/EBBFLOW.md): the volume can follow Ebbflow's live concentration reading. A reader and its plugin, the permission that
+      # lists Runout in Ebbflow (the person's switch there is what lets it read) and a <queries> entry. No network. Fails if an anchor moved.
+      - name: Install Runout live reading (volume that follows Ebbflow)
+        run: node scripts/apply-android-rhythm-now.mjs android
+
+      # Background playback (foreground MediaPlaybackService + DevicePlayback plugin), the hardware-Back fallback, the edge-gesture exclusion,
+      # and the app-level manifest / theme settings (black system bars, allowBackup=false, adjustResize). Fails the build if an anchor moved.
+      - name: Install Runout playback service, Back / gesture glue and black theme
+        run: node scripts/apply-android-playback.mjs android
+
+      # The You / You City writers: plain http only to this phone itself (ASOM on 127.0.0.1), https everywhere else; coarse location for
+      # "Use this phone's location" (asked only when tapped). Fails the build if an anchor moved.
+      - name: Install Runout station network rules and coarse location
+        run: node scripts/apply-android-network.mjs android
+
+      # "Right now" (src/context/): the DeviceSignals plugin (battery, audio output, live step cadence, Health Connect heart rate + steps,
+      # read only). Adds ACTIVITY_RECOGNITION + two Health Connect READ permissions and the permission-usage alias Android 14 requires.
+      - name: Install Runout signals plugin (Right now)
+        run: node scripts/apply-android-signals.mjs android
+
+      # Calling in to You / You City: the CallIn plugin (Android's on-device speech recogniser; whether the phone is in a call), RECORD_AUDIO
+      # and MODIFY_AUDIO_SETTINGS (asked only when the listener first taps "Start talking"), and the RecognitionService <queries> entry.
+      # Fails the build if an anchor moved.
+      - name: Install Runout call-in plugin and microphone permission
+        run: node scripts/apply-android-callin.mjs android
+
+      # Pairing with ASOM (the on-device model service) for the You / You City writers: the AsomPair plugin (ASOM's own consent screen,
+      # the token kept in Runout's private storage) and the <queries> entries Android 11+ needs to see ASOM at all. No new permission.
+      # Fails the build if an anchor moved.
+      - name: Install Runout ASOM pairing plugin
+        run: node scripts/apply-android-asom.mjs android
+
+      # Secrets (the Claude / OpenAI-compatible / ASOM keys, the music server password): the SecureStore plugin, AES-GCM under a key held
+      # by the Android Keystore (src/net/secure-store.js moves any older plain-text copy into it). No permission. Fails if an anchor moved.
+      - name: Install Runout secure storage plugin
+        run: node scripts/apply-android-securestore.mjs android
+
+      # Low-latency audio (R3-01): the RunoutIsolation plugin sends Document-Isolation-Policy on the app's own pages and puts that one origin on
+      # the WebView profile's cross-origin-isolated allowlist (androidx.webkit 1.18.0, WebView 153+), so the engine can use SharedArrayBuffer.
+      # Adds androidx.webkit 1.18.0 to app/build.gradle; "Build debug APK" drops that one line again if Gradle refuses it. No permission.
+      - name: Install Runout cross-origin isolation (low-latency audio path)
+        run: node scripts/apply-android-isolation.mjs android
+
+      # versionCode = run number (monotonic, what Play needs); versionName = 0.<run>-<sha7>. Read by the patched app/build.gradle.
+      - name: Compute version
+        run: |
+          SHORT=$(git rev-parse --short=7 HEAD)
+          echo "RUNOUT_VERSION_CODE=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "RUNOUT_VERSION_NAME=0.${GITHUB_RUN_NUMBER}-${SHORT}" >> "$GITHUB_ENV"
+
+      # Release signing + versionCode/versionName in the generated app/build.gradle. Env-driven, so missing secrets never break the build.
+      - name: Patch Gradle for release signing and versioning
+        run: node scripts/apply-android-signing.mjs android
+
+      - name: Sync web assets into the Android project
+        run: npx --no-install cap sync android
+
+      # The debug build never depends on secrets (the debug build type ignores the release signing config). It is the sideload APK only
+      # when no release key resolves; with the key, the release-signed APK is staged instead (see "Stage artifacts").
+      # If the newer androidx.webkit is what breaks the build, build again without it: the APK then keeps the postMessage audio path (the
+      # plugin still compiles: it reaches the 1.18 API by reflection) and Settings > Privacy & about says so. Either way the summary says which.
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x ./gradlew
+          if ./gradlew assembleDebug --stacktrace; then
+            WEBKIT="androidx.webkit 1.18.0: the APK can take the low-latency (SharedArrayBuffer) audio path on WebView 153+"
+          else
+            echo "::warning::assembleDebug failed with androidx.webkit 1.18.0; building again with Capacitor's own androidx.webkit (postMessage audio path)"
+            node ../scripts/apply-android-isolation.mjs . --without-webkit-upgrade
+            ./gradlew assembleDebug --stacktrace
+            WEBKIT="Capacitor's androidx.webkit (1.18.0 was refused): the APK stays on the postMessage audio path"
+          fi
+          echo "audio isolation: $WEBKIT"
+          ./gradlew -q :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.webkit:webkit | head -5 || true
+          echo "## Audio path" >> "$GITHUB_STEP_SUMMARY"
+          echo "- $WEBKIT" >> "$GITHUB_STEP_SUMMARY"
+
+
+      - if: always()
+        env: { TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p out; cp android/app/build/outputs/apk/debug/app-debug.apk out/runout-debug.apk; ls -l out; cp android/app/src/main/AndroidManifest.xml out/
+          cd out; git init -q -b ci/now-runout-out; git config user.name ci; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add -A; git commit -qm "Run ${{ github.run_number }}"; git push -fq "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" ci/now-runout-out
